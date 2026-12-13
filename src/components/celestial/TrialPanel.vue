@@ -133,7 +133,11 @@
         :fact="`${trialWins} / ${TRIALS.length} 已破`"
       />
       <div class="celestial-trial-atlas" data-celestial-trial-atlas>
-        <div class="celestial-trial-roster" role="group" aria-label="八场天道试炼">
+        <div
+          class="celestial-trial-roster"
+          role="group"
+          :aria-label="`${TRIALS.length} 场天道试炼`"
+        >
           <button
             v-for="(trial, index) in TRIALS"
             :key="trial.id"

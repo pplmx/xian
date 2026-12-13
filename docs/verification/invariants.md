@@ -38,7 +38,9 @@
 - **§9 另计**：`src/core/fuzz/` 的反例搜猎第二组（装备坏档 / 灵气丹药 / 秘境预览）、
   第三组（秘境层间状态 / 道侣待决指针 / 炼丹保料边界）各搜出 3 条**真实可达的产品
   反例**，已修复并在该目录留了回归；第四组（成就日课 / 渡劫天时 / 转世道果）再搜出
-  6 条真实可达反例，也已按「旧实现红 → 修根因 → 新实现绿」修复并留下回归。它们不属于
+  6 条真实可达反例，也已按「旧实现红 → 修根因 → 新实现绿」修复并留下回归；第五组
+  （道侣关系后续 / 试炼门数同源 / 收徒门庭编排）再搜出 3 条（两条读数/状态、
+  一条是同一内容事实在界面上的三份副本），收徒那一组无新反例、交付守卫。它们不属于
   上面 77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
@@ -791,6 +793,27 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 判定边界（不另计反例）：F17/F18 都是**少报**，不会多发宿慧或改变确认时实际补认的灵材；
 `d_break` 若直接把失败并入 `breakthroughs` 会让「累计突破」成就虚高，故修复取改描述；「满级不能突破」本身是设计，缺陷在替代日课选键。
 
+### 第五组（F20–F22）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-13 | 内容已历尽时，「还差几个情境」的读数必须闭嘴；同一屏两处读数不得互相打脸 | `doneEvents` = `BOND_EVENTS` 全部、`opportunities=10, nextEventAt=0`：`availableBondEvents()` 为 `[]`、四路 `offerBondEvent` 全 `null`（机会点 10→14），而 `bondQuietLine` 已判 `exhausted`，`bondEventGap()` 仍回 `{have:10,need:0}`，弹窗写「已在眼前，下一程便会遇上」 | 反例（真实可达，决策读数，已修复）。`bondEventGap` 只挡 `fallen / departed / pending`，不读「还剩几件没历」；第 389 轮修 `bond-quiet` 时漏了同一屏的另一半。回归 `bondFollowupFuzz.spec.ts` 的 D1 那组；只判**永久**历尽（`BOND_EVENTS` 每一件都在 `doneEvents`），阶位未到的临时空池仍报进度 |
+| FX-14 | 关系结束（殒落 / 离去）后，她自己的意图链上的每个写入口都必须闭嘴 | 合法道侣 + `intent.ripeness=2` + `fallen=true`（`departed` 同）：`speakIntent()` 返回台词、`intentPending` 写成 `true`、`pendingIntent()` 非空，而 `respondIntent` 返回 `null`、界面 `herIntent` 按 `fallen/departed` 过滤 → 只弹 toast、无按钮可回应 | 反例（真实可达，状态，已修复）。`sparkIntent` / `respondIntent` / 界面三处都有 `fallen/departed` 门，`speakIntent` 没有；`exploration.ts:564` 每场战斗都调它，不判死活。`bondIntent.spec` 的「她离开或陨落后不再有意图」只断言了 `sparkIntent`（判据只守一半）。回归 `bondFollowupFuzz.spec.ts` 的 D2 那组；已补同一道门 |
+| FX-15 | 内容件数只许有一份事实源：无障碍名、终局文案、栅格分隔线都不得把「当时正好 N 件」写死 | `TRIALS` 为 10（`64989ac9` 补两个端点），而门印 `aria-label` 写死「八场天道试炼」、`core/apex` hint 写「八门试炼」、桌面档 CSS 对 `nth-child(n + 5)` 清零 `border-top`（第二行第 9、10 枚因此无分隔线） | 反例（真实可达，显示层，已修复）。该提交只同步了 `layout-check.mjs` 与 `usage.md`，三处副本漏了。回归 `trialFirstClearFuzz.spec.ts` 的 D3a/b/c —— 第三处不钉「十」，而是对「门数 × 三档断点」守「首行无上框、第二行起每行都有、行首无左框」；aria 改读 `TRIALS.length`，hint 去掉数字，CSS 改为只清首行（`-n + 8`） |
+
+判定边界（不另计反例）：`bondEventGap` 的「还差 N 个情境」比事件实际出现早一个情境
+（`have = need - 1` 时再走一个情境只是把机会点填满，下一个才抽事件）——但界面是两段式，
+填满后改口「已在眼前，下一程便会遇上」，故是口径而非缺陷；`chooseBondEvent` 不校验
+`pendingEventId`，但全仓唯一调用方只传待决那件，不可达；`trialRecords.bestRounds` 坏档
+会印「最佳 NaN 回合」、`clears:0` 的坏档会让章头「已破」多计一门（与
+`celestialOverview` 的两本账），两条都只影响手改 / 半损坏档，属修形缺口，本轮只登记；
+收徒离线多日只结算一趟是设计（任务一次性）。
+
+无新反例的一组：`apprenticeRosterFuzz.spec.ts` 在真 store 上守「出发档锁定（升境后
+灵草进旧品、灵石按旧档）」「收割幂等」「收徒价格 / 槽位 / 付不起不动门庭」「一键派发
+与 `apprenticeDispatchPlan` 同源」「任意坏 JSON 过 `sanitize` 不抛错且值合法」。
+故障注入（忽略 `task.rewardMajor`）会点名红，证明不是恒真句。
+
 复现：
 
 ```text
@@ -799,10 +822,16 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第四组修复后）：`src/core/fuzz` 为 `Test Files 13 passed (13)`；`bun run type-check`
-退出码 0。第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
+实测（第五组修复后）：`src/core/fuzz` 为 `Test Files 16 passed (16)`；
+`bun run test -- <本组相关既有 spec 19 个>` 为 `Test Files 19 passed (19)`；
+`bun run type-check` 退出码 0；`vp lint` / `vp fmt --check` 对改动文件均 0 问题。
+第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
 `src/core/engineCraft.ts`、`src/composables/useBrewing.ts`；第四组修复涉及
 `src/data/quests.ts`、`src/ui/dailyRoutes.ts`、
 `src/components/cultivation/BreakthroughCard.vue`、`src/core/samsaraService.ts`、
-`src/core/reincarnation.ts`、`src/stores/player.ts`，未提交 git。
+`src/core/reincarnation.ts`、`src/stores/player.ts`；第五组修复涉及
+`src/core/daoluService.ts`、`src/components/celestial/TrialPanel.vue`、
+`src/core/apex.ts`、`src/styles/pages/celestial.css`（另把
+`src/core/bondEventGap.spec.ts` 三处按字符数截函数体的写法改成切到下一个 `export`），
+未提交 git。

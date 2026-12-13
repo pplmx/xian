@@ -8,7 +8,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 反例搜猎；第六批在同一目录再补 3 个 spec（装备坏档 / 灵气丹药 / 秘境预览），
 见下「反例搜猎」与「反例搜猎（第二组）」两节；第七批再补 3 个（秘境层间状态 /
 道侣待决事件指针 / 炼丹保料边界），见「反例搜猎（第三组）」；第八批再补 3 个
-（日课与成就计数 / 渡劫天时 / 转世预告与坏档 vow），见「反例搜猎（第四组）」。
+（日课与成就计数 / 渡劫天时 / 转世预告与坏档 vow），见「反例搜猎（第四组）」；
+第九批再补 3 个（道侣关系后续 / 试炼门数同源 / 收徒门庭编排），见「反例搜猎（第五组）」。
 它们不并入本目录的 33 个。
 
 ## 结论
@@ -39,6 +40,12 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   按旧界天时算、转世预告漏算真仙道痕、转世预告漏算睁眼补认的现量宿慧、坏档 `vow`
   未修形导致 `vowProgress` / 转世准备抛错。六条都先按旧实现复现红、再修根因、再跑绿；
   最小复现与注入记录见下「反例搜猎（第四组）」。
+- 第九批在 `src/core/fuzz/` 再补 3 个 spec，搜出并修复 **3 条缺陷**（其中第 3 条是
+  「同一件内容事实的三份副本」）：道侣七件共同事件全历尽后「下一次际遇」仍在许诺、
+  殒落/离开之后 `speakIntent` 仍会开口并写下一个没有界面可回应的 `intentPending`、
+  试炼从八门补到十门后 `aria-label` / 终局印记文案 / 桌面门印谱分隔线三处仍按八门写。
+  收徒那一组**没有新反例**，交付的是跨会话编排守卫。三条都按「旧实现红 → 修根因 →
+  新实现绿」处理；最小复现与注入记录见下「反例搜猎（第五组）」。
 
 ```bash
 cd /workspace/xian
@@ -1167,6 +1174,208 @@ bunx vp fmt --check <本轮 9 个产品/测试文件>     All matched files use 
 （989 → 992、本作 909 → 912）—— 正是本批新增 3 个 spec 的规模数。这两个计数由 Lead
 统一收口，不在本组改动范围内。工作区里 `docs/verification/performance.md` 的改动是
 并行任务的，不属于本组。
+
+## 反例搜猎（第五组：道侣关系后续 / 试炼门数 / 收徒门庭）
+
+### 为什么是这三组
+
+前四组多在**单个机制**的输入空间里找反例；这一轮选的是「**两段之间的接口**」——
+状态已经变了，而同一屏 / 同一个函数还在按旧状态说话。三条缺陷里两条属于这一类，
+第三条是同一件内容事实（「试炼有几门」）在界面上的几份副本。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 道侣关系后续 | `bondFollowupFuzz.spec.ts` | `(stage, 三维, shared, opportunities, nextEventAt, doneEvents 子集, fallen, departed, pendingEventId, intent{ripeness, responses, settled, intentPending}, 四个情境位)`；真 store + 固定种子随机游走 | `bondQuiet.spec` 只守 `bond-quiet` 那一块的四种处境；`bondEventGap.spec` 只守「读数取自 `opportunities` / `nextEventAt` 且接进了界面」，没问「历尽之后还该不该报」；`bondIntent.spec` 的「她离开或陨落后不再有意图」只断言 `sparkIntent`，没断言 `speakIntent` |
+| 试炼 · 首通读数 | `trialFirstClearFuzz.spec.ts` | 门数 N ∈ {列数, 2×列数, 2×列数+2} × 三档断点（390 / 960+ / 200%）；`TRIALS` 内容轴（id / 锚点层级 / 首通赏 vs 门票 / 连战与规则）；`trialRecords` 的坏形状 | `trialForecast.spec` 逐位比对预览与真打、`property/trialResidual.spec` 守重复通关不发赏、`trialAxisTruth` / `trialDocListing` 守锚点与手册；**没有一条问「试炼有几门」这件事在界面上有几份副本** |
+| 收徒 · 门庭编排 | `apprenticeRosterFuzz.spec.ts` | `(archId × spec × level 1..20 × 出发 major 0..20 × 完工偏移 × 门庭组成 × 库存水位)`，外加任意坏 JSON 形状 | `apprenticeService.spec` 守纯计算（倍率 / 寻宝取丹 / 排序）、`stores/apprentice.spec` 守单步编排、`readOnlySettle.spec` 守只读闸；**没守「出发档锁定跨升境」「收割幂等」「按钮 / 卷首 / 落库读同一份派发计划」** |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F20 | 道侣关系后续 | **真缺陷，已修复（决策读数）** | 七件共同事件全历尽后，`bondQuietLine` 已判 `exhausted`，而同一屏的 `bondEventGap()` 仍返回 `{have, need}`——弹窗继续写「已在眼前，下一程便会遇上」。第 389 轮修 `bond-quiet` 时漏掉的同一屏另一半 |
+| F21 | 道侣关系后续 | **真缺陷，已修复（状态）** | `speakIntent()` 没有 `fallen / departed` 门，而 `sparkIntent` / `respondIntent` / 界面 `herIntent` 都有。她殒落或离开后仍会开口、写 `intentPending`，界面又把这句话过滤掉——玩家只收到一条 toast，永远没有可回应的按钮 |
+| F22 | 试炼 · 首通读数 | **真缺陷，已修复（无障碍 / 版式 / 文案）** | 试炼从八门补到十门（`64989ac9`）后，三处仍按八门写：门印名录 `aria-label="八场天道试炼"`、终局印记 hint「八门试炼」、桌面门印谱 `nth-child(n + 5)` 把第二行（第 9、10 枚）的上分隔线也清零 |
+| A1 | 收徒 · 门庭编排 | 无新反例（守卫） | 跨会话编排的五组不变量全绿：出发档锁定、收割幂等、收徒价格与槽位、一键派发同源、坏档修形。交付守卫 + 一次故障注入（旧实现忽略出发档会红） |
+
+### F20：历尽之后「下一次际遇」还在许诺
+
+**最小输入。** 真 store 里一份合法道侣，`stage = "daolv"`、三维过线、`doneEvents` 取
+`BOND_EVENTS` 全部 id、`opportunities = 10`、`nextEventAt = 0`。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `availableBondEvents()` | `[]`（四路情境位都抽不出东西） | 同左（内容确实用完了） |
+| `bondQuietLine({done:7,total:7})` | `exhausted`「此世的缘分已尽数走过」 | 同左（第 389 轮已修对） |
+| `bondEventGap()` | `{have:10, need:0}` | `null` |
+| `useBondOverview().eventShort` | `0` → 弹窗写「已在眼前，下一程便会遇上」 | `null` → 那一行整行不出现 |
+| 四次 `offerBondEvent` | 全 `null`，机会点 10 → 14 | 同左（机会点照攒，但不再许诺） |
+
+**证据链。** `src/core/daoluService.ts` 的 `bondEventGap()` 此前只挡 `fallen / departed /
+pendingEventId` 三种，不读「还剩几件没历」；`core/bondQuiet.ts` 的 `bondQuietLine`
+已经在第 389 轮补了 `done >= total` 的 `exhausted` 一档，两处读同一份 `doneEvents`
+却给出两种结论。`BondDialog.vue` 的「下一次际遇」一行读 `eventShort`（
+`useBondOverview.ts:59`），而它所在的 `bond-now` 分支条件是
+`herIntent || pendingEvent || lastEventText`——**刚选完最后一件事件的同一会话里**
+`lastEventText` 非空，于是这一行会真的出现在屏幕上；关掉再开（`watch(props.open)`
+清空 `lastEventText`）才切到 `bond-quiet` 的「已尽」。
+
+**为什么既有判据没挡住。** `bondEventGap.spec` 那几处都在守「读数取自两个真字段」
+与「函数里还有没有那几句守卫」，没有一条构造「全历尽」这一档；`bondQuiet.spec` 只读
+`bondQuietLine` 的输入输出。两套判据各自绿，中间那个接口没人看。
+
+**可达性与影响。** 一世走完七件共同事件即可（玩家「这一世没别的事了」那一刻正是
+会反复打开道侣帖的时候）。影响是**读数**：玩家被告知还有下一件，而实际上不会再有。
+与第 389 轮「终点不该被写成中转站」是同一形状的第二个入口。
+
+**修复。** `bondEventGap()` 在 `BOND_EVENTS` 每一件都已在 `doneEvents` 时返回 `null`；
+只判**永久**的历尽，不碰「阶位未到、事件池暂时为空」那种临时的零（那时 `shared`
+还没攒上去，并肩相遇会开新事件，与 `bondQuiet` 的两种「零」同一口径）。
+回归：`bondFollowupFuzz.spec.ts` 的 D1 那组（历尽 / 同屏 `eventShort` / 边界），
+并把 `bondEventGap.spec` 里三处按字符数截函数体的写法改成「切到下一个 `export`」——
+它们原先按 600/700 字符截，补一段注释就误报「返回的不是 `{have, need}`」。
+
+### F21：殒落或离开之后她仍会开口
+
+**最小输入。** 真 store 里一份合法道侣：`stage = "daolv"`、`intent` 的 `ripeness`
+过 `willSpeak` 门槛（例如 `2`）、`intentPending = false`，然后分别把 `fallen` /
+`departed` 置 `true`。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `speakIntent()` | 返回她的台词，`raised +1` | `null` |
+| 关系里的 `intentPending` | `true` | 仍为 `false` |
+| `pendingIntent()` | 返回那句话（一个没有界面能回应的待答状态） | `null` |
+| `respondIntent("accept")` | `null`（她已不在，回应入口也守住了） | 同左 |
+| 下次战斗里的 `maybeEncounter` | 每场仍调 `speakIntent()`，只弹一次 toast | 仍会调用，但不再产生任何东西 |
+
+**证据链。** `sparkIntent`、`respondIntent`、界面侧的 `useBondOverview.herIntent`
+（`src/composables/useBondOverview.ts:30`）都按 `fallen / departed` 拦住，只有
+`speakIntent()` 没有；而 `exploration.ts:564` 在 `maybeEncounter` 里**每场战斗**
+都调它一次（不判死活）。`BondDialog` 读的是 `herIntent`（已过滤），故这句话没有
+任何可回应的落点——`pendingIntent` 却真的被写成了非空，且 `speakIntent` 的
+「已在等回应就不重复开口」会把它永久钉在 `true`。
+
+**为什么既有判据没挡住。** `bondIntent.spec` 的「她离开或陨落后不再有意图」只断言
+`sparkIntent("shared")` 返回 `null`——**判据只守了那一半**。这是本仓反复记过的
+「清单型 / 一边型判据」的又一个实例。
+
+**可达性与影响。** 长期同行的意图酝酿到过线（`shared` 每次 +0.12、`omen` +0.35，
+门槛 0.75~1.35），随后在「共命之险」殒落、或负向选择让她离开；下一场历练战斗就会
+出现一条「她忽然停下……」的 toast。玩家读到的不是「她死了」，而是「她死了还在说
+话」；`pendingIntent` 留在存档里也再不会有人清。
+
+**修复。** `speakIntent()` 开头补 `if (b.fallen || b.departed) return null`（与
+`sparkIntent` / `respondIntent` 同一道门）。`maybeEncounter` 的调用点不改——
+守卫收在函数里，避免以后多一个调用方又漏。回归：`bondFollowupFuzz.spec.ts` 的
+D2 那组（殒落 / 离开 / 正常同行仍能开口）。
+
+### F22：试炼补到十门后，三处仍按八门写
+
+**事实。** `TRIALS` 自 `64989ac9`（「试炼补两个端点」）起是**十门**：在原有八门之外
+补了 `chengxin`（tier 21）与 `zhongmo`（tier 31）。该提交同步改了 `layout-check.mjs`
+四条版式判据与 `usage.md` 的两处数量，但下面三处漏了：
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `TrialPanel.vue` 门印名录的 `aria-label` | 字面量「八场天道试炼」 | `` :aria-label="`${TRIALS.length} 场天道试炼`" `` |
+| `core/apex.ts` 的 trial 去处 hint | 「八门试炼与四程挑战书……」 | 「天道试炼与四程挑战书……」（不带数字） |
+| `celestial.css` 桌面档上分隔线 | `.celestial-trial-seal:nth-child(n + 5) { border-top: 0 }` | `.celestial-trial-seal:nth-child(-n + 8) { border-top: 0 }` |
+
+**为什么第三处是版式缺陷而不是「改一下数字」。** 桌面档 `grid-template-columns:
+repeat(8, …)`：十枚门印铺成 8 + 2 两行。旧规则把**从第 5 枚起**的上分隔线全部清零，
+那在「八枚恰好一排」时正确；十枚时第 9、10 枚（第二行）的上框也被清零，第二行与第一行
+糊在一起。基础规则（手机四列）与 200% 档（两列）用的是「从第二行起都有线」的写法，
+所以只有桌面档坏——**它把「当时正好八门」写进了版式**，与 `64989ac9` 修掉的四条
+版式判据是同一个毛病。
+
+**证据链。** 门数实测 `TRIALS.length = 10`（`TRIAL_TOTAL` 同源）；CSS 规则用
+`trialFirstClearFuzz.spec.ts` 里一个小求值器直接从 `celestial.css` 求值：把
+`@media` 条件、`nth-child(…)` 与声明按源序叠起来，对「门数 × 断点」逐格算
+`border-top / border-left`。修复前它当场点名「1280 桌面 16 门:第 2 行第 9 格与上一行
+之间没有分隔线」；手机四列与 200% 两列同条件下全绿（与人工推断一致）。
+
+**可达性与影响。** 十门全部对真仙以上玩家可见；`aria-label` 影响读屏用户
+（听到的场次与门印数对不上），终局印记是混沌道祖必看的一屏，桌面门印谱则是通关
+过程中看的最多的一页。都是**显示层**，不改任何结算。
+
+**修复。** aria 读 `TRIALS.length`（消除副本）；hint 去掉数字（第 352 轮
+「能不带数字就不带」）；CSS 只清第一行（`-n + 8`，与 `grid-template-columns` 的
+8 列同一处口径，行数由件数决定）。回归：`trialFirstClearFuzz.spec` 的 D3a/b/c，
+其中 D3c 不钉「十」，而是对多种门数与三档断点守同一条性质——以后再加两门也不会假红。
+
+### 收徒：无新反例，交付的是跨会话编排守卫
+
+`apprenticeRosterFuzz.spec.ts` 在真的 store 上把「派活 → 归来」的整条编排按五类
+性质跑了一遍：产出逐项等于 `apprenticeSpoils(archId, spec, 出发 major, 出发等级)`（含灵草
+按出发境界定品、灵石按出发档）、差一毫秒不收且收两次不重复入账、收徒扣的正是
+`apprenticeRecruitCost` 且付不起时门庭与灵石都不动、一键派发的门类与
+`apprenticeDispatchPlan` 同源、任意坏 JSON 形状过 `sanitize` 不抛错且修出的值落在
+合法区间。另在数据轴上守了「寻宝取丹随等级单调不降且守 `minRealm`」「每门至少两种
+原型」「每境至少一味可炼丹」。
+
+**未发现新反例**。为证明这套守卫不是恒真句，做了一次故障注入：把
+`stores/apprentice.ts` 的 `collectFinished` 改成忽略 `task.rewardMajor`、按收割时
+的当前境界结算，`apprenticeRosterFuzz.spec.ts` 当场红（见下一节）。本轮产品源码
+**没有**因收徒改动。
+
+### 误报排除与边界（不另计缺陷）
+
+| 标签 | 模块 | 结论 | 排除理由 |
+| --- | --- | --- | --- |
+| B9 | 道侣关系后续 | 边界（口径说明，不改） | 「还差 N 个历练情境」比事件实际出现**早一个情境**：`have = need - 1` 时做 1 个情境只把机会点填到门槛（返回 null），下一个情境才抽事件。但界面是两段式——填满后那一行会变成「已在眼前，下一程便会遇上」，所以读数没有撒谎；源码注释「`have >= need` 时下一次情境就会触发」也与实现一致。只有当「还差 N」被读成「N 步后事件」时才差一，故登记口径、不改产品 |
+| — | 道侣关系后续 | 误报排除 | `chooseBondEvent(eventId, …)` 不校验 `eventId === pendingEventId`，看起来能让玩家落定一个没被提供的事件；但全仓唯一调用方 `BondDialog` 只用 `pendingEvent.value.id`（`v-if` 也包在 `pendingEvent` 上），**不可达**。若将来加第二个调用方，该补的是调用约定而不是这条 |
+| B10 | 试炼 · 首通读数 | 边界（坏档，未修） | `stores/endgame.sanitize` 对 `trialRecords` 只校验 `clears` 是有限数，不校验 `bestRounds`：导入 `{qisha:{clears:1}}` 后门印写「最佳 NaN 回合」，且 `recordTrial` 的 `Math.min(NaN, rounds)` 永远修不回来。只影响手改 / 半损坏档，本轮未纳入授权修复范围；最小输入与影响已在此登记 |
+| B11 | 试炼 · 首通读数 | 边界（坏档，未修） | `TrialPanel` 的章头「已破」按 `trialRecords[id] !== undefined` 计数，而 `celestialOverview.trialsCleared` / `ApexSeal` 按 `clears > 0` 计数。合法档里 `recordTrial` 只在通关后写，两个口径恒等；只有 `{clears:0}` 这类坏档会让章头多报一门。同 B10，属修形缺口 |
+| B12 | 收徒 · 门庭编排 | 边界（设计，不改） | 离线十天归来只结算**一趟**（任务是一次性的，不自动续派）。这是「弟子要你派活」的放置层设计，不是漏算；`collectFinished` 的注释与 `ApprenticeView` 的派活流程都按此写 |
+| — | 收徒 · 门庭编排 | 误报排除 | 收徒抽到谁用全局 `rng`，测试里钉不死。于是那两条用例不验「抽到谁」，改验「不重复 / 价格 / 槽位 / 1 级 0 羁绊」这些与随机无关的性质——不是所有随机都该被钉住 |
+| — | 试炼 · 首通读数 | 误报排除 | 十门在桌面铺成 8 + 2、最后一行不满 8 枚，**不是**缺陷：`layout-check.mjs` 的 1280 判据在 `64989ac9` 已改成「每行至少 4 列、超出换行」，行数由宽度决定。缺陷只在「第二行没有分隔线」这一处 |
+
+### 故障注入验证（第五组）
+
+每条都先把修复过的产品文件回退到旧行为、跑本组 spec、确认断言点名反例，再恢复。
+工作区最终产品文件与修复版逐字节相同（`cmp` 核过），未提交 git。
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） | 恢复后 |
+| --- | --- | --- | --- |
+| `daoluService.bondEventGap` 去掉「全部已历尽」那一支 | `bondFollowupFuzz.spec.ts` | F20：`历尽之后仍在报「还差 N 个情境」: expected { have: 10, need: +0 } to be null`；同屏那条 `expected +0 to be null` | 绿 |
+| `daoluService.speakIntent` 去掉 `fallen / departed` 门 | `bondFollowupFuzz.spec.ts` | F21：`人不在了，还会「忽然停下」说一句话: expected { daoluId: 'dl_qingli', … } to be null`；`她已经走了，还在开口` 同 | 绿 |
+| `TrialPanel.vue` + `core/apex.ts` + `celestial.css` 回退三处「八」 | `trialFirstClearFuzz.spec.ts` | F22：`aria-label「八场天道试炼」写死了门数，而 TRIALS 有 10 门: expected 8 to be 10`；`hint「八门试炼…」里的门数会随内容增删变成假话`；`1280 桌面 16 门:第 2 行第 9 格与上一行之间没有分隔线: expected 0 to be greater than 0` | 绿 |
+| `stores/apprentice.ts` 的 `collectFinished` 忽略 `task.rewardMajor`、按当前境界结算 | `apprenticeRosterFuzz.spec.ts` | A1：`弟子带回的旧界草不许堆进新界档: expected 0 to be greater than 0` | 绿 |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files  16 passed (16)
+bun run test -- <本组相关既有 spec 19 个>          Test Files  19 passed (19)
+bun run type-check                               exit=0
+bunx vp lint <本轮 7 个产品/测试文件>              0 warning / 0 error
+bunx vp fmt --check <本轮 8 个产品/测试/样式文件>   All matched files use the correct format
+```
+
+未跑全量 test，也未跑真浏览器门（`layout-check` / `ui-smoke`）。F22 的桌面分隔线
+由上面那个 CSS 规则求值器在「门数 × 断点」上验证，**不是**浏览器实测；
+`bun scripts/docs-check.mjs` 现在只剩 README / `docs/development.md` 的全量 spec 数
+（992 → 995、本作 912 → 915）—— 正是本批新增 3 个 spec 的规模数，由 Lead 统一收口。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/core/daoluService.ts
+ M src/core/bondEventGap.spec.ts
+ M src/components/celestial/TrialPanel.vue
+ M src/core/apex.ts
+ M src/styles/pages/celestial.css
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/bondFollowupFuzz.spec.ts
+?? src/core/fuzz/trialFirstClearFuzz.spec.ts
+?? src/core/fuzz/apprenticeRosterFuzz.spec.ts
+```
 
 ## 没覆盖的 Bug 与原因
 

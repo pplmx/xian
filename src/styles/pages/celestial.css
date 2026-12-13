@@ -1683,7 +1683,15 @@
       border-left: 0;
     }
 
-    .celestial-trial-seal:nth-child(n + 5) {
+    /*
+     * 首行无上框，第二行起由基础规则给 1px 上分隔线。
+     *
+     * 原写法是 `nth-child(n + 5)` —— 那假定「桌面恰好八门、一排摆完」。
+     * 试炼补到十门后，第 9、10 枚换到第二行，而它们的上框也被这条清零，
+     * 第二行与第一行之间就没有分隔线了。这里只清第一行（-n + 8，与
+     * grid-template-columns 的 8 列同一处口径），行数由件数决定。
+     */
+    .celestial-trial-seal:nth-child(-n + 8) {
       border-top: 0;
     }
 

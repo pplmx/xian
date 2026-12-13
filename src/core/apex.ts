@@ -112,7 +112,8 @@ export function apexPursuits(input: {
     {
       id: "trial",
       name: "天道试炼",
-      hint: "八门试炼与四程挑战书 —— 这一世打不完,道痕却会留下",
+      // 不写门数:这一句说的是「还有试炼与挑战书可打」,而门数随内容增删会变成假话
+      hint: "天道试炼与四程挑战书 —— 这一世打不完,道痕却会留下",
       progress: `${input.clearedTrials}/${input.trialTotal} 门`,
       pending: input.clearedTrials < input.trialTotal,
       route: "/celestial?tab=trial",

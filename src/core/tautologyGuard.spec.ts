@@ -132,6 +132,9 @@ const EXEMPT_SUBJECTS = [
   "toNum(out.stone)", // 连强花费不得为负(负即倒赚)
   "sal.dust", // 分解返还的器灵尘不得为负
   "stone", // 分解返还的灵石不得为负
+  // ⑧ 反例搜猎的收徒/试炼夹具:转世业力与场间恢复都是「可以为 0、不许为负」
+  "a.rebirthKarma", // 弟子转世业力不得为负
+  "trial.healBetweenPct", // 试炼场间恢复比例在 [0,1]
 ] as const;
 
 /**

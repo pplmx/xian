@@ -435,6 +435,22 @@ export function bondEventGap(): { have: number; need: number } | null {
   if (!b || b.fallen || b.departed) return null;
   // 已有待决事件时不再攒 —— 此时该看的是那件事本身,不是进度
   if (b.pendingEventId) return null;
+  /*
+   * 这一世的共同事件全历尽之后,不再报「还差几个情境」。
+   *
+   * 与 `bondQuietLine` 的 exhausted 同一道门、同一个口径:那种状态下四路情境位
+   * 全部回 null,机会点再涨也抽不出东西。少了这一问,界面会在刚选完最后一件的
+   * 同一屏上写「已在眼前,下一程便会遇上」—— 一句永远做不到的话。
+   * 这正是第 389 轮修 `bond-quiet` 时的形状(「终点不该被写成中转站」),
+   * 只是当时漏了同一屏的另一半读数。
+   *
+   * 只判**永久**的「历尽」:`BOND_EVENTS` 每一件都已在 `doneEvents`。
+   * 阶位不够、事件池暂时为空是临时状态(并肩相遇把 shared 攒上去就会开),
+   * 那时「还差 N 个情境」仍是对的 —— 两种「零」要分开(见 bondQuiet 的注释)。
+   */
+  if (BOND_EVENTS.length > 0 && BOND_EVENTS.every((e) => b.doneEvents.includes(e.id))) {
+    return null;
+  }
   return { have: b.opportunities, need: b.nextEventAt };
 }
 
@@ -645,6 +661,17 @@ export function speakIntent(): BondIntent | null {
   const b = player.bond;
   const def = currentDaolu();
   if (!b || !def || !b.intent) return null;
+  /*
+   * 人已殒落 / 已离开 —— 与 `sparkIntent` / `respondIntent` / 界面 `herIntent`
+   * 同一道门。
+   *
+   * 这一问此前漏了,而 `maybeEncounter` 每场战斗都会调一次 `speakIntent`:
+   * 她死了或走了之后仍会「忽然停下」说一句、写 `intentPending`,而界面那一侧
+   * 按 `fallen / departed` 把这句话过滤掉了 —— 玩家只收到一条 toast,
+   * 永远没有可回应的按钮。`bondIntent.spec` 的「她离开或陨落后不再有意图」
+   * 只断言了 `sparkIntent`,故这条一直亮着。
+   */
+  if (b.fallen || b.departed) return null;
   /**
    * 她已经在等你回应了 —— 不重复开口。
    *

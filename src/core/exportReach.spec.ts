@@ -60,7 +60,6 @@ const BASELINE = new Set([
   "core/contentGateAudit.ts:humanEventGoldShare",
   "core/daoFruitCurve.ts:LIFECYCLE_HORIZON",
   "core/daoluService.ts:currentDaolu",
-  "core/daoluService.ts:availableBondEvents",
   "core/engineResources.ts:SMALL_LEDGER",
   "core/equipSet.ts:SUNDER_SET_ARMOR_PEN",
   "core/equipSet.ts:THORNS_SET_COUNTER_RATE",

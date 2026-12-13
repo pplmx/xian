@@ -35,6 +35,21 @@ import { resolve } from "node:path";
 
 const VIEW = readFileSync(resolve(__dirname, "../components/character/BondDialog.vue"), "utf-8");
 
+/**
+ * `daoluService.bondEventGap` 的完整函数体。
+ *
+ * 原先三处各自 `slice(start, start + 600/700)` 按字符数截 —— 函数里补一段注释
+ * （本轮 D1 补的是「历尽之后返回 null」那一支）就会被截掉返回语句，判据当场报
+ * 「返回的不是 { have, need }」，而产品并没有错。改成切到下一个 `export`,
+ * 判据只跟函数走、不跟字符数走。
+ */
+function gapBody(src: string): string {
+  const start = src.indexOf("export function bondEventGap");
+  if (start < 0) return "";
+  const end = src.indexOf("\nexport ", start + 1);
+  return src.slice(start, end < 0 ? undefined : end);
+}
+
 describe("共同事件 · 离下一次还差几个情境", () => {
   it("界面真的把它印出来了", () => {
     /*
@@ -65,9 +80,8 @@ describe("共同事件 · 离下一次还差几个情境", () => {
      * （扫描的是 daoluService 里 bondEventGap 的函数体。）
      */
     const src = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
-    const start = src.indexOf("export function bondEventGap");
-    expect(start, "找不到 bondEventGap —— 判据要跟着改名").toBeGreaterThan(0);
-    const body = src.slice(start, start + 600);
+    const body = gapBody(src);
+    expect(body, "找不到 bondEventGap —— 判据要跟着改名").not.toBe("");
     expect(body, "bondEventGap 没有读 opportunities").toMatch(/b\.opportunities/);
     expect(body, "bondEventGap 没有读 nextEventAt").toMatch(/b\.nextEventAt/);
   });
@@ -79,8 +93,7 @@ describe("共同事件 · 离下一次还差几个情境", () => {
      * 而这一条要守的只是**那个守卫还在不在**。
      */
     const src = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
-    const start = src.indexOf("export function bondEventGap");
-    const body = src.slice(start, start + 600);
+    const body = gapBody(src);
     expect(body, "bondEventGap 没有排除「已有人待决」的情形").toMatch(/pendingEventId/);
     expect(body, "bondEventGap 没有排除她已不在的情形").toMatch(/fallen|departed/);
   });
@@ -95,9 +108,8 @@ describe("共同事件 · 离下一次还差几个情境", () => {
      * 「还差 N 个」(要两个数才能减)。
      */
     const src = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
-    const start = src.indexOf("export function bondEventGap");
-    expect(start, "找不到 bondEventGap").toBeGreaterThan(0);
-    const body = src.slice(start, start + 700);
+    const body = gapBody(src);
+    expect(body, "找不到 bondEventGap").not.toBe("");
     expect(body, "没有「无道侣时返回 null」那一句").toMatch(/return null/);
     expect(body, "返回的不是 { have, need } —— 界面上要减两次，裸数字不够用").toMatch(
       /return\s*\{\s*have:/,
