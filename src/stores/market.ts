@@ -29,6 +29,7 @@ import {
   MARKET_CONSIGN_SLOTS,
   MARKET_MAT_COUNT,
   MARKET_REFRESH_SECONDS,
+  MARKET_SLOTS,
   type ConsignPost,
   type MarketSlot,
 } from "@/data/market";
@@ -82,6 +83,19 @@ export const useMarketStore = defineStore(
             sold,
           });
         } else {
+          /*
+           * 撞款重滚的偏移必须跟着货走。
+           *
+           * `seedShift` 是装备格身份的一部分（生成见 core/marketService.ts 的
+           * buildSlot，预览/购买用它再生同一件）。它落盘；而本函数每次启动都会
+           * 经 sanitizeOfflineInputs 跑一遍 —— 重拼对象时漏掉它，刷新一次页面
+           * 那格就会退回 shift=0 的另一件：与已占位的槽撞成同款，且 price 仍按
+           * 旧品相档留着。
+           *
+           * 只在值合法时保留：生成侧的偏移来自 0..MARKET_SLOTS-1 的整数递增，
+           * 故非整数/负数/超上限一律当坏值丢弃（视为 0，与旧档口径一致）。
+           */
+          const seedShift = "seedShift" in raw ? raw.seedShift : undefined;
           clean.push({
             kind,
             idx,
@@ -90,6 +104,12 @@ export const useMarketStore = defineStore(
               0,
               Math.floor(Number("minQualityRank" in raw ? raw.minQualityRank : 0) || 0),
             ),
+            ...(typeof seedShift === "number" &&
+            Number.isInteger(seedShift) &&
+            seedShift >= 0 &&
+            seedShift < MARKET_SLOTS
+              ? { seedShift }
+              : {}),
             price: asPrice("price" in raw ? raw.price : undefined),
             sold,
           });

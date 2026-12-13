@@ -640,6 +640,7 @@ const CATEGORIES = [
       // 形式化验证与历史 Bug 属性测试:它们检查的是「判据本身」,归审计册
       "core/formal/",
       "core/property/",
+      "core/fuzz/",
       "contentReachability",
       "phase31LinkAudit",
       "layeringAudit",

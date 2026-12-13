@@ -19,6 +19,10 @@
   992 deletions);断言逐条保留(5 条同构断言改为循环执行),运行时条目与执行断言次数都不变。减量来自
   「同形准备重复 ≥5 次」的文件(每文件 −15~−133),不是断言层 —— 断言层逐文件扫过,
   上界只有 0~1 行/文件(见下「断言层上界」)。
+- **第五批(结构性合并试点:39 个 ui spec → 8 个文件):净减 33 行(−1.0%),测后回退** ——
+  被并掉的 31 个文件平均只省约 1 行(重复的 `import` 与空行),而文件名是本仓判据的检索面
+  (docs、产品注释、`test:report` 分类都以它为准)。**本仓不建议继续按文件合并**;
+  审计、实测与回退理由见下「第五批:结构性合并 —— 量过,不保留」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -517,6 +521,147 @@ bunx vp fmt --check $(git diff --name-only -- 'src/core/*.spec.ts')
 `tautologyGuard*` 一个文件未碰;`src/test/specKit.ts`、`package.json`、`vite.config.ts`
 与全部产品源码未改;没有删除任何测试文件。工作区里 `src/core/property/` 的未跟踪文件
 属于并行的属性测试任务,与本批无关。
+
+## 第五批:结构性合并 —— 量过,不保留
+
+2026-12-13 第五轮。前四批减的都是**单个文件内部**的样板(表驱动、夹具、语义改写);
+这一批换一个方向:把同目录、同模块族的小 spec **并成一份**,消掉重复的
+`import` / 顶层 `const` / 空行。方法本身成立(测试全绿、断言一条没动),但**行数收益
+小到不值得保留** —— 实测 39 个 `src/ui/*.spec.ts` 并成 8 个文件只净减 33 行(−1.0%),
+却要删掉 31 个文件名。量完之后整批回退,**工作区没有保留任何 spec 改动**。
+
+### 审计:899 个宿主 spec 的行数分布
+
+口径:`git HEAD` = 6a129d85,`src/` 下全部 `*.spec.ts` 共 899 个(含 `packages/engine`
+80 个时为 979 个)。本任务可编辑的是 5 个顶层目录的 spec(不含 `src/core/property/`
+33 个与 `src/core/formal/` 11 个),共 **842 个 / 137,704 行**。
+
+| 行数档 | 文件数 | 行数档 | 文件数 |
+| --- | ---: | --- | ---: |
+| ≤40 | 16 | 121~150 | 118 |
+| 41~60 | 35 | 151~200 | 115 |
+| 61~80 | 137 | 201~400 | 119 |
+| 81~100 | 156 | 401~1,000 | 41 |
+| 101~120 | 101 | >1,000 | 4 |
+
+p25 / 中位数 / p75 = 83 / 114 / 174 行(最小 21、最大 5,290)。
+**小 spec 很多,但可删的没有想象中多**:≤120 行的 445 个里,有 190 个在
+`docs/`、产品源码、`scripts/` 里**一次都没被点名**;其余 255 个被
+`docs/development.md` 那本 2.8 万行流水账、产品注释或脚本引用着,删掉文件名会让
+文档/注释指向不存在的文件。
+
+同模块族的天然候选是场景取景那一族:`src/ui/` 下 `*Scene.spec.ts` 33 个、
+`scene*.spec.ts` 9 个、`modal*.spec.ts` 4 个、`folio*.spec.ts` 10 个,合计 **56 个**,
+其中 **45 个**无任何点名引用。它们的形状几乎一样(读一个 `.vue` / `.css`,
+断言 `<InkScene>` 的属性),是结构化合并里风险最低的一档。
+
+### 实测:8 组,39 → 8
+
+每组保留一个既有文件名当宿主(见下「分类」),其余文件的内容原样搬进去:
+只去重 `import`、顶层 `const`、空行,以及同名局部常量的重命名(如 5 个 `DLG`
+按主题改名),**`it` 标题、`expect` 接收者/期望值/消息一字未动**。
+
+审计时的估算是**每个被并文件省 2~4 行**(1 行 `vite-plus/test` import、0~1 行
+`readSource` 一类模块 import、1 行空行),8 组合计约 −60~−120 行。实测只有 −33
+(约 1 行/文件):文件头注释合并后仍保留,而每块之间又要补一行分隔空行,把导入去重
+省下的行吃回去了一半 —— 这正是「结构性合并不省行」的机制,不是某一组选得不好。
+
+| 组(宿主) | 并入的文件 | 行数(`wc -l`) | 运行时条目 | 净减 |
+| --- | --- | ---: | ---: | ---: |
+| `sceneFit.spec.ts` | sceneClearance / sceneAuditStable / sceneAccentSize / sceneInkFloor | 390 → 389 | 13 → 13 | −1 |
+| `bondScene.spec.ts` | gongfaScene / slotScene / herbShopScene / gongfaMainScene / equipScene | 509 → 505 | 21 → 21 | −4 |
+| `offlineScene.spec.ts` | pillScene / trialScene / brewingScene / buffScene / dismantleScene | 558 → 552 | 24 → 24 | −6 |
+| `modalStack.spec.ts` | modalWorldInherit / modalBackdropFit / soulDetailScene / daoConfirmScene / collectionDetailScene | 457 → 453 | 21 → 21 | −4 |
+| `atlasScene.spec.ts` | buildingScene / furnaceScene / mentorScene / collectionScene / expeditionScene | 460 → 453 | 23 → 23 | −7 |
+| `folioIndexRail.spec.ts` | folioNotePrimitive / folioPosition | 243 → 239 | 18 → 18 | −4 |
+| `reincarnationScene.spec.ts` | reincarnationOpen / reincarnationWarning | 250 → 249 | 10 → 10 | −1 |
+| `realmVolumeScene.spec.ts` | rebirthScene / identityScene / regionIdentityScene | 292 → 286 | 12 → 12 | −6 |
+| **合计** | **39 文件 → 8 文件** | **3,159 → 3,126** | **142 → 142** | **−33(−1.0%)** |
+
+`expect(` 词法计数 426 → 426;`it` / `test` 142 → 142;断言的执行次数也没有变化
+(本批没有把任何断言改成循环或表)。过 `oxfmt` 后 `realmVolumeScene` 补了 2 行
+(3,128 行),故「保留态」的净减是 **−31(−1.0%)**;`git diff --stat` 为
+`39 files changed, 2522 insertions(+), 2555 deletions(-)`,净 −33 与 `wc -l` 对得上。
+
+> 口径的一次修正:第一版按 `split("\n").length` 数行,39 个文件会各多算一行末尾换行,
+> 于是报成「−64」;用 `wc -l` 与 `git diff --stat` 对账后是 **−33**。合并的净减只有
+> 每个被并文件约 1 行 —— 这与「导入被去重、但每份文件头注释与其间的空行都还在」一致。
+
+### 验证
+
+| 门 | 结果 |
+| --- | --- |
+| 合并前 39 个 spec | `bunx vitest run --reporter=json` → 39 文件 / 142 运行时条目全过 / 0 失败 |
+| 合并后 8 个 spec | 8 文件 / 142 运行时条目全过 / 0 失败 |
+| `bun run type-check` | 在 `HEAD` 的干净 worktree 里合入本批后 exit 0(主工作区当时有并行任务的未跟踪 `src/core/fuzz/*.spec.ts`,报的是那批 TS6133/TS2551,与本批无关) |
+| `vp fmt --check` / `vp lint` | 8 个文件过 oxfmt(见上 +2 行)、oxlint 0 warnings / 0 errors |
+
+类型检查用工作树隔离(与前几批同法):
+
+```bash
+git worktree add --detach /tmp/xian-merge HEAD
+ln -s "$PWD/node_modules" /tmp/xian-merge/node_modules
+# 在 /tmp/xian-merge 里做同一组合并,然后:
+cd /tmp/xian-merge && bun run type-check && bunx vp fmt --check src/ui/*.spec.ts && bunx vp lint src/ui/*.spec.ts
+cd /workspace/xian && git worktree remove --force /tmp/xian-merge
+```
+
+### 为什么不保留
+
+- **单位收益约 1 行/文件**(33 行 ÷ 31 个被删文件)。这些行全部来自重复的
+  `import { describe, expect, it }`、`import { readSource }` 与文件间空行;
+  没有重复的夹具可收(场景族每组各读不同的 `.vue`/`.css`),也没有同构断言可并。
+- **换来的是 31 个文件名消失**。本仓的检索习惯是「文件名就是题目」:
+  `docs/development.md` 的 149 条轮次结论、`docs/design.md` 的判据索引、产品源码注释
+  (如 `data/lifeTrials.ts`、`core/motivationType.ts` 里点名 spec)都按文件名指路;
+  删名要同步改一大片文档,而本任务的可编辑范围只有 spec 与本节。
+- **`docs-check` 会红**:`scripts/docs-check.mjs` 数真实 spec 文件数,要求
+  `docs/development.md` 的「979 个 / 899 个」对得上(94/103/497 行),`README.md` 里
+  也有同样的规模数(61/126 行)。删 31 个文件就得一并改这些,而本次不改那两份文档。
+- 结论:**结构性合并不省行**;它省的是文件数与分类粒度,而这两样在本仓没有可验证的收益。
+  已按此结论回退,不保留试合并。
+
+### 放弃清单(不硬凑)
+
+| 候选组 | 文件 | 不合并的原因 |
+| --- | --- | --- |
+| 手册清单 | `docListingScope` / `themeDocListing` / `trialDocListing` | 三个都被 `docs/development.md` 点名;删名即留下死引用 |
+| 逆旅契 | `trialUnlockBind` / `trialAxisTruth` / `trialEncounterBind` / `trialSurfaceTruth` | 前三个被 `docs/development.md` 与**产品源码注释**点名(`data/lifeTrials.ts`、`core/lifeTrialService.ts`、`core/motivationType.ts`),产品源码不在可编辑范围 |
+| 事件内容补录 | `skyEventContent` / `beyondEventContent` / `artifactEventContent` / `darkEventContent` / `lifespanEventContent` | 四个被 `docs/development.md` 点名,只剩 `beyond` 可删,凑不成一组 |
+| 重名与文案 | `eventTitleUnique` / `eventTextReuse` / `leaveLabelUniform` / `petNameUnique` | 全部被 `docs/development.md` 点名,前三个还被 `data/events.ts` / `data/pets.ts` 注释点名 |
+| 破题警告 | `vowWarnBeforeAct` / `vowWarnBeforeArtifact` | 两个都被 `docs/development.md` 点名 |
+| 天气单位 | `weatherTribulationUnit` / `weatherUnitConsistency` | 被 `docs/design.md` 与 `docs/审计规范.md` 点名 |
+| 存档平台 | `savePlatform` / `savePlatformNative` / `saveBackup` | 前两个各带 `vi.mock`,并文件会把 mock 提升到整份文件,风险高于收益 |
+| 启动自愈 | `gongfaStartupSelfHeal` / `achievementStartupSelfHeal` | 两者都出现在本文第二/三批的表里,删名会让本文件自己点空 `docs-check` |
+
+### 风险清单(下次再试前先看)
+
+- **模块级状态**:`modalStack.spec` 有模块级弹窗栈单例 + `afterEach` 清理。并文件后
+  顶层钩子会作用于全文件的用例;本次把它的清理保留在原 `describe` 语义内(栈空时是
+  no-op),但换成有状态 store / pinia 的组就不能这样搬。
+- **`__dirname` 相对路径**:842 个可编辑 spec 里有 **168 个**用 `__dirname` 拼源码/
+  文档路径。同目录合并保持目录不变,可以照搬;跨目录合并会静默读到错误路径
+  (症状是判据空转或读错文件),本批只并了同目录文件。
+- **`test:report` 分类**:`scripts/test-report.mjs` 按**路径子串**分类,未登记的新文件名
+  会让报告 `process.exit(1)`。故合并后的文件必须保留一个既有文件名;被删名字在
+  `CATEGORIES` 里留下的是哑条目(不报错,但类别计数会漂移)。跨类别合并(如
+  Contract ↔ Audit)不阻断,但会削弱「失败时缩小范围」这个唯一用途。
+- **元判据对文件名的假设**:`scanGuardMeta` / `reportTestDecl` / `tautologyGuard` 都逐份
+  扫 spec 文本,合并后仍逐份成立(声明、防空转、恒真断言都随块搬过去);
+  `testReportBalance` 只读 `CATEGORIES` 的静态结构,不读实际文件,故不受影响。
+- **文档即索引**:`docs/development.md` 的历史轮次结论、`docs/design.md` 的判据索引、
+  产品源码注释都会点名 spec 文件。这是「可删文件」只有 190/445 的主因 ——
+  合并前先跑一遍「docs + src + scripts + packages 里有没有 `<stem>.spec(.ts)`」。
+
+### 范围证据
+
+试合并只写了 `src/ui/*.spec.ts`(39 → 8),没有碰 `src/core/`、`src/stores/`、
+`src/composables/`、`src/utils/`、`src/core/property/`、`src/core/formal/`,
+也没有改 `src/test/specKit.ts`、`package.json`、`vite.config.ts` 与任何产品源码。
+量完之后用 `git checkout --` 还原了全部 39 个文件:`git status --short` 现在只有
+本节所在的 `docs/verification/code-size.md`(外加并行任务留下的未跟踪
+`src/core/fuzz/`,与本批无关),`git status` 里没有任何 `D`(删除)条目。
+本批**没有提交 git**;`bun run type-check` 在 `HEAD` 的干净 worktree 里 exit 0。
 
 ## 复现
 

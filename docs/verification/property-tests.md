@@ -4,7 +4,8 @@
 git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「任意输入都该成立」的性质，
 而不是只复述某一条手写样例。当前包含四批：首批 11 个 spec，第二轮扩面 11 个 spec，
 第三批建立历史 Bug 登记表并补 7 个 spec，第四批把登记表里「可转未做」的项落成属性，
-补 4 个 spec。
+补 4 个 spec。第五批另起 `src/core/fuzz/`（4 个 spec）做「先选输入空间、再对抗搜索」的
+反例搜猎，见下「反例搜猎」一节；它不并入本目录的 33 个。
 
 ## 结论
 
@@ -23,6 +24,9 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   离线普通战的资源偏向、终局五天规则文案与实算的同源、引擎掷槽位不掷空槽位**。
 - 全部固定种子，无新增依赖；`bun run type-check`、`vp lint`、`vp fmt --check`
   在本目录均 0 error；属性目录连续跑两次结果一致。
+- 第五批 `src/core/fuzz/` 搜出 **2 个真缺陷并已修复**（货架修形丢 `seedShift`、
+  `player.sanitize` 漏 9 个字段），另登记 1 条坏档边界、2 条误报排除、2 组「无新反例」
+  的复合状态守卫；`docs-check` 与 `test:report` 均已把该目录纳入。
 
 ```bash
 cd /workspace/xian
@@ -294,6 +298,9 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 真实数由 `bun run test:report` 每次自己打出来。当前目录共 **33 个 spec**（4519 行）
 与 1 个 145 行的装置。
 
+> 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
+> 另一套输入空间（见下一节），不并入这里的 33 个。
+
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
 | `src/test/propertyHarness.ts` | 装置 | 145 |
@@ -332,9 +339,235 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/offlineRewardFactors.spec.ts` | 第四批 | 314 |
 | **spec 合计** | | **4519** |
 
-> 第四批新增 4 个 spec 后，仓库其他文档里的「全量 N 个 spec / 本作自己那部分 N 个」
-> 会暂时对不上（README、`docs/development.md` 的规模数由 `docs-check` 核对）。
-> 本任务范围只到本页与 `src/core/property/`，这些计数由 Lead 统一收口时更新。
+> 第四批与第五批的规模数已收口：仓库当前（含 `src/core/fuzz/`）全量 **983 个 spec**
+> （宿主 903 + 引擎 80），由 `scripts/docs-check.mjs` 核对；本页只统计
+> `src/core/property/` 的 33 个。
+
+## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
+
+### 为什么是另一批
+
+`property/` 的路径是「从已修 Bug 反推属性」，`formal/` 的路径是「给不变式找证明」；
+本批换的是第三条路：**先选输入空间，再做对抗搜索**。因此它允许的产物不只是「旧实现会红」，
+也包括「扫到边界、明确排除」与「没有反例」——后者同样要写清输入空间与防空转下限，
+否则「搜过了」无法核对。
+
+与既有目录的分工（避免重复）：
+
+| 模块 | 本批文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 市场 / 商店 | `marketSanitizeFuzz.spec.ts` | 生成货架 × `sanitize()` 读档修形 × 坏档寄卖超格 | `marketStock.spec` 只守同一页面生命周期内的生成；没有判据量过「修形之后还是同一件」 |
+| 存档 / 坏档 | `badSaveFuzz.spec.ts` | 导入信封 × `player` 任意字段烂形 | `importCorruption.spec` 点名的坏法不含这些字段；`storeResilience.spec` 只断言「sanitize 跑得完、可 JSON 序列化」 |
+| 战斗状态 | `combatFuzz.spec.ts` | 500 场复合构筑：随机词条 / 技能 effect / 法宝 / 组合技 / Boss 阶段 / `perRounds` | `formal/combatStateLaws` 的网格里无法宝、无技能 effect、无组合技、无阶段 |
+| 离线结算 | `offlineDeepFuzz.spec.ts` | 300 组深层状态：在途际遇 / 时效 buff / 已佩法宝 / 宿敌 / 远征在途 / 大道尽头 / 会话延续 | `offlineFuzz.spec` 的 120 组只到「境界 × 区域 × 出行 × 时长 × 洞府 × 偏向」；没有量过「卷轴读数 = store 真实增量」与「会话字段闭合」 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F1 | 市场 / 商店 | **真缺陷，已修复** | 修形丢掉装备格的 `seedShift`：刷新一次页面，撞款重滚的那格换货、与别格重款、标价与品相脱钩 |
+| F2 | 存档 / 坏档 | **真缺陷，已修复** | `player.sanitize()` 漏了 9 个持久化字段，其中 4 个会让视图/结算直接抛错，`nemeses` 还会把整段离线结算打崩 |
+| F3 | 市场 / 商店 | 边界（坏档、低危） | 坏档塞进超过 2 笔寄卖时修形不丢弃超额项，格号被钳重、界面显示「4/2」；但 `collectConsign` 逐笔入账，不吞资源 |
+| F4 | 市场 / 商店 | 误报（设计） | 「旧货架买入、升两境后按新境界卖出」的理论价差；按灵草跨档售卖的既有设计，不是可循环套利 |
+| F5 | 存档 / 坏档 | 误报（有意设计） | `player: null` 被导入门槛接受；`importCorruption.spec` 明写这是「接受半损坏档、由 sanitize 修成形」 |
+| F6 | 战斗状态 | 无新反例（守卫） | 复合构筑下战报行与遥测计数逐场对账全绿；补上了 `dealt == 对方 taken` 等四条此前没有判据的等式 |
+| F7 | 离线结算 | 无新反例（守卫） | 深层状态组合下卷轴读数与 store 增量同源、会话字段闭合；未发现脏数或抛错 |
+
+### F1：刷新页面会换掉货架上的那一件（已修复）
+
+**最小输入。**
+
+```text
+generateMarketStock(0, new RandomService(mulberry32(73)), 1_700_000_073_000)
+装备格：idx0 b_mabu:fine(108) · idx1 bo_caoxie:mortal(72)
+        idx2 h_muzan:mortal(72, seedShift=1) · idx4 tl_pingan:fine(108)
+```
+
+**修复前 / 修复后。** 修形是读档链的「形状修复」，不该改变一件合法货的身份与价格：
+
+| 位置 | 生成后 | 修复前 `sanitize()` 后 | 修复后 `sanitize()` 后 |
+| --- | --- | --- | --- |
+| idx2 身份 | `h_muzan:mortal`（`seedShift=1`） | `b_mabu:fine` —— 与 idx0 同款同品 | `h_muzan:mortal`（不变） |
+| idx2 标价 | 72（凡品） | 仍 72，而当前是良品、正确价 108 | 72（不变，仍是凡品） |
+
+**可达性。** `engine.start()` 每次启动都会先跑 `sanitizeOfflineInputs()`
+（`src/core/engine.ts:62`），其中包含 `useMarketStore().sanitize()`
+（`src/core/offline.ts:920`）。因此**刷新一次页面**就走这条路，不需要手改存档。
+在 4,000 架、7,231 个装备槽的固定种子扫描里，155 个槽带 `seedShift`（约 2.1%）。
+
+**证据链。**
+
+- 生成侧把偏移写进货架格：`src/core/marketService.ts:106-129`（`buildSlot` 撞款时
+  `seedShift += 1`，并 `...(seedShift > 0 ? { seedShift } : {})`）；
+- 预览与购买共用它再生同一件：`src/views/MarketView.vue:272`、
+  `src/stores/market.ts:177`、`src/core/marketService.ts:149-154`
+  （`slot.seedShift ?? 0`）；
+- `src/data/market.ts:91-99` 的字段注释写明「旧档无此字段 → 视为 0 → 存档零迁移」，
+  即这个字段是**持久化契约的一部分**；
+- 修复前 `src/stores/market.ts:84-96` 逐格重拼对象，只拼
+  `kind/idx/tier/minQualityRank/price/sold`，漏了 `seedShift`。
+
+**修复（已落产品源码）。** 装备格修形时读取 `seedShift`，仅当它是
+`0..MARKET_SLOTS-1` 的整数时保留；非整数/负数/超上限一律丢弃（退回旧档口径 0）。
+回归用例 `marketSanitizeFuzz.spec.ts` 的「同一架货经 sanitize 前后……」逐格比对
+`seedShift / price / marketEquipInstance` 的 templateId+quality+affixes；
+另一条用例把坏 `seedShift` 逐个灌进去，要求全部退回 0。
+
+**影响。** 修复前玩家刷新后会看到那一格换货；若新货与别格同款同品，货架重新出现
+「两格摆同一件」；标价按旧品相算，可能少收也可能多收（本例少收 36 灵石）。
+不丢存档、不吞资源，但「看到的」与「买到的」不再是同一件。
+
+### F2：`player.sanitize()` 漏掉的 9 个持久化字段（已修复）
+
+**最小输入。**
+
+```text
+{game:"xuanshu", version:2, exportedAt:<now>,
+ data:{game:{started:true},
+       player:{major:3, linggen:"x", dead:"false", nemeses:null,
+               eventChains:null, regionStats:null, regionWins:null,
+               fortuneChoices:null, winStreak:"x", lastCaveEventDay:"x"}}}
+```
+
+导入门槛只看 `player` 是不是对象，因此返回 `null`（通过）。
+
+**修复前的实际报错（消费侧）。**
+
+```text
+nemeses.filter:            Cannot read properties of null (reading 'filter')
+eventChains[chain.id]:     Cannot read properties of null (reading 'old_man_stone')
+regionStats[id]:           Cannot read properties of null (reading 'qingyun')
+linggen.roots.some:        Cannot read properties of undefined (reading 'some')
+```
+
+这些读法都来自真实代码：`AdventureView.vue:1275` / `LegacyView.vue:1475`
+（宿敌表）、`src/ui/chainLedger.ts:98`（奇缘榜）、`src/core/suppress.ts:115`
+（镇压进度）、`src/core/eventEngine.ts:271`（元素条件）。
+
+**离线结算也被打崩。** `nemeses: null` + 一处最高层级地界 + 境界 0 + 三小时离线：
+只坏 `nemeses` 时，修复前 `settleOffline(now)` 抛
+`Cannot read properties of null (reading 'find')`
+（`core/worldMemory.ts:166` 的 `recordLossBatch` 走 `offline.ts:609`）；
+九字段一起坏时，坏 `dead`（字符串真值）会先命中 `if (!game.started || player.dead)`
+让结算**静默返回 null**。两条路径都拿不到归来卷轴；`engine.start` 对前者只是 `catch`
+后报错，后者连错都不报。
+
+**九个字段与修复口径。** 行号都在 `src/stores/player.ts`；修复补在 `sanitize()`
+末尾（其余字段原有的分支不动）：
+
+| 字段 | 声明行 | 坏形后果 | 修复口径 |
+| --- | ---: | --- | --- |
+| `linggen` | 69 | `.roots.some` 抛错（元素条件） | 无 `roots` 数组 → `null`；有数组则过滤合法 root 并补 `gradeName/growthMult` |
+| `dead` | 77 | `"false"` 是字符串真值，被当成已陨落 | 只认 `=== true` |
+| `eventChains` | 130 | 奇缘榜下标抛错 | `asNumberRecord` + 取整（负哨兵保留） |
+| `winStreak` | 131 | `Math.floor("x")` → NaN，连胜赏格静默失效 | `asFiniteNumber` → 取整 → 夹回非负 |
+| `lastCaveEventDay` | 132 | 日期比较失效 | 同上 |
+| `regionStats` | 135 | 区域卡/镇压进度下标抛错 | 逐条重拼数值字段，受伤比夹回 `[0,1]` |
+| `fortuneChoices` | 179 | 机缘选择账按坏形状读取 | 只保留 `take` / `leave` |
+| `nemeses` | 183 | 历练页/历世页/离线结算抛错 | `asArray` 过滤出字段齐全的条目并归一 |
+| `regionWins` | 185 | 首领门槛的世界记忆按坏形状读取 | `asNumberRecord` + 取整，只留正数 |
+
+**可达性。** 坏档/手改导入档是本仓明确要兜的一类（`importCorruption.spec` 的
+`NASTY` 第一行就是 `player: null`）；导入门槛只校验 `player` 是对象，字段级内容
+全交给启动修形。问题不是「门槛太宽」，而是**修形只修了一部分字段**。
+
+**为什么既有判据没拦住。** `player.sanitize()` 原先逐项修道号、境界、寿元、卦象、
+秘境、道侣、区域事件、镇压、转世、幽灵灵兽/称号/师承，末尾没有上述九个字段。
+`storeResilience.spec` 的口径是「每个持久化字段灌 `undefined` 后 sanitize 不抛、
+结果可 JSON 序列化」（文件头第 13 行、用例里 `JSON.stringify(store.$state)`），
+它不检查字段是否被修回可用形状；`importCorruption.spec` 的「字段全是垃圾」只把
+`linggen` 灌成数字，随后只读 `finalStats`，没走到 `.roots`。
+
+**回归用例。** `badSaveFuzz.spec.ts` 走「导入 → `player.sanitize()` →
+`sanitizeOfflineInputs()` → 消费侧 / `settleOffline`」的真实链路：九个字段全部
+灌坏后，消费侧的 `nemeses.filter`、`chainLedger`、`regionStats`、`regionWins`、
+`fortuneChoices`、`linggen.roots.some` 都不许抛；另一条用例带在途历练跑
+`settleOffline`，要求不抛且真的记下败场（`summary.battles > 0`）。
+
+### F3–F7：边界、误报与「没有反例」
+
+**F3（边界，坏档低危）。** `MARKET_CONSIGN_SLOTS = 2`，正常写入不会超过 2 笔；
+坏档塞 4 笔后 `sanitize()` 不丢弃超额项，只把格号钳成 `0,1,1,1`（`stores/market.ts:131-142`
+的 `Math.min(free, MARKET_CONSIGN_SLOTS - 1)`）。界面显示 2 项上限、实际 4 笔同号。
+**但钱不丢**：`collectConsign` 逐笔入账，`marketSanitizeFuzz.spec` 的边界用例守住
+「四笔到期寄卖合计入账 100、到期清空」。修法若要收口，按 `finishAt` 保留前 2 笔、
+其余丢弃（坏档路径，不涉及正常玩家）。
+
+**F4（误报，排除理由）。** 材料「旧货架买入、升两境后按新境界卖出」的理论价比是
+`1.9^2 / 2 ≈ 1.805`。排除理由有三条：① 灵草跨档按当前境界售卖是既有设计
+（本页的 #19、`marketHerbs.spec`：升级后旧品阶草照样能售）；
+② 窗口只到下一次换货（`MARKET_REFRESH_SECONDS`），并且要在窗口内连破两境；
+③ 每架只够买一格，换货后买入价也随境界抬高，构不成可重复的环。故**不写成判据**，
+不按缺陷计。
+
+**F5（误报，排除理由）。** `validateImportPayload` 对 `data.player: null` 放行，
+这**不是**新发现的洞：`importCorruption.spec` 的 `NASTY` 第一条明写
+「player 是 null → 应当接受、由 sanitize 修成形」；本批实测修形后 `major` 是数字、
+`nemeses` 是数组。真正的问题在 F2：修形没覆盖到的字段。两者不重复计。
+
+**F6（无新反例，战斗状态）。** `combatFuzz.spec` 用固定种子生成复合构筑
+（随机正负词条、0~3 个带 effect 的技能、0~2 件真实法宝、三种组合技、铁壁、
+Boss 阶段、`perRounds`、随机规则参数），每场核对：回合上界、终局分类、每行
+`php/ehp ∈ [0,1]`、遥测非负有限与整数、护盾/真伤/最大单伤 ≤ 总承伤，以及四条
+**战报行与计数器的等式**：双边 `dealt == 对方 taken`、闪避行 = 双方 `dodges`、
+会心行 = 双方 `crits`、反击/连击/法宝/长生印 proc 行 = 对应计数器。
+边界：`maxRounds <= 0` 这类数据不可达的畸形规则参数未当作反例；法宝、敌人、
+技能都取自真实数据表。500 场全绿，未见反例。
+
+**F7（无新反例，离线结算）。** `offlineDeepFuzz.spec` 把「在途历练会话（前后结束各半）
+× 待结算际遇 × 时效 buff（含已过期）× 已佩法宝 × 灵兽 × 宿敌 × 秘境/远征在途
+× 大道尽头 × 200 小时时长」叠在一起走 300 组，断言：不抛错；卷轴的
+`stone/exp/herb/ore/page/dust/wudao` 与 store 真实前后增量相同；`cappedSeconds ≤
+seconds`；场次自洽；会话未结束时胜/败/际遇增量 = 卷轴对应项。全绿，未见脏数。
+边界：结算内部仍读全局 rng，故只守结构不变量，不比较两次运行的具体产出。
+
+### 修复前的故障注入 / 旧实现复现
+
+F1/F2 是先以失败用例发现的：修复前把对应文件里的断言直接跑，分别是
+「修形丢掉了 seedShift」与消费侧抛错 + 离线结算拿不到卷轴。修复后又各做了一次
+**反向验证**：把修复临时撤掉（或换回旧写法），失败信息与上面一致；恢复后全绿。
+另有一条历史旧实现的对照：
+
+| 注入的旧行为 | 跑哪条 | 当场结果 |
+| --- | --- | --- |
+| `stores/market.ts` 撤掉 `seedShift` 保留（修复前行为） | `marketSanitizeFuzz.spec.ts` | 红：修形后 idx2 的 `seedShift` 为 `undefined`，与 idx0 撞款 |
+| `stores/player.ts` 撤掉九字段修形（修复前行为） | `badSaveFuzz.spec.ts` | 红：五条消费侧抛错；离线结算拿不到卷轴（`nemeses` 先命中时抛 `reading 'find'`，坏 `dead` 先命中时静默返回 null） |
+| `core/offline.ts` 删掉结算前的 `pruneBuffs`（复现历史 `f66fbc7f`） | `property/offlineResidual.spec.ts` | 红：`{gapSec:122, ageSec:91351}`，有 buff +261.69 / 无 buff +182.39 |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                       Test Files  4 passed (4)
+bun run type-check                                  0 error
+bunx vp lint src/core/fuzz src/stores/market.ts src/stores/player.ts   0 warning / 0 error
+bunx vp fmt --check <改动文件>                      All matched files use the correct format
+bun scripts/docs-check.mjs                          通过（983 = 宿主 903 + 引擎 80）
+VERIFY_SHARED_VITEST_JSON=1 bun run test:report      core/fuzz 归入 Audit（10 过、未分类 0）
+```
+
+> `test:report` 的最后一步会拿磁盘上的全部 spec 与报告对账。本批只跑了
+> `src/core/fuzz`（全量由 Lead 跑），故用那份**部分报告**验证时，分类结果正确，
+> 但退出码为 1，原因只有一条「有 979 个 spec 没被跑到」。全量报告下这一条自然消失；
+> 若只想核对分类，看输出里的「Audit … PASS」与「未分类 0」即可。
+
+本批（发现 + 修复）涉及以下路径，未提交 git：
+
+```text
+ M README.md
+ M docs/development.md
+ M docs/verification/property-tests.md
+ M scripts/test-report.mjs
+ M src/stores/market.ts
+ M src/stores/player.ts
+?? src/core/fuzz/badSaveFuzz.spec.ts
+?? src/core/fuzz/combatFuzz.spec.ts
+?? src/core/fuzz/marketSanitizeFuzz.spec.ts
+?? src/core/fuzz/offlineDeepFuzz.spec.ts
+```
+
+`core/fuzz/` 已登记进 `scripts/test-report.mjs` 的 Audit 分类；`test:report` 不再把
+本目录算作未分类。README / `docs/development.md` 的规模数按最终实际值更新为
+983（宿主 903 + 引擎 80）。全部小写 `spec` 文件均由 `docs-check` 静态核对。
 
 ## 没覆盖的 Bug 与原因
 

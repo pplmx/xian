@@ -2,7 +2,14 @@
 import { defineStore } from "pinia";
 import { NAME_MAX } from "@/utils/nameLimit";
 import { computed, ref } from "vue";
-import type { FinalStats, GNum, LinggenProfile, StatMods } from "@/types";
+import type {
+  FinalStats,
+  GNum,
+  LinggenProfile,
+  NemesisRecord,
+  SpiritRoot,
+  StatMods,
+} from "@/types";
 import { gn, gnZero, add, gte, mulN, progress, subClamp } from "@/utils/gnum";
 import { persistConfig } from "@/utils/storage";
 import { codexMomentOfPlayer } from "@/ui/codexMoment";
@@ -21,7 +28,13 @@ import { baseCultPerSec, baseQiRegen, expRequirement, qiCap } from "@/core/formu
 import { computeFinalStats, mergeMods, modOf } from "@/core/statsCalc";
 import { todayWeather } from "@/core/weather";
 import { readingFromState, readingMods } from "@/core/divination";
-import { asFiniteNumber, asStringArray } from "@/utils/saveShape";
+import {
+  asArray,
+  asFiniteNumber,
+  asNumberRecord,
+  asRecord,
+  asStringArray,
+} from "@/utils/saveShape";
 import { SECRET_LAYERS, SECRET_MAX_LOSSES, SECRET_REALMS, SECRET_RULES } from "@/data/secretRealms";
 import { DAOLU, STAGE_ORDER } from "@/data/daolu";
 import { regionDef } from "@/data/regions";
@@ -898,6 +911,93 @@ export const usePlayerStore = defineStore(
       if (titleId.value != null && !useQuestsStore().titlesOwned.includes(titleId.value))
         titleId.value = null;
       if (mentor.value != null && !mentorDef(mentor.value)) mentor.value = null;
+
+      /*
+       * 下面这些也是**落盘字段**，但 sanitize 长期只修了「会白屏的那一半」。
+       *
+       * importCorruption 已经接受 `player: null` 这类半损坏档（设计口径：接受、
+       * 由本函数修成形）；storeResilience 又只断言「sanitize 跑得完、可 JSON
+       * 序列化」，不检查字段是否修回。于是坏档/手改档把这些值带进来后：
+       *   · linggen 无 roots → 事件元素条件 `.roots.some` 抛错；
+       *   · nemeses / eventChains / regionStats 为 null → 历练页、奇缘榜、
+       *     镇压进度下标抛错；nemeses 为 null 还会让 settleOffline 的败场记账抛错；
+       *   · dead 为字符串 "false" → 真值，被当成已陨落；
+       *   · winStreak / lastCaveEventDay 为串 → NaN 静默失效。
+       * 修形口径与其余字段一致：坏值回到安全默认，不删玩家已得的记录。
+       */
+      const rawLinggen = linggen.value as LinggenProfile | null | undefined;
+      if (rawLinggen === null || rawLinggen === undefined) {
+        // 缺栏（旧档/坏档）与显式 null 同义：无灵根是合法中性态
+        linggen.value = null;
+      } else {
+        const rawRoots = (rawLinggen as { roots?: unknown }).roots;
+        if (!Array.isArray(rawRoots)) {
+          linggen.value = null;
+        } else {
+          linggen.value = {
+            roots: rawRoots.filter(
+              (r): r is SpiritRoot =>
+                !!r &&
+                typeof r === "object" &&
+                typeof (r as SpiritRoot).element === "string" &&
+                Number.isFinite((r as SpiritRoot).aptitude),
+            ),
+            gradeName: typeof rawLinggen.gradeName === "string" ? rawLinggen.gradeName : "凡灵根",
+            growthMult: Number.isFinite(rawLinggen.growthMult) ? rawLinggen.growthMult : 1,
+          };
+        }
+      }
+      dead.value = dead.value === true;
+      const chains = asNumberRecord(eventChains.value);
+      eventChains.value = Object.fromEntries(
+        Object.entries(chains).map(([id, stage]) => [id, Math.floor(stage)] as const),
+      );
+      winStreak.value = Math.max(0, Math.floor(asFiniteNumber(winStreak.value, 0, 0)));
+      lastCaveEventDay.value = Math.max(
+        0,
+        Math.floor(asFiniteNumber(lastCaveEventDay.value, 0, 0)),
+      );
+      const rawStats = asRecord<unknown>(regionStats.value);
+      const nextStats: Record<string, import("@/core/suppress").RegionStats> = {};
+      for (const [id, raw] of Object.entries(rawStats)) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+        const st = raw as Partial<import("@/core/suppress").RegionStats>;
+        nextStats[id] = {
+          totalFights: Math.floor(asFiniteNumber(st.totalFights, 0, 0)),
+          avgRounds: asFiniteNumber(st.avgRounds, 0, 0),
+          avgDamageTakenPct: Math.min(1, asFiniteNumber(st.avgDamageTakenPct, 0, 0)),
+          consecutiveWins: Math.floor(asFiniteNumber(st.consecutiveWins, 0, 0)),
+          lastUpdateAt: asFiniteNumber(st.lastUpdateAt, 0, 0),
+        };
+      }
+      regionStats.value = nextStats;
+      const choices = asRecord<unknown>(fortuneChoices.value);
+      const nextChoices: Record<string, FortuneChoice> = {};
+      for (const [id, v] of Object.entries(choices)) {
+        if (v === "take" || v === "leave") nextChoices[id] = v;
+      }
+      fortuneChoices.value = nextChoices;
+      nemeses.value = asArray<NemesisRecord>(nemeses.value, [], (raw) => {
+        if (!raw || typeof raw !== "object") return false;
+        const n = raw as Partial<NemesisRecord>;
+        return (
+          typeof n.enemyId === "string" &&
+          typeof n.enemyName === "string" &&
+          typeof n.regionId === "string" &&
+          Number.isFinite(n.lossCount)
+        );
+      }).map((n) => ({
+        enemyId: n.enemyId,
+        enemyName: n.enemyName,
+        regionId: n.regionId,
+        lossCount: Math.max(1, Math.floor(n.lossCount)),
+        ...(Number.isFinite(n.avengedAt) ? { avengedAt: n.avengedAt } : {}),
+      }));
+      regionWins.value = Object.fromEntries(
+        Object.entries(asNumberRecord(regionWins.value, 0))
+          .map(([id, n]) => [id, Math.floor(n)] as const)
+          .filter(([, n]) => n > 0),
+      );
     }
 
     // Phase 28 前期玩法动作
