@@ -44,6 +44,7 @@ import {
 } from "./daoluService";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
+import { resetPinia } from "@/test/specKit";
 
 const SRC = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
 const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
@@ -52,9 +53,7 @@ const DATA = readFileSync(resolve(__dirname, "../data/bondEvents.ts"), "utf-8").
   "",
 );
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 /** 把关系推到目标阶,返回实际到达的阶序 */
 function bondTo(id: string, target: "known" | "together" | "confidant"): number {

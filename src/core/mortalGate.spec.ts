@@ -9,7 +9,13 @@
  * 并验证路线骨架与事件节奏这两维是否真的活了。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { GATES, evaluateGates, generateGatedSeries, wouldPassWithAverage } from "./mortalGate";
+import {
+  GATES,
+  evaluateGates,
+  generateGatedMortal,
+  generateGatedSeries,
+  wouldPassWithAverage,
+} from "./mortalGate";
 import { generateMortalWorld, shuffleOnlyWorld } from "./mortalWorldGen";
 import { avgVisibleByDim } from "./mortalIdentity";
 
@@ -58,6 +64,15 @@ describe("验收门 · 四门独立", () => {
       expect(s.report.passed).toBe(true);
       expect(s.report.failed).toHaveLength(0);
     }
+  });
+
+  it("断径的三段世界不被全长历史误杀(带五世历史也能掷出来)", { timeout: 30000 }, () => {
+    const history = WORLDS.slice(-5);
+    const biases = history.map((w) => w.bias).slice(-3);
+    const got = generateGatedMortal(424242, history, 200, 8, biases, 3);
+    expect(got, "带五世历史时三段世界掷不出来 —— 断径契会让转世换界失败").not.toBeNull();
+    expect(got!.report.world.chain.length).toBe(3);
+    expect(got!.report.passed).toBe(true);
   });
 
   it("关键检验:纯洗牌世界会被骨架门拒,即使结构分不低", () => {

@@ -2,16 +2,14 @@
  * Phase 31.1:机缘链 —— 选择记忆 → 影响未来
  */
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { recordFortuneChoice, mentorHint } from "./fortuneChain";
 import { usePlayerStore } from "@/stores/player";
+import { resetPinia } from "@/test/specKit";
 
 const choices = () => usePlayerStore().fortuneChoices;
 
 describe("机缘链(fortuneChain)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("机缘选择被记录(取/弃)", () => {
     recordFortuneChoice("ft_sword_remnant", "take");

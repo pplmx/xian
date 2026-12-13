@@ -15,9 +15,13 @@ const counters = (): ((k: string) => number) => {
 };
 import { modOf } from "./statsCalc";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 describe("师承(mentor)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("数据表完整:四种师承、各有词条与叙事", () => {
@@ -31,21 +35,18 @@ describe("师承(mentor)", () => {
   });
 
   it("师承词条并入最终属性(剑修 → 暴击/伤害加成)", () => {
-    const player = usePlayerStore();
     player.adoptMentor("swordsman");
     const crit = modOf(player.finalStats.mods, "critRate");
     expect(crit).toBeGreaterThan(0.02);
   });
 
   it("师承一经确立不可更改", () => {
-    const player = usePlayerStore();
     player.adoptMentor("swordsman");
     player.adoptMentor("alchemist");
     expect(player.mentor).toBe("swordsman");
   });
 
   it("叙事:行为对齐(大量击杀)→ 契合;未拜师 → 无评价", () => {
-    const player = usePlayerStore();
     player.adoptMentor("swordsman");
     const quests = useQuestsStore();
     quests.inc("kills", 500);
@@ -62,7 +63,6 @@ describe("师承(mentor)", () => {
   });
 
   it("行为相左亦可判「未纯」:契合度为负,不再永远非负(未纯叙事可达)", () => {
-    const player = usePlayerStore();
     player.adoptMentor("alchemist"); // 丹修
     const quests = useQuestsStore();
     quests.inc("kills", 600); // 却常年杀戮(相左)
@@ -72,7 +72,6 @@ describe("师承(mentor)", () => {
   });
 
   it("契合度高者顺手做相左小事,不被拖离契合(饱和保护)", () => {
-    const player = usePlayerStore();
     player.adoptMentor("swordsman");
     const quests = useQuestsStore();
     quests.inc("kills", 500);

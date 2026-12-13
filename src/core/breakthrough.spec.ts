@@ -26,9 +26,15 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { MAX_MAJOR, REALMS, WORLDS, realmLabel } from "@/data/realms";
 import { SUB_LEVELS } from "@/data/constants";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let resources: ReturnType<typeof useResourcesStore>;
+
 describe("渡劫成功率推演", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("裸装低境界:折半分存亡,而非必死", () => {
@@ -66,8 +72,6 @@ describe("渡劫成功率推演", () => {
   });
 
   it("breakthroughInfo:渡劫场景不再吐出单一成功率,而是给出劫型与四维准备度", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     // 模拟炼气·十层(SUB_LEVELS=10,sub=9 时 isMajorStep)
     player.$patch({ major: 0, sub: 9 });
     resources.$patch({ qi: 99999 });
@@ -98,8 +102,6 @@ describe("渡劫成功率推演", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(1_000_000);
-      const player = usePlayerStore();
-      const resources = useResourcesStore();
       // major:0 sub:3 —— 非大关,走平概率掷点(渡劫不食此益,见 DEC)
       player.$patch({ major: 0, sub: 3, exp: { m: 1e12, e: 0 } });
       resources.$patch({ qi: 99999 });
@@ -131,8 +133,6 @@ describe("渡劫成功率推演", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(1_000_000);
-      const player = usePlayerStore();
-      const resources = useResourcesStore();
       player.$patch({ major: 0, sub: 3, exp: { m: 1e12, e: 0 } });
       resources.$patch({ qi: 99999 });
       resources.addStone(gn(80));
@@ -192,8 +192,6 @@ describe("渡劫成功率推演", () => {
   });
 
   it("小进阶才吃它:嗑「破境」丹,进阶成功率必须真的涨", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     const cultivation = useCultivationStore();
     // major:0 sub:3 —— 非大关,走平概率掷点
     player.$patch({ major: 0, sub: 3, exp: { m: 1e12, e: 0 } });
@@ -214,8 +212,6 @@ describe("渡劫成功率推演", () => {
    * 现在飞升也要渡劫:想要无劫的路,得先有本事免劫。
    */
   it("飞升不例外:三个跨界入口都要渡劫", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     const entries = WORLDS.filter((w) => w.start > 0).map((w) => w.start);
     expect(entries.length, "跨界入口数量不对").toBe(WORLDS.length - 1); // 人间界之外的三界
     for (const entry of entries) {
@@ -296,10 +292,11 @@ describe("气运折算 · 系数只有一个出处", () => {
 describe("突破 · 已至大道尽头没有「下一境」", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("末境圆满:targetLabel 为 null(不是被钳回来的「混沌道祖·一层」)", () => {
-    const player = usePlayerStore();
     player.major = MAX_MAJOR;
     player.sub = SUB_LEVELS - 1;
     expect(player.atMaxRealm, "前提:确实到顶").toBe(true);
@@ -311,7 +308,6 @@ describe("突破 · 已至大道尽头没有「下一境」", () => {
   });
 
   it("末境倒数第二层:targetLabel 退回「圆满」,不是 null", () => {
-    const player = usePlayerStore();
     player.major = MAX_MAJOR;
     player.sub = SUB_LEVELS - 2;
     const info = breakthroughInfo();
@@ -319,7 +315,6 @@ describe("突破 · 已至大道尽头没有「下一境」", () => {
   });
 
   it("倒数第二境圆满:该跨向末境一层,不是 null", () => {
-    const player = usePlayerStore();
     player.major = MAX_MAJOR - 1;
     player.sub = SUB_LEVELS - 1;
     const info = breakthroughInfo();

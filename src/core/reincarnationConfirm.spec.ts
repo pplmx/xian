@@ -38,6 +38,8 @@ import { useAdventureStore } from "@/stores/adventure";
 import { useCultivationStore } from "@/stores/cultivation";
 import { useUiStore } from "@/stores/ui";
 import { gn, toNum } from "@/utils/gnum";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
 
 /** 一份「活过一世」的档:有钱、有物、在打、练过功法 */
 function seedLife(major = 3): void {
@@ -80,11 +82,12 @@ function seedLife(major = 3): void {
 }
 
 describe("转世确认 · 不可撤销的那一次结算", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    player = usePlayerStore();
+  });
   it("账目只增不减,旧世的钱物一点不留", () => {
     seedLife();
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     const inventory = useInventoryStore();
     const adventure = useAdventureStore();
@@ -143,7 +146,6 @@ describe("转世确认 · 不可撤销的那一次结算", () => {
 
   it("再点一次:什么都不再发(连点与恢复流程都会走到这里)", () => {
     seedLife();
-    const player = usePlayerStore();
     prepareReincarnation();
     confirmReincarnation(null, null);
     const snap = {
@@ -163,7 +165,6 @@ describe("转世确认 · 不可撤销的那一次结算", () => {
 
   it("择一的天姿与立题都真的落账", () => {
     seedLife();
-    const player = usePlayerStore();
     const view = prepareReincarnation();
     const talentId = view.talentChoices[0]!;
     const themeId = view.themeChoices[0]!;
@@ -304,8 +305,10 @@ describe("转世预告 · 许诺的数必须兑现", () => {
  * 十世履历一起显示成最新那一世的牌面。
  */
 describe("历世履历 · 快照本世灵根", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    player = usePlayerStore();
+  });
   /** 建号那一副灵根 —— 与开局流程同一条路(`initCharacter` 必设灵根) */
   function seedLinggen(seed = 33) {
     seedLife();
@@ -376,7 +379,6 @@ describe("历世履历 · 快照本世灵根", () => {
 
   it("灵根缺失时不抛错,老存档那条路照走(可选字段)", () => {
     seedLife();
-    const player = usePlayerStore();
     // 模拟老档 / 极端状态:建号流程没走完就有转世记录
     player.linggen = null;
     prepareReincarnation();
@@ -396,11 +398,12 @@ describe("历世履历 · 快照本世灵根", () => {
  * 判据直接比「弹窗会显示的那份」与「prepare 那一刻算法给出的那份」。
  */
 describe("资质地板 · 快照与掷点同源", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    player = usePlayerStore();
+  });
   it("prepare 记下的地板输入就是此刻的地板输入", () => {
     seedLife();
-    const player = usePlayerStore();
     player.linggen = rollLinggen(new RandomService(mulberry32(77)));
     player.reincarnation.count = 2;
     player.reincarnation.insight = 144;
@@ -416,7 +419,6 @@ describe("资质地板 · 快照与掷点同源", () => {
 
   it("确认之后宿慧涨了,弹窗报的仍是掷点时那份 —— 不许跟着现算", () => {
     seedLife();
-    const player = usePlayerStore();
     player.linggen = rollLinggen(new RandomService(mulberry32(88)));
     player.reincarnation.count = 1;
     player.reincarnation.insight = 0;

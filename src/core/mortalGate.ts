@@ -70,13 +70,44 @@ export interface GateReport {
  */
 export function evaluateGates(w: MortalWorld, history: MortalWorld[], runs = 10): GateReport {
   const audit = auditMortalWorld(w, runs);
+  return gatesOf(w, history, audit);
+}
+
+/**
+ * 用已有的审计结果评门。
+ *
+ * 预计算池把 `auditMortalWorld` 的 6 流派 × N 局 × 6 段战斗搬到离线,运行时只差
+ * 历史相关的新颖度与偏向过滤;把「评门」从「跑审计」里拆出来,两条路径才共用同一把尺子。
+ */
+export function gatesOf(w: MortalWorld, history: MortalWorld[], audit: MortalAudit): GateReport {
+  /*
+   * 骨架与节奏是**长度的函数**:`skeletonDistance` 把「段数不同」直接记成 0.18,
+   * 而断径契的三段世界拿去和历史上的六段世界比,骨架分天然到不了 0.30。
+   * 实测:带四世历史时 `routeStages: 3` 连 200 个候选、3 个起点全部掷空
+   * (每轮约 1.9s 后返回 null),转世换界因此断掉。
+   *
+   * 这两门只在**同段数历史**里比较;结构新颖度仍看完整历史(它比的是规则、
+   * 敌群、地界与生态位,与长度无关)。没有同段数历史时按「无可比基线」给满分 ——
+   * 这正是新长度本身带来的差异,不该反过来判它不够新。
+   */
+  const sameLengthHistory = history.filter((h) => h.chain.length === w.chain.length);
   const gates: GateResult[] = [
     { name: "结构新颖", value: mortalNovelty(w, history), floor: GATES.structural, passed: false },
     { name: "可行构筑", value: audit.viable, floor: GATES.viable, passed: false },
     // 最强胜率是上限门,方向相反:用「上限 - 实际」折算成余量
     { name: "非必胜", value: GATES.topMax - audit.top, floor: 0, passed: false },
-    { name: "路线骨架", value: skeletonNovelty(w, history), floor: GATES.skeleton, passed: false },
-    { name: "事件节奏", value: rhythmNovelty(w, history), floor: GATES.rhythm, passed: false },
+    {
+      name: "路线骨架",
+      value: skeletonNovelty(w, sameLengthHistory),
+      floor: GATES.skeleton,
+      passed: false,
+    },
+    {
+      name: "事件节奏",
+      value: rhythmNovelty(w, sameLengthHistory),
+      floor: GATES.rhythm,
+      passed: false,
+    },
   ].map((g) => ({ ...g, passed: g.value >= g.floor }));
   // 首领生态不合直接否决,与新颖无关
   const ecology = audit.bossFits;

@@ -6,7 +6,6 @@
  * 一跑就现形。这里对每个新界域各取一处高层地界,真跑敌人快照与掉落结算。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { makeEnemySnap } from "./combat";
 import { afterWin } from "./loot";
 import { regionDef } from "@/data/regions";
@@ -17,6 +16,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useEndgameStore } from "@/stores/endgame";
 import { settleSuppressedRegions } from "./suppress";
 import { enterSecretRealm, entryCostOf, fightSecretLayer, availableRealms } from "./secretRealm";
+import { resetPinia } from "@/test/specKit";
 
 /** 仙界/神界/混沌海各取两处,覆盖同层正区与第二处地界 */
 const HIGH_REGIONS = [
@@ -30,9 +30,7 @@ const HIGH_REGIONS = [
 ] as const;
 
 describe("高界冒烟 · 敌人快照与掉落结算", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("新界各层地界的敌人快照数值有限且为正", () => {
     for (const rid of HIGH_REGIONS) {
@@ -81,9 +79,7 @@ describe("高界冒烟 · 敌人快照与掉落结算", () => {
  * 数据审计看不出来,只有真跑。
  */
 describe("高界冒烟 · 镇压产出与天界秘境", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("镇压神界/混沌海的地界:产出有限、非负、材料名目有效", () => {
     const player = usePlayerStore();

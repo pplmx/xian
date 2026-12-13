@@ -35,12 +35,15 @@ import { useLoreStore } from "@/stores/lore";
 import { useQuestsStore } from "@/stores/quests";
 import { gn, toNum } from "@/utils/gnum";
 import type { EquipmentInstance, QualityId } from "@/types";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let inv: ReturnType<typeof useInventoryStore>;
 
 describe("自动回收 · 装备入包前的第一道闸", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    inv = useInventoryStore();
   });
-
   // 一件好判的凡俗道袍:不带套、无词条 —— 判定只看品质。
   // (此前用 generateEquipment 随手生成的件:模板可能成套、词条可能条条近满,
   //  于是「这件算不算垃圾」被随机模板搅浑,判据不再只测它想测的那条规则。)
@@ -340,9 +343,9 @@ describe("装备见闻 · 入账那一刻就记下成色", () => {
    * 修法是让每个用例从干净 store 起跑,而不是靠"文件里的书写顺序"当隔离。
    */
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    inv = useInventoryStore();
   });
-
   function mkItem(
     uid: string,
     quality: QualityId,
@@ -396,7 +399,6 @@ describe("装备见闻 · 入账那一刻就记下成色", () => {
    */
   it("装备上身即算上手;强化也算;两者都写进见闻的 u", () => {
     const lore = useLoreStore();
-    const inv = useInventoryStore();
     const res = useResourcesStore();
     // 直接摆一件进包:这条判据测的是「上手」怎么记,不想被自动回收与满包规则搅进来
     const item: EquipmentInstance = {
@@ -469,11 +471,10 @@ describe("装备见闻 · 入账那一刻就记下成色", () => {
 
 describe("forge · 连强本轮总账预览与实付同账", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    inv = useInventoryStore();
   });
-
   it("料足时,预览的本轮累计恰好等于 upgradeEquipmentAll 实际扣掉的账(到顶)", () => {
-    const inv = useInventoryStore();
     const res = useResourcesStore();
     const uid = "rest-1";
     inv.items = [
@@ -492,7 +493,6 @@ describe("forge · 连强本轮总账预览与实付同账", () => {
   });
 
   it("料只够本轮一部分时,预告与实付同样在料尽处止", () => {
-    const inv = useInventoryStore();
     const res = useResourcesStore();
     const uid = "rest-partial";
     inv.items = [
@@ -511,7 +511,6 @@ describe("forge · 连强本轮总账预览与实付同账", () => {
   });
 
   it("已满级时没有本轮预算可给", () => {
-    const inv = useInventoryStore();
     inv.items = [
       {
         uid: "rest-full",
@@ -729,6 +728,7 @@ describe("拾得提示 · 灵品及以上才弹 rare", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.useFakeTimers();
+    inv = useInventoryStore();
   });
   afterEach(() => vi.useRealTimers());
   /** 走一次入包,返回本轮弹了几条 rare */

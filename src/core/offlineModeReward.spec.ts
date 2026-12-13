@@ -32,6 +32,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { EXPLORE_BATTLE_INTERVAL } from "@/data/constants";
 import { ARTIFACTS } from "@/data/artifacts";
 import { gn, sub, toNum } from "@/utils/gnum";
+import { resetPinia } from "@/test/specKit";
 
 // rng 全响应固定:概率判定处处 0.5、pick 恒取首项 —— 序列确定
 vi.mock("@/utils/random", async (importOriginal) => {
@@ -127,9 +128,7 @@ function runWithBias(bias: string | undefined): { stone: number; herb: number; p
 }
 
 describe("离线普通战产出吃模式倍率(确定性)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   /**
    * 断言「deep 约为 normal 的 1.4 倍」。这里用区间而非精确比:

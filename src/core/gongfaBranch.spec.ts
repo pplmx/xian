@@ -12,20 +12,22 @@ import { STAT_NAMES } from "@/data/statNames";
 import type { AnyStatKey } from "@/types";
 import { modOf } from "./statsCalc";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let cul: ReturnType<typeof useCultivationStore>;
+
 describe("功法悟道分支(gongfaBranch)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    cul = useCultivationStore();
   });
 
   it("太玄引气诀满级前不可选分支", () => {
-    const cul = useCultivationStore();
     cul.learn("m_taixuan");
     cul.upgrade("m_taixuan"); // 2 层
     expect(cul.chooseBranch("m_taixuan", "b_taixuan_sha")).toBe(false);
   });
 
   it("分支词条并入功法属性且只在满级时生效(转世折层后 lv-1 不得再吃满级分支)", () => {
-    const cul = useCultivationStore();
     cul.learn("m_taixuan");
     for (let i = 0; i < 9; i++) cul.upgrade("m_taixuan"); // 1 + 9 = 10 层(>= maxLevel 9)
     const ok = cul.chooseBranch("m_taixuan", "b_taixuan_sha");
@@ -38,7 +40,6 @@ describe("功法悟道分支(gongfaBranch)", () => {
   });
 
   it("已装配功法的分支加成,换下主修后随装配一并失效(不永久叠加)", () => {
-    const cul = useCultivationStore();
     cul.learn("m_taixuan");
     for (let i = 0; i < 9; i++) cul.upgrade("m_taixuan"); // 满级
     expect(cul.chooseBranch("m_taixuan", "b_taixuan_sha")).toBe(true);
@@ -50,7 +51,6 @@ describe("功法悟道分支(gongfaBranch)", () => {
   });
 
   it("分支一经选择不可更改", () => {
-    const cul = useCultivationStore();
     cul.learn("m_taixuan");
     for (let i = 0; i < 8; i++) cul.upgrade("m_taixuan");
     cul.chooseBranch("m_taixuan", "b_taixuan_sha");

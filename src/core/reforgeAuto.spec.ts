@@ -7,12 +7,12 @@
  *   - 0.64 够不着 >=0.9 那条线 → 带 minRoll 的高要求不会误触发。
  */
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { useInventoryStore } from "@/stores/inventory";
 import { useResourcesStore } from "@/stores/resources";
 import { useLoreStore } from "@/stores/lore";
 import { autoReforge, refRoleMatches, reforgeCost } from "./reforge";
 import { gn } from "@/utils/gnum";
+import { resetPinia } from "@/test/specKit";
 
 /** rng:重掷条数取区间下沿即可,词条取池中第一项,roll 恒 0.64 */
 vi.mock("@/utils/random", async (importOriginal) => {
@@ -57,9 +57,7 @@ function giveWealth(): void {
 }
 
 describe("自动重铸", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("装备已含目标词条:分文不动,立即收手(不多洗这一下)", () => {
     const uid = forgeWeapon(); // 已带 atk2(0.5)

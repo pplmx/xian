@@ -27,6 +27,7 @@
     "test:report": "bun scripts/test-report.mjs",
     "build:engine": "tsc -p packages/engine/tsconfig.build.json",
     "build:void-pool": "bun --tsconfig-override=tsconfig.app.json scripts/build-void-world-pool.mjs",
+    "build:mortal-pool": "bun --tsconfig-override=tsconfig.app.json scripts/build-mortal-world-pool.mjs",
     "bench:void-world": "bun --tsconfig-override=tsconfig.app.json scripts/bench-void-world.mjs",
     "check:engine": "bun scripts/engine-dist.mjs && bun scripts/engine-sync.mjs",
     "check:engine:standalone": "bun scripts/engine-standalone.mjs",
@@ -41,7 +42,8 @@
     "check:all": "bun scripts/clean-dist.mjs && vp fmt --check && bun run check && bun run test && bun run build && bun run check:shuffle",
     "release:check": "bun scripts/release-check.mjs",
     "verify:release": "bun scripts/verify-release.mjs",
-    "audit:scenes": "bun scripts/audit-scenes.mjs"
+    "audit:scenes": "bun scripts/audit-scenes.mjs",
+    "bench:mortal-world": "bun --tsconfig-override=tsconfig.app.json scripts/bench-mortal-world.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

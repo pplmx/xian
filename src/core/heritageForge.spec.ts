@@ -17,6 +17,7 @@ import { forgeCandidate, lifeForge, ownedHeritage } from "./heritageForge";
 import { HERITAGE } from "./samsaraAudit";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
+import { resetPinia } from "@/test/specKit";
 
 /**
  * 非倍率红线的禁词(仅测试期生效的静态守卫,故住在 spec 而非运行时数据里):
@@ -41,9 +42,7 @@ const HERITAGE_FORBIDDEN_TOKENS = [
 ] as const;
 
 describe("宿命传承(ISS-302)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("①门槛:forgeCandidate 只返回 gateMajor<=major 的未锻造传承;浅修(major<2)永不返回", () => {
     expect(forgeCandidate(0)).toEqual([]);

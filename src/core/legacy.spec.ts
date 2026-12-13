@@ -3,18 +3,16 @@
  * 今日天道:同日必同题、定价有界;构筑对照:同构筑对照自身差异必为零(测量无系统偏差)
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { BUILD_PROFILES, buildSnap } from "./buildSim";
 import { compareSnaps } from "./compare";
 import { todayChallenge, todayNumber } from "./dailyChallenge";
 import { todayLocalNum } from "@/utils/time";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { resetPinia } from "@/test/specKit";
 
 describe("今日天道", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("同一日两次生成完全相同(刷新不换题),且定价有界", () => {
     const a = todayChallenge();
@@ -40,9 +38,7 @@ describe("今日天道", () => {
 });
 
 describe("构筑对照", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("同一构筑对照自身:四天档位全平、无过程差异(测量器无系统偏差)", () => {
     const snap = buildSnap(BUILD_PROFILES[1]!);

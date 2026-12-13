@@ -17,11 +17,11 @@
  * 链路一行未动。故这里测的是「一份既成存档读进来之后,该开的是不是开着」。
  */
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { setActivePinia, createPinia } from "pinia";
 import { useAdventureStore } from "@/stores/adventure";
 import { MORTAL_REGIONS, REGIONS, regionDef } from "@/data/regions";
 import { canEnterRegion } from "./mortalWorldService";
 import { startExploration } from "./exploration";
+import { resetPinia } from "@/test/specKit";
 
 /** 扩界前那份存档的形状:人间界 20 处全清,unlocked 里也只有人间界 */
 const MORTAL_IDS = MORTAL_REGIONS.map((r) => r.id);
@@ -57,9 +57,7 @@ const CASES: ReadonlyArray<Case> = [
 ];
 
 describe("读档补票 · 区域解锁链", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("该开的是不是开着、不该开的是不是仍锁着", () => {
     for (const [why, cleared, unlocked, have, lack] of CASES) {

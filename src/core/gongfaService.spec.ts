@@ -13,13 +13,16 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { useQuestsStore } from "@/stores/quests";
 import { useResourcesStore } from "@/stores/resources";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let cultivation: ReturnType<typeof useCultivationStore>;
+
 describe("功法习得漏斗", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    cultivation = useCultivationStore();
   });
 
   it("首次习得同时写功法、图鉴与计数,重复习得不再记账", () => {
-    const cultivation = useCultivationStore();
     const quests = useQuestsStore();
 
     expect(learnGongfa("m_taixuan")).toBe(true);
@@ -48,7 +51,6 @@ describe("功法习得漏斗", () => {
   });
 
   it("旧档只补未录功法,重复补账不把计数越垒越高", () => {
-    const cultivation = useCultivationStore();
     const quests = useQuestsStore();
     cultivation.learn("m_taixuan");
     cultivation.learn("m_lihuo");
@@ -67,10 +69,10 @@ describe("功法习得漏斗", () => {
 describe("功法进修", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    cultivation = useCultivationStore();
   });
 
   it("修到顶:一次修到圆满,层数到上限、逐层同账", () => {
-    const cultivation = useCultivationStore();
     const resources = useResourcesStore();
     const def = GONGFA[0]!;
     cultivation.learn(def.id);
@@ -101,7 +103,6 @@ describe("功法进修", () => {
   });
 
   it("修到顶料尽止:预告与实际都只修买得起的那层,不越权烧", () => {
-    const cultivation = useCultivationStore();
     const resources = useResourcesStore();
     const def = GONGFA[0]!;
     cultivation.learn(def.id);

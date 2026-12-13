@@ -10,13 +10,12 @@
  * 任一环(成就没落盘 / 清档漏删 quests 分片 / 重建还带出旧成就)都逃不过。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { trackRealm } from "./progress";
 import { clearAllSave, flushSaveWrites, storageKey, PERSISTED_STORES } from "@/utils/storage";
-import { installStorage, bootStores } from "@/test/specKit";
+import { bootStores, installStorage, resetPinia } from "@/test/specKit";
 
 function reachHuashen(major = 4): void {
   const player = usePlayerStore();
@@ -25,9 +24,7 @@ function reachHuashen(major = 4): void {
 }
 
 describe("境界称号 · 清档重修可再解锁", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("首轮到化神:达成成就并获得 ti_huashen", () => {
     reachHuashen();

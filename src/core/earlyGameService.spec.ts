@@ -30,22 +30,26 @@ import {
   getRetreatRemainingSec,
 } from "./earlyGameService";
 import { BREAKTHROUGH_PREP_OPTIONS } from "@/data/earlyGame";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let resources: ReturnType<typeof useResourcesStore>;
 
 describe("洞府巡游(Phase 28)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     resetCaveEvent(); // 巡游是模块态当下弹窗,不随 pinia 重置而清 —— 每例先清,防残留闪红
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("当日已巡游后不再触发", () => {
-    const player = usePlayerStore();
     const today = todayLocalNum();
     player.markCaveEventToday(today);
     expect(mayTriggerCaveEvent()).toBeNull();
   });
 
   it("触发后 getCurrentCaveEvent 能取到,离开则清除并占用今日", () => {
-    const player = usePlayerStore();
     const ev = mayTriggerCaveEvent();
     expect(ev).not.toBeNull();
     expect(getCurrentCaveEvent()).not.toBeNull();
@@ -60,7 +64,6 @@ describe("洞府巡游(Phase 28)", () => {
   });
 
   it("成功触发即占用今日——玩家晾着不选不关,事件到点自清后当日不再重掷(回归)", () => {
-    const player = usePlayerStore();
     vi.useFakeTimers();
     try {
       // 固定本地正午，避免 23:59 起跑后快进跨日，把「占用今日」误判成新一天可重掷。
@@ -92,6 +95,8 @@ describe("悟道顿悟(Phase 28)", () => {
      * 「浮层占着屏幕时不触发」会读到上一例留下的那枚(实测 seed=2/3 各红 2 条)。
      */
     resetEnlightenmentEvent();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("忽略后模块态清空,getCurrentEnlightenment 取不到", () => {
@@ -126,7 +131,6 @@ describe("悟道顿悟(Phase 28)", () => {
     try {
       mayTriggerEnlightenment();
       expect(getCurrentEnlightenment(), "浮层开着时不该弹顿悟").toBeNull();
-      const player = usePlayerStore();
       expect(player.enlightenmentAt, "被挡下时不该消费冷却 —— 否则惊喜就真被吞了").toBe(0);
     } finally {
       removeModal(entry);
@@ -163,12 +167,11 @@ describe("悟道顿悟(Phase 28)", () => {
 
 describe("连胜(Phase 28 · 曾经无调用方,TASK-022 接线后)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
-
   it("第 3/5/10 连胜发放对应奖励,中间档不发", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     player.initCharacter("连胜测试", { roots: [] } as never);
 
     player.winStreak = 2;
@@ -193,7 +196,6 @@ describe("连胜(Phase 28 · 曾经无调用方,TASK-022 接线后)", () => {
   });
 
   it("败北重置连胜", () => {
-    const player = usePlayerStore();
     player.initCharacter("连胜测试", { roots: [] } as never);
     player.winStreak = 7;
     recordLoss();
@@ -201,7 +203,6 @@ describe("连胜(Phase 28 · 曾经无调用方,TASK-022 接线后)", () => {
   });
 
   it("奖励档 toast 出声:灵石与悟道报数,非档位不弹", () => {
-    const player = usePlayerStore();
     const toast = vi.spyOn(useUiStore(), "toast");
     player.initCharacter("连胜测试", { roots: [] } as never);
     toast.mockClear();
@@ -222,7 +223,6 @@ describe("连胜(Phase 28 · 曾经无调用方,TASK-022 接线后)", () => {
   });
 
   it("连胜中断出声:连胜在时败北要告诉玩家断了;零连胜则不必吵", () => {
-    const player = usePlayerStore();
     const toast = vi.spyOn(useUiStore(), "toast");
     player.initCharacter("连胜测试", { roots: [] } as never);
     toast.mockClear();
@@ -243,6 +243,8 @@ describe("突破准备(Phase 28 · TASK-023 接线后)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     consumeBreakthroughPrep(); // 兜底清态;准备态自 Phase 34.6 起随 pinia 隔离
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("静坐调息:开始为坐定态,3 分钟完转为就绪,+8% 一次性可取", () => {
@@ -275,7 +277,6 @@ describe("突破准备(Phase 28 · TASK-023 接线后)", () => {
   });
 
   it("服聚气丹:支付 80 灵石立即可取 +5%;灵石不足则拒绝", () => {
-    const resources = useResourcesStore();
     resources.addStone(gn(100));
 
     expect(prepareBreakthrough("pill")).toBe(true);
@@ -315,10 +316,8 @@ describe("突破准备(Phase 28 · TASK-023 接线后)", () => {
   });
 
   it("转世不带突破准备:新的一世要重新备(与卦同理)", () => {
-    const resources = useResourcesStore();
     resources.addStone(gn(100));
     prepareBreakthrough("pill");
-    const player = usePlayerStore();
     expect(player.breakthroughPrep).not.toBeNull();
     player.rebirth(player.linggen!);
     expect(player.breakthroughPrep).toBeNull();
@@ -343,6 +342,8 @@ describe("突破准备数据源(BREAKTHROUGH_PREP_OPTIONS · TASK-029 接线后)
   beforeEach(() => {
     setActivePinia(createPinia());
     consumeBreakthroughPrep();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   it("备选数值与数据表一致:加成/时长/药价读数据,不硬编码", () => {
@@ -359,7 +360,6 @@ describe("突破准备数据源(BREAKTHROUGH_PREP_OPTIONS · TASK-029 接线后)
       expect(consumeBreakthroughPrep()).toBeCloseTo(meditate.bonusRate);
 
       // 聚气丹:药价与加成都来自数据表
-      const resources = useResourcesStore();
       resources.addStone(gn(pillCost + 1));
       expect(prepareBreakthrough("pill")).toBe(true);
       expect(toNum(resources.spiritStone)).toBeCloseTo(1);
@@ -427,13 +427,14 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
      * 读到的仍是上一例留下的那一枚。
      */
     resetEnlightenmentEvent();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
 
   // 顿悟的 5 分钟冷却 Phase 34.6 起存在 player store(随档),不再跨用例泄漏 ——
   // 每个用例一个新 pinia 即天然隔离,这几条不必再按触发/不触发排序。
   // (遗留的 enlightenmentEvent 仍是模块态:它只是"当下的弹窗",重开即无,不影响频次。)
   it("真仙后顿悟完全退出(衰减 0)", () => {
-    const player = usePlayerStore();
     player.major = 5;
     const realNow = Date.now();
     vi.useFakeTimers();
@@ -449,7 +450,6 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
   });
 
   it("金丹(境界2)顿悟触发率按曲线 0.35 收窄:高随机数不再触发", () => {
-    const player = usePlayerStore();
     player.major = 2;
     const realNow = Date.now();
     vi.useFakeTimers();
@@ -465,14 +465,12 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
   });
 
   it("元婴后洞府巡游退出,不占用当日", () => {
-    const player = usePlayerStore();
     player.major = 3; // cavePatrol.yuanying = 0
     expect(mayTriggerCaveEvent()).toBeNull();
     expect(player.lastCaveEventDay).toBe(0);
   });
 
   it("金丹巡游存在感 0.25:掷败则今日让位(不反复重掷)", () => {
-    const player = usePlayerStore();
     player.major = 2;
     const today = todayLocalNum();
     vi.spyOn(Math, "random").mockReturnValue(0.9); // 0.9 > 0.25 → 今日让位
@@ -483,7 +481,6 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
 
   // 低随机数在金丹仍可触发(0.08×0.35 之上);触发会写入 store 的顿悟冷却
   it("低随机数在金丹仍可触发(0.08×0.35 之上)", () => {
-    const player = usePlayerStore();
     player.major = 2;
     const realNow = Date.now();
     vi.useFakeTimers();
@@ -499,7 +496,6 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
   });
 
   it("金丹巡游存在感 0.25:掷中则在当日出现", () => {
-    const player = usePlayerStore();
     player.major = 2;
     vi.spyOn(Math, "random").mockReturnValue(0.1); // 0.1 ≤ 0.25 → 触发
     expect(mayTriggerCaveEvent()).not.toBeNull();
@@ -509,9 +505,10 @@ describe("前期事件衰减(EARLY_EVENT_DECAY · TASK-028 接线后)", () => {
 
 describe("闭关(Phase 28 · 接线后:buff 注册/互斥守卫/buff 到期)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
-
   it("startRetreat 注册 5 分钟闭关 buff,isRetreating 为真,剩余 300 秒", () => {
     expect(startRetreat()).toBe(true);
     const cult = useCultivationStore();

@@ -30,6 +30,8 @@ import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useResourcesStore } from "@/stores/resources";
 import { useUiStore } from "@/stores/ui";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let quests: ReturnType<typeof useQuestsStore>;
 
 /** 迁移前的扫描(冻结):跳过已解开、品质型与"状态型 custom" */
 function legacyScan(achieved: readonly string[]): string[] {
@@ -69,6 +71,7 @@ beforeEach(() => {
   resetWorld();
   toasts.length = 0;
   vi.spyOn(useUiStore(), "toast").mockImplementation((msg) => void toasts.push(msg));
+  quests = useQuestsStore();
 });
 
 describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", () => {
@@ -107,7 +110,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
 
   it("扫描与登记簿同源:库挑出的条目就是本作解开的那些", () => {
     shapePlayer(20, richCounters());
-    const quests = useQuestsStore();
     const out = scanAchievements(achievementStateOf(quests.achieved), (def) => {
       if (def.cond.type === "quality") return false;
       if (def.cond.type === "custom" && !/^realm_\d+_\d+$/.test(def.cond.key)) return false;
@@ -120,7 +122,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
 
   it("重复扫描不重复发奖:第二次一枚都不解,奖励与战报都不再增加", () => {
     shapePlayer(20, richCounters());
-    const quests = useQuestsStore();
     const resources = useResourcesStore();
     checkAchievements();
     const afterFirst = [...quests.achieved];
@@ -135,7 +136,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
   });
 
   it("显式解锁也去重:状态型成就每拍来敲门,也只发一次奖", () => {
-    const quests = useQuestsStore();
     const resources = useResourcesStore();
     const key = ACHIEVEMENTS.map((a) => a.cond)
       .filter((c): c is { type: "custom"; key: string } => c.type === "custom")
@@ -154,7 +154,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
   });
 
   it("品质型成就:由装备品质显式触发,重复调用每枚只报一次", () => {
-    const quests = useQuestsStore();
     const ranks = ACHIEVEMENTS.filter((a) => a.cond.type === "quality").map(
       (a) => (a.cond as { rank: number }).rank,
     );
@@ -171,7 +170,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
 
   it("境界型:trackRealm 与自动扫描共用同一份账(不重复解、不重复发)", () => {
     shapePlayer(3, {});
-    const quests = useQuestsStore();
     const resources = useResourcesStore();
     trackRealm();
     const after = [...quests.achieved];
@@ -183,7 +181,6 @@ describe("成就解锁对账 —— 解几枚、按什么顺序、发什么", ()
   });
 
   it("认不出的 id 不当成解锁:伪造一枚不存在的成就不会进账", () => {
-    const quests = useQuestsStore();
     const before = [...quests.achieved];
     expect(legacyUnlock(before, "根本没有这枚")).toBe(false);
     checkCustomAchievement("根本没有这个状态键");

@@ -191,6 +191,7 @@ const CATEGORIES = [
       "mortalWorldGen",
       "mortalIdentity",
       "mortalGate",
+      "mortalWorldPool",
       "mortalRouteAccess",
       "overviewNecessity",
       "contentTakeover",

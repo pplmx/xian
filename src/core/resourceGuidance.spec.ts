@@ -23,6 +23,7 @@ import {
 import { usePlayerStore } from "@/stores/player";
 import { useEndgameStore } from "@/stores/endgame";
 import { condenseDaoFruit } from "./endgameService";
+import { resetPinia } from "@/test/specKit";
 
 describe("S1 生命周期语义", () => {
   it("道源=此世消耗,道果=永久积累", () => {
@@ -80,9 +81,7 @@ describe("S3 道果边际收益", () => {
 });
 
 describe("S4/S5 首次教学", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("真仙以下不触发终局教学", () => {
     expect(shouldShowEndgameTutorial()).toBe(false);
@@ -104,9 +103,7 @@ describe("S4/S5 首次教学", () => {
 });
 
 describe("S6 认知埋点", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("埋点统计:道源/道果/教学标记/说明弹窗", () => {
     const endgame = useEndgameStore();

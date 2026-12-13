@@ -3,7 +3,6 @@
  * S1 区域兴衰 / S2 宿敌记忆 / S3 事件余波
  */
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import {
   deriveProsperity,
   hoursUntilRevive,
@@ -26,14 +25,13 @@ import {
 } from "./worldMemory";
 import { usePlayerStore } from "@/stores/player";
 import type { NemesisRecord } from "@/types";
+import { resetPinia } from "@/test/specKit";
 
 describe("S1 区域兴衰", () => {
   const HOUR = 3600_000;
   const now = Date.now();
 
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("初始混乱:未镇压或胜场不足", () => {
     const r = deriveProsperity({ totalWins: 5, hasSuppressed: false, lastActivityAt: now, now });
@@ -185,9 +183,7 @@ describe("S1 区域兴衰", () => {
 });
 
 describe("S2 宿敌记忆", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("败北不足 3 次不成宿敌", () => {
     let list: NemesisRecord[] = [];

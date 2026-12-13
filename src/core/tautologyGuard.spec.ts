@@ -117,6 +117,15 @@ const EXEMPT_SUBJECTS = [
   "stoneByTier(tier, amount).m", // 掉落表的产出尾数
   "sanitized", // asNonNegInt 的返回值,负值即清洗失败
   "clippedValue", // asNumberRecord 裁剪后的每个值,负值即裁剪失败
+  // ⑥ 第二轮形式化验证:战斗遥测 / 经济比值 / 事件门槛 / 抽样测度的值域下界
+  "combatValue", // 战报六个累计量转数后不得为负
+  "stats[key]", // 战报计数器的整数下界
+  "cmp(stats.healed, gn(0))", // 治疗累计量不得为负
+  "healed", // 吸血治疗量不得为负
+  "flow.ratio", // 经济审计的支出/收入比值不得为负
+  "effect.minQualityRank", // 事件效果的品质门槛从 0 起算
+  "measured", // 逆 CDF 区间测度不得为负
+  "luck[rank]!", // 气运加权后的每档份额不得为负
 ] as const;
 
 /**

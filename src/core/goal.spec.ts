@@ -15,6 +15,9 @@ import { REGIONS } from "@/data/regions";
 import { CELESTIAL_WORLDS } from "@/data/endgame";
 import { SUB_LEVELS } from "@/data/constants";
 import { expRequirement } from "./formulas";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let adventure: ReturnType<typeof useAdventureStore>;
 
 const { setBuild } = vi.hoisted(() => ({ setBuild: { value: null as unknown } }));
 vi.mock("./buildDetect", () => ({ detectBuild: () => setBuild.value }));
@@ -23,17 +26,17 @@ describe("修行目标(Phase 29)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     setBuild.value = null;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("死后无目标", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.markDead();
     expect(generateCurrentGoal(player)).toBeNull();
   });
 
   it("修为 85% 以上 → 突破目标,给 hint", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.9));
     const goal = generateCurrentGoal(player)!;
@@ -44,7 +47,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("修为 50%~85% → 突破目标,无 hint(未临近,不给多余建议)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.6));
     const goal = generateCurrentGoal(player)!;
@@ -54,7 +56,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("无临近突破且已有 Build → build 目标,进度按这一路的核心词条数算", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = {
       style: { name: "天龙" },
@@ -74,7 +75,6 @@ describe("修行目标(Phase 29)", () => {
    * 背水流凑齐两条也只报 2/4,进度条永远走不到头。分母必须来自 detectBuild。
    */
   it("核心词条少的流派也能走到 100%:分母取该流派自己的词条数", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = {
       style: { name: "背水流" },
@@ -87,7 +87,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("近突破优先于 build(breakthrough 检查在最前)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = { style: { name: "玄武" }, coreValues: [{ key: "x" }], coreTotal: 1 };
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.95));
@@ -96,7 +95,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("无临近突破、无 build → explore 目标(未涉足且可入的地界)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     // 默认 unlocked=['qingyun']、cleared=[] → 还有可深入的地界
@@ -107,10 +105,8 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("复聚的旧地界不占「深入」的位置(它按表序排在前面,不许把前沿顶掉)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
-    const adventure = useAdventureStore();
     adventure.unlocked = ["qingyun", "luoxia", "heifeng"];
     adventure.cleared = ["qingyun"];
     // 落霞谷「妖气复聚」(旧主归来),而黑风林才是真正的未涉足之地
@@ -122,7 +118,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("已遍历的图清净空、库存与装备皆足 → 真兜底返回 null(不硬塞建议)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     // 把所有已解锁地界都通关,历练目标消失
@@ -146,10 +141,8 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("通关过地界但灵草见底(herb<10) → material 目标,指向最高层级已通关地界", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
-    const adventure = useAdventureStore();
     adventure.unlocked = ["qingyun", "luoxia"];
     adventure.cleared = ["qingyun", "luoxia"]; // 无未通关地界 → explore 不触发
     useResourcesStore().grantHerbs(3);
@@ -163,10 +156,8 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("灵草充足(herb>=10) → material 不触发", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
-    const adventure = useAdventureStore();
     adventure.unlocked = ["qingyun"];
     adventure.cleared = ["qingyun"];
     for (const slot of [
@@ -187,10 +178,8 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("通关过地界、灵草足、装备槽有空位 → equipment 目标,指向第一个空槽且带进度", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
-    const adventure = useAdventureStore();
     adventure.unlocked = ["qingyun"];
     adventure.cleared = ["qingyun"];
     // weapon、head 已填 → 优先级里第一个空槽是 body(衣袍)
@@ -207,10 +196,8 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("从未通关过地界(cleared 为空) → 即便灵草与装备皆缺也不硬塞(宁缺毋滥)", () => {
-    const player = usePlayerStore();
     player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
-    const adventure = useAdventureStore();
     adventure.unlocked = [];
     adventure.cleared = [];
     useResourcesStore().spendHerbs(1, useResourcesStore().herbOf(1)); // 灵草见底
@@ -230,10 +217,11 @@ describe("修行目标 · 已至大道尽头", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     setBuild.value = null;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("末境圆满 + 修为已满:不再给突破目标,也不报当前这一境为「下一境」", async () => {
-    const player = usePlayerStore();
     player.major = MAX_MAJOR;
     player.sub = SUB_LEVELS - 1;
     player.exp = expRequirement(MAX_MAJOR, SUB_LEVELS - 1);
@@ -248,7 +236,6 @@ describe("修行目标 · 已至大道尽头", () => {
   });
 
   it("末境倒数第二层:突破目标照常,指向「圆满」", () => {
-    const player = usePlayerStore();
     player.major = MAX_MAJOR;
     player.sub = SUB_LEVELS - 2;
     player.exp = expRequirement(MAX_MAJOR, SUB_LEVELS - 2);

@@ -9,9 +9,13 @@ import { memorialLine, MEMORIAL_CHANCE } from "./suppress";
 import { usePlayerStore } from "@/stores/player";
 import type { NemesisRecord } from "@/types";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 describe("宿敌残魂(ghost)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("只有已雪耻的宿敌才有残魂形态", () => {
@@ -43,10 +47,10 @@ describe("宿敌残魂(ghost)", () => {
 describe("区域凭吊(memorial)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it('被镇压过的区域出现凭吊叙事,含"石碑/道号"意象', () => {
-    const player = usePlayerStore();
     player.suppressRegion("qingyun");
     const line = memorialLine("qingyun", player);
     expect(line).not.toBeNull();
@@ -55,7 +59,6 @@ describe("区域凭吊(memorial)", () => {
   });
 
   it("未镇压区域无凭吊", () => {
-    const player = usePlayerStore();
     expect(memorialLine("luoxia", player)).toBeNull();
   });
 
@@ -64,7 +67,6 @@ describe("区域凭吊(memorial)", () => {
   });
 
   it("凭吊年数跟寿元同一把尺:现实 1 小时 = 1 岁", () => {
-    const player = usePlayerStore();
     const t0 = 1_700_000_000_000;
     player.suppressRegion("qingyun");
     player.suppressedSince = { qingyun: t0 - 10 * 3_600_000 };
@@ -73,7 +75,6 @@ describe("区域凭吊(memorial)", () => {
   });
 
   it("刚镇压不足一小时也至少说一载", () => {
-    const player = usePlayerStore();
     const t0 = 1_700_000_000_000;
     player.suppressRegion("qingyun");
     player.suppressedSince = { qingyun: t0 - 60_000 };

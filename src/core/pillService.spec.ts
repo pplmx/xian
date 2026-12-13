@@ -41,6 +41,10 @@ import { useQuestsStore } from "@/stores/quests";
 import { useUiStore } from "@/stores/ui";
 import { toNum } from "@/utils/gnum";
 import { giveMaterials, settleRewards } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let resources: ReturnType<typeof useResourcesStore>;
+let lore: ReturnType<typeof useLoreStore>;
+let inventory: ReturnType<typeof useInventoryStore>;
 
 /** 一炉回灵丹:最低阶、有方、材料便宜 —— 端到端要跑的就是这种最普通的路径 */
 const ID = "p_huichun";
@@ -59,11 +63,13 @@ describe("炼丹 · 开炉前的两道门", () => {
     setActivePinia(createPinia());
     mockRand = 0;
     settleRewards();
+    resources = useResourcesStore();
+    lore = useLoreStore();
+    inventory = useInventoryStore();
   });
 
   it("不知此方:不开炉,且分毫不取", () => {
     giveMaterials();
-    const resources = useResourcesStore();
     const stone = toNum(resources.spiritStone);
     const out = craftPill(ID);
     expect(out.aborted, "不知方子却开了炉").toBe(true);
@@ -74,7 +80,6 @@ describe("炼丹 · 开炉前的两道门", () => {
 
   it("材料不足:不开炉,也不留下任何痕迹", () => {
     knowRecipe();
-    const resources = useResourcesStore();
     resources.addSmall("herb", -resources.herb + 1);
     resources.$patch({ spiritStone: { m: 1, e: 2 } });
     const out = craftPill(ID);
@@ -87,7 +92,6 @@ describe("炼丹 · 开炉前的两道门", () => {
   it("报价即实收:界面上的成本与真正扣掉的数逐位相等", () => {
     knowRecipe();
     giveMaterials();
-    const resources = useResourcesStore();
     const cost = pillCraftCost(ID)!;
     const stoneBefore = toNum(resources.spiritStone);
     const herbBefore = resources.herb;
@@ -135,14 +139,15 @@ describe("炼丹 · 成与败各自的账", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     settleRewards();
+    resources = useResourcesStore();
+    lore = useLoreStore();
+    inventory = useInventoryStore();
   });
 
   it("丹成:入包、技艺见长、账目记上,材料照方子用尽", () => {
     mockRand = 0;
     knowRecipe();
     giveMaterials();
-    const inventory = useInventoryStore();
-    const lore = useLoreStore();
     const skills = Object.keys(recipeCraft(pillDef(ID)!)!.skills);
     const before = skills.map((s) => lore.expOf(s as never));
 
@@ -171,7 +176,6 @@ describe("炼丹 · 成与败各自的账", () => {
     mockRand = 0;
     knowRecipe();
     giveMaterials();
-    const lore = useLoreStore();
     const craft = recipeCraft(pillDef(ID)!)!;
     const s = Object.keys(craft.skills)[0] as SkillId;
     craftPill(ID);
@@ -190,7 +194,6 @@ describe("炼丹 · 成与败各自的账", () => {
     mockRand = 0.999;
     knowRecipe();
     giveMaterials();
-    const lore = useLoreStore();
     const craft = recipeCraft(pillDef(ID)!)!;
     const s = Object.keys(craft.skills)[0] as SkillId;
     craftPill(ID);
@@ -205,9 +208,6 @@ describe("炼丹 · 成与败各自的账", () => {
     mockRand = 0.999;
     knowRecipe(0.8);
     giveMaterials();
-    const resources = useResourcesStore();
-    const inventory = useInventoryStore();
-    const lore = useLoreStore();
     const cost = pillCraftCost(ID)!;
     const skills = Object.keys(recipeCraft(pillDef(ID)!)!.skills);
     const skillBefore = skills.map((s) => lore.expOf(s as never));
@@ -249,10 +249,8 @@ describe("炼丹 · 成与败各自的账", () => {
     mockRand = 0.999;
     knowRecipe();
     giveMaterials();
-    const lore = useLoreStore();
     for (const k of Object.keys(recipeCraft(pillDef(ID)!)!.skills))
       lore.addSkillExp(k as SkillId, 1000);
-    const resources = useResourcesStore();
     const cost = pillCraftCost(ID)!;
     const salvage = salvageRatio(craftability(ID)!.skill);
     const herbBefore = resources.herb;
@@ -277,8 +275,6 @@ describe("炼丹 · 成与败各自的账", () => {
     mockRand = 0.999;
     knowRecipe();
     giveMaterials();
-    const resources = useResourcesStore();
-    const lore = useLoreStore();
     const cost = pillCraftCost(ID)!;
     const herb0 = resources.herb;
     craftPill(ID);
@@ -315,6 +311,9 @@ describe("服丹 · 丹从包里出去,药力真的落下", () => {
     setActivePinia(createPinia());
     mockRand = 0;
     settleRewards();
+    resources = useResourcesStore();
+    lore = useLoreStore();
+    inventory = useInventoryStore();
   });
 
   it("包里没有这味丹:服不了,也不该有任何副作用", () => {
@@ -325,8 +324,6 @@ describe("服丹 · 丹从包里出去,药力真的落下", () => {
   });
 
   it("即时丹:五成灵气要落在灵气上,丹要出包", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     const player = usePlayerStore();
     player.$patch({ major: 3, sub: 2 });
     inventory.addPill(ID, 2);
@@ -340,7 +337,6 @@ describe("服丹 · 丹从包里出去,药力真的落下", () => {
   });
 
   it("修为丹:修为精进落在修为上,而不是只在提示条里", () => {
-    const inventory = useInventoryStore();
     const player = usePlayerStore();
     player.$patch({ major: 2, sub: 1, exp: { m: 0, e: 0 } });
     inventory.addPill("p_jvqidan", 1);
@@ -422,7 +418,6 @@ describe("服丹 · 丹从包里出去,药力真的落下", () => {
   });
 
   it("增益丹:状态真的加到身上(带到期时间),不是只弹一句话", () => {
-    const inventory = useInventoryStore();
     const cultivation = useCultivationStore();
     inventory.addPill("p_ningshen", 1);
     expect(usePill("p_ningshen")).toBe(true);

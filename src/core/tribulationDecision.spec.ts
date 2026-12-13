@@ -5,7 +5,6 @@
  * ③ 风险识别 + 决策档 + 建议(信息给足,决定留给玩家)
  */
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import {
   buildTribulationPlan,
   rollTribulation,
@@ -24,11 +23,10 @@ import { TRIBULATIONS, tribulationDef } from "@/data/tribulations";
 import { NO_RELIEF } from "@/data/linggenAffinity";
 import { useGameStore } from "@/stores/game";
 import type { StatMods } from "@/types";
+import { resetPinia } from "@/test/specKit";
 
 describe("① 劫型派生", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("五种劫型完整", () => {
     expect(TRIBULATIONS.length).toBe(5);
@@ -59,9 +57,7 @@ describe("① 劫型派生", () => {
 });
 
 describe("② 准备度多维 + ③ 风险/决策", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   const bare: StatMods = {};
 

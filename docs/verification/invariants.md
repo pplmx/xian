@@ -1,13 +1,20 @@
 # 玄枢录 · 核心模块隐含不变量与有限域验证
 
-> 验证对象：`GameNumber` 大数代数、存档分片与导入门槛、境界阶梯、品质阶梯、背包容量。
-> 方法：有限域全枚举、状态空间穷举、归纳论证。所有检查在 `src/core/formal/*.spec.ts`，
-> 不修改任何产品源码。运行：`cd /workspace/xian && bun run test -- src/core/formal`。
+> 验证对象：`GameNumber` 大数代数、存档分片与导入门槛、境界阶梯、品质阶梯、背包容量、
+> 经济造价与产出、事件效果全集、战斗状态、品质抽样分布。
+> 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 9 个文件），不修改任何产品源码。
+> 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **48 条**：**39 条已证/已守住**、**6 条被反例否定**、**3 条未证/范围外**。
-- 本轮 5 个检查文件全绿；`bun run type-check` 退出码 0（强制全量复跑亦为 0）。
+- 清单一共 **71 条**：**63 条已证/已守住**、**6 条被反例否定**、**2 条未证/范围外**。
+- 第二轮把验证面扩到**经济、事件效果、战斗状态、品质抽样分布**四类（23 条新不变量）；
+  9 个检查文件全绿；`bun run type-check` 退出码 0。
+- **U-1 已结清**：品质抽样分布用「逆 CDF 区间测度」在 32 层 × 9 档上**精确**测到
+  「分布 = 权重份额（误差 ≤1e-12）」，不再依赖统计抽样；详见 §5.6。
+- 本轮 4 个新模块在有限域上**未发现反例**；新增的只有两条边界登记（§6.8）：
+  小于双精度分辨率的概率不可测、`EVENTS` 定义时已展开 `CHAIN_EVENTS`。
 - **CX-7 已修复**：行囊 120 件 + 身上 1 件时「卸下」曾把 `bagItems.length` 推到 **121**、
   界面「余位」读成 **-1**。现在 `stores/inventory.ts:197` 的 `unequip` 在满包时返回 false
   并不改状态，两个卸下入口同步置灰并说明「尚差 1 格」；回归见 `bagHoldingLaws.spec.ts:213`
@@ -20,7 +27,7 @@
 
 ## 2. 方法与边界
 
-三类手段，按可判定的强弱排列：
+四类手段，按可判定的强弱排列：
 
 1. **有限域全枚举**：把定义域取成显式有限集（值域、组合、索引区间），逐项跑完并在用例里
    断言实际枚举数大于下限，防止「空集假绿」。适用于纯函数、数据表、笛卡尔积。
@@ -28,12 +35,20 @@
    可达路径的每一步，而不是只试一个操作序列。
 3. **归纳论证**：对「任意长操作序列」成立的性质（容量、寿元、需求单调），把证明写进 §5，
    测试只作为边界与反例的机械核对。
+4. **逆 CDF 精确区间测度**：概率型判据不止能统计。掷骰是 `u ∈ [0,1)` 上的单调阶梯函数，
+   在 double 上用二分求出每一档的门槛 `t_i`，则 `P(i) = t_{i+1} − t_i` 是**精确测度**
+   而非抽样频率；它与权重份额的差只来自门槛二分与权重求和的 ulp。U-1 用这条方法结清
+   （§5.6），统计抽样降级为旁证（QS4）。
 
 边界：
 
 - 本轮只证**本仓自己可判定的域**；公共库 `packages/engine` 内部未展开（只通过本仓入口验）。
 - 存档只证分片信封、快照与导入门槛；每个 store 的字段级往返由既有
   `core/saveRoundTrip.spec.ts` 覆盖，本轮未重证（见 U-2）。
+- 概率分布只证「抽样算法诱导的分布」，不证伪随机源的质量：`mulberry32` 的均匀性只是
+  旁证（QS4），`u` 的区间测度与随机源无关。
+- 双精度只能分辨约 `1e-16` 以上的概率：权重份额小于该量级的档（如第 1 层神品的
+  `1.3e-28`）在区间测度里会塌成 0，这是**测量分辨率**边界而非分布错误，详见 §6.8。
 - CX-7 是唯一确认的**真实可达行为缺陷**，现已修复并补回归；其余是设计边界或不可由
   JSON 存档到达的内存路径。除 CX-7 外，反例均未改产品源码并保留最小复现。
 
@@ -53,7 +68,7 @@
 | GN-2 | `gn` 幂等；JSON 序列化再读回不改变规范值 | `gnum.ts:40-45` | 24 个规范值 | 全枚举 | 已证 |
 | GN-3 | 坏形状（非对象、缺字段、非数字/NaN/Infinity 尾数）归零且不抛错 | `gnum.ts:40-44` | 11 个坏 payload | 全枚举 | 已证 |
 | GN-4 | `cmp` 是全序：自反、反对称、三歧、传递；`gte/gt/lte/lt` 与其符号一致 | `gnum.ts:120-184` | 576 个有序对 × 2 组；13,824 个三元组；49 个未规范化对 | 全枚举 + 值序归纳（§5.2） | 已证 |
-| GN-5 | `add` 交换：绝对误差 ≤ `1e-12 × max(|a|,|b|)` | `gnum.ts:58-65` | 576 个有序对 | 全枚举 + 浮点误差界 | 已证 |
+| GN-5 | `add` 交换：绝对误差 ≤ `1e-12 × max(abs(a), abs(b))` | `gnum.ts:58-65` | 576 个有序对 | 全枚举 + 浮点误差界 | 已证 |
 | GN-6 | 零是加法单位元；指数差 >15 时精确返回主项；规范形域内加正数不减 | `gnum.ts:58-65` | 24 个零元对；288 个大指数差对；288 个正向对 | 全枚举（前提：规范形） | 已证 |
 | GN-7 | `mul` 交换、结合（相对误差 ≤1e-12）、零吸收、单位元、符号正确 | `gnum.ts:81-103` | 576 对；13,824 个三元组 | 全枚举 | 已证 |
 | GN-8 | `div(mul(a,b),b) ≈ a`；除零返回零；`neg` 是对合 | `gnum.ts:67-70,105-110` | 552 个非零 b 对；24 个除零；24 个对合 | 全枚举 | 已证 |
@@ -109,7 +124,61 @@
 | BAG-4 | 装配表：`unassignUid` 从所有槽位摘除；同槽覆盖只保留一个键；删除件与槽位联动 | `holding.ts:103-170`、`stores/inventory.ts:162-196` | 5 个槽位场景 | 全枚举 | 已证 |
 | BAG-5 | 满包时 `unequip` 拒绝且不改状态；腾出一格后可卸下，占位恰好回到容量上限 | `stores/inventory.ts:197-213` | 真 store 三步路径 | 回归 | 已证 |
 
-### 3.6 反例登记（候选律被否定）
+### 3.6 经济造价与产出（`src/core/formulas.ts`、`src/core/economySim.ts`）
+
+审计模型（`auditEra`）把每境的生产与沉没成本摊成「每小时」读数；它读的三条纯函数曲线
+此前只有两点抽样。本节把定义域整段跑完，并核对审计表自身的结构。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| EC-1 | 审计表 = 21 境；人间界 7 条流、界外 8 条（多道源）；资源键唯一且落在八类内；每格收入/消耗/比值有限非负，判词在四档内 | `economySim.ts:105-159,217-450,452-457` | 21 境 × 7/8 条 = 159 格 | 有限域全枚举 | 已证 |
+| EC-2 | 修为流比值在 21 境上恒定（收入与消耗同一把尺子） | `economySim.ts:267-271,338-341` | 21 个比值 | 全枚举 + 浮点界 | 已证 |
+| EC-3 | `buildingCost` 为 GNum 正有限、随 level 严格上升、对 `costBase` 线性（相对误差 ≤1e-12）；顶到 `maxLevel` 仍有限 | `formulas.ts:164-166`、`data/buildings.ts` | 7 座建筑共 79 级 + 28 个线性核对点 | 全枚举 | 已证 |
+| EC-4 | `upgradeCost`：dust 正整数、stone 正有限；level 严格单调、tier 不降、品质不降；折扣因子 `max(0.4,1-d)` 且折扣 ≥0.6 后不再变化 | `formulas.ts:176-189` | 21 level × 32 tier × 9 品质 × 9 折扣形 = 54,432 格 | 四维全枚举 | 已证 |
+| EC-5 | `gongfaUpCost` 为正整数、随 level 严格上升、随 qualityRank 不降 | `formulas.ts:169-173` | 9 品质 × 41 级 + 36 交叉 = 405 | 全枚举 | 已证 |
+| EC-6 | 分解尘均值落在 `DECOMPOSE_DUST` 值域内；灵气回满时长与际遇悟道读数有限非负 | `economySim.ts:170-190,192-205,459-461` | 32 层 + 21 境 × 2 | 全枚举 | 已证 |
+
+### 3.7 事件效果（`src/types/index.ts`、`src/core/eventEngine.ts`、`src/data/events.ts`）
+
+`EventEffect` 是封闭联合；这一节同时守「类型全集」与「解释器代数」——前者防第 13 种效果
+静默空转，后者防同一条效果结算两次时重复记账或吞账。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| EV-1 | 效果类型全集恰为联合的 12 个成员，且每种都在真实数据里出现；数据中不出现未声明类型 | `types/index.ts:595-628`、`eventEngine.ts:298-489`、`events.ts:65,4204`、`chains.ts:130` | 197 事件 / 857 条效果 | 编译期键表 + 运行时全扫 | 已证 |
+| EV-2 | 每条效果的载荷落在其类型定义域内：数量/权重为正有限、丹药/功法/法宝/增益/灵兽 id 可解析、`lifespan` 恰好给一种且 `years` 只出现在人间界 | `types/index.ts:595-628`、`data/events.ts` 全表、`data/{pills,buffs,artifacts,pets,gongfa}.ts` | 857 条效果逐条 | 全枚举 + 引用存在性 | 已证 |
+| EV-3 | 每个事件至少一个选项、每个选项至少一条后果、后果权重正有限、后果的 effects 非空；事件 id 唯一且 `eventDef` 可取回 | `types/index.ts:630-644`、`events.ts:65-4670` | 197 事件 / 433 选项 / 788 后果 | 全枚举 | 已证 |
+| EV-4 | `nothing` 与零增益是恒等元：解释器返回空行，资源总账逐字段不变 | `eventEngine.ts:298,486-488,588-595` | 2 条合成效果 × 全账快照 | 有限域 + 状态快照 | 已证 |
+| EV-5 | 加性效果结算两次 = 单次增量的两倍（材料五类 + 灵石正效果） | `eventEngine.ts:323-327`、`stores/resources.ts:130-139` | 6 种 id × 两次结算 | 真 Pinia + 精确增量 | 已证 |
+| EV-6 | 付不起的灵石负效果被拒绝：不扣款、不改状态；付得起时恰好扣 `stoneByTier(tier, abs(amount))`，再付一次仍被拒绝 | `eventEngine.ts:302-317`、`stores/resources.ts:74-80` | 数据中全部 15 条负灵石效果 + 付清路径 | 全枚举 + 状态快照 | 已证 |
+
+### 3.8 战斗状态（`src/core/combat.ts`、`src/data/constants.ts`）
+
+战斗内部状态（hp / shield / atkRamp）只通过战报与遥测暴露，故这里证的是**每一场结算都
+必须满足的可观察契约**，而不是某个局部变量。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| CB-1 | `rounds ∈ [1, maxRounds]`；规则覆盖 1/3/7/15/25 与默认 50；`maxRounds=1` 时恰为 1 | `combat.ts:190,688-719`、`constants.ts:293` | 4 强度 × 4 敌档 × 6 种子 × 9 规则 = 864 场 | 全枚举 | 已证 |
+| CB-2 | 战报末条为 win/lose；胜局玩家气血 > 0；负局末条为 lose；气血百分比 ∈ [0,1] | `combat.ts:721-740` | 864 场 | 全枚举 | 已证 |
+| CB-3 | 战报每一行的 `php`/`ehp` 都在 [0,1] | `combat.ts:216-235` | 864 场全部战报行（下限 5,000 行） | 全枚举 | 已证 |
+| CB-4 | 遥测非负有限、计数字段为整数；`shieldAbsorbed ≤ taken`、`pierceTaken ≤ taken`、`biggestHitTaken ≤ taken` | `combat.ts:284-315` | 864 场 × 双方 | 全枚举 | 已证 |
+| CB-5 | 开场护盾被夹到 `maxHp × shieldCapRatio`；`capRatio=0` 时护盾吸收恒为 0 | `combat.ts:191-193,260-274`、`constants.ts:298` | 6 个 capRatio × 8 种子 = 48 场 | 全枚举 + 边界 | 已证 |
+| CB-6 | 治疗守恒：`healed ≤ dealt × lifesteal × healMult`，且 `healed ≤ 初始缺失 + taken`；无吸血时 `healed = 0` | `combat.ts:317-338,462-465` | 3 起始气血 × 2 healMult × 6 种子 + 6 无吸血 | 全枚举 | 已证 |
+
+### 3.9 品质抽样分布（`src/core/equipGen.ts`、`packages/engine/src/equipment.ts`、`rng.ts`）
+
+U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度**证明「抽出来的分布 = 权重份额」。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| QS-1 | 9 档 × 32 层权重恒正，份额之和为 1（≤1e-12） | `packages/engine/src/equipment.ts:374-381`、`data/qualities.ts:143-174` | 288 个（层,档） | 全枚举 | 已证 |
+| QS-2 | 逐档区间测度 = 权重份额（绝对误差 ≤1e-12）；份额 ≥1e-12 的档测度为正 | `rng.ts:62-79`、`equipment.ts:383-393`、`equipGen.ts:71-73` | 32 层 × 9 档 = 288 格；256 次门槛二分 | 逆 CDF 精确测度（§5.6） | 已证 |
+| QS-3 | `minQualityRank=4`：低档测度精确为 0，其余档按池内权重重归一（≤1e-12） | `equipment.ts:386-392` | 32 层 × 9 档（其中 4 档恒 0） | 全枚举 + 池内重归一 | 已证 |
+| QS-4 | 固定种子 6 层 × 30,000 抽的经验频率与份额偏差 ≤0.01（旁证，不承担证明责任） | `rng.ts:81-95` | 180,000 次抽样 | 大样本统计 | 已证（旁证） |
+| QS-5 | 气运加权后分布仍等于 `qualityWeightAt(luck=1)` 的份额；高阶（rank≥3）份额严格上升 | `equipment.ts:374-381` | 32 层 × 9 档 = 288 格 | 逆 CDF 精确测度 | 已证 |
+
+### 3.10 反例登记（候选律被否定）
 
 | 编号 | 候选不变量 | 来源 | 最小反例 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -121,11 +190,10 @@
 | CX-6 | `toNum` 对非零值的符号恒保留 | `gnum.ts:172-177` | `toNum(gn(Number.MIN_VALUE)) = 0` | 反例（下溢边界） |
 | CX-7 | 所有操作都保持「占位件数 ≤ 容量」 | `stores/inventory.ts:197-213`、`holding.ts:103-170`、`InventoryView.vue:94-99` | 装 1 件→装配→收 120 件→卸下：修复前 `bagItems.length = 121`，现被拒绝 | 反例（真实可达，已修复） |
 
-### 3.7 未证 / 范围外
+### 3.11 未证 / 范围外
 
 | 编号 | 未证项 | 原因 |
 | --- | --- | --- |
-| U-1 | 品质抽样分布与权重一致（统计意义） | 本轮只证「任意档 × 任意层权重恒正」；抽样分布需要大样本统计判据，不在有限域穷举范围 |
 | U-2 | 各持久化 store（`PERSISTED_STORES` 17 片）的每个字段导出→导入逐字段相等 | 既有 `core/saveRoundTrip.spec.ts` 做端到端抽样；本轮只证分片信封、快照与门槛，未重证字段级 |
 | U-3 | `powN` 对非整数指数的相对误差界 | 本轮证整数指数与规范形；非整数指数（如 `powN(2,0.5)`）只有数值正确性的既有用例，无误差界证明 |
 
@@ -138,6 +206,10 @@
 | `realmLadderLaws.spec.ts` | 27 个 major × 16 个 sub 的夹取、21×9 的需求、210 格曲线、401 个夹取 | 432 夹取；189 层内需求；432 需求夹取；651 曲线；209 成功率；401 夹取 | >400 / >189 / >630 / >200 / >401 |
 | `qualityLadderLaws.spec.ts` | 9 档 × 32 层窗口与权重 | 9 档数据；32 层覆盖；288 个（档,层）权重；15 个兜底 | ≥9 / ≥32 / ≥288 / ≥15 |
 | `bagHoldingLaws.spec.ts` | 深度 6 状态空间、120 格边界、槽位联动 | 430 次转移 / 43 个状态 / 18 条超额边；121 次收件 | >100 / >10 / >0；120+1 |
+| `economyLaws.spec.ts` | 审计 21 境、建筑 79 级、强化四维 54,432 格、功法 405 格 | 159 条资源流；107 个造价格；54,432 个强化格；405 个进修格；74 个产出读数 | ≥159 / ≥107 / ≥54,432 / ≥405 / ≥74 |
+| `eventEffectLaws.spec.ts` | 197 事件 / 433 选项 / 788 后果 / 857 条效果 | 857 条载荷逐条；15 条负灵石效果；6 种加性 id × 两次结算 | ≥850 / ≥400 / ≥750 / ≥200 |
+| `combatStateLaws.spec.ts` | 4 强度 × 4 敌档 × 6 种子 × 9 规则 | 864 场；≥5,000 行战报；1,600 份双方遥测；48 场护盾；42 场吸血 | ≥800 / ≥5,000 / ≥1,600 / ≥48 / ≥36 |
+| `qualitySamplingLaws.spec.ts` | 32 层 × 9 档的逆 CDF 测度（默认 / 下限 / 气运），另 6 层 × 3 万抽旁证 | 288 + 288 + 288 格；704 次门槛二分；180,000 次抽样 | ≥288 / ≥200 可分辨 / ≥288 / ≥54 |
 
 ## 5. 证明
 
@@ -282,9 +354,100 @@ stepMult(m,l) = 2  iff  l 是该境末层 且 m+1 是界域入口（本作只有
 `realmFactor` 从 `×19` 切成 `×3.4`，而上一层带着 `1.32^9 ≈ 12.1`（世界入口再乘 2）的
 层内复利，于是出现回落（CX-5）。任何全局单调断言都必须先声明这个换挡。
 
+### 5.6 P6：品质抽样分布 = 权重份额（U-1，精确区间测度）
+
+**前提。** 掷骰走库的 `pickWeighted`（`packages/engine/src/rng.ts:62-79`）：权重按
+`Math.max(0, w_i)` 过滤与累加，`roll = u · total`，从前往后逐项相减，第一个使
+`roll < 0` 的项胜出；`u` 由随机源的 `next()` 给出，`next() ∈ [0,1)`。
+
+**要证。** 对每一层 `tier` 与每一档 `i`，`P(rank = i) = w_i / Σw`。
+
+**证明。**
+
+1. **单调性。** 固定权重序列，`u ↦ roll = u·total` 严格增；逐项减去固定的 `w_j` 后，
+   第一个变负的下标随 `u` 单调不减。故 `rank(u)` 是 `[0,1)` 上的阶梯函数，档 `i` 的
+   原像是一个区间 `[t_i, t_{i+1})`（最后一档到 `1`）。
+2. **门槛即累计份额。** 在实数算术下，`u·total ≥ w_1+…+w_i` 当且仅当
+   `u ≥ (w_1+…+w_i)/total`，故 `t_i = (Σ_{j<i} w_j)/Σ_j w_j`，区间长度恰为 `w_i/Σw`。
+3. **浮点误差有界。** 实际累计在 double 中完成：`total` 的求和误差 ≤ `(n−1)·u·|total|`
+   （n=9，u=2⁻⁵³），`u·total` 与逐项相减各再引入 <1 ulp，门槛误差 ≤ 约 `1e-15` 绝对。
+   二分在 double 上收敛到相邻两个可表示数，测得的区间宽度误差同样 ≤ 1 ulp（≈2.2e-16）。
+   故 `|P̂(i) − w_i/Σw| ≤ 1e-12` 是留了三个数量级余量的界。
+4. **覆盖率。** 对 32 层 × 9 档逐格测（QS2），另对「下限过滤」（QS3）与「气运加权」
+   （QS5）各测一遍 —— 后两者的权重函数不同，但步骤 1~3 不变。
+
+**边界（测量分辨率）。** 当 `w_i/Σw < 2⁻⁵³` 时，`t_i` 与 `t_{i+1}` 在 double 中可能相等，
+区间测度塌成 0。这不是分布错误：QS2 只要求份额 ≥1e-12 的档「测度为正」，同时仍要求
+绝对误差 ≤1e-12；更小的档由 QS1（权重恒正）兜住。实测第 1 层神品份额约 `1.3e-28`。
+
+**旁证。** QS4 用真随机源固定种子抽 180,000 次，频率与份额偏差 ≤0.01 —— 它验证的是
+「真实调用路径没有绕过权重」，不承担分布证明。
+
+### 5.7 P7：事件效果的完备性与解释器代数
+
+**完备性。** `EventEffect` 是 12 个成员的封闭联合（`src/types/index.ts:595-628`）。
+`EFFECT_TYPE_TABLE` 用映射类型 `{ [K in EventEffect["type"]]: K }` 在编译期要求「联合里
+每一支都有键」；新增第 13 种效果时它少一个键，`vue-tsc` 直接报错。运行时再把事件数据里
+出现过的 `type` 与这张表的值比对，两个方向都要求相等。
+
+**载荷定义域。** 对 857 条效果按类型分派逐条检查：数量为正有限（材料与丹药另要求整数）、
+`stone` 档量非零、`lifespan` 恰好给 `years` 或 `pct` 之一、所有可选 id 都能被对应的
+`*Def()` 解析；
+`years` 只出现在境界带上界 ≤8 的事件里（界外的寿元是亿载量级，写死年数会被四舍五入成 0）。
+
+**解释器代数。** `applyEffect` 对资源的写入都是「读当前值 → 加/减一笔 → 写回」的局部增量：
+`material` 走 `addSmall`、`stone` 正走 `addStone`、`stone` 负走 `spendStone`（付不起返回
+false 且不写）、`nothing` 返回 `null`。故 (a) 恒等元：`nothing` 与零增量不改变总账快照；
+(b) 可加性：同一加性效果结算两次，第二段增量等于第一段；(c) 拒绝语义：负效果付不起时
+`spendStone` 不动余额，解释器返回 `null` 并计入 skipped。三条都用真 Pinia 的
+`resources.$state` 快照逐字段核对（EV4~EV6）。
+
+### 5.8 P8：战斗结算的可观察不变量
+
+**回合上界。** 主循环 `for (round = 1; round <= maxRounds; round += 1)`
+（`combat.ts:688`），`rounds` 只在该循环体内赋值，且无论从哪个分支退出（一方气血归零、
+循环耗尽）都满足 `1 ≤ rounds ≤ maxRounds`。`maxRounds = rules?.maxRounds ??
+MAX_COMBAT_ROUNDS = 50`；`maxRounds=1` 时循环体至多执行一次，故 `rounds = 1`。
+
+**终局分类。** 循环后三分支：敌死我活 → `win=true`；我死 → `win=false`；双方存活（回合
+耗尽）→ `win=false`。三分支各自 push 一条 `win`/`lose`，且它是函数的最后一条日志，故
+末条类型与 `win` 一致；胜局时 `p.hp ≠ 0` 且 `playerHpPct = clamp(ratio(hp,maxHp)) > 0`。
+
+**血量百分比。** `hpPct` 先 `ratio` 再夹到 `[0,1]`（`combat.ts:216-217`），而 `subClamp`
+保证气血非负；故每个日志条目的 `php`/`ehp` 都在 `[0,1]`。
+
+**护盾与承伤。** `applyDamage` 中 `absorbed = min(shield, dmg)`、`remain = dmg − absorbed`、
+`taken += dmg`，故 `shieldAbsorbed ≤ taken`；`pierceTaken` 只在 `bypassShield` 时累加同一
+笔 `dmg`，故 ≤ `taken`；`biggestHitTaken` 是单笔与累计的 `gnMax`，同样 ≤ `taken`。
+`gainShield` 把护盾夹到 `maxHp × shieldCapRatio`，且本作的护盾只来自开场、法宝与溢疗；
+在本判据控制的场景（无法宝、无溢疗词条、无 perRounds）里护盾只可能来自开场，故整场
+吸收量 ≤ 该上限；`capRatio=0` 时夹取结果为 0。
+
+**治疗守恒。** `healSelf` 先按 `healMult` 缩放，再 `applied = min(maxHp − hp, amount)`，
+故每次治疗量 ≤ 当时的缺失气血；而缺失气血 = 初始缺失 + 已损失气血 ≤ 初始缺失 + `taken`。
+对「只有吸血这一条治疗来源」的受控场景，每次治疗还 ≤ `dmg × lifesteal`，累加后
+`healed ≤ dealt × lifesteal × healMult`。两条界都在 42 场受控对局上全枚举核对。
+
+### 5.9 P9：经济造价曲线的单调与夹取
+
+**建筑造价。** `buildingCost = mulN(powN(2.3, level), costBase)`：`powN(2.3,·)` 随整数
+level 严格上升（底数 >1），`mulN` 与正常数相乘保序，故 `level → cost` 严格上升；
+`costBase` 只做标量乘法，故 `cost(k·base, lv) = k · cost(1, lv)`（GNum 归一化只改表示，
+不改值；判据用相对误差 ≤1e-12 吸收 ulp）。顶到 `maxLevel ≤ 20` 时量级 ≈ `2.3^20 ≈ 1.1e7`，
+乘 `costBase ≤ 300` 后仍 < 1e10，远离 double 上界。
+
+**强化造价。** `upgradeCost.dust = ceil(BASE · 1.5^level · (1+0.3·rank) · f)`，
+`stone = stoneByTier(tier,15) · (1+0.5·level) · f`，其中 `f = max(0.4, 1−discount)`：
+level 使两个因子都严格增；rank 只进 dust 的线性项（故 dust 不降、stone 不变）；tier 只进
+stone（故 stone 不降、dust 不变）；`f` 非增且被 0.4 夹住（discount ≥0.6 后恒定）。
+逐维全枚举确认这些方向，并把「折扣 ≥0.6 后造价相同」钉成边界。
+
+**功法进修。** `ceil(BASE · (1+0.6·rank) · 1.45^level)`：`1.45^level` 严格增且 ceiling
+保序，rank 为线性非负因子，故为正整数且两维单调。
+
 ## 6. 反例与最小复现
 
-除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.6 对应。
+除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
 **没有真反例被掩盖成绿**——CX-1 有明确证据，其余是设计边界，已在证明里写成前提。
 
 ### 6.1 CX-1：`gn` 的尾数不总在 `[1,10)`
@@ -382,6 +545,20 @@ stepMult(m,l) = 2  iff  l 是该境末层 且 m+1 是界域入口（本作只有
   `B5` 保留引擎层事实（持有层本身不拦，调用方必须守）；`B5b` 走真 Pinia store，断言
   满包时 `unequip` 返回 false、装备仍在身上，腾出一格后返回 true 且 `bagItems.length = 120`。
 
+### 6.8 第二轮新模块：无新反例，两条边界登记
+
+- 经济、事件效果、战斗状态、品质抽样四类共 23 条新不变量在有限域上全绿，**未发现反例**。
+  也没有为了让检查变绿而放宽断言：低于测量分辨率的情况被单独写成边界，而不是把「测度为 0」
+  从断言里删掉。
+- **边界一（测量分辨率，非分布错误）**：double 只能分辨约 `2⁻⁵³ ≈ 1.11e-16` 的概率。
+  第 1 层神品的真实份额约 `1.3e-28`，其区间测度必然塌成 0。QS2 因此按「份额 ≥1e-12 的档
+  必须测到正概率 + 所有档绝对误差 ≤1e-12」陈述；证明与理由见 §5.6。
+- **边界二（判据自己的口径，非产品缺陷）**：`src/data/events.ts:67` 的 `EVENTS` 在定义时就
+  展开了 `...CHAIN_EVENTS`。把 `EVENTS`、`FORTUNE_EVENTS`、`CHAIN_EVENTS` 三者相加会把
+  24 个奇缘阶段事件数两遍 —— 实测重复口径是 221 事件 / 496 选项 / 875 后果 / 971 条效果，
+  去重后是 **197 / 433 / 788 / 857**。本清单采用后者；事件牌堆另用 `chainOfEvent` 把奇缘
+  从普通池里滤掉（`eventEngine.ts:79`），两处口径本身是一致的。
+
 ## 7. 复现与证据
 
 ```text
@@ -393,36 +570,41 @@ bun run type-check
 实测结果：
 
 ```text
-Test Files  5 passed (5)
-Tests       69 passed (69)
+Test Files  9 passed (9)
 ```
 
-类型检查：`bun run type-check` 与 `vue-tsc -b --force` 均为 `exit=0`。期间其他协作任务
-在改写的若干既有 spec（`importCorruption.spec.ts`、`pillBatch.spec.ts` 等）一度留下
-16 条 TS6133，均在**非 formal 文件**；交付前它们已消失，`tsc` 报错列表里自始至终
-没有 `src/core/formal/` 的任何一行。
+第二轮交付时 `src/core/formal` 共 9 个 spec 文件：上一轮 5 个 + 本轮 4 个
+（`economyLaws` / `eventEffectLaws` / `combatStateLaws` / `qualitySamplingLaws`）。
+类型检查：`bun run type-check` 为 `exit=0`；报错列表里没有 `src/core/formal/` 的任何一行。
 
-本轮新增文件只有：
+本轮改动的文件（范围证据）：
 
 ```text
 $ git status --short src/core/formal docs/verification/invariants.md
-?? docs/verification/invariants.md
-?? src/core/formal/
+ M docs/verification/invariants.md
+?? src/core/formal/combatStateLaws.spec.ts
+?? src/core/formal/economyLaws.spec.ts
+?? src/core/formal/eventEffectLaws.spec.ts
+?? src/core/formal/qualitySamplingLaws.spec.ts
 ```
 
-全量 `git status --short` 里另有其他协作任务的改动（`src/core/property/`、
-`docs/development.md`、`src/core/*.spec.ts`、`src/core/expedition.ts` 等），不属于本轮；
-本轮未修改任何既有产品源码、既有 spec、`package.json`、`vite.config.ts` 或既有文档。
+全量 `git status --short` 里另有其他协作任务的改动（`docs/development.md`、
+`docs/verification/performance.md`、`package.json`、`src/core/*.spec.ts`、`mortalGate.ts`
+等），不属于本轮；本轮未修改任何既有产品源码、既有 spec、`package.json`、`vite.config.ts`
+或 `src/core/formal/` 下上一轮的 5 个 spec。
 
-另：`bun scripts/docs-check.mjs` 当前红在 README / `docs/development.md` 的
-「933 个 spec / 853 个本作 spec」与实际 950 / 870 的差值上——这是全仓新增判据文件
-（含本轮的 5 份）带来的计数漂移，计数文案属 Lead 维护范围，本轮按写作范围未改既有文档。
+另：`bun scripts/docs-check.mjs` 的 spec 计数文案（README / `docs/development.md`）会随
+全仓新增判据文件漂移，属 Lead 维护范围；本轮按写作范围未改既有文档。
 
 ## 8. 未证与后续可做
 
-- U-1 品质抽样分布：需要固定种子的万级样本 + 卡方式统计区间；本轮只证「权重恒正」。
+- **U-1 已结清**：品质抽样分布改用逆 CDF 区间测度精确证明（§5.6，QS-1~QS-5），
+  不再依赖统计抽样；剩余边界只有 `2⁻⁵³` 以下的测量分辨率（§6.8）。
 - U-2 store 字段级往返：既有 `saveRoundTrip.spec` 已做端到端，本轮未重证每个字段；
   若要把「17 个持久化分片 × 每个字段」也纳入形式化清单，需要先抽出各 store 的 sanitize
-  函数作为纯函数靶子。
+  函数作为纯函数靶子 —— 它们目前是 17 个 store 内部的闭包（`src/stores/*.ts` 的
+  `function sanitize`），无法在不改产品源码的前提下当纯函数调用；这是 U-2 未结清的
+  具体原因，而不是「没做」。
 - U-3 非整数指数误差界：`powN` 的非整数指数只有既有数值用例，没有可靠误差界；
-  可在确定数值口径（相对误差还是绝对误差）后再补。
+  可从 `total = exp · log10(base)` 推出相对误差约 `ln10·|log10 结果|·ε`（随结果量级增长，
+  不存在统一常数界），但需要一个高精度参考实现才能把界量化到可判定的形式 —— 本轮未做。

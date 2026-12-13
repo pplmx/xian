@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { setActivePinia, createPinia } from "pinia";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
@@ -22,12 +21,19 @@ import {
   type RegionStats,
 } from "./suppress";
 import { prosperityYieldMult, regionRecallFor } from "./worldMemory";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let resources: ReturnType<typeof useResourcesStore>;
 
 describe("区域镇压系统", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
-
   /**
    * 镇压产出行文案(灵石/时 × 物产,乘兴衰):界面与「镇压达成」回执共用 suppressRateLine ——
    * 无手抄的证据:开头那段灵石用的就是速率表同源数字(同一组原语算出来的)。
@@ -347,9 +353,12 @@ describe("镇压资格进度", () => {
   // 本文件顶层的 beforeEach 只覆盖上面那个 describe;新块必须自己起一份干净的 pinia,
   // 否则会接着上一个用例的 store 跑(镇压表/战绩都还留着),断言能过也能假过
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
-
   const stats = (over: Partial<RegionStats> = {}): RegionStats => ({
     totalFights: 0,
     avgRounds: 0,
@@ -391,7 +400,6 @@ describe("镇压资格进度", () => {
     const boundary = stats({ totalFights: 20, avgRounds: 3, avgDamageTakenPct: 0.1 });
     expect(suppressionProgress(boundary).qualified).toBe(true);
 
-    const player = usePlayerStore();
     player.regionStats.qingyun = { ...boundary };
     expect(checkSuppression(player, "qingyun")).toBe(true);
   });
@@ -405,9 +413,12 @@ describe("镇压资格进度", () => {
  */
 describe("镇压速率:显示与结算同源", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
+    player = usePlayerStore();
+    resources = useResourcesStore();
   });
-
   /** 照 AdventureView.rateText 的算法算出界面上的每小时灵石 */
   function uiStonePerHour(regionId: string): number {
     const rate = suppressRateFor(regionId)!;
@@ -418,8 +429,6 @@ describe("镇压速率:显示与结算同源", () => {
   }
 
   it("刚镇压(混乱 ×1.0):界面速率 = 一小时入账", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     player.suppressedRegions = ["qingyun"];
     player.suppressedSince = { qingyun: Date.now() };
 
@@ -432,8 +441,6 @@ describe("镇压速率:显示与结算同源", () => {
   });
 
   it("守满 6 小时(稳定 ×1.05):界面速率随兴衰上浮,与实际入账一致", () => {
-    const player = usePlayerStore();
-    const resources = useResourcesStore();
     const now = Date.now();
     player.suppressedRegions = ["qingyun"];
     player.suppressedSince = { qingyun: now - 7 * 3600_000 }; // 已守 7 小时 → 稳定
@@ -451,10 +458,14 @@ describe("镇压速率:显示与结算同源", () => {
 });
 
 describe("区域统计 · 离线整段胜场与单场同式", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    resetPinia();
+    player = usePlayerStore();
+    resources = useResourcesStore();
+    player = usePlayerStore();
+    resources = useResourcesStore();
+  });
   it("applyRegionWinBatch(n) 的 EMA / 场数 / 兴衰与连调 n 次 updateRegionStats 一致", () => {
-    const player = usePlayerStore();
     for (let i = 0; i < 5; i += 1) player.updateRegionStats("loop", true, 3, 0.08);
     player.applyRegionWinBatch("batch", 5, 3, 0.08);
     const looped = player.regionStats.loop!;

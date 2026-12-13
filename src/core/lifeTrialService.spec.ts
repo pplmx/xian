@@ -34,18 +34,20 @@ import { generateMortalWorld } from "./mortalWorldGen";
 import { canEnterNode } from "./mortalWorldService";
 import { reachesEfficiency } from "./fruitOutlets";
 import type { AnyStatKey } from "@/types";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
 
 const SERVICE_SRC = readFileSync(resolve(__dirname, "lifeTrialService.ts"), "utf-8");
 /** 只看代码,不看注释 —— 注释里正大光明地写着这些名字 */
 const SERVICE_CODE = SERVICE_SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
 beforeEach(() => {
-  setActivePinia(createPinia());
+  resetPinia();
+  player = usePlayerStore();
 });
-
 describe("逆旅契 · 判据一:余额真的下降", () => {
   it("签约后道果减少,而不是只记一笔已花费", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(100);
     const before = player.reincarnation.daoFruit;
     const def = lifeTrialDef("tr_gu")!;
@@ -56,7 +58,6 @@ describe("逆旅契 · 判据一:余额真的下降", () => {
   });
 
   it("余额不足时拒签,且不产生任何扣减", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(10);
     expect(canSignLifeTrial("tr_ni")).toBe(false);
     expect(signLifeTrial("tr_ni")).toBe(false);
@@ -65,7 +66,6 @@ describe("逆旅契 · 判据一:余额真的下降", () => {
   });
 
   it("一世只能签一份,签下不可解除", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(200);
     expect(signLifeTrial("tr_gu")).toBe(true);
     const after = player.reincarnation.daoFruit;
@@ -141,7 +141,6 @@ describe("逆旅契 · 判据二:产物不进 StatMods", () => {
   });
 
   it("非法契约即使被写进数据也签不下去", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(500);
     // canSign/sign 都要过 isPurelyAdverse,数据层出错时服务层是第二道闸
     expect(SERVICE_CODE).toMatch(/isPurelyAdverse/);
@@ -169,7 +168,6 @@ describe("逆旅契 · 判据三:不经第二三跳回到 StatMods", () => {
   });
 
   it("唯一的回报是履历,而履历不进任何计算", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(100);
     signLifeTrial("tr_gu");
     expect(archiveLifeTrial()).toBe("tr_gu");
@@ -192,7 +190,6 @@ describe("逆旅契 · 判据四:不形成自供能循环", () => {
   });
 
   it("反而是净支出:签得越多,余额越少", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(100);
     const before = player.reincarnation.daoFruit;
     signLifeTrial("tr_ji");
@@ -209,7 +206,6 @@ describe("逆旅契 · 接入与存档", () => {
   });
 
   it("签约后规则可注入历练战斗", () => {
-    const player = usePlayerStore();
     player.addDaoFruit(100);
     signLifeTrial("tr_ni");
     const rules = lifeTrialRules()!;
@@ -219,7 +215,6 @@ describe("逆旅契 · 接入与存档", () => {
   });
 
   it("老存档无 trial 字段时安全降级为未签约", () => {
-    const player = usePlayerStore();
     // 模拟老存档:reincarnation 里没有 trial
     const legacy = { count: 3, daoFruit: 50, talents: [], insight: 0, lives: [], vow: null };
     player.$patch({ reincarnation: legacy as never });

@@ -3,18 +3,16 @@
  * 核心红线:玩家定规则,天道定赏格——更容易的配置绝不能拿更高奖励
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { CELESTIAL_WORLDS } from "@/data/endgame";
 import { verifyChallenge } from "./challenge";
 import { keepVerdict } from "./smartKeep";
 import { useSettingsStore } from "@/stores/settings";
 import { generateEquipment } from "./equipGen";
 import { RandomService, mulberry32 } from "@/utils/random";
+import { resetPinia } from "@/test/specKit";
 
 describe("挑战书定价防作弊", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("裸配置可受约且赏格有界;苛刻配置的赏格不低于宽松配置", () => {
     const worldId = CELESTIAL_WORLDS[0]!.id;
@@ -56,9 +54,7 @@ describe("挑战书定价防作弊", () => {
 });
 
 describe("智能收纳判定", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("达标品质一律保留;道途未成时低品质不保留", () => {
     const settings = useSettingsStore();

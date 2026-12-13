@@ -48,13 +48,12 @@ import {
   speakIntent,
 } from "./daoluService";
 import { usePlayerStore } from "@/stores/player";
+import { resetPinia } from "@/test/specKit";
 
 const SERVICE = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
 const CODE = SERVICE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 /** 推到同行阶(意图能出现的最低关系) */
 function together(id = "dl_qingli"): void {

@@ -22,6 +22,9 @@ import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useUiStore } from "@/stores/ui";
 import { useEndgameStore } from "@/stores/endgame";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
 import {
   SECRET_LAYERS,
   SECRET_MAX_LOSSES,
@@ -41,9 +44,9 @@ import {
 } from "./secretRealm";
 
 beforeEach(() => {
-  setActivePinia(createPinia());
+  resetPinia();
+  player = usePlayerStore();
 });
-
 /** 备好一个够格又有钱的玩家 */
 function ready(major = 3): void {
   usePlayerStore().major = major;
@@ -52,7 +55,6 @@ function ready(major = 3): void {
 
 describe("秘境 · 进得去", () => {
   it("元婴(≥3)起有秘境可探,金丹之前没有", () => {
-    const player = usePlayerStore();
     player.major = 2;
     expect(realmUnlock()).toBe(false);
     expect(availableRealms()).toEqual([]);
@@ -205,7 +207,6 @@ describe("秘境 · 推得动、出得来", () => {
    */
   it("付不起时报差额而不是总价 —— 与卡面「尚差」同源", () => {
     const resources = useResourcesStore();
-    const player = usePlayerStore();
     player.major = 3;
     resources.addStone(gn(0));
     const def = SECRET_REALMS.find((d) => d.id === "sr_kurong")!;
@@ -231,7 +232,6 @@ describe("秘境 · 推得动、出得来", () => {
   });
 
   it("坏档修形:层数/气血/规则越界都夹回来,认不得的秘境直接作废", () => {
-    const player = usePlayerStore();
     // 层数 99(否则一路「通关」)、气血 5(战斗开局算成 NaN)、规则里混进不存在的一条
     player.setSecretRealm({
       realmId: "sr_kurong",
@@ -312,7 +312,6 @@ describe("秘境 · 推得动、出得来", () => {
 
 describe("秘境 · 两阶(凡境灵石 / 天界道源)", () => {
   it("凡境册真仙前就有,天界册要真仙(≥9)", () => {
-    const player = usePlayerStore();
     player.major = 3;
     expect(realmUnlock("mortal")).toBe(true);
     expect(realmUnlock("celestial")).toBe(false);
@@ -326,7 +325,6 @@ describe("秘境 · 两阶(凡境灵石 / 天界道源)", () => {
   });
 
   it("天界秘境付的是道源:够则扣,不够则拒绝", () => {
-    const player = usePlayerStore();
     const endgame = useEndgameStore();
     player.major = 9;
     const def = availableRealms("celestial")[0]!;
@@ -367,7 +365,6 @@ describe("秘境 · 敌人按玩家缩放(与远征/试炼同法)", () => {
   };
 
   it("敌我比值由敌人倍率决定,不随境界陡增", () => {
-    const player = usePlayerStore();
     const ratioAt = (major: number): number => {
       player.major = major;
       const foe = secretLayerFoe(state);
@@ -387,7 +384,6 @@ describe("秘境 · 敌人按玩家缩放(与远征/试炼同法)", () => {
     // 裸装(无装备无功法)去打秘境本就该吃亏;这里钉的是"吃亏有上限":
     // 敌人攻击不超过玩家的 5 倍,且结算文案始终有效 —— 而不是按层级绝对值碾压。
     // 快照只按玩家缩放、不随层叠加(层级凶险在 secretFightRules),故直接传 state。
-    const player = usePlayerStore();
     for (const major of [3, 9, 14, 20]) {
       player.major = major;
       const foe = secretLayerFoe(state);
@@ -410,7 +406,6 @@ describe("秘境 · 敌人按玩家缩放(与远征/试炼同法)", () => {
     // 回归(曾双重加码):secretLayerFoe 把 1+0.12×(层-1) 烘焙进快照,
     // secretFightRules 又在规则里给 enemyHpMult,resolveCombat 叠乘 —— 第 2 层
     // 起 HP 每层 ×1.25。钉死:快照与层无关,层梯子只在 secretFightRules 一处。
-    const player = usePlayerStore();
     player.major = 9;
     // 同一颗种子抽同一个敌人,才能比「同一敌人」跨层的快照;否则随机选敌让对照失真
     const l1 = secretLayerFoe({ ...state, layer: 1 }, new RandomService(mulberry32(7)));
@@ -502,7 +497,6 @@ describe("秘境 · 战前预览与实战同源", () => {
 
   it("旧档缺 foe:战时兜底现掷,预览给莫测占位而非崩", () => {
     ready(3);
-    const player = usePlayerStore();
     player.setSecretRealm({
       realmId: "sr_kurong",
       enteredAt: 0,

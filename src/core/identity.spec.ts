@@ -3,11 +3,11 @@
  * 画像只来自真实道痕;节点只记首次;纪录方向正确;叙事不给赏罚
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import type { DaoMark } from "@/types";
 import { gn } from "@/utils/gnum";
 import { cultivatorProfile, daoNarrative, MILESTONE_DEFS } from "./identity";
 import { useEndgameStore } from "@/stores/endgame";
+import { resetPinia } from "@/test/specKit";
 
 function mark(partial: Partial<DaoMark>): DaoMark {
   return {
@@ -57,9 +57,7 @@ describe("修行画像", () => {
 });
 
 describe("修行节点与纪录", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("节点只记首次;纪录按方向刷新", () => {
     const endgame = useEndgameStore();

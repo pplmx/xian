@@ -5,12 +5,12 @@
 import { describe, it, expect, beforeEach } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { setActivePinia, createPinia } from "pinia";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useCultivationStore } from "@/stores/cultivation";
 import { gn, toNum, gnZero } from "@/utils/gnum";
 import { currentFirstStep, homeStatusText } from "./firstStep";
+import { resetPinia } from "@/test/specKit";
 
 function newPlayer() {
   const player = usePlayerStore();
@@ -20,9 +20,7 @@ function newPlayer() {
 }
 
 describe("第一步(新手起点)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("开局新手 → 指向历练,且写清为什么", () => {
     newPlayer();

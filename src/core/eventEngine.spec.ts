@@ -29,13 +29,20 @@ import { stoneByTier } from "./formulas";
 import { track } from "./progress";
 import { qualityDef } from "@/data/qualities";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let resources: ReturnType<typeof useResourcesStore>;
+let adventure: ReturnType<typeof useAdventureStore>;
+let player: ReturnType<typeof usePlayerStore>;
+
 describe("事件结算 · 灵石代价守恒", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
+    adventure = useAdventureStore();
+    player = usePlayerStore();
   });
 
   it("入不敷出的灵石支出被拒绝,余额一分不动(不因一次越支而清零)", () => {
-    const resources = useResourcesStore();
     resources.addStone(gn(50));
     const def: EventDef = {
       id: "ev_test_stone",
@@ -58,7 +65,6 @@ describe("事件结算 · 灵石代价守恒", () => {
   });
 
   it("凝本源为一丹:声明了 300 灵石的门槛,实付就真扣 300(不是白拿丹药)", () => {
-    const resources = useResourcesStore();
     const inventory = useInventoryStore();
     resources.addStone(gn(1_000_000_000));
     const def = eventDef("ev_hongmeng_benyuan")!;
@@ -81,11 +87,12 @@ describe("事件结算 · 灵石代价守恒", () => {
 describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
+    adventure = useAdventureStore();
+    player = usePlayerStore();
   });
 
   it("际遇给悟道时,计入正在跑的那趟会话(wudaoGain)", () => {
-    const resources = useResourcesStore();
-    const adventure = useAdventureStore();
     adventure.$patch({
       session: {
         regionId: "qingyun",
@@ -111,8 +118,6 @@ describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => 
   });
 
   it("无会话在跑时,事件照常发悟道,但不记会话账", () => {
-    const resources = useResourcesStore();
-    const adventure = useAdventureStore();
     const def = eventDef("ev_formation")!;
     const before = resources.wudao;
     resolveEventChoice(def, 1, 1);
@@ -121,10 +126,7 @@ describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => 
   });
 
   it("事件给的灵石、修为与实物也计入会话,不只记悟道", () => {
-    const player = usePlayerStore();
     player.initCharacter("际遇记账", { roots: [] } as never);
-    const resources = useResourcesStore();
-    const adventure = useAdventureStore();
     // 先结清首次计数触发的日课/成就,基线只量这次际遇本身;别把别的奖励混进来。
     track("events");
     adventure.$patch({
@@ -190,6 +192,9 @@ describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => 
 describe("事件装备回执 · 离线卷轴要能列出来", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
+    adventure = useAdventureStore();
+    player = usePlayerStore();
   });
 
   it("事件获得的装备带回实体与化尘明细,不只留一行文案", () => {
@@ -309,8 +314,6 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
   });
 
   it("重复法宝折成悟道点时,归来回执只说来源、不重抄总账数字", () => {
-    const adventure = useAdventureStore();
-    const resources = useResourcesStore();
     useInventoryStore().addArtifact("af_muyu");
     // 先结清「首次际遇」可能触发的成就，避免无关悟道混进这段会话账。
     track("events");
@@ -362,7 +365,6 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
   });
 
   it("丹药件数先按实结取整,再同时写进背包、文案、回执与会话账", () => {
-    const adventure = useAdventureStore();
     adventure.$patch({
       session: {
         regionId: "qingyun",
@@ -412,6 +414,9 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
 describe("奇缘授方 · 文案承诺必须落成知识", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
+    adventure = useAdventureStore();
+    player = usePlayerStore();
   });
 
   const recipeEvent = (): EventDef => ({
@@ -429,7 +434,6 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
   });
 
   it("有未学方时给真方子、写进丹方录,并报出方名与掌握度", () => {
-    const player = usePlayerStore();
     const lore = useLoreStore();
     const quests = useQuestsStore();
     player.major = 2;
@@ -452,10 +456,7 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
   });
 
   it("已识尽可学之方时折成悟道与残页,不把重复奇缘吞成空转", () => {
-    const player = usePlayerStore();
     const lore = useLoreStore();
-    const resources = useResourcesStore();
-    const adventure = useAdventureStore();
     player.major = 2;
     // 境界是在本用例里直接抬上来的:先让成就/主线结清,再取保底基线，
     // 免得那笔与授方无关的悟道混进要核对的 10 点。
@@ -493,10 +494,7 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
   });
 
   it("功法已尽时的残页兜底也只进总账,不把同一笔数报两遍", () => {
-    const player = usePlayerStore();
     const cultivation = useCultivationStore();
-    const resources = useResourcesStore();
-    const adventure = useAdventureStore();
     player.major = 2;
     track("events");
     cultivation.learned = Object.fromEntries(GONGFA.map((g) => [g.id, 1]));

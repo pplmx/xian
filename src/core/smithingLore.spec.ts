@@ -19,6 +19,9 @@ import { noteSmithingUsed } from "./loreService";
 import { LORE_MAX } from "@/data/materials";
 import { gn } from "@/utils/gnum";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let lore: ReturnType<typeof useLoreStore>;
+
 /** rng.pick 恒取池中第一件(精铁),chance 可控(通晓判定) */
 const masteryHit = vi.hoisted(() => ({ value: true }));
 vi.mock("@/utils/random", async (importOriginal) => {
@@ -40,17 +43,16 @@ describe("炼器 · 矿石认知与锻造技艺", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     masteryHit.value = true;
+    lore = useLoreStore();
   });
 
   it("炼器会涨锻造技艺 —— 熟练度看得见地升", () => {
-    const lore = useLoreStore();
     const before = lore.skillLevel("smithing");
     noteSmithingUsed(6, true);
     expect(lore.skillLevel("smithing"), "smithing 技艺应增加").toBeGreaterThan(before);
   });
 
   it("层 2 的矿石经炼器能爬到通晓(层 3)", () => {
-    const lore = useLoreStore();
     // pool 第一件是 rank 最低的精铁(mat_jingtie)
     lore.advanceLore("mat_jingtie", 2);
     expect(lore.loreOf("mat_jingtie")).toBe(2);
@@ -59,7 +61,6 @@ describe("炼器 · 矿石认知与锻造技艺", () => {
   });
 
   it("不达通晓判据(层不足/运气差)就不强推 —— 但技艺仍涨", () => {
-    const lore = useLoreStore();
     lore.advanceLore("mat_jingtie", 1); // 只在层 1:还谈不上"通用"
     masteryHit.value = false;
     const before = lore.skillLevel("smithing");
@@ -71,7 +72,6 @@ describe("炼器 · 矿石认知与锻造技艺", () => {
   it("端到端:每次强化都会记一头矿 —— 强化后技艺涨", () => {
     const inv = useInventoryStore();
     const res = useResourcesStore();
-    const lore = useLoreStore();
     res.addSmall("dust", 10_000);
     res.addStone(gn(1e12));
     inv.items = [

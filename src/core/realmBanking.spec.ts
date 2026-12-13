@@ -13,13 +13,16 @@ import { expRequirement } from "./formulas";
 import { QI_BANK_MULT } from "@/data/constants";
 import { mulN, toNum } from "@/utils/gnum";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 describe("修为积余(卡境不浪费)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("修为越过当前需求不被截断,进度封顶而积余保留", () => {
-    const player = usePlayerStore();
     const req = player.expReq;
     player.gainExp(mulN(req, 1.5));
     expect(player.expFull).toBe(true);
@@ -30,7 +33,6 @@ describe("修为积余(卡境不浪费)", () => {
   });
 
   it("突破只扣「刚走完的那一境」的需求,积余随境界带走", () => {
-    const player = usePlayerStore();
     const req0 = expRequirement(0, 0);
     player.gainExp(mulN(req0, 1.5)); // 需求的一点五倍
     player.advanceRealm(); // 0 层 → 1 层(非大关)
@@ -41,7 +43,6 @@ describe("修为积余(卡境不浪费)", () => {
   });
 
   it("卡在需求前也持续增长:两次累加不被中间的需求变化吞掉", () => {
-    const player = usePlayerStore();
     const req = player.expReq;
     player.gainExp(mulN(req, 0.25));
     player.gainExp(mulN(req, 0.25));
@@ -52,10 +53,10 @@ describe("修为积余(卡境不浪费)", () => {
 describe("灵气积余(可存到标称容量的倍数)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("灵气可越过标称容量,上限为容量 × 积余倍数", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     const cap = player.qiCapValue;
     expect(cap).toBeGreaterThan(0);
@@ -68,14 +69,12 @@ describe("灵气积余(可存到标称容量的倍数)", () => {
   });
 
   it("灵气不会为负,也不会因积余而失去下限保护", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     resources.setQi(-100, player.qiCapValue);
     expect(resources.qi).toBe(0);
   });
 
   it("灵气积余上限对外可见 = 标称容量 × 积余倍数(界面据此显示)", () => {
-    const player = usePlayerStore();
     expect(player.qiBankCapValue).toBeCloseTo(player.qiCapValue * QI_BANK_MULT, 6);
   });
 });

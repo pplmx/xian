@@ -12,6 +12,9 @@ import { useResourcesStore } from "@/stores/resources";
 import { useCultivationStore } from "@/stores/cultivation";
 import { QI_REPAIR_COST_RATIO, isInjured, qiRepairCost, repairWithQi } from "./qiRepair";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 function injure(): void {
   useCultivationStore().addBuff("injury", Date.now());
 }
@@ -19,10 +22,10 @@ function injure(): void {
 describe("灵气疗伤(修复)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("代价随灵气容量增长(境界越高越贵)", () => {
-    const player = usePlayerStore();
     player.major = 0;
     const low = qiRepairCost();
     player.major = 12;
@@ -31,7 +34,6 @@ describe("灵气疗伤(修复)", () => {
   });
 
   it("负伤时以灵气疗伤:扣灵气、清负面", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     injure();
     expect(isInjured()).toBe(true);
@@ -44,7 +46,6 @@ describe("灵气疗伤(修复)", () => {
   });
 
   it("灵气不足时不生效(也不扣费)", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     injure();
     const cost = qiRepairCost();
@@ -56,14 +57,12 @@ describe("灵气疗伤(修复)", () => {
 
   it("无伤时不可修", () => {
     const resources = useResourcesStore();
-    const player = usePlayerStore();
     resources.setQi(player.qiCapValue, player.qiCapValue);
     expect(repairWithQi()).toBe(false);
     expect(resources.qi).toBeCloseTo(player.qiCapValue, 6);
   });
 
   it("代价比例与容量口径一致", () => {
-    const player = usePlayerStore();
     expect(qiRepairCost()).toBe(Math.ceil(player.qiCapValue * QI_REPAIR_COST_RATIO));
   });
 });

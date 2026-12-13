@@ -25,6 +25,7 @@ import { useDongfuStore } from "@/stores/dongfu";
 import { useAdventureStore } from "@/stores/adventure";
 import { gn } from "@/utils/gnum";
 import { EXPLORE_MODES } from "@/data/constants";
+import { resetPinia } from "@/test/specKit";
 
 const GAP_HOURS = 60;
 const HOUR_MS = 3600 * 1000;
@@ -67,9 +68,7 @@ function setupBusySave(): void {
 }
 
 describe("离线总结 · 变动了多少就报多少", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("60 小时归来:资源差额与摘要逐项对得上,且每项变动都有交代", () => {
     setupBusySave();

@@ -8,7 +8,6 @@
  *   四 首领认知门槛按「见到它的机会」定档 —— 三次交手即洞悉(从前是 28 次,永远够不着)。
  */
 import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
-import { setActivePinia, createPinia } from "pinia";
 import { useAdventureStore } from "@/stores/adventure";
 import { usePlayerStore } from "@/stores/player";
 import { useLoreStore } from "@/stores/lore";
@@ -18,6 +17,7 @@ import { winsUntilRegionBoss } from "./exploration";
 import { ENEMY_LORE_BOSS_THRESHOLDS, ENEMY_LORE_THRESHOLDS, noteEnemy } from "./loreService";
 import { REVIVE_AFTER_HOURS } from "./worldMemory";
 import { ENEMIES } from "@/data/enemies";
+import { resetPinia } from "@/test/specKit";
 
 const HOUR = 3600_000;
 
@@ -51,9 +51,7 @@ function clearedRegion(
 }
 
 describe("妖气复聚 · 旧主归来", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("已靖的地界放置超过 72 小时 → 旧主归来(不再已靖),下一战即是它", () => {
     const { adventure } = clearedRegion("hongmeng", REVIVE_AFTER_HOURS + 1);
@@ -165,9 +163,7 @@ describe("妖气复聚 · 旧主归来", () => {
 });
 
 describe("妖气复聚 · 首领认知门槛", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   const boss = ENEMIES.find((e) => e.isBoss)!;
 

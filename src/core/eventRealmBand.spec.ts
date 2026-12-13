@@ -27,6 +27,9 @@ import { DEFAULT_OFFLINE_EVENT_IDS } from "./offline";
 import { chainOfEvent } from "@/data/chains";
 import { usePlayerStore } from "@/stores/player";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 /** 池子里至少要有这么多条,才不叫「某处地界没事件可撞」 */
 const MIN_POOL = 4;
 
@@ -64,6 +67,7 @@ const TIMELESS_EVENTS = [
 describe("事件境界带 · 数据自洽", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("每一条事件的境界带都合法:上限不低于下限,且不越出境界表", () => {
@@ -147,10 +151,10 @@ describe("事件境界带 · 数据自洽", () => {
 describe("事件境界带 · 池子不被抽空", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("每一处地界,在能进它的每一个境界段都有足够的事件可撞", () => {
-    const player = usePlayerStore();
     const rows: string[] = [];
     let worst = Number.POSITIVE_INFINITY;
     let worstAt = "";
@@ -173,7 +177,6 @@ describe("事件境界带 · 池子不被抽空", () => {
   });
 
   it("界外的每一界域都有自己的际遇池(不是只剩人间界漏下来的那几条)", () => {
-    const player = usePlayerStore();
     for (let major = WORLD_BREAK_MAJOR; major <= MAX_MAJOR; major += 1) {
       const regions = REGIONS.filter((r) => r.minRealm === major);
       const own = regions.some((r) => {
@@ -205,10 +208,10 @@ describe("事件境界带 · 池子不被抽空", () => {
 describe("事件境界带 · 抽不到带外的东西", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("蚁穴藏珍在元婴不再出现 —— 用户报的那一条", () => {
-    const player = usePlayerStore();
     const region = REGIONS.find((r) => r.id === "miwu")!; // 迷雾沼泽:元婴起可进,带 forest
     player.major = 3;
     expect(
@@ -238,7 +241,6 @@ describe("事件境界带 · 抽不到带外的东西", () => {
   });
 
   it("蒙特卡洛:真引擎抽出来的事件,永远落在当前境界的带里", () => {
-    const player = usePlayerStore();
     const rand = new RandomService(mulberry32(20260918));
     let picks = 0;
     for (const region of REGIONS) {
@@ -260,7 +262,6 @@ describe("事件境界带 · 抽不到带外的东西", () => {
   });
 
   it("机缘同理:人间界的机缘不出人间界,界外机缘不在人间界冒头", () => {
-    const player = usePlayerStore();
     const rand = new RandomService(mulberry32(20260919));
     for (const region of REGIONS) {
       for (const major of [0, 3, WORLD_BREAK_MAJOR, 14, MAX_MAJOR]) {
@@ -285,6 +286,7 @@ describe("事件境界带 · 抽不到带外的东西", () => {
 describe("寿元奖励 · 界外按当前境界折算", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("界外事件的寿元奖励写成比例,不写死年数", () => {
@@ -304,7 +306,6 @@ describe("寿元奖励 · 界外按当前境界折算", () => {
   });
 
   it("比例写法真的按当前境界结算(元婴当年吃一颗仙桃,不是外门杂役的水平)", () => {
-    const player = usePlayerStore();
     player.major = 11; // 金仙
     const before = player.lifespanMax;
     // 取事件里的比例写法本身,不重抄数字

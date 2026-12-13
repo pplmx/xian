@@ -23,6 +23,7 @@ import { caveOptionEffectText } from "@/ui/earlyGameText";
 import type { CaveEvent } from "@/types";
 import { usePlayerStore } from "@/stores/player";
 import { useCultivationStore } from "@/stores/cultivation";
+import { resetPinia } from "@/test/specKit";
 
 describe("前期玩法 buff 数据完整性(防「无此定义→静默空转」回潮)", () => {
   it("每一个顿悟选项引用的 buffId 都有定义", () => {
@@ -154,9 +155,7 @@ describe("洞府巡游选择真正结算(修复前 buff 与惩罚都等于没选
 });
 
 describe("qiCapPct / beastPct 接线(修复阵法 / 安抚灵兽语出必践)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("cave_array_qicap buff 抬高灵气上限(炼气·零级聚灵阵:100 → 125)", () => {
     const player = usePlayerStore();

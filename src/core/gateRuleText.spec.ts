@@ -9,34 +9,23 @@ import { GATES } from "@/data/qimen";
 import { gateRuleSummary } from "./gateRuleText";
 
 describe("行军一指 · 八门数值摊开", () => {
-  it("按门对齐结算派生串(休/生/伤/杜)", () => {
-    expect(gateRuleSummary(GATES.find((g) => g.id === "xiu")!.rules)).toBe(
-      "每 3 回合 · 回 6% 气血 · 敌方攻势 +5%",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "sheng")!.rules)).toBe(
-      "攻势 -5% · 治疗 +40%",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "shang")!.rules)).toBe(
-      "攻势 +15% · 以 85% 气血开战",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "du")!.rules)).toBe(
-      "攻势 -10% · 敌方攻势 -10%",
-    );
-  });
+  /** 一行一门:八门的结算派生串 —— 每一串都必须与那一门自己的 CombatRules 对齐 */
+  const SUMMARIES: ReadonlyArray<[gate: string, text: string]> = [
+    ["xiu", "每 3 回合 · 回 6% 气血 · 敌方攻势 +5%"],
+    ["sheng", "攻势 -5% · 治疗 +40%"],
+    ["shang", "攻势 +15% · 以 85% 气血开战"],
+    ["du", "攻势 -10% · 敌方攻势 -10%"],
+    ["jing9", "敌方气血 +8% · 额外 暴击率 +8%"],
+    ["si", "攻势 +25% · 敌方攻势 +20% · 敌方气血 +15% · 回合上限 20"],
+    ["jing7", "攻势 +20% · 回合上限 15"],
+    ["kai", "敌方攻势 -5% · 治疗 +25%"],
+  ];
 
-  it("按门对齐结算派生串(景/死/惊/开)", () => {
-    expect(gateRuleSummary(GATES.find((g) => g.id === "jing9")!.rules)).toBe(
-      "敌方气血 +8% · 额外 暴击率 +8%",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "si")!.rules)).toBe(
-      "攻势 +25% · 敌方攻势 +20% · 敌方气血 +15% · 回合上限 20",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "jing7")!.rules)).toBe(
-      "攻势 +20% · 回合上限 15",
-    );
-    expect(gateRuleSummary(GATES.find((g) => g.id === "kai")!.rules)).toBe(
-      "敌方攻势 -5% · 治疗 +25%",
-    );
+  it("按门对齐结算派生串(休/生/伤/杜/景/死/惊/开)", () => {
+    for (const [gate, text] of SUMMARIES) {
+      const rules = GATES.find((g) => g.id === gate)!.rules;
+      expect(gateRuleSummary(rules), `门 ${gate} 的派生串`).toBe(text);
+    }
   });
 
   it("每个生效字段都要落到文案,不许漏藏数值", () => {

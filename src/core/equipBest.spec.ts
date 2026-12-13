@@ -28,6 +28,9 @@ import { resolveEquipStats } from "./equipGen";
 import { equipmentTemplate } from "@/data/equipment";
 import type { EquipmentInstance, EquipSlot, QualityId } from "@/types";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let inv: ReturnType<typeof useInventoryStore>;
+
 const TPL: Record<EquipSlot, string> = {
   weapon: "w_hanfeng",
   head: "h_xuantie",
@@ -143,10 +146,10 @@ describe("equipPowerComparison —— 详情与候选共用同一张换装账", 
 describe("一键换装 · 「最强」按真实战力", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    inv = useInventoryStore();
   });
 
   it("同品质:强化满的一件压过高 1 阶的裸件(旧粗排会选错)", () => {
-    const inv = useInventoryStore();
     const fresh = item("weapon", "heaven", 18); // 天品 18 阶,0 强化
     const leveled = item("weapon", "heaven", 17, 10); // 天品 17 阶,强化 10
     add(inv, fresh, leveled);
@@ -155,7 +158,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("跨品质跨阶:高阶玄品满强化胜过低阶地品裸件(玩家反馈的主诉场景)", () => {
-    const inv = useInventoryStore();
     const earned = item("weapon", "profound", 20, 10); // 玄品 20 阶,强化满
     const polished = item("weapon", "earth", 14); // 地品 14 阶,高一档品质
     add(inv, earned, polished);
@@ -165,7 +167,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("空槽:把行囊里真实战力更强的一件换上", () => {
-    const inv = useInventoryStore();
     const step = item("head", "fine", 9);
     const better = item("head", "excellent", 6);
     add(inv, step, better);
@@ -177,7 +178,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("已是最强则不动(幂等)", () => {
-    const inv = useInventoryStore();
     const best = item("body", "immortal", 20, 5);
     add(inv, best);
     inv.equip(best.uid, "body");
@@ -185,7 +185,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("已穿的更强就不换(真实战力口径)", () => {
-    const inv = useInventoryStore();
     const worn = item("necklace", "heaven", 12, 5);
     const weaker = item("necklace", "heaven", 11); // 同品低一阶、无强化、无词条 —— 三围处处更差
     add(inv, worn, weaker);
@@ -196,7 +195,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("词条能翻转近平铺的胜负:同品同阶同强化,词条好的那件胜出(词条不是噪声)", () => {
-    const inv = useInventoryStore();
     const weak = item("weapon", "heaven", 16, 0, [{ id: "atk1", roll: 0.1 }]);
     const strong = item("weapon", "heaven", 16, 0, [{ id: "atk1", roll: 0.9 }]);
     add(inv, weak, strong);
@@ -205,7 +203,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("词条只在同阶/邻阶翻转 —— 整体层级差距面前,平铺仍然主导", () => {
-    const inv = useInventoryStore();
     const low = item("weapon", "heaven", 14, 0, [{ id: "atk1", roll: 0.9 }]); // 满攻击成色
     const high = item("weapon", "heaven", 17); // 高三阶裸件
     add(inv, low, high);
@@ -214,7 +211,6 @@ describe("一键换装 · 「最强」按真实战力", () => {
   });
 
   it("一键全槽:每槽换上最强,返回换了几件", () => {
-    const inv = useInventoryStore();
     add(
       inv,
       item("head", "fine", 6),
@@ -233,10 +229,10 @@ describe("一键换装 · 「最强」按真实战力", () => {
 describe("一键换装 · 先报会动的槽位", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    inv = useInventoryStore();
   });
 
   it("只列空悬与真会换强的槽,已穿更强的不进单", () => {
-    const inv = useInventoryStore();
     const wornWeapon = item("weapon", "heaven", 12, 5);
     const betterWeapon = item("weapon", "immortal", 13, 0);
     const wornBody = item("body", "heaven", 15, 8);
@@ -256,7 +252,6 @@ describe("一键换装 · 先报会动的槽位", () => {
   });
 
   it("报价与真正的一键换装逐槽对得上", () => {
-    const inv = useInventoryStore();
     add(
       inv,
       item("head", "fine", 6),
@@ -273,7 +268,6 @@ describe("一键换装 · 先报会动的槽位", () => {
   });
 
   it("整身已是最强时报价为空 —— 按钮可据同一份读数置灰", () => {
-    const inv = useInventoryStore();
     const best = item("body", "immortal", 20, 5);
     add(inv, best);
     inv.equip(best.uid, "body");
@@ -303,10 +297,10 @@ describe("betterEquip —— 仍是同战力的粗排裁决", () => {
 describe("一键穿齐套装", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    inv = useInventoryStore();
   });
 
   it("空槽换上套装里更强的一件,已穿更强的非套件不动", () => {
-    const inv = useInventoryStore();
     const pieces: EquipmentInstance[] = [
       { uid: "sa", templateId: "w_xuantie", quality: "fine", tier: 2, level: 0, affixes: [] },
       { uid: "sb", templateId: "w_xuantie", quality: "heaven", tier: 4, level: 0, affixes: [] },
@@ -322,7 +316,6 @@ describe("一键穿齐套装", () => {
   });
 
   it("已穿齐:再点一次不动(幂等)", () => {
-    const inv = useInventoryStore();
     const a: EquipmentInstance = {
       uid: "sa",
       templateId: "w_xuantie",

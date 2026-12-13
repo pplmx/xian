@@ -14,11 +14,10 @@ import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useEndgameStore } from "@/stores/endgame";
 import { useCultivationStore } from "@/stores/cultivation";
+import { resetPinia } from "@/test/specKit";
 
 describe("修行身份(identityService)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("新人:无常识,默认为玄枢散人", () => {
     const id = buildIdentity();

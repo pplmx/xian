@@ -27,6 +27,9 @@ import { ACHIEVEMENTS } from "@/data/achievements";
 import { MAIN_QUESTS } from "@/data/quests";
 import { toNum } from "@/utils/gnum";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 /** 一次性赏钱先结清:成就要发的灵石/悟道点混进来,账就不好看了(它们另有判据) */
 function settleRewards(): void {
   useQuestsStore().$patch({
@@ -49,10 +52,10 @@ describe("突破 · 门槛不满足时一分不动", () => {
     setActivePinia(createPinia());
     mockRand = 0;
     settleRewards();
+    player = usePlayerStore();
   });
 
   it("修为未满:不给结算,也不扣灵气", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     player.$patch({ major: 0, sub: 3, exp: { m: 0, e: 0 } });
     const qiBefore = resources.qi;
@@ -63,7 +66,6 @@ describe("突破 · 门槛不满足时一分不动", () => {
   });
 
   it("灵气不足:同样不给结算 —— 门槛资源不是摆设", () => {
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     player.$patch({ major: 0, sub: 3, exp: { m: 1, e: 12 } });
     resources.$patch({ qi: 0 });
@@ -78,11 +80,11 @@ describe("突破 · 小关(无劫)", () => {
     setActivePinia(createPinia());
     mockRand = 0;
     settleRewards();
+    player = usePlayerStore();
   });
 
   it("成了:进一小层,灵气与修为照门槛付清", () => {
     ready(0, 3);
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     const info = breakthroughInfo();
     expect(info.needTribulation, "这一境不该有天劫").toBe(false);
@@ -101,7 +103,6 @@ describe("突破 · 小关(无劫)", () => {
   it("败了:境界不动,掉修为、添伤势、记一次失败", () => {
     ready(0, 3);
     mockRand = 0.999;
-    const player = usePlayerStore();
     const cultivation = useCultivationStore();
     const expBefore = toNum(player.exp);
 
@@ -128,7 +129,6 @@ describe("突破 · 小关(无劫)", () => {
      */
     ready(0, 3);
     mockRand = 0.999;
-    const player = usePlayerStore();
     player.$patch({ reincarnation: { count: 1, daoFruit: 0, talents: ["t_yuanman"] } });
     const expBefore = toNum(player.exp);
 
@@ -144,11 +144,11 @@ describe("突破 · 大关(渡劫)", () => {
     setActivePinia(createPinia());
     mockRand = 0;
     settleRewards();
+    player = usePlayerStore();
   });
 
   it("渡过了:跨大境界,寿元随之抬升,天劫战报如实带出", () => {
     ready(0, 9);
-    const player = usePlayerStore();
     const info = breakthroughInfo();
     expect(info.needTribulation, "练气圆满该引动天劫").toBe(true);
     const lifespanBefore = player.lifespanMax;
@@ -176,7 +176,6 @@ describe("突破 · 大关(渡劫)", () => {
   it("没渡过:境界不动,一样要赔修为与疗伤", () => {
     ready(0, 9);
     mockRand = 0.999;
-    const player = usePlayerStore();
     const cultivation = useCultivationStore();
     const view = attemptBreakthrough();
     expect(view?.success).toBe(false);

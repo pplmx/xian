@@ -22,6 +22,9 @@ import {
 import { buildingDef, BUILDINGS } from "@/data/buildings";
 import { mansionShortfallOf } from "./engineFacilities";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let resources: ReturnType<typeof useResourcesStore>;
+
 /** 把聚灵阵撑到 3 级(高于首级,有玄铁成本;且远未到顶层/辖限) */
 function buildArrayToLevel(lv: number): void {
   const dongfu = useDongfuStore();
@@ -33,11 +36,11 @@ function buildArrayToLevel(lv: number): void {
 describe("buildingUpgradeInfo · 资源检查与列差", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
   });
 
   it("灵石不足:canUpgrade=false,reason 列出尚差石数", () => {
     buildArrayToLevel(3);
-    const resources = useResourcesStore();
     resources.spiritStone = gn(0);
     resources.ore = 99999;
 
@@ -50,7 +53,6 @@ describe("buildingUpgradeInfo · 资源检查与列差", () => {
 
   it("玄铁不足:canUpgrade=false,reason 列出尚差铁数", () => {
     buildArrayToLevel(3);
-    const resources = useResourcesStore();
     resources.spiritStone = gn(1e15);
     resources.ore = 0;
 
@@ -62,7 +64,6 @@ describe("buildingUpgradeInfo · 资源检查与列差", () => {
 
   it("灵石玄铁都给足:canUpgrade=true(不被资源检查误拦)", () => {
     buildArrayToLevel(3);
-    const resources = useResourcesStore();
     resources.spiritStone = gn(1e15);
     resources.ore = 99999;
 
@@ -73,7 +74,6 @@ describe("buildingUpgradeInfo · 资源检查与列差", () => {
 
   it("灵石玄铁双缺:reason 一句里同时列石差与铁差(「 · 」粘连)", () => {
     buildArrayToLevel(3);
-    const resources = useResourcesStore();
     resources.spiritStone = gn(0);
     resources.ore = 0;
 
@@ -97,6 +97,7 @@ describe("buildingUpgradeInfo · 资源检查与列差", () => {
 describe("buildingUpgradeInfo · blockedBy 是档位,不是文案", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    resources = useResourcesStore();
   });
 
   const rich = (): void => {
@@ -141,7 +142,6 @@ describe("buildingUpgradeInfo · blockedBy 是档位,不是文案", () => {
 
   it("资源不够 → resources(它盖过能升那一档,不等于「能升」)", () => {
     buildArrayToLevel(1);
-    const resources = useResourcesStore();
     resources.spiritStone = gn(0);
     resources.ore = 0;
     const info = buildingUpgradeInfo("array");
@@ -281,11 +281,11 @@ describe("buildingUpgradeN · 一键连升 ×5", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     usePlayerStore().major = 0; // 聚灵阵 0 境可建,不受境界门槛拦
+    resources = useResourcesStore();
   });
 
   it("灵石/玄铁充足:连升到洞府辖限停下(0 级洞府 → 聚灵阵止步 5 级)", () => {
     const dongfu = useDongfuStore();
-    const resources = useResourcesStore();
     resources.ore = 1e9;
     resources.spiritStone = gn(1e15);
     const res = buildingUpgradeN("array");
@@ -304,7 +304,6 @@ describe("buildingUpgradeN · 一键连升 ×5", () => {
 
   it("料到即止:买到烧光为止,不欠账(灵石不为负),也不越到顶", () => {
     const dongfu = useDongfuStore();
-    const resources = useResourcesStore();
     resources.ore = 100000;
     resources.spiritStone = gn(200);
     const res = buildingUpgradeN("array");

@@ -34,6 +34,10 @@ import { useInventoryStore } from "@/stores/inventory";
 import { useResourcesStore } from "@/stores/resources";
 import { useUiStore } from "@/stores/ui";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let inventory: ReturnType<typeof useInventoryStore>;
+let resources: ReturnType<typeof useResourcesStore>;
+
 function mk(uid: string, quality: QualityId, level = 0, tier = 5): EquipmentInstance {
   return { uid, templateId: "b_qingyun", quality, tier, level, affixes: [] };
 }
@@ -41,6 +45,8 @@ function mk(uid: string, quality: QualityId, level = 0, tier = 5): EquipmentInst
 describe("分解返还 · 强化投入的八成随件退回", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    inventory = useInventoryStore();
+    resources = useResourcesStore();
   });
 
   it("0 级的件只给底材,不涉及灵石", () => {
@@ -94,8 +100,6 @@ describe("分解返还 · 强化投入的八成随件退回", () => {
   });
 
   it("强化会把这笔账记在件上,数额与实扣一致", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     inventory.addEquipment(mk("e", "earth", 0, 8));
     resources.addSmall("dust", 100000);
     resources.addStone(gn(1e9));
@@ -110,8 +114,6 @@ describe("分解返还 · 强化投入的八成随件退回", () => {
   });
 
   it("连强到顶:一次点到满级,总账与逐档累加一致(与单点共用一张账)", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     inventory.addEquipment(mk("e2", "earth", 0, 8));
     resources.addSmall("dust", 10_000_000);
     resources.addStone(gn(1e12));
@@ -134,8 +136,6 @@ describe("分解返还 · 强化投入的八成随件退回", () => {
   });
 
   it("连强到顶料尽止:资源只够哪档就只到哪档,不越权烧", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     inventory.addEquipment(mk("e3", "earth", 0, 8));
     // 只给够第一档的尘:料尽即停,不欠账
     const first = upgradeCost(0, 8, qualityDef("earth").rank, 0);
@@ -149,8 +149,6 @@ describe("分解返还 · 强化投入的八成随件退回", () => {
   });
 
   it("分解一件练过的件:到账的就是预告那份(尘 + 灵石)", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     // 先烧掉一次性成就奖励(「初窥仙途」那类会往灵石里加一笔),免得混进这笔账
     inventory.addEquipment(mk("warmup", "profound", 5, 9));
     decomposeEquipment("warmup");
@@ -166,15 +164,12 @@ describe("分解返还 · 强化投入的八成随件退回", () => {
   });
 
   it("上锁的件不分解", () => {
-    const inventory = useInventoryStore();
     inventory.addEquipment({ ...mk("g", "fine"), locked: true });
     expect(decomposeEquipment("g")).toBe(false);
     expect(inventory.findItem("g")).toBeDefined();
   });
 
   it("一键分解:按一次总账报出来,数字与逐件之和一致", () => {
-    const inventory = useInventoryStore();
-    const resources = useResourcesStore();
     const ui = useUiStore();
     // 同上:一次性成就奖励先烧掉
     inventory.addEquipment(mk("warmup", "fine", 0, 6));

@@ -36,6 +36,9 @@ import { fateChart, fateMods, fateSeed } from "@/core/fate";
 import { PILLS } from "@/data/pills";
 import type { EquipmentInstance } from "@/types";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let inv: ReturnType<typeof useInventoryStore>;
+
 function freshCharacter(major = 3): ReturnType<typeof usePlayerStore> {
   const player = usePlayerStore();
   player.initCharacter("接线自检", { roots: [{ element: "wood", aptitude: 80 }] } as never);
@@ -57,11 +60,12 @@ function pillWith(pred: (p: (typeof PILLS)[number]) => boolean): string {
 }
 
 describe("装备 → 面板", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("平铺:装上一件武器攻击变高;卸下回到原值", () => {
     const player = freshCharacter();
-    const inv = useInventoryStore();
     const bare = toNum(player.finalStats.attack);
     inv.items = [item({ uid: "w", templateId: "w_zhuxian" })];
     inv.equip("w", "weapon");
@@ -73,7 +77,6 @@ describe("装备 → 面板", () => {
 
   it("词条:攻击词条既进面板,也真的抬高攻击", () => {
     const player = freshCharacter();
-    const inv = useInventoryStore();
     const pctBefore = modOf(player.finalStats.mods, "attackPct");
     const atkBefore = toNum(player.finalStats.attack);
     inv.items = [item({ uid: "w", templateId: "w_zhuxian", affixes: [{ id: "atk2", roll: 1 }] })];
@@ -85,7 +88,6 @@ describe("装备 → 面板", () => {
 
   it("固有:模板 fixedMods 也进面板(不是只写在数据里)", () => {
     const player = freshCharacter();
-    const inv = useInventoryStore();
     inv.items = [item({ uid: "x", templateId: "wr_jieyun", tier: 20 })];
     inv.equip("x", "wrist");
     expect(modOf(player.finalStats.mods, "tribulationResist")).toBeGreaterThan(0);
@@ -93,7 +95,6 @@ describe("装备 → 面板", () => {
 
   it("强化:每 +1 级都更高(强化不是只改标签)", () => {
     const player = freshCharacter();
-    const inv = useInventoryStore();
     inv.items = [item({ uid: "w", templateId: "w_zhuxian", level: 0 })];
     inv.equip("w", "weapon");
     const a = toNum(player.finalStats.attack);
@@ -103,11 +104,12 @@ describe("装备 → 面板", () => {
 });
 
 describe("法宝 → 面板", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("祭炼随身:被动进面板,祭炼满了更高,收回后退出", () => {
     const player = freshCharacter();
-    const inv = useInventoryStore();
     const bare = modOf(player.finalStats.mods, "attackPct");
     inv.artifacts = [{ defId: "af_zhenyue", level: 0 }];
     inv.toggleArtifact("af_zhenyue", 2);
@@ -124,8 +126,10 @@ describe("法宝 → 面板", () => {
 });
 
 describe("功法 → 面板", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("主修:装配、升级、满级悟道分支,三层都得进面板", () => {
     const player = freshCharacter();
     const cul = useCultivationStore();
@@ -166,12 +170,13 @@ describe("功法 → 面板", () => {
 });
 
 describe("丹药 → 资源与状态", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("即时丹:修为 / 灵气 / 寿元 / 悟道点四项都真的加", () => {
     const player = freshCharacter();
     const res = useResourcesStore();
-    const inv = useInventoryStore();
     // 从表里找:固定修为、按上限回灵气、延寿、给悟道点各一味(不写死 id)
     const expPill = pillWith((p) => (p.instant?.expFixed ?? 0) > 0 && p.minRealm <= player.major);
     const qiPill = pillWith((p) => (p.instant?.qiPct ?? 0) > 0 && p.minRealm <= player.major);
@@ -197,7 +202,6 @@ describe("丹药 → 资源与状态", () => {
   it("增益丹:状态上身后面板出现对应词条,过期后自己退出", () => {
     const player = freshCharacter();
     const cul = useCultivationStore();
-    const inv = useInventoryStore();
     const pillId = pillWith((p) => {
       const b = p.buffId ? buffDef(p.buffId) : undefined;
       return !!b && (b.mods.attackPct ?? 0) > 0 && p.minRealm <= player.major;
@@ -219,8 +223,10 @@ describe("丹药 → 资源与状态", () => {
 });
 
 describe("灵兽 / 称号 / 天赋 / 洞府建筑 / 灵脉 → 面板", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("灵兽:出战加成进面板,暂别后退出", () => {
     const player = freshCharacter();
     const before = modOf(player.finalStats.mods, "spiritStoneGain");
@@ -341,11 +347,12 @@ describe("灵兽 / 称号 / 天赋 / 洞府建筑 / 灵脉 → 面板", () => {
  *   ③敌人不跟着玩家涨(那一半在 celestialCaliber.spec 里盯着)。
  */
 describe("天界 → 基础三维作数", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    inv = useInventoryStore();
+  });
   it("凡界装备的平铺三维在天界也作数:换一件更厚的,天界三维跟着涨", () => {
     const player = freshCharacter(12);
-    const inv = useInventoryStore();
     const loot = (uid: string, tier: number): EquipmentInstance =>
       item({ uid, templateId: "w_zhuxian", tier, affixes: [{ id: "crit1", roll: 1 }] });
     inv.items = [loot("low", 3)];
@@ -362,7 +369,6 @@ describe("天界 → 基础三维作数", () => {
 
   it("器魂是叠加层:带着器魂时,凡界装备照常在面板里", () => {
     const player = freshCharacter(12);
-    const inv = useInventoryStore();
     const eg = useEndgameStore();
     eg.souls = [{ uid: "s1", type: "fengmang", grade: 3, fromName: "旧剑" }] as never;
     eg.equippedSouls = ["s1"];

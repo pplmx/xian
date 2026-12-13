@@ -13,7 +13,6 @@
  *   三 卦真的进了 finalStats —— 不是只在界面上画了个卦。
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { RandomService, mulberry32 } from "@/utils/random";
 import { HEXAGRAMS, TRIGRAMS, hexagramOf, trigramOfLines } from "@/data/yijing";
 import {
@@ -32,12 +31,11 @@ import { askDivination } from "./divinationService";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useGameStore } from "@/stores/game";
+import { resetPinia } from "@/test/specKit";
 
 const seeded = (seed = 20260912) => new RandomService(mulberry32(seed));
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("六十四卦 · 八八之全", () => {
   it("八八六十四卦,每一对上下卦恰好出现一次(不重不漏)", () => {

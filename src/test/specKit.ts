@@ -31,6 +31,16 @@ import { useQuestsStore } from "@/stores/quests";
 
 const ROOT = resolve(__dirname, "../..");
 
+/**
+ * 起一份干净的 pinia —— 每个用例前重置时逐字相同的那一句。
+ *
+ * 直接写成 `beforeEach(resetPinia)`:比一段三行的 `beforeEach(() => { setActivePinia(createPinia()); })`
+ * 少两行,且「重置」这件事只有一种写法 —— 哪天要换掉 pinia 的初始化方式,改这里一处。
+ */
+export function resetPinia(): void {
+  setActivePinia(createPinia());
+}
+
 /** 真 pinia + 真持久化插件:让「落盘 → 水合」这条路完整跑起来 */
 export function bootStores(): void {
   const pinia = createPinia();

@@ -6,7 +6,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { todayWeather, weatherDef, WEATHERS, WORLD_WEATHERS } from "./weather";
 import { useGameStore } from "@/stores/game";
 import { usePlayerStore } from "@/stores/player";
@@ -16,6 +15,10 @@ import { tribulationDef } from "@/data/tribulations";
 import { NO_RELIEF } from "@/data/linggenAffinity";
 import { STAT_NAMES } from "@/data/statNames";
 import type { AnyStatKey, StatMods } from "@/types";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let game: ReturnType<typeof useGameStore>;
+let player: ReturnType<typeof usePlayerStore>;
 
 /**
  * 找到「当天天时是某一条」的那一天（游戏日序号）。
@@ -41,9 +44,10 @@ function dayOfWeather(id: string, horizon = 400): number {
 
 describe("天时(weather)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
+    player = usePlayerStore();
   });
-
   it("九种天时完整:灵雨/赤阳/月蚀/雷鸣/清和/罡风/凝霜/霞光/天朗", () => {
     expect(WEATHERS.map((w) => w.id)).toEqual([
       "lingyu",
@@ -62,7 +66,6 @@ describe("天时(weather)", () => {
   });
 
   it("确定性:同一游戏日多次计算得出同一结果", () => {
-    const game = useGameStore();
     game.$patch({ totalPlaySec: 86400 * 3 + 1000 });
     const a = todayWeather(usePlayerStore().major);
     const b = todayWeather(usePlayerStore().major);
@@ -70,7 +73,6 @@ describe("天时(weather)", () => {
   });
 
   it("不同游戏日结果存在分布(100 天抽到过多种)", () => {
-    const game = useGameStore();
     const seen = new Set<string>();
     for (let d = 1; d <= 100; d++) {
       game.$patch({ totalPlaySec: d * 86400 });
@@ -98,7 +100,6 @@ describe("天时(weather)", () => {
      * **池子里定义的每一条，在一个足够长的周期里都得至少出现一次。**
      * 它同时挡住"以后再加一条天时而忘了改权重"这个形状 —— 那正是四连撞的成因。
      */
-    const game = useGameStore();
     const seen = new Set<string>();
     // 一个池子的周期：9 条各有非零概率，1500 天足以让 10% 的分支都出现几十次
     for (let d = 0; d < 1500; d += 1) {
@@ -115,7 +116,6 @@ describe("天时(weather)", () => {
   it("界外的三池同样每一条都抽得到", () => {
     // 界外三池走的是等概率分支,本来就该全可达 —— 但那是**当前实现**的巧合。
     // 这条与上一条同形,一并钉住:哪天界外也改成分档权重,漏一条当场红。
-    const game = useGameStore();
     for (const major of [9, 14, 18]) {
       const world = worldOf(major);
       const pool = WORLD_WEATHERS[world.id as "immortal" | "god" | "chaos"];
@@ -145,12 +145,11 @@ describe("天时(weather)", () => {
 
 describe("天时词条并入最终属性(mods 源)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
+    player = usePlayerStore();
   });
-
   it("当前天时的词条出现在 player.finalStats.mods 中(战斗/掉落/渡劫即由此读取)", () => {
-    const game = useGameStore();
-    const player = usePlayerStore();
     // 灵雨:cultivationSpeed +0.1, qiRegen +0.2
     game.$patch({ totalPlaySec: dayOfWeather("lingyu") * 86400 });
     const day0 = todayWeather(usePlayerStore().major);
@@ -164,8 +163,6 @@ describe("天时词条并入最终属性(mods 源)", () => {
   });
 
   it("赤阳日:attackPct/damageBonus 生效;月蚀日:luck/dropRate 生效", () => {
-    const game = useGameStore();
-    const player = usePlayerStore();
     game.$patch({ totalPlaySec: dayOfWeather("chiyang") * 86400 });
     expect(todayWeather(usePlayerStore().major).id).toBe("chiyang");
     const fate = player.fateMods;
@@ -178,8 +175,6 @@ describe("天时词条并入最终属性(mods 源)", () => {
   });
 
   it("雷鸣日:tribulationResist 生效(渡劫变难),attackPct 生效", () => {
-    const game = useGameStore();
-    const player = usePlayerStore();
     game.$patch({ totalPlaySec: dayOfWeather("leiming") * 86400 });
     expect(todayWeather(usePlayerStore().major).id).toBe("leiming");
     const fate = player.fateMods;
@@ -190,8 +185,6 @@ describe("天时词条并入最终属性(mods 源)", () => {
   });
 
   it("灵雨日:cultPerSec/qiRegenPerSec 带上天时(离线结算同源,不再仅在线生效)", () => {
-    const game = useGameStore();
-    const player = usePlayerStore();
     player.initCharacter("雨修", { roots: [] } as never);
     // 遍历确定性日子找清和(无加成)与灵雨(修炼+0.2 之外的 +0.1)两天,
     // 同一角色、同一境界下唯一差异是天时 → 修行速度应差 1.1 倍、灵气回复 1.2 倍
@@ -227,9 +220,10 @@ describe("天时词条并入最终属性(mods 源)", () => {
 
 describe("渡劫难度随天时(雷鸣日 +8%)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
+    player = usePlayerStore();
   });
-
   it("waveDamage 乘上天时倍率:雷鸣日伤害更高(预览与结算同源)", () => {
     const def = tribulationDef("thunder");
     const mods: StatMods = {};
@@ -241,7 +235,6 @@ describe("渡劫难度随天时(雷鸣日 +8%)", () => {
   });
 
   it("currentTribulationPlan 在同一天时下,expectedRate 随雷鸣倍率下降(难度变高)", () => {
-    const game = useGameStore();
     // 找一个雷鸣日
     let stormDay = -1;
     for (let d = 0; d < 40; d += 1) {
@@ -264,9 +257,10 @@ describe("渡劫难度随天时(雷鸣日 +8%)", () => {
 
 describe("界域天象(weather · 仙界及以上)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
+    player = usePlayerStore();
   });
-
   it("每个界域都有自己的天象池,且不少于三种", () => {
     for (const w of ["immortal", "god", "chaos"] as const) {
       const pool = WORLD_WEATHERS[w];
@@ -283,10 +277,8 @@ describe("界域天象(weather · 仙界及以上)", () => {
   });
 
   it("人间界玩家仍取五日天时(既有行为零改动)", () => {
-    const player = usePlayerStore();
     player.major = 0;
     const mortalIds = new Set(WEATHERS.map((w) => w.id));
-    const game = useGameStore();
     for (let d = 0; d < 20; d += 1) {
       game.$patch({ totalPlaySec: d * 86400 });
       expect(mortalIds.has(todayWeather(player.major).id)).toBe(true);
@@ -294,8 +286,6 @@ describe("界域天象(weather · 仙界及以上)", () => {
   });
 
   it("仙界/神界/混沌海玩家只取本界天象,且同一天确定不换", () => {
-    const player = usePlayerStore();
-    const game = useGameStore();
     for (const [major, world] of [
       [9, "immortal"],
       [14, "god"],
@@ -314,7 +304,6 @@ describe("界域天象(weather · 仙界及以上)", () => {
   });
 
   it("界域天象确实并入最终属性(不是只放着看)", () => {
-    const player = usePlayerStore();
     player.major = 18; // 混沌海:混沌潮/本源涌动/道音 三者皆给加成
     const mods = player.finalStats.mods;
     const anyPositive =

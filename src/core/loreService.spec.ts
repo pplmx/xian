@@ -34,6 +34,10 @@ import { usePlayerStore } from "@/stores/player";
 import { useUiStore } from "@/stores/ui";
 import { useQuestsStore } from "@/stores/quests";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let lore: ReturnType<typeof useLoreStore>;
+
 const CRAFTABLE = PILLS.filter((p) => p.recipe);
 const NOTHING_KNOWN = (): number => 0;
 const rankOf = (id: string): number => {
@@ -95,6 +99,8 @@ describe("藏经阁候选(纯函数)", () => {
 describe("藏经阁钻研(挂机推演)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    lore = useLoreStore();
   });
 
   /** 挂机若干小时,返回灵乳到手时已耗的时辰数;始终未到手返回 null */
@@ -126,11 +132,9 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("新翻出的方子只是抄下来了,火候节点仍靠后续钻研", () => {
-    const player = usePlayerStore();
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
     seedLoreIfNeeded();
-    const lore = useLoreStore();
     const before = lore.knownRecipeCount;
 
     studyTick(3600 * 24);
@@ -141,11 +145,9 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("新翻到的方子同时进丹方录 —— 知道了名字,图鉴不该还遮成 ???", () => {
-    const player = usePlayerStore();
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
     seedLoreIfNeeded();
-    const lore = useLoreStore();
     const quests = useQuestsStore();
     const before = new Set(Object.keys(lore.recipeLore).filter((id) => lore.recipeMastery(id) > 0));
 
@@ -159,7 +161,6 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("新档播种的入门丹方同时进丹方录 —— 会炼与已录不许分家", () => {
-    const player = usePlayerStore();
     player.major = 0;
     seedLoreIfNeeded();
 
@@ -170,7 +171,6 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("旧档已有掌握度但漏了收录,播种时一并自愈", () => {
-    const lore = useLoreStore();
     lore.recipeLore = { p_lingru: 0.5 };
     lore.seeded = true;
 
@@ -189,21 +189,17 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("一次心跳只办一件事,不会一口气刷出整架书", () => {
-    const player = usePlayerStore();
     player.major = 3;
     useDongfuStore().setLevel("library", 12);
     seedLoreIfNeeded();
-    const lore = useLoreStore();
     const before = lore.knownRecipeCount;
     studyTick(3600 * 1000);
     expect(lore.knownRecipeCount).toBe(before + 1);
   });
 
   it("临近完成的方子吃不下的钻研不蒸发:只吃缺口,盈余留在锅里", () => {
-    const player = usePlayerStore();
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
-    const lore = useLoreStore();
     // 唯一一张未通方子只剩 0.001 缺口,锅中蓄了 0.5 —— 修复前整袋倒进 clamp 到 1,
     // studyFrac 归零,0.499 的钻研蒸发;修复后只消费缺口,盈余留给下一拍继续
     lore.recipeLore = { p_jvqidan: 0.999 };
@@ -217,11 +213,9 @@ describe("藏经阁钻研(挂机推演)", () => {
   it("丹方读通要有一声 —— 完成不静默(与翻出新方/灵材通晓同族)", () => {
     // 翻出新方有 rare toast、灵材通晓有 rare toast、敌人洞悉有 rare toast,
     // 唯独丹方读通(钻研把 mastery 喂到 1)静默 —— 挂机几小时的那声完成感漏了。
-    const player = usePlayerStore();
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
     useUiStore(); // 接上通知落点(notify 的 sink 在 ui store setup 时挂,不激活则静默丢弃)
-    const lore = useLoreStore();
     lore.recipeLore = { p_jvqidan: 0.999 };
     lore.studyFrac = 0.5;
     studyTick(0.001);
@@ -237,11 +231,9 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("架上无书可读时钻研量归零,不会无限膨胀", () => {
-    const player = usePlayerStore();
     player.major = 0;
     useDongfuStore().setLevel("library", 3);
     seedLoreIfNeeded();
-    const lore = useLoreStore();
     // 炼气期够得着的方子拢共就那几张,翻通之后再攒也无处可用
     const total =
       studiableRecipes(0, (id) => lore.recipeMastery(id)).length + lore.knownRecipeCount;
@@ -251,10 +243,8 @@ describe("藏经阁钻研(挂机推演)", () => {
   });
 
   it("未建藏经阁则毫无进展 —— 这条路要先修出来", () => {
-    const player = usePlayerStore();
     player.major = 5;
     seedLoreIfNeeded();
-    const lore = useLoreStore();
     const before = lore.knownRecipeCount;
     for (let h = 0; h < 100; h += 1) studyTick(3600);
     expect(lore.knownRecipeCount).toBe(before);
@@ -265,6 +255,8 @@ describe("藏经阁钻研(挂机推演)", () => {
 describe("藏经阁翻检概况(studyEta)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    lore = useLoreStore();
   });
 
   it("未建藏经阁:无事可报 → null", () => {
@@ -272,10 +264,8 @@ describe("藏经阁翻检概况(studyEta)", () => {
   });
 
   it("手头有半生方子:在补熟那张,时间 = (缺口 − 锅余) ÷ 现速", () => {
-    const player = usePlayerStore();
     player.major = 2;
     useDongfuStore().setLevel("library", 6);
-    const lore = useLoreStore();
     lore.addRecipeMastery("p_lingru", 0.5);
     lore.studyFrac = 0.1;
     const eta = studyEta()!;
@@ -286,10 +276,8 @@ describe("藏经阁翻检概况(studyEta)", () => {
   });
 
   it("都在手且还有方子可翻:下一件事是求索新方", () => {
-    const player = usePlayerStore();
     player.major = 2;
     useDongfuStore().setLevel("library", 5);
-    const lore = useLoreStore();
     // 把够得着的都补到通晓,独留灵乳一张未启(灵乳 minRealm 2,金丹期够得着)—— 于是架上还有书
     for (const p of CRAFTABLE) {
       if (p.id === "p_lingru") continue;

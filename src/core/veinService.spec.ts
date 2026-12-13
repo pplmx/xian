@@ -11,16 +11,19 @@ import { usePlayerStore } from "@/stores/player";
 import { useDongfuStore } from "@/stores/dongfu";
 import { useResourcesStore } from "@/stores/resources";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let dongfu: ReturnType<typeof useDongfuStore>;
+
 describe("灵脉投资(Phase 30.3)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     const player = usePlayerStore();
     player.major = 2; // 金丹,灵脉开放
     useResourcesStore().spiritStone = gn(1e9); // 不限灵石
+    dongfu = useDongfuStore();
   });
 
   it("未定主脉时首投即成主脉,主脉可投过 30 直达 70", () => {
-    const dongfu = useDongfuStore();
     expect(dongfu.veinMain).toBeNull();
     expect(veinCap("gather")).toBe(30); // 未定主脉时按副脉算
 
@@ -37,7 +40,6 @@ describe("灵脉投资(Phase 30.3)", () => {
   });
 
   it("改立主脉:付费换向,原主脉点数保留但降至副脉上限不可续投", () => {
-    const dongfu = useDongfuStore();
     for (let i = 0; i < 40; i += 1) investVein("gather"); // gather 成主,40 点
 
     expect(switchMainVein("craft")).toBe(true);
@@ -52,7 +54,6 @@ describe("灵脉投资(Phase 30.3)", () => {
   });
 
   it("连投:一次连投 5 点,首投认主、账目逐点同源", () => {
-    const dongfu = useDongfuStore();
     const res = investVeinBatch("gather", 5);
     expect(res.count).toBe(5);
     expect(res.stopped).toBe("quota");
@@ -61,7 +62,6 @@ describe("灵脉投资(Phase 30.3)", () => {
   });
 
   it("连投料尽止:灵石只够两点的账就只连投两点,不越权烧", () => {
-    const dongfu = useDongfuStore();
     const resources = useResourcesStore();
     resources.spiritStone = gn(2 * toNum(veinPointCost())); // 只够两点
     const res = investVeinBatch("gather", 10);

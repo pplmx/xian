@@ -15,6 +15,10 @@ import { useAdventureStore } from "@/stores/adventure";
 import { ensureMortalWorld, rollMortalWorld } from "./mortalWorldService";
 import { generateMortalWorld } from "./mortalWorldGen";
 import { generateGatedMortal } from "./mortalGate";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let adventure: ReturnType<typeof useAdventureStore>;
 import {
   WORLD_REROLL_FLOOR,
   WORLD_REROLL_RATE,
@@ -26,6 +30,15 @@ import {
 vi.mock("./mortalGate", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./mortalGate")>();
   return { ...actual, generateGatedMortal: vi.fn(actual.generateGatedMortal) };
+});
+
+/*
+ * 本文件测的是「生成门被调用/重试」这条回退链:让池化快路径返回 null,
+ * 才会走到 `generateGatedMortal`。真实快路径由 mortalWorldPool.spec 守。
+ */
+vi.mock("./mortalWorldFast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./mortalWorldFast")>();
+  return { ...actual, generatePooledMortal: vi.fn(() => null) };
 });
 
 /** 把 store 里的三件事按出口的口径递进去 */
@@ -48,14 +61,14 @@ function freshWorld() {
 
 describe("换一方天地 · 道果真的被花掉", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    resetPinia();
+    player = usePlayerStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: 100 } as never;
     player.major = 3;
+    adventure = useAdventureStore();
   });
 
   it("够钱时:余额正好减 15,世界换了一个", () => {
-    const player = usePlayerStore();
     const before = freshWorld();
     const beforeKey = before
       ? `${before.seed}/${before.bias}/${before.shapeId}/${before.chain.length}`
@@ -70,7 +83,6 @@ describe("换一方天地 · 道果真的被花掉", () => {
   });
 
   it("不够钱时:返回 poor,余额与世界一个字节都没动", () => {
-    const player = usePlayerStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: WORLD_REROLL_FLOOR - 1 } as never;
     const before = freshWorld();
     const beforeKey = before ? `${before.seed}/${before.bias}` : "none";
@@ -81,7 +93,6 @@ describe("换一方天地 · 道果真的被花掉", () => {
   });
 
   it("扣款失败时:候选世界也不许先落地", () => {
-    const adventure = useAdventureStore();
     const current = generateMortalWorld(93_000);
     const candidate = generateMortalWorld(94_000);
     adventure.setMortalWorld(current);
@@ -101,8 +112,6 @@ describe("换一方天地 · 道果真的被花掉", () => {
   });
 
   it("掷不出新世界时:返回 unavailable,道果、世界与路线进度都不动", () => {
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     expect(ensureMortalWorld()).not.toBeNull();
     const before = adventure.mortalWorld!;
     const beforeKey = `${before.seed}/${before.bias}/${before.shapeId}/${before.chain.length}`;
@@ -144,7 +153,6 @@ describe("换一方天地 · 道果真的被花掉", () => {
   });
 
   it("反过来:道果不会因为换世界而变多(没有自供能)", () => {
-    const player = usePlayerStore();
     /*
      * 两轮就够了:要证的是「每次都是净支出」,不是「能连换五次」。
      * 从前写的是五轮 —— 每轮都要真生成一个世界(过新颖度门),并行负载高时
@@ -172,9 +180,10 @@ describe("换一方天地 · 道果真的被花掉", () => {
 describe("换一方天地 · 定价跟着余额走(不是固定 15 枚)", () => {
   /* 每个用例独立起一个 Pinia —— 别沿用文件里前一个 describe 留下的实例 */
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
-
   /*
    * fruitOutlets 论证过:固定定价 + 无上限余额 = 出口迟早变成免费按钮
    * (第 20 世手里几千枚道果时,15 枚什么都算不上)。第一版正是那个写法,
@@ -205,7 +214,6 @@ describe("换一方天地 · 定价跟着余额走(不是固定 15 枚)", () => 
   });
 
   it("坏档:余额是 NaN 时拒绝换世界,一个字节都不动", () => {
-    const player = usePlayerStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: Number.NaN } as never;
     const before = freshWorld();
     const beforeKey = before ? `${before.seed}/${before.bias}` : "none";
@@ -233,17 +241,16 @@ describe("换一方天地 · 定价跟着余额走(不是固定 15 枚)", () => 
 describe("换一方天地 · 历练途中不换界", () => {
   /* 每个用例独立起一个 Pinia —— 别沿用文件里前一个 describe 留下的实例 */
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
-
   /*
    * setMortalWorld 的第一件事是把本世路线进度清零(「换界即换路」)。
    * 途中换掉等于把玩家正在走的那条路抽走,而这一趟的所得还没结算 ——
    * 所以宁可拒绝,不制造说不清的损失。
    */
   it("有一趟历练在途中:返回 busy,道果与世界都不动", () => {
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: 100 } as never;
     adventure.session = {
       regionId: "qingyun",
@@ -260,8 +267,6 @@ describe("换一方天地 · 历练途中不换界", () => {
   });
 
   it("历练走完之后可以换 —— busy 不是永久闸", () => {
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: 100 } as never;
     adventure.session = {
       regionId: "qingyun",
@@ -299,8 +304,6 @@ describe("换一方天地 · 历练途中不换界", () => {
 
   // 真实生成门会跑若干候选；给它足够超时，判据本身不变。
   it("真实换界把四旧一现全部交给生成门,并在成功后把上一世移入历史", () => {
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: 100 } as never;
     const older = [1, 2, 3, 4].map((seed) => generateMortalWorld(80_000 + seed));
     const current = generateMortalWorld(90_000);
@@ -320,8 +323,6 @@ describe("换一方天地 · 历练途中不换界", () => {
   }, 45_000);
 
   it("一个种子窗口过不了门时换起点再试,不把偶发失败丢给玩家", () => {
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     player.reincarnation = { ...player.reincarnation, daoFruit: 100 } as never;
     const current = generateMortalWorld(91_000);
     const replacement = generateMortalWorld(92_000);

@@ -19,6 +19,7 @@
  */
 import type { MortalWorld } from "./mortalWorldGen";
 import { generateGatedMortal } from "./mortalGate";
+import { generatePooledMortal } from "./mortalWorldFast";
 import { activeLifeTrial, routeOrderOf, trialStageLimit } from "./lifeTrialService";
 import { terrainOf, worldIdentity } from "./mortalIdentity";
 import { REGIONS } from "@/data/regions";
@@ -41,6 +42,17 @@ function generateMortalWithRetry(
   stageLimit?: number,
 ): MortalWorld | null {
   const startedAt = Date.now();
+  /*
+   * 先走预计算池:平时一次换界只差「生成世界 + 四门历史相关判定」,
+   * 池子被新颖度/偏向筛空时才退回逐候选实时审计。两条路径共用 `gatesOf`。
+   */
+  const pooled = generatePooledMortal(
+    startedAt % MORTAL_SEED_RANGE,
+    history,
+    recentBiases,
+    stageLimit,
+  );
+  if (pooled) return pooled.report.world;
   for (let attempt = 0; attempt < MORTAL_SEED_ATTEMPTS; attempt += 1) {
     const got = generateGatedMortal(
       (startedAt + attempt * MORTAL_SEED_RETRY_STEP) % MORTAL_SEED_RANGE,

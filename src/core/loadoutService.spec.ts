@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { mulberry32, RandomService } from "@/utils/random";
 import { generateEquipment } from "./equipGen";
 import { captureLoadout, applyLoadout } from "./loadoutService";
@@ -7,11 +6,10 @@ import { equipmentTemplate } from "@/data/equipment";
 import { useInventoryStore } from "@/stores/inventory";
 import { useCultivationStore } from "@/stores/cultivation";
 import { useLoadoutsStore } from "@/stores/loadouts";
+import { resetPinia } from "@/test/specKit";
 
 describe("构筑快照(保存/一键切换)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   function seed(): { weaponUid: string } {
     const inventory = useInventoryStore();

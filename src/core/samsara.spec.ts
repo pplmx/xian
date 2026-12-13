@@ -52,6 +52,10 @@ import {
   type LoreSnapshot,
 } from "./samsaraService";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let lore: ReturnType<typeof useLoreStore>;
+
 const RECIPE_COUNT = PILLS.filter((p) => p.recipe).length;
 const MAX_MAJOR = REALMS.length - 1;
 
@@ -228,6 +232,8 @@ describe("这一世的命题(LIFE_THEMES)", () => {
 describe("命题的取用与判定", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    lore = useLoreStore();
   });
 
   it("非顶阶抽三取一,顶阶全池自选", () => {
@@ -268,7 +274,6 @@ describe("命题的取用与判定", () => {
   });
 
   it("破了的题不因后来达标而复活", () => {
-    const player = usePlayerStore();
     beginLife("lt_bugu");
     noteTaboo("pill");
     player.major = 9;
@@ -276,7 +281,6 @@ describe("命题的取用与判定", () => {
   });
 
   it("组合判据取最落后的一条,全部达成才算走到底", () => {
-    const lore = useLoreStore();
     for (const m of MATERIALS) lore.advanceLore(m.id, 1);
     beginLife("lt_zhushu");
     const prog = vowProgress();
@@ -290,18 +294,17 @@ describe("命题的取用与判定", () => {
 describe("轮回带走的那一份", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
+    lore = useLoreStore();
   });
 
   it("资质地板两条口径取大:次数保底,宿慧才是主路", () => {
-    const player = usePlayerStore();
     expect(aptitudeFloorNow()).toBe(5);
     player.addInsight(600);
     expect(aptitudeFloorNow()).toBe(Math.floor(600 / 12));
   });
 
   it("宿慧 = 存量 + 现量,认知涨了不必等到转世才认账", () => {
-    const player = usePlayerStore();
-    const lore = useLoreStore();
     player.addInsight(30);
     expect(totalInsight()).toBe(30);
     lore.advanceLore(MATERIALS[0]!.id, 1);
@@ -309,7 +312,6 @@ describe("轮回带走的那一份", () => {
   });
 
   it("读通器谱当场计入宿慧与轮回录,不必等下一次重铸或转世", () => {
-    const lore = useLoreStore();
     const templateId = EQUIPMENT_TEMPLATES[0]!.id;
 
     lore.addBlueprintMastery(templateId, 0.98);
@@ -322,7 +324,6 @@ describe("轮回带走的那一份", () => {
   });
 
   it("睁眼即识只补足、不清零:已通晓的灵材不会被降回「已辨识」", () => {
-    const lore = useLoreStore();
     const first = MATERIALS[0]!;
     lore.advanceLore(first.id, LORE_MAX);
     const top = SAMSARA_STAGES[SAMSARA_STAGES.length - 1]!;
@@ -340,7 +341,6 @@ describe("轮回带走的那一份", () => {
 
   /** 读档必须走 legacyInsightOf 同一条折算口径,否则老存档的显示与实际会对不上 */
   it("旧存档迁移补齐的宿慧,与折算口径一致", () => {
-    const player = usePlayerStore();
     // 模拟 Phase 32.5 之前的存档:reincarnation 只有 count / daoFruit / talents 三项
     const old: Record<string, unknown> = { count: 7, daoFruit: 3, talents: ["t_jianxin"] };
     player.reincarnation = old as typeof player.reincarnation;
@@ -356,7 +356,6 @@ describe("轮回带走的那一份", () => {
   });
 
   it("字段已建但值为 0 的老档补折算,真正的新档仍保留 0", () => {
-    const player = usePlayerStore();
     // 中途版本已建 insight 字段,但玩家在此之前已经转过世 —— 0 不是合法存量
     player.reincarnation = {
       ...player.reincarnation,

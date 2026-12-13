@@ -10,13 +10,13 @@
  *   三 命格之力真的并入 finalStats —— 又是一门"看得见拿不到"的反面教材预防。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { LinggenProfile } from "@/types";
 import { PALACES, STARS } from "@/data/ziwei";
 import { fateChart, fateLordLine, fateMods, fateSeed } from "./fate";
 import { usePlayerStore } from "@/stores/player";
+import { resetPinia } from "@/test/specKit";
 
 function linggen(ratioA: number, ratioB: number): LinggenProfile {
   return {
@@ -29,9 +29,7 @@ function linggen(ratioA: number, ratioB: number): LinggenProfile {
   } as unknown as LinggenProfile;
 }
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("紫微 · 十二宫十四星", () => {
   it("十二宫与十四主星齐备,字段不空", () => {

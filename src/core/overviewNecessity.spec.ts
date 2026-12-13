@@ -10,7 +10,6 @@
  * 若总览拿到的一切路线都能给,且不含路线给不了的东西,它就是重复入口。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import {
   OVERVIEW_ROLES,
   REGIONS,
@@ -24,12 +23,11 @@ import {
 import { generateMortalWorld } from "./mortalWorldGen";
 import { canEnterNode } from "./mortalWorldService";
 import { useAdventureStore } from "@/stores/adventure";
+import { resetPinia } from "@/test/specKit";
 
 const WORLD = generateMortalWorld(20260904);
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("总览必要性 · 三种情形", () => {
   // 审计报告(只打印,不断言):A/B/C 三情形的事实陈列;

@@ -26,6 +26,9 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { todayWeather } from "./weather";
 import { gn, mulN, toNum } from "@/utils/gnum";
 import { OFFLINE_EFFICIENCY } from "@/data/constants";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let game: ReturnType<typeof useGameStore>;
 
 const GAP_HOURS = 60;
 
@@ -60,9 +63,9 @@ function suppressionStoneAfterOffline(mansionLevel: number): number {
 
 describe("离线结算封顶一致性", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
   });
-
   it("洞府 0 级(cap 8h):60h 缺席的镇压收益按 8h 结算,而非 60h", () => {
     const stone = suppressionStoneAfterOffline(0);
     // 8h 封顶:stoneByTier(tier1, 150×8×0.98) = 1411;60h 全额为 10584
@@ -78,7 +81,6 @@ describe("离线结算封顶一致性", () => {
   });
 
   it("挂机折扣在**未超限的短离**也要摊明 —— 9 折是每天离线都生效的常数,不只封顶才发生", () => {
-    const game = useGameStore();
     const player = usePlayerStore();
     useUiStore();
     game.markStarted();
@@ -151,12 +153,11 @@ describe("离线结算封顶一致性", () => {
 
 describe("离线结算同源吃天时(ISS-027 续)", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    game = useGameStore();
   });
-
   it("灵雨日离线修炼速率高于清和日(天时并入 cultPerSec,离线不再掉加成)", () => {
     // 找一个清和日(无修炼加成)与灵雨日(+10%),同一角色同一时长下对比
-    const game = useGameStore();
     let lingyuDay = -1;
     let qingheDay = -1;
     for (let d = 0; d < 60; d += 1) {
@@ -191,7 +192,6 @@ describe("离线结算同源吃天时(ISS-027 续)", () => {
    * 高界的修为/灵气量级跨了十几个数量级,若某处仍按旧口径算,离线一结算就现形。
    */
   it("混沌道祖离线结算不崩:数值有限,产出去向正确", () => {
-    const game = useGameStore();
     const player = usePlayerStore();
     const endgame = useEndgameStore();
     game.markStarted();
@@ -229,7 +229,6 @@ describe("离线结算同源吃天时(ISS-027 续)", () => {
    * 谁在高界算出负数/NaN,总结里会直接现形。
    */
   it("混沌道祖离线:五条产线的读数全部有限且非负", () => {
-    const game = useGameStore();
     const player = usePlayerStore();
     game.markStarted();
     game.lastActiveAt = Date.now() - GAP_HOURS * 3600 * 1000;
@@ -264,7 +263,6 @@ describe("离线结算同源吃天时(ISS-027 续)", () => {
    * 并顺手给出"该怎么办"(再历一程即可复靖)。
    */
   it("挂久了归来:已靖的地界妖气复聚,卷轴账目里写得出来", () => {
-    const game = useGameStore();
     const adventure = useAdventureStore();
     game.markStarted();
     // 超过妖气复聚的期限(72 小时)才谈得上"归来时旧主已回"

@@ -32,6 +32,9 @@ import {
   getRetreatRemainingSec,
 } from "./earlyGameService";
 import { hoursUntilRevive, REVIVE_AFTER_HOURS } from "./worldMemory";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+let adventure: ReturnType<typeof useAdventureStore>;
 
 /**
  * 与 petPersonality.EFFECTS 里的 cautious 值保持一致(见 petPersonality.spec)。
@@ -108,10 +111,11 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
     protect.value = false;
     combatWin.value = false;
     artifactOnly.value = false;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("谨慎灵兽败北时护住:不加重伤、不计败绩、历练继续", () => {
-    const player = usePlayerStore();
     player.initCharacter("护主", { roots: [] } as never);
     player.setPet("pet_yueying"); // cautious → lossReduction 0.04
     const now = Date.now();
@@ -122,14 +126,12 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
     tickExploration(now, 0);
 
     const cultivation = useCultivationStore();
-    const adventure = useAdventureStore();
     expect(cultivation.buffs.some((b) => b.defId === "injury")).toBe(false);
     expect(adventure.session).not.toBeNull();
     expect(adventure.session?.losses).toBe(0);
   });
 
   it("无灵兽败北照常:受重伤、计败绩、中止历练", () => {
-    const player = usePlayerStore();
     player.initCharacter("无护", { roots: [] } as never);
     const now = Date.now();
     forgeSession(now);
@@ -137,14 +139,12 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
     tickExploration(now, 0);
 
     const cultivation = useCultivationStore();
-    const adventure = useAdventureStore();
     expect(cultivation.buffs.some((b) => b.defId === "injury")).toBe(true);
     expect(adventure.session).toBeNull(); // stopExploration('defeat') 已清空
     expect(adventure.lastBattle?.result.win).toBe(false);
   });
 
   it("好战灵兽(lossReduction=0)败北不护:与无灵兽一致", () => {
-    const player = usePlayerStore();
     player.initCharacter("莽打", { roots: [] } as never);
     player.setPet("pet_huoque"); // fierce → lossReduction 0
     const now = Date.now();
@@ -155,7 +155,6 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
     tickExploration(now, 0);
 
     const cultivation = useCultivationStore();
-    const adventure = useAdventureStore();
     expect(cultivation.buffs.some((b) => b.defId === "injury")).toBe(true);
     expect(adventure.session).toBeNull();
   });
@@ -166,10 +165,11 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = false;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("战场得胜让连胜 +1", () => {
-    const player = usePlayerStore();
     player.initCharacter("连胜测试", { roots: [] } as never);
     const now = Date.now();
     forgeSession(now);
@@ -181,7 +181,6 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
   });
 
   it("真正的败北重置连胜(3→0);灵兽护住的那次不重置", () => {
-    const player = usePlayerStore();
     player.initCharacter("连胜测试", { roots: [] } as never);
     player.setPet("pet_yueying"); // cautious → lossReduction 0.04
     player.winStreak = 3;
@@ -203,7 +202,6 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
   });
 
   it("连胜档赏的悟道并入本趟会话账(haul 要有数可报)", () => {
-    const player = usePlayerStore();
     player.initCharacter("连胜测试", { roots: [] } as never);
     player.winStreak = 2; // 再胜一场 → 3 档,赏悟道 1
     combatWin.value = true;
@@ -241,7 +239,6 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
   });
 
   it("重复法宝折化的悟道也并入本趟会话账", () => {
-    const player = usePlayerStore();
     player.initCharacter("法宝折算", { roots: [] } as never);
     const inventory = useInventoryStore();
     const resources = useResourcesStore();
@@ -271,10 +268,11 @@ describe("镇压资格首次自动、此后自由", () => {
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = true;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("首次达成条件 → 自动转收益并记下资格;停取后再胜,不再自动接管", () => {
-    const player = usePlayerStore();
     player.initCharacter("镇守", { roots: [] } as never);
     // 已达镇压条件的一地
     const stats = {
@@ -308,15 +306,15 @@ describe("低境越级镇压 · 入口、战果与刷新同一账", () => {
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = true;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("低境界可进已解锁高境地界；凭战力打满资格后标记镇压，刷新读档仍保留", () => {
-    const player = usePlayerStore();
     player.initCharacter("越境镇守", { roots: [] } as never);
     const high = REGIONS.find((r) => r.minRealm >= player.major + 2);
     expect(high, "测试需要一处至少高两境的地界").toBeDefined();
 
-    const adventure = useAdventureStore();
     adventure.unlocked = [high!.id];
     expect(startExploration(high!.id, "normal"), "高境门槛不该封死已解锁地界").toBe(true);
 
@@ -347,10 +345,11 @@ describe("闭关禁令:闭关期间不得进入历练(Phase 28 接线后)", () =
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = false;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("startExploration 在闭关中被拒,不产生会话(拒绝原因显式而非静默)", () => {
-    const player = usePlayerStore();
     player.initCharacter("闭关测试", { roots: [] } as never);
     startRetreat();
     expect(startExploration("qingyun", "normal")).toBe(false);
@@ -388,11 +387,11 @@ describe("会话账目 · 与真实入账同源", () => {
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = true;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   it("得胜后会话累计的灵石/修为,等于行囊与修为的真实增量", () => {
-    const adventure = useAdventureStore();
-    const player = usePlayerStore();
     const resources = useResourcesStore();
     player.initCharacter("记账", { roots: [] } as never);
 
@@ -421,8 +420,6 @@ describe("会话账目 · 与真实入账同源", () => {
   });
 
   it("战报带上本战掉落明细(原文案不再算作拾获件数)", () => {
-    const adventure = useAdventureStore();
-    const player = usePlayerStore();
     player.initCharacter("战报", { roots: [] } as never);
 
     const now = Date.now();
@@ -491,6 +488,8 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     engine.resume();
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
   afterEach(() => {
     engine.resume();
@@ -546,7 +545,6 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(t0);
     useGameStore().markStarted();
     const cult = useCultivationStore();
-    const player = usePlayerStore();
     cult.addBuff("retreat", t0);
     const buffEnds = cult.buffs.find((b) => b.defId === "retreat")!.endsAt;
     player.setRegionEvent({ regionId: "qingyun", eventId: "yaochao", endsAt: t0 + 60_000 });
@@ -575,8 +573,6 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
     const t0 = 1_700_000_000_000;
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(t0);
     useGameStore().markStarted();
-    const player = usePlayerStore();
-    const adventure = useAdventureStore();
     player.suppressRegion("qingyun");
     player.regionStats = {
       qingyun: {
@@ -608,10 +604,8 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
     const t0 = 1_700_000_000_000;
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(t0);
     useGameStore().markStarted();
-    const player = usePlayerStore();
     player.initCharacter("际遇", { roots: [] } as never);
     forgeSession(t0);
-    const adventure = useAdventureStore();
     adventure.setPendingEvent("ev_spring", t0);
 
     const pauseMs = (EVENT_AUTO_RESOLVE_SECONDS + 10) * 1000;
@@ -647,7 +641,6 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
     const t0 = 1_700_000_000_000;
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(t0);
     useGameStore().markStarted();
-    const player = usePlayerStore();
     player.setRegionEvent({ regionId: "qingyun", eventId: "yaochao", endsAt: t0 + 30_000 });
     player.setDivination({
       hexagram: "乾",
@@ -695,6 +688,8 @@ describe("自动结算事件 · 超时与勿扰都给实得通报", () => {
     setActivePinia(createPinia());
     protect.value = false;
     combatWin.value = false;
+    player = usePlayerStore();
+    adventure = useAdventureStore();
   });
 
   function captureToasts(now: number): string[] {

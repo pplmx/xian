@@ -19,11 +19,11 @@
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { stripComments } from "@/test/stripComments";
-import { createPinia, setActivePinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { INSIGHT_DISCOUNT_PER_POINT, VEINS, type VeinDef, type VeinId } from "@/data/veins";
 import { useDongfuStore } from "@/stores/dongfu";
+import { resetPinia } from "@/test/specKit";
 
 /**
  * 不走 StatMods、另有专用通道的灵脉。
@@ -67,9 +67,7 @@ describe("灵脉可见性 · 通道归属", () => {
 });
 
 describe("灵脉可见性 · 通道本身是活的", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("投悟道脉会推动 insightDiscount,且不进 veinMods", () => {
     const dongfu = useDongfuStore();

@@ -2,7 +2,6 @@
  * Phase 31.0 A2:区域动态事件 —— 临时异象,自动过期
  */
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import {
   REGION_EVENTS,
   liveRegionEvent,
@@ -13,11 +12,10 @@ import {
 import { usePlayerStore } from "@/stores/player";
 import { regionDef } from "@/data/regions";
 import { RandomService } from "@/utils/random";
+import { resetPinia } from "@/test/specKit";
 
 describe("区域动态事件(regionEvent)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("事件表完整:妖潮/灵脉暴动/古墓/商队", () => {
     expect(REGION_EVENTS.map((e) => e.id)).toEqual(["yaochao", "lingmai", "gumu", "shangdui"]);

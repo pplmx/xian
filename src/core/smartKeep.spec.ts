@@ -22,6 +22,9 @@ import {
   smartRecycleTargets,
 } from "./smartKeep";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let settings: ReturnType<typeof useSettingsStore>;
+
 /** 夹具一律用「不带套」的青云道袍,免得套件规则混进别的判据 */
 function mk(
   uid: string,
@@ -58,6 +61,7 @@ describe("智能收纳 · 自动裁决的边界", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     smartOn();
+    settings = useSettingsStore();
   });
 
   it("练过的件(强化/重铸/封存)一律当藏,且不进自动回收闸", () => {
@@ -126,7 +130,6 @@ describe("智能收纳 · 自动裁决的边界", () => {
    * 线下"不看缘分"那股需求收进 junkBelowLine,且它排在保留线之后 —— 线上的件永不中招。
    */
   it("保留线以上永不被自动回收 —— 哪怕「一键分解」里勾了这一档(实测事故回归)", () => {
-    const settings = useSettingsStore();
     settings.decomposeRanks = [0, 1, 4]; // 玩家曾在手动分解里勾过玄品(rank 4)
     const profound = mk("xuan", "profound", { tier: 25 }); // 玄品,在灵品(3)保留线之上
     expect(keepVerdict(profound).keep).toBe(true);
@@ -139,7 +142,6 @@ describe("智能收纳 · 自动裁决的边界", () => {
   });
 
   it("线下不看缘分(junkBelowLine):救不回,但只管线下", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.junkBelowLine = true;
     // 线下的成套件:从前靠"成套"救回,现在按玩家的显式声明判弃
     expect(keepVerdict(mk("set3", "mortal", { templateId: "w_xuantie" })).reason).toBe(
@@ -153,7 +155,6 @@ describe("智能收纳 · 自动裁决的边界", () => {
   });
 
   it("总闸:智能收纳未启用时,一键分解勾选档也不自动回收", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.enabled = false;
     settings.decomposeRanks = [0, 1];
     expect(shouldAutoRecycle(mk("plain"))).toBe(false);
@@ -199,10 +200,10 @@ describe("智能收纳 · 阶级下限与品质档位", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     smartOn();
+    settings = useSettingsStore();
   });
 
   it("品质线可拉满九档:定在「天品起保留」,则灵品当藏变当弃", () => {
-    const settings = useSettingsStore();
     const spirit = mk("sp", "spirit", { tier: 30 });
     // 默认(灵品起保留):灵品当藏
     expect(keepVerdict(spirit).keep).toBe(true);
@@ -214,7 +215,6 @@ describe("智能收纳 · 阶级下限与品质档位", () => {
   });
 
   it("阶级下限:低于 N 阶的件一律回收 —— 哪怕它是高品/成套/近满(不问缘分)", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.minTier = 20;
     // 低阶的仙品:品质远在线上,但"这是哪一界的旧物"这一条说了算
     const oldGodly = mk("old", "immortal", { tier: 12 });
@@ -230,7 +230,6 @@ describe("智能收纳 · 阶级下限与品质档位", () => {
   });
 
   it("阶级下限动不了练过的件 —— 投入保护仍在最前面", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.minTier = 30;
     const trained = mk("trained", "mortal", { tier: 3, level: 7 });
     expect(keepVerdict(trained).keep, "练过的件被阶级下限扔掉了").toBe(true);
@@ -240,14 +239,12 @@ describe("智能收纳 · 阶级下限与品质档位", () => {
   });
 
   it("上锁的件不进自动回收闸(阶级下限也压不动它)", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.minTier = 30;
     expect(shouldAutoRecycle(mk("locked", "mortal", { tier: 3, locked: true }))).toBe(false);
     expect(shouldAutoRecycle(mk("free", "mortal", { tier: 3 }))).toBe(true);
   });
 
   it('读数:按当前规则摊开"留几件、化几件、各因哪条规则"', () => {
-    const settings = useSettingsStore();
     settings.smartKeep.minQuality = 5; // 地品起保留
     settings.smartKeep.minTier = 10; // 10 阶以下一律回收
     const items = [
@@ -271,7 +268,6 @@ describe("智能收纳 · 阶级下限与品质档位", () => {
   });
 
   it("指令冲突时顺序固定:投入保护 > 阶级下限 > 品质下限 > 缘分规则", () => {
-    const settings = useSettingsStore();
     settings.smartKeep.minTier = 20;
     settings.smartKeep.minQuality = 6;
     // 同一件同时命中多条:练过的低阶凡品 —— 只有"投入保护"该赢

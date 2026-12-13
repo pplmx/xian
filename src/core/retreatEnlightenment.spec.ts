@@ -40,7 +40,6 @@
  * 四 冷却仍然有效（不因为多了一个入口就变成可刷）。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { setActivePinia, createPinia } from "pinia";
 import { readSource } from "@/test/readSource";
 import {
   RETREAT_ENLIGHTEN_CHANCE,
@@ -48,11 +47,10 @@ import {
   mayTriggerRetreatEnlightenment,
 } from "./earlyGameService";
 import { usePlayerStore } from "@/stores/player";
+import { resetPinia } from "@/test/specKit";
 
 describe("闭关的尽头有机缘", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("概率是闭关自己的一份，不与战斗那个 8% 共用", () => {
     /*

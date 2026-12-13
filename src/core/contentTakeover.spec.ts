@@ -19,18 +19,20 @@
  * 若实际取到的仍是 REGIONS 的敌群,测试必须变红。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { placeContent } from "./mortalWorldService";
 import { generateMortalWorld } from "./mortalWorldGen";
 import { useAdventureStore } from "@/stores/adventure";
 import { usePlayerStore } from "@/stores/player";
 import { startExploration, tickExploration } from "./exploration";
 import { REGIONS } from "@/data/regions";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let adventure: ReturnType<typeof useAdventureStore>;
 
 beforeEach(() => {
-  setActivePinia(createPinia());
+  resetPinia();
+  adventure = useAdventureStore();
 });
-
 /** 找一处在两个世界里都出现的地界 */
 function sharedPlace(
   a: ReturnType<typeof generateMortalWorld>,
@@ -42,7 +44,6 @@ function sharedPlace(
 
 describe("内容接管 · 一:同一地界在不同世界里内容不同", () => {
   it("逐世对照同一处地界", () => {
-    const adventure = useAdventureStore();
     // 扫种子直到找到一处在两世里内容确实不同的地界
     let found: {
       id: string;
@@ -69,7 +70,6 @@ describe("内容接管 · 一:同一地界在不同世界里内容不同", () =>
   });
 
   it("内容确实脱离了 REGIONS 的静态定义", () => {
-    const adventure = useAdventureStore();
     let differs = 0;
     let total = 0;
     for (let seed = 1; seed < 60; seed += 1) {
@@ -93,7 +93,6 @@ describe("内容接管 · 一:同一地界在不同世界里内容不同", () =>
 
 describe("内容接管 · 二:同一节点重复读取必须稳定", () => {
   it("连读十次结果一致,不因随机漂移", () => {
-    const adventure = useAdventureStore();
     const w = generateMortalWorld(20260904);
     adventure.setMortalWorld(w);
     const id = w.chain[0]!.fromId;
@@ -120,7 +119,6 @@ describe("内容接管 · 二:同一节点重复读取必须稳定", () => {
 
 describe("内容接管 · 三:路线之外不得越权取内容", () => {
   it("不在本世路线里的区域走兼容路径,并被标记", () => {
-    const adventure = useAdventureStore();
     const w = generateMortalWorld(20260904);
     adventure.setMortalWorld(w);
     const offRoute = REGIONS.find((r) => !w.chain.some((p) => p.fromId === r.id))!;
@@ -139,7 +137,6 @@ describe("内容接管 · 三:路线之外不得越权取内容", () => {
 
 describe("内容接管 · 四:老存档兼容", () => {
   it("无 mortalWorld 时退回 REGIONS,内容与静态定义一致", () => {
-    const adventure = useAdventureStore();
     adventure.setMortalWorld(null);
     const r = REGIONS[0]!;
     const c = placeContent(r.id);
@@ -151,7 +148,6 @@ describe("内容接管 · 四:老存档兼容", () => {
   });
 
   it("未知区域 id 不抛错,返回空内容", () => {
-    const adventure = useAdventureStore();
     adventure.setMortalWorld(null);
     const c = placeContent("no_such_region");
     expect(c.enemies).toHaveLength(0);
@@ -162,7 +158,6 @@ describe("内容接管 · 四:老存档兼容", () => {
 
 describe("内容接管 · 故障注入:行为必须真的变了", () => {
   it("改掉节点 enemies,取到的敌群必须跟着变", () => {
-    const adventure = useAdventureStore();
     const w = generateMortalWorld(20260904);
     const id = w.chain[0]!.fromId;
     const original = REGIONS.find((r) => r.id === id)!;
@@ -190,7 +185,6 @@ describe("内容接管 · 故障注入:行为必须真的变了", () => {
   });
 
   it("改掉节点 eventTags,事件标签必须跟着变", () => {
-    const adventure = useAdventureStore();
     const w = generateMortalWorld(20260904);
     const id = w.chain[0]!.fromId;
     const original = REGIONS.find((r) => r.id === id)!;
@@ -209,7 +203,6 @@ describe("内容接管 · 故障注入:行为必须真的变了", () => {
     // 前面几条测的是 placeContent 自己。这一条真的跑 startExploration
     // + tickExploration,从战报里读实际遭遇的敌人 id ——
     // 若 runBattle 仍读 region.enemies,这里会立刻变红
-    const adventure = useAdventureStore();
     const player = usePlayerStore();
     player.linggen = {
       roots: [{ element: "fire", aptitude: 80 }],
@@ -252,7 +245,6 @@ describe("内容接管 · 故障注入:行为必须真的变了", () => {
   it("这组注入用例是接管是否真实生效的唯一保证", () => {
     // 若将来有人把消费点改回 region.enemies,上面两条会立刻变红。
     // 只断言「字段存在」或「函数被调用」都挡不住这种回退
-    const adventure = useAdventureStore();
     const w = generateMortalWorld(777);
     adventure.setMortalWorld({
       ...w,

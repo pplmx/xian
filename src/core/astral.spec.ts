@@ -11,7 +11,6 @@
  * 真打一场,开局「灵光护体」应声而起(护盾吸收掉首击的绝大部分)。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import type { EquipmentInstance, QualityId } from "@/types";
 import { mulberry32, RandomService } from "@/utils/random";
 import { resolveCombat, makeEnemySnap } from "./combat";
@@ -19,6 +18,7 @@ import { buildPlayerSnap } from "./playerSnap";
 import { whatIfEquip } from "./lab";
 import { enemyDef } from "@/data/enemies";
 import { useInventoryStore } from "@/stores/inventory";
+import { resetPinia } from "@/test/specKit";
 
 function inst(uid: string, templateId: string): EquipmentInstance {
   return { uid, templateId, quality: "fine" as QualityId, tier: 14, level: 0, affixes: [] };
@@ -32,9 +32,7 @@ function wearStarDou(): void {
 }
 
 describe("astral 共鸣进战斗(开战护盾+5%)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetPinia);
 
   it("两件星斗套 → buildPlayerSnap 的 mods 带上 shieldOnStart +5%", () => {
     wearStarDou();

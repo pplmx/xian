@@ -32,6 +32,9 @@ import { usePlayerStore } from "@/stores/player";
 import { useInventoryStore } from "@/stores/inventory";
 import { useCultivationStore } from "@/stores/cultivation";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let player: ReturnType<typeof usePlayerStore>;
+
 /** 明细之和(只算并入百分比的行,CultivationSpeed 的钳制与实现同口径) */
 function summedBreakdown(rows: { mods: StatMods; onTop?: boolean }[]): StatMods {
   const out: StatMods = {};
@@ -119,10 +122,10 @@ describe("属性来源明细 · 合并的两道折算都要摊回来源", () => 
 describe("属性来源明细 · 面板读的那一份", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player = usePlayerStore();
   });
 
   it("真存档里:明细之和 = 面板值,且每个键都有人认领", () => {
-    const player = usePlayerStore();
     const cultivation = useCultivationStore();
     player.major = 4;
     cultivation.learn("m_taixuan");
@@ -145,7 +148,6 @@ describe("属性来源明细 · 面板读的那一份", () => {
   });
 
   it("来源都有名字 —— 谁新增了来源却忘了起名,这里点名", () => {
-    const player = usePlayerStore();
     player.reincarnation.daoFruit = 3;
     const unnamed = player.finalStats.breakdown.filter((r) => /^来源 \d+$/.test(r.name));
     expect(
@@ -155,7 +157,6 @@ describe("属性来源明细 · 面板读的那一份", () => {
   });
 
   it("道果的账分得清:修炼那一份并入百分比,攻防血那一份标成「另乘」", () => {
-    const player = usePlayerStore();
     player.reincarnation.daoFruit = 30;
     const rows = player.finalStats.breakdown;
     const cult = rows.find((r) => r.name === "道果(修炼)");
@@ -174,7 +175,6 @@ describe("属性来源明细 · 面板读的那一份", () => {
    * 比不给解释更糟。
    */
   it("修行页那行字与引擎速率对得上:基础 × (1 + 来源之和) = cultPerSec", () => {
-    const player = usePlayerStore();
     player.major = 6;
     player.sub = 3;
     player.reincarnation.talents = ["t_fuyuan"];

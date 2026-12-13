@@ -16,12 +16,12 @@
 import { describe, expect, it, beforeEach } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPinia, setActivePinia } from "pinia";
 import { RandomService, mulberry32 } from "@/utils/random";
 import { CHAINS, CHAIN_EVENTS, CHAIN_TAG, chainOfEvent } from "@/data/chains";
 import { EVENTS, FORTUNE_EVENTS, eventDef } from "@/data/events";
 import { REGIONS } from "@/data/regions";
 import { MAX_MAJOR, WORLDS, WORLD_BREAK_MAJOR, worldOf } from "@/data/realms";
+import { resetPinia } from "@/test/specKit";
 import {
   chainProgressRows,
   pendingChainStages,
@@ -33,9 +33,7 @@ import {
 const REGION_TAGS = new Set(REGIONS.flatMap((r) => r.eventTags));
 const byId = new Map(EVENTS.map((e) => [e.id, e]));
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("奇缘 · 数据自洽", () => {
   it("每条缘至少两程 —— 一程不叫连锁", () => {

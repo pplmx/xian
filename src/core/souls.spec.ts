@@ -27,6 +27,9 @@ import { canRefine, previewSoul, refineSoul } from "./soulForge";
 import { modDepth } from "./statsCalc";
 import { CELESTIAL_BASE_DEPTH } from "./gauntlet";
 
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let endgame: ReturnType<typeof useEndgameStore>;
+
 /** 造一件带指定词条的装备实例 */
 function equipWith(
   affixes: { id: string; roll: number }[],
@@ -148,12 +151,13 @@ describe("器魂 · 展示与查表", () => {
 });
 
 describe("器魂 · 存档健壮性", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    endgame = useEndgameStore();
+  });
   it("器魂字段非数组时不抛错(旧存档/外部迁移/手工改坏)", () => {
     // 曾经的崩溃模式:activeSouls 直接对 undefined 调 .map,
     // 在渲染期抛 TypeError,Vue 不断重试渲染 → 「出现异常,已记录」toast 反复弹出
-    const endgame = useEndgameStore();
     endgame.$patch({ souls: undefined, equippedSouls: undefined } as never);
     expect(() => endgame.activeSouls).not.toThrow();
     expect(endgame.activeSouls).toEqual([]);
@@ -163,7 +167,6 @@ describe("器魂 · 存档健壮性", () => {
   });
 
   it("字段被改坏后,增删改仍能自愈", () => {
-    const endgame = useEndgameStore();
     endgame.$patch({ souls: null, equippedSouls: null } as never);
     const soul: SoulInstance = { uid: "a", type: "fengmang", grade: 3, fromName: "寒锋剑" };
     expect(() => endgame.addSoul(soul)).not.toThrow();
@@ -175,7 +178,6 @@ describe("器魂 · 存档健壮性", () => {
   });
 
   it("装配了不存在的 uid 时被静默过滤,不影响其余器魂", () => {
-    const endgame = useEndgameStore();
     endgame.$patch({
       souls: [{ uid: "real", type: "gangdun", grade: 1, fromName: "玄铁冠" }],
       equippedSouls: ["ghost", "real"],
@@ -184,7 +186,6 @@ describe("器魂 · 存档健壮性", () => {
   });
 
   it("sanitize 清掉幽灵 uid,腾出槽位让真器魂装得上", () => {
-    const endgame = useEndgameStore();
     endgame.$patch({
       souls: [{ uid: "real", type: "gangdun", grade: 1, fromName: "玄铁冠" }],
       equippedSouls: ["ghost", "ghost2", "ghost3"],
@@ -198,7 +199,6 @@ describe("器魂 · 存档健壮性", () => {
   });
 
   it("equippedSouls 超过 SOUL_SLOTS 时,sanitize 截断到 3(坏档不冒超槽收益)", () => {
-    const endgame = useEndgameStore();
     const mk = (uid: string): SoulInstance => ({ uid, type: "fengmang", grade: 1, fromName: "x" });
     endgame.$patch({
       souls: [mk("a"), mk("b"), mk("c"), mk("d")],

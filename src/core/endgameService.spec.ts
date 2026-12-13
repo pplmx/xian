@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useUiStore } from "@/stores/ui";
-import { createPinia, setActivePinia } from "pinia";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useEndgameStore, MAX_MARKS } from "@/stores/endgame";
@@ -18,6 +17,10 @@ import {
 } from "./endgameService";
 import { resolveWorld, startWorldExpedition } from "./expedition";
 import { attemptBreakthrough } from "./breakthrough";
+import { resetPinia } from "@/test/specKit";
+/** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
+let endgame: ReturnType<typeof useEndgameStore>;
+let resources: ReturnType<typeof useResourcesStore>;
 
 /**
  * 飞升也要渡天劫(大关皆劫)。
@@ -40,9 +43,10 @@ function ascend(): void {
 
 describe("真仙终局服务", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
+    resetPinia();
+    endgame = useEndgameStore();
+    resources = useResourcesStore();
   });
-
   it("未至真仙不得踏天", () => {
     expect(endgameUnlocked()).toBe(false);
     expect(chooseDaoPath("sword")).toBe(false);
@@ -66,8 +70,6 @@ describe("真仙终局服务", () => {
    */
   it("熔铸提示的两处数字都走格式化 —— 与弹窗预览同一读法", () => {
     ascend();
-    const resources = useResourcesStore();
-    const endgame = useEndgameStore();
     const ui = useUiStore();
     resources.addSmall("ore", 1_000_000);
     const rate = FURNACE_RATES.find((r) => r.resource === "ore")!;
@@ -82,8 +84,6 @@ describe("真仙终局服务", () => {
 
   it("天道熔炉:闲置资源熔作道源,余数保留", () => {
     ascend();
-    const resources = useResourcesStore();
-    const endgame = useEndgameStore();
     resources.addSmall("ore", 130);
     const rate = FURNACE_RATES.find((r) => r.resource === "ore")!;
     const gained = furnaceConvert(rate); // 130/25 = 5 缕
@@ -94,8 +94,6 @@ describe("真仙终局服务", () => {
 
   it("熔炉·灵草跨档蚀:按汇总真扣,不够则不熔", () => {
     ascend();
-    const resources = useResourcesStore();
-    const endgame = useEndgameStore();
     const rate = FURNACE_RATES.find((r) => r.resource === "herb")!;
     // 回归:灵草按五档存、`herb` 只读汇总 —— 旧代码按汇总计价却只扣当前境界那档,
     // 当前档 0 株、别的档堆着也能白拿道源。现在跨档真扣,不够就不熔。
@@ -114,7 +112,6 @@ describe("真仙终局服务", () => {
 
   it("重写世界之痕:扣 10 道源真打一场,不再付了费空手而归", () => {
     ascend();
-    const endgame = useEndgameStore();
     chooseDaoPath("sword");
     endgame.addDaoSource(REWRITE_ENTRY_COST * 2);
     // 世界探险之痕:targetId 是世界(非试炼)→ markTarget 给 world、无 trial。
@@ -154,7 +151,6 @@ describe("真仙终局服务", () => {
    * 连打两次,逐回合战报必须一致(确定性,不是概率上像)。
    */
   it("忆战重打是「同变数」:同痕连打两次,战报逐字相同", () => {
-    const endgame = useEndgameStore();
     chooseDaoPath("sword");
     endgame.addDaoSource(REWRITE_ENTRY_COST * 5);
     const mark: DaoMark = {
@@ -189,7 +185,6 @@ describe("真仙终局服务", () => {
 
   it("道源凝道果:走既有软上限体系", () => {
     ascend();
-    const endgame = useEndgameStore();
     const player = usePlayerStore();
     endgame.addDaoSource(DAO_SOURCE_PER_FRUIT);
     expect(condenseDaoFruit()).toBe(true);
@@ -199,7 +194,6 @@ describe("真仙终局服务", () => {
 
   it("入界即扣道源、开出一场入界战(结算与留痕由路线远征自己管)", () => {
     ascend();
-    const endgame = useEndgameStore();
     chooseDaoPath("slaughter");
     endgame.addDaoSource(20);
     const world = resolveWorld("chiyan")!;
@@ -214,7 +208,6 @@ describe("真仙终局服务", () => {
 
   it("未择道途不可远征", () => {
     ascend();
-    const endgame = useEndgameStore();
     endgame.addDaoSource(50);
     expect(startWorldExpedition("chiyan", null)).toBeNull();
     expect(endgame.daoSource).toBe(50); // 未扣费
@@ -252,8 +245,6 @@ describe("真仙终局服务", () => {
    */
   it("飞升真仙:记下跨世节点 first_immortal,并给出界域叙事", () => {
     const player = usePlayerStore();
-    const resources = useResourcesStore();
-    const endgame = useEndgameStore();
     player.major = 8; // 渡劫圆满,下一步即飞升
     player.sub = 9;
 

@@ -11,7 +11,6 @@
  *   四 择了门就真的算数:远征规则合并、预估与实战同源、道痕记下当年之门。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { GATES, gateDef } from "@/data/qimen";
@@ -21,10 +20,9 @@ import { expeditionRules, forecastExpedition, startWorldExpedition } from "./exp
 import { celestialWorldDef } from "@/data/endgame";
 import { markRules, recordMark } from "./endgameService";
 import type { DaoMark, WorldRunState } from "@/types";
+import { resetPinia } from "@/test/specKit";
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("八门 · 据九宫而立", () => {
   it("八门俱全,门名不重复", () => {

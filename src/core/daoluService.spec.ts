@@ -15,7 +15,6 @@
  * 因为「类型上没有 mods 字段」挡不住有人后来加一个。
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -43,6 +42,7 @@ import {
 } from "./daoluService";
 import { usePlayerStore } from "@/stores/player";
 import { MAX_MAJOR } from "@/data/realms";
+import { resetPinia } from "@/test/specKit";
 
 const SRC = readFileSync(resolve(__dirname, "daoluService.ts"), "utf-8");
 /** 只看代码,不看注释 —— 注释里正大光明地写着这些名字 */
@@ -52,9 +52,7 @@ const DATA = readFileSync(resolve(__dirname, "../data/daolu.ts"), "utf-8").repla
   "",
 );
 
-beforeEach(() => {
-  setActivePinia(createPinia());
-});
+beforeEach(resetPinia);
 
 describe("道侣 · 一:不进入效率链", () => {
   it("服务层不含任何属性、资源、道果、宿慧写入", () => {
