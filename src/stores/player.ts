@@ -18,7 +18,7 @@ import { themeLegacyMods } from "@/core/themeMods";
 import { clampPeakMajor, notePeakMajor } from "@/core/peakRealm";
 import { SUB_LEVELS, START_AGE } from "@/data/constants";
 import { QI_BANK_MULT, QI_RICH_THRESHOLD_RATIO } from "@/data/constants";
-import { insightOnLoad, type LifeVow } from "@/data/samsara";
+import { insightOnLoad, type LifeRecord, type LifeVow } from "@/data/samsara";
 import { titleDef } from "@/data/titles";
 import { COMPANION_SYSTEM } from "@/core/engineWorld";
 import { mentorDef } from "@/data/mentors";
@@ -36,7 +36,7 @@ import {
   asStringArray,
 } from "@/utils/saveShape";
 import { SECRET_LAYERS, SECRET_MAX_LOSSES, SECRET_REALMS, SECRET_RULES } from "@/data/secretRealms";
-import { DAOLU, STAGE_ORDER } from "@/data/daolu";
+import { DAOLU, ENDING_NAMES, STAGE_ORDER } from "@/data/daolu";
 import { BOND_EVENTS } from "@/data/bondEvents";
 import { regionDef } from "@/data/regions";
 import { petDef } from "@/data/pets";
@@ -603,6 +603,77 @@ export const usePlayerStore = defineStore(
       };
     }
 
+    /**
+     * 形状修复:历世归档只保留「对象 + 世序可读」的记录,消费字段逐项修成形。
+     *
+     * `LegacyView` 的 `lifeRows` 先按 `index` 倒排、再逐行读 `themeId` / `realmLabel`;
+     * `lifeFootprint` / `lifePace` / `lifeLinggenSpread` 与「行年」也从同一份归档取数。
+     * 一个 null / 数字 / 数组元素就会让排序与回照在渲染期抛错 —— 判据见
+     * `src/core/fuzz/legacyArchiveFuzz.spec.ts` 的 F26。
+     *
+     * 口径与 `sanitizeVow` 一致:坏的就丢,**不补造** —— 没有记过的世不会凭空多一行。
+     */
+    function sanitizeLives(raw: unknown): LifeRecord[] {
+      if (!Array.isArray(raw)) return [];
+      const out: LifeRecord[] = [];
+      for (const value of raw) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+        const rec = value as Partial<LifeRecord>;
+        if (!Number.isFinite(rec.index) || (rec.index as number) < 1) continue;
+        out.push({
+          index: Math.floor(rec.index as number),
+          major: Math.max(0, Math.floor(asFiniteNumber(rec.major, 0))),
+          realmLabel: typeof rec.realmLabel === "string" ? rec.realmLabel : "",
+          age: Math.max(0, asFiniteNumber(rec.age, 0)),
+          themeId: typeof rec.themeId === "string" ? rec.themeId : null,
+          themeResult:
+            rec.themeResult === "done" ||
+            rec.themeResult === "unfinished" ||
+            rec.themeResult === "broken"
+              ? rec.themeResult
+              : null,
+          insight: Math.max(0, asFiniteNumber(rec.insight, 0)),
+          trialId: typeof rec.trialId === "string" ? rec.trialId : null,
+          ...(rec.linggen && typeof rec.linggen === "object" ? { linggen: rec.linggen } : {}),
+          at: asFiniteNumber(rec.at, 0),
+        });
+      }
+      return out;
+    }
+
+    /**
+     * 形状修复:历世同行只留下「阶段 / 结局 / 人名都能读」的对象记录。
+     *
+     * 两处消费面:`BondDialog` 的「历世同行」逐行查 `STAGE_NAMES[r.stage]` 与
+     * `ENDING_NAMES[r.ending]`;`core/daoluService.destinedCandidate` 在历练的宿缘分支
+     * 里 `history.filter(r => stageIndex(r.stage))`。null / 未知阶段会让这两处在渲染
+     * 或战斗里抛错 —— 丢坏记录,不替她编一段同行（判据 F27）。
+     */
+    function sanitizeBonds(raw: unknown): import("@/core/daoluService").BondRecord[] {
+      if (!Array.isArray(raw)) return [];
+      const out: import("@/core/daoluService").BondRecord[] = [];
+      for (const value of raw) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+        const rec = value as Partial<import("@/core/daoluService").BondRecord>;
+        if (typeof rec.daoluId !== "string") continue;
+        if (!(STAGE_ORDER as readonly string[]).includes(rec.stage as string)) continue;
+        if (
+          typeof rec.ending !== "string" ||
+          !Object.prototype.hasOwnProperty.call(ENDING_NAMES, rec.ending)
+        ) {
+          continue;
+        }
+        out.push({
+          daoluId: rec.daoluId,
+          name: typeof rec.name === "string" ? rec.name : "",
+          stage: rec.stage as import("@/core/daoluService").BondRecord["stage"],
+          ending: rec.ending as import("@/core/daoluService").BondRecord["ending"],
+          shared: Math.max(0, Math.floor(asFiniteNumber(rec.shared, 0))),
+        });
+      }
+      return out;
+    }
+
     /** 形状修复:传承用量只保留「认识的 id + 正整数次」 */
     function sanitizeHeritageUses(raw: unknown): Record<string, number> {
       const src = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -934,10 +1005,10 @@ export const usePlayerStore = defineStore(
             )
           : [],
         insight: insightOnLoad(r?.insight, count),
-        lives: Array.isArray(r?.lives) ? r.lives : [],
+        lives: sanitizeLives(r?.lives),
         vow: sanitizeVow(r?.vow),
         trial: r?.trial ?? null,
-        bonds: Array.isArray(r?.bonds) ? r.bonds : [],
+        bonds: sanitizeBonds(r?.bonds),
         heritageUses: sanitizeHeritageUses(r?.heritageUses),
         /*
          * 历世足迹:只增不减,且**不许低于当下这一境**。

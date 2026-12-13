@@ -138,6 +138,13 @@ const EXEMPT_SUBJECTS = [
   // ⑨ 洞府连升夹具:石/铁余额与折扣都是「可以为 0、不许为负」
   "state.ore()",
   "discount",
+  // ⑩ 藏珍/历世/坊市 fuzz 夹具:阶段/收录数/亲密度/寄卖完成时刻都是「可以为 0、不许为负」
+  "entry.stage",
+  "row.known",
+  "row.newCount",
+  "lv",
+  "bond.shared",
+  "p.finishAt",
 ] as const;
 
 /**

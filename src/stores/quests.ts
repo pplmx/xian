@@ -148,7 +148,27 @@ export const useQuestsStore = defineStore(
         titleMoments.value = nextMoments;
       }
       petCompanions.value = uniqueKnown(asStringArray(petCompanions.value), (id) => !!petDef(id));
-      // 灵兽道历同理:只保留仍在谱上的,且不补造
+      /*
+       * 灵兽道历与称号同一口径:只保留仍在谱上、值读得出的时刻;坏值一律丢,
+       * **不补造**(旧档没有这一栏就继续没有)。
+       *
+       * 它是持久化表,而 `buildLifeChronicle` / 名号页直接对它 `Object.entries`
+       * 与下标 —— 写成 null/数组时修仙录「行年」与名号页灵兽谱会在渲染期抛错。
+       * 与 `titleMoments` 同一套修形:只清坏值,不替任何一只灵兽编时刻。
+       */
+      {
+        const raw = asRecord(petMoments.value);
+        const nextPetMoments: Record<string, { life: number; age: number }> = {};
+        for (const id of petCompanions.value) {
+          const v = raw[id];
+          if (!v || typeof v !== "object") continue;
+          const life = asFiniteNumber((v as { life?: unknown }).life, 0, 0);
+          const age = asFiniteNumber((v as { age?: unknown }).age, 0, 0);
+          if (life >= 1) nextPetMoments[id] = { life: Math.floor(life), age: Math.floor(age) };
+        }
+        petMoments.value = nextPetMoments;
+      }
+      // 收录表同样只留认得的 id 并去重 —— 坏档里的未知 id 会让图鉴与成就判定各数一遍
       const cats = asRecord<string[]>(collections.value);
       collections.value = {
         equip: uniqueKnown(asStringArray(cats.equip), (id) => !!equipmentTemplate(id)),

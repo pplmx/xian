@@ -42,7 +42,10 @@
   （道侣关系后续 / 试炼门数同源 / 收徒门庭编排）再搜出 3 条（两条读数/状态、
   一条是同一内容事实在界面上的三份副本），收徒那一组无新反例、交付守卫；第六组
   （奇门八门 / 星象值日 / 洞府连升与灵脉）再搜出 3 条（预演与真扣不同账、
-  `perRounds` 被先合并者整份吞掉、坏档星象乘数无限放大道源）。它们不属于
+  `perRounds` 被先合并者整份吞掉、坏档星象乘数无限放大道源）；第七组（坊市价格与
+  寄卖 / 历世归档与传承 / 藏珍九柜）再搜出 4 条（历世归档与历世同行的元素形状、
+  灵兽道历从未修形、坊市价格的负号），藏珍九柜那一组无新反例、交付九册装配守卫。
+  它们不属于
   上面 77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
@@ -749,10 +752,10 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至六组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至七组）
 
 > 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至六组搜出的十八条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至七组搜出的二十二条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -829,6 +832,23 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 只影响手改 / 半损坏档；离线结算整段用结算那一刻的游戏日算星象之利是既有口径
 （缺席时段不进 `totalPlaySec`，游戏日不在离线中途推进），不是少算一天。
 
+### 第七组（F26–F29）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-19 | 持久化归档的每个元素都必须是消费侧读得下去的对象；修形只清坏值、不补造 | 导入 `player.reincarnation.lives=[null,{index:1}]`：`LegacyView.vue:1376` 的 `sort((a,b)=>b.index-a.index)` 抛 `reading 'index'`；单条 `[null]` 在 `.map(l=>l.themeId)` 与 `lifeEpitaph` 处抛 | 反例（坏档，真实可达）。`stores/player.ts` 的 `sanitize()` 对 `lives` 只判 `Array.isArray`；已加 `sanitizeLives`（对象 + 有限正世序，其余逐字段修成形）。回归 `src/core/fuzz/legacyArchiveFuzz.spec.ts` 的 F26 |
+| FX-20 | 同上，历世同行 `bonds` 的元素也必须可消费，且阶段 / 结局是已知值 | 导入 `player.reincarnation.bonds=[null]`：历练宿缘分支 `core/daoluService.ts:158` 的 `stageIndex(r.stage)` 抛 `reading 'stage'`；BondDialog 的历世同行行读 `.daoluId/.stage/.ending` 同样抛 | 反例（坏档，真实可达）。已加 `sanitizeBonds`（daoluId 字符串 + `stage ∈ STAGE_ORDER` + `ending ∈ ENDING_NAMES`）。回归 `legacyArchiveFuzz.spec.ts` 的 F27 |
+| FX-21 | 持久化表 `quests.petMoments` 必须修成可索引对象；只清坏值、不补造时刻 | 导入 `quests.petMoments=null`：名号页 `TitlesView.vue:771` 读 `petMoments[def.id]` 抛 TypeError；修仙录「行年」`ui/lifeChronicle.buildLifeChronicle` 的 `Object.entries(petMoments)` 抛 `Cannot convert undefined or null to object` | 反例（坏档，真实可达）。`stores/quests.ts` 的 `sanitize()` 从不碰该表（`titleMoments` 修了、它没修）；已按 `petCompanions + life ≥ 1` 修形。回归 `legacyArchiveFuzz.spec.ts` 的 F28 |
+| FX-22 | 价格的定义域是非负：买货不许让灵石变多，寄卖到期不许倒扣 | 导入货架 `price:{m:-100,e:0}`：`asPrice` 原样保留负价，`market.buy(0)` 的 `spendStone(负额)` 返回 true 且灵石 0 → +100（货照给）；寄卖负价到期后 `addStone(负额)` 倒扣 | 反例（坏档，真实可达）。`utils/saveShape.asPrice` 只修形状不修符号；已把负尾数归零（正价原样），坊市与悬赏两店同时收口。回归 `src/core/fuzz/marketLedgerFuzz.spec.ts` 的 F29 |
+
+判定边界（不另计反例）：B15 坏档寄卖的非连续格号（单笔 `slot=1`）会让下一次寄卖
+算出重号，只影响柜面行（UI 以 slot 为 key），`collectConsign` 仍逐笔入账、不吞钱；
+跨档材料的「名义 ×1.9^Δ」是误报 —— 折回买入时境界的购买力后恒为 0.5（亏一半），
+不是套利；只读页上的买 / 寄卖在内存里成功是既有设计（第 206 轮），本组只守墙钟
+自动结算不发生；正价指数未封顶不按缺陷计（正的 GNum 是合法值，改档本来就能改资源）；
+藏珍的灵材谱 / 悟道录不写 `collectedAt`，故不挂「新得」、不进「最近收录」是口径
+（`ui/codex.ts` 文件头），不是漏记。
+
 复现：
 
 ```text
@@ -837,8 +857,8 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第六组修复后）：`src/core/fuzz` 为 `Test Files 19 passed (19)`；
-`bun run test -- <本组相关既有 spec 39 个>` 为 `Test Files 39 passed (39)`；
+实测（第七组修复后）：`src/core/fuzz` 为 `Test Files 22 passed (22)`；
+`bun run test -- <本组相关既有 spec 24 个>` 为 `Test Files 24 passed (24)`；
 `bun run type-check` 退出码 0；`vp lint` / `vp fmt --check` 对改动文件均 0 问题。
 第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
@@ -851,4 +871,8 @@ bun run type-check
 `src/core/bondEventGap.spec.ts` 三处按字符数截函数体的写法改成切到下一个 `export`），
 第六组修复涉及 `src/core/buildingService.ts`、`src/core/gauntlet.ts`、
 `src/core/expedition.ts`、`src/stores/endgame.ts`（另把 `src/core/gauntlet.spec.ts`
-里「`perRounds` 取先声明」的旧断言改成新契约）。均未提交 git。
+里「`perRounds` 取先声明」的旧断言改成新契约）；第七组修复涉及
+`src/stores/player.ts`（`sanitizeLives` / `sanitizeBonds`）、`src/stores/quests.ts`
+（`petMoments`）、`src/utils/saveShape.ts`（`asPrice` 负价归零，另把
+`src/utils/saveShape.spec.ts` 里「负价也算合法形状」的旧断言改成新契约）。
+均未提交 git。

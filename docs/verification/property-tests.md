@@ -11,6 +11,7 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 （日课与成就计数 / 渡劫天时 / 转世预告与坏档 vow），见「反例搜猎（第四组）」；
 第九批再补 3 个（道侣关系后续 / 试炼门数同源 / 收徒门庭编排），见「反例搜猎（第五组）」。
 第十批再补 3 个（奇门八门 / 星象值日 / 洞府连升与灵脉），见「反例搜猎（第六组）」。
+第十一批再补 3 个（坊市价格与寄卖 / 历世归档与传承 / 藏珍九柜），见「反例搜猎（第七组）」。
 它们不并入本目录的 33 个。
 
 ## 结论
@@ -53,6 +54,14 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   `worldRun.starFavor` 未修形且结算无条件信任（非 starTied 世界也能放大/抹掉道源）。
   另登记 1 条灵脉修形边界与 1 条离线星象口径。三条都按「旧实现红 → 修根因 → 新实现绿」
   处理；最小复现与注入记录见下「反例搜猎（第六组）」。
+- 第十一批在 `src/core/fuzz/` 再补 3 个 spec（坊市价格与寄卖 / 历世归档与传承 / 藏珍九柜），
+  搜出并修复 **4 条坏档可达的缺陷**：历世归档 `lives` 的元素未修形（null 让历世履历
+  在排序与回照处抛错）、历世同行 `bonds` 的元素未修形（null 让历练「宿缘重逢」分支与
+  BondDialog 抛错）、灵兽道历 `petMoments` 从未修形（null 让名号页与修仙录「行年」抛错）、
+  坊市价格 `asPrice` 只修形状不修符号（负价 → 买货反而进账 / 寄卖倒扣灵石）。
+  另登记 1 条寄卖格号边界、1 条跨档材料「名义套利」误报与此前几组的复述。四条都按
+  「旧实现红 → 修根因 → 新实现绿」处理；藏珍九柜那一组**没有新反例**，交付的是坏档态下
+  九册装配与全部派生读数的守卫。最小复现与注入记录见下「反例搜猎（第七组）」。
 
 ```bash
 cd /workspace/xian
@@ -1576,6 +1585,191 @@ bunx vp fmt --check <8 个改动文件>                               All matche
 ?? src/core/fuzz/astronomyStarFuzz.spec.ts
 ?? src/core/fuzz/dongfuBuildFuzz.spec.ts
 ```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；那两处（README /
+`docs/development.md`）按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 反例搜猎（第七组：坊市 / 历世传承 / 藏珍九柜）
+
+### 为什么是这三组
+
+候选池是「藏珍 / 图鉴九柜、历世 / 传承、坊市寄卖、称号 / 成就、秘境层间、灵脉 / 洞府」。
+秘境层间（第三组）、灵脉 / 洞府（第六组）、成就日课（第四组）已覆盖，本组取剩下的三处
+**状态最密**的：坊市的价格定义域与寄卖生命周期、历世归档 + 传承的坏档形状、
+藏珍九册从装配到全部派生读数。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 坊市（价格 / 寄卖） | `marketLedgerFuzz.spec.ts` | 货架 `(kind ∈ pill/material/equipment × price ∈ {正, 0, 负, NaN, ∞, 非 GNum 形状} × stockedAt)`；寄卖 `(slot × finishAt ∈ {-∞, 过去, 现在, 未来, +∞, 坏值} × price × name)`；真 store 走 `buy` / `consignEquip` / `collectConsign`，并核对只读页 | `marketSanitizeFuzz` 守的是货架**身份字段**（`seedShift`、标价与品相同源），从不问价格**符号**；`marketArbitrage.spec` 只量同档三条腿（单位档 / 倍率 / 品质档）的常量关系；`readOnlySettle.spec` 只守墙钟结算。三者都没有把「买 / 寄卖 / 收割」放在坏价与坏档桩上对账 |
+| 历世 / 传承 | `legacyArchiveFuzz.spec.ts` | `reincarnation.lives` / `bonds` 的任意 JSON 元素形状 × `quests.petMoments` 任意形状 × `heritageUses` / `peakMajor` / `trial` 坏值；真导入链路后调 `LegacyView` / 行年 / 宿缘消费到的产品函数 | 历世判据都从**合法归档**出发；`badSaveFuzz` 只覆盖 `player.sanitize()` 的九个字段；`reincarnationPreviewFuzz` 修的是 `vow` 一处。`lives` / `bonds` 元素与后来新增的 `petMoments` 从没有判据问过形状 |
+| 藏珍 / 图鉴九柜 | `collectionCodexFuzz.spec.ts` | 九册装配的每个持久化输入（`quests.collections / collectedAt / collectedMoment`、`lore.materialLore / equipLore`、`cultivation.gongfaBranch`、`inventory.artifacts`）坏形状 × 合法态；断言九册 key / 档深 / 汇总 / 通顶 / 最近收录 / 检索 / 柜面 | `collectionProgress.spec` 用的是**测试内清单**当输入；`codex*.spec` 守单册；`uiLayering.spec` 守「两边读同一份」。没有把坏档 store 灌进真 `collectionCodex()` 再跑全部派生读数 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F26 | 历世归档 | **真缺陷，已修复（坏档）** | `reincarnation.lives` 只判 `Array.isArray`、元素不修形：`[null, {index:1}]` 让历世履历的 `sort((a,b)=>b.index-a.index)` 抛错，单条 `[null]` 让 `lifeEpitaph` 抛错；已按「对象 + 有限正世序」过滤并逐字段修形 |
+| F27 | 历世同行 | **真缺陷，已修复（坏档）** | `reincarnation.bonds` 同上：`bonds:[null]` 让历练的宿缘分支 `destinedCandidate` 的 `stageIndex(r.stage)` 抛错，BondDialog 的历世同行行也读 `.daoluId / .stage / .ending`；已按 daoluId + 已知阶段 + 已知结局过滤 |
+| F28 | 灵兽道历 | **真缺陷，已修复（坏档）** | 持久化 `quests.petMoments` 从无修形：写成 `null` 时名号页 `petMoments[def.id]` 抛错、修仙录「行年」的 `Object.entries(petMoments)` 抛错；已按 `petCompanions` + `life ≥ 1` 修成对象，不补造时刻 |
+| F29 | 坊市价格 | **真缺陷，已修复（坏档）** | `asPrice` 只修形状不修符号：货架 `price:{m:-100,e:0}` 保留负价，`buy` 里 `spendStone(负额)` 被引擎按加账处理（实测灵石 0 → 100）且货照给；寄卖负价到期后 `addStone(负额)` 倒扣。已在 `asPrice` 把负尾数归零，正价原样 |
+| B15 | 坊市寄卖 | 边界（坏档，未修） | 坏档单笔寄卖把 `slot=1` 写成非连续格号时，下一次寄卖会算到 slot 1 与既有格重号；只影响柜面行（UI 以 slot 为 key），`collectConsign` 仍逐笔入账、不吞钱。与既有「超格不吞钱」判据同一条边界 |
+
+### F26：历世归档的元素形状
+
+**最小输入。** 导入信封 `data.player.reincarnation.lives = [null, {index:1}]`
+（`data.game = {started:true}`、`data.player = {major:3}`）。
+
+```text
+importSaveText → bootStores → player.sanitize()
+  修复前 → lives 仍是 [null, {index:1}]
+           LegacyView.vue:1376  [...lives].sort((a,b) => b.index - a.index)
+           → TypeError: Cannot read properties of null (reading 'index')
+  修复后 → [#1]（null/数字/数组/无世序的记录被丢；合法记录逐字段留下）
+```
+
+**期望 / 实际。** 期望「sanitize 之后每条留下的一世都是可消费对象」；实际修复前
+只判了数组、元素原样。单条 `[null]` 不走排序比较器，但 `lifeRows` 的
+`.map(l => l.themeId ? …)` 与 `lifeEpitaph(l)` 仍当场抛错，所以两种坏法都可达。
+
+**可达性。** 本仓明示接受半损坏档/导入档并由 `sanitize()` 修成形（与 F2、FX-5、FX-12
+同一条口径）；触发面是打开「修仙录」（`/legacy`），正常玩家路径不会产生这种档。
+
+**修复。** `src/stores/player.ts` 新增 `sanitizeLives`：只留对象且 `index` 为有限正数；
+`major / age / insight / at` 夹成非负有限数，`realmLabel / themeId / themeResult / trialId`
+修成可读类型，`linggen` 只在是对象时透传（`ui/lifeLinggen` 自己会再验）。不改写
+合法记录，不补造缺失的世。
+
+### F27：历世同行的元素形状
+
+**最小输入。** `data.player.reincarnation.bonds = [null]`，其余同上。
+
+```text
+core/daoluService.ts:158  history.filter(r => stageIndex(r.stage) >= …)
+  → TypeError: Cannot read properties of null (reading 'stage')
+```
+
+**可达性。** 历练 `maybeEncounter` 在「本世尚未遇见道侣」且 6% 相遇骰通过时走
+`destinedCandidate(player.reincarnation.bonds, …)`；同一份坏档打开道侣弹窗时，
+「历世同行」逐行读 `r.daoluId / r.name` 也会抛。两条路都真实可达
+（`exploration.ts:570`、`BondDialog.vue:389`）。
+
+**修复。** `src/stores/player.ts` 新增 `sanitizeBonds`：只留对象、`daoluId` 是字符串、
+`stage ∈ STAGE_ORDER`、`ending` 是 `ENDING_NAMES` 的自有键；`name` 修成字符串、
+`shared` 夹成非负整数。未知阶段/结局整条丢，不替她编一段同行。
+
+### F28：灵兽道历的持久化表
+
+**最小输入。** `data.quests = {petMoments: null, petCompanions: ["pet_qingyu"],
+collections: {pet: ["pet_qingyu"]}}`。
+
+```text
+修复前：TitlesView.vue:771  quests.petMoments[def.id]
+        → TypeError: Cannot read properties of null (reading 'pet_qingyu')
+        LegacyView 的 chronicleRows → ui/lifeChronicle.buildLifeChronicle
+        → Object.entries(null) → TypeError: Cannot convert undefined or null to object
+修复后：petMoments 修成 {}（或只留好值），名号页与行年都读得下去
+```
+
+**期望 / 实际。** 期望与 `titleMoments / collectedMoment` 同一口径：坏值清掉、
+**不补造**时刻。修复前 `quests.sanitize()` 一个字都不碰它 —— 它是后来新增的持久化
+表，与称号那条修形不是同一次提交加进来的。
+
+**修复。** `src/stores/quests.ts` 的 `sanitize()` 增加 `petMoments` 分支：只保留
+`petCompanions` 里仍在谱上的 id，`life ≥ 1` 才留；用中间变量 `nextPetMoments`
+赋值，保持 `ui/petMoment.spec` 的「不补造/不改写实现细节」断言口径。
+
+### F29：坊市价格的符号
+
+**最小输入。** `data.market = {stockedAt: Date.now(), consign: [], stock: [{kind:"material",
+idx:0, matId:"ore", count:3, price:{m:-100,e:0}, sold:false}]}`，
+`player.major = 0`；导入后 `market.buy(0)`。
+
+```text
+修复前：spendStone(gn(-100)) → true，灵石 0 → +100，矿石照入包、格标 sold
+修复后：asPrice 把负尾数归零 → 价格 0，spendStone(0) → true，灵石仍 0
+```
+
+**为什么不是「便宜」而是坏值。** 引擎资源账本把负额按加账处理（实测
+`spendStone(gn(-100))` 返回 true 且余额 0 → 100）；`asPrice` 的旧注释写「坏值归零」，
+但只修了「是不是 `{m,e}`」，没修符号。负价在寄卖侧同样会倒扣：
+`collectConsign` 的 `addStone(p.price)` 遇到负价把灵石往下扣。
+
+**影响面。** `asPrice` 同时给坊市货架/寄卖/悬赏价使用，故悬赏 `reward` 的负价也会在
+领取时倒扣；正价（含 0）一律原样。修复点放在 `src/utils/saveShape.ts` 一处，
+两家店同时收口。
+
+### 明确边界与误报排除
+
+- **跨档材料的「名义套利」是误报。** 在第 m 境买入 `MARKET_MAT_COUNT` 单位材料、
+  到第 m+Δ 境卖出，名义价是 `0.5 × STONE_TIER_GROWTH^Δ`；但两边都折回买入时的
+  购买力（除以同一个 `STONE_TIER_GROWTH^Δ`）后恒为 `0.5` —— 玩家亏一半，没有凭空
+  生资源。与「持有现金跨档贬值」是同一件事。判据在 `marketLedgerFuzz` 的
+  「同档材料卖价 = 买价的一半；跨档的名义 ×1.9^Δ 折回购买力后仍是一半」。
+- **只读页上买 / 寄卖在内存里成功**是既有设计（`docs/development.md` 第 206 轮：
+  「只读页的操作在内存里都成功，只是不落盘」，有常驻横幅说明）；本组只守
+  **按墙钟自动发生**的结算在只读页不发生（`collectConsign` 的既有闸）。
+- **正价指数未封顶**（坏档可写 `price:{m:1,e:30}` 的寄卖桩）不按缺陷计：正的 GNum
+  是合法值，封顶没有定义域依据；而能改存档的人本来就能直接改灵石余额。
+- **藏珍的派生册没有「收录时刻」。** 灵材谱与悟道录的 `stage` 来自
+  `lore.materialLore` / `cultivation.gongfaBranch`，不写 `quests.collectedAt`
+  （`ui/codex.ts` 文件头写明「不回写一份新状态」），故这两册永远不挂「新得」、
+  也不进「最近收录」—— 是口径，不是漏记。本组已把「通顶读数仍对」一起断言。
+- **`collectedAt` 落在未来**（系统时钟回拨 / 坏档）会让「新得」一直为真，直到墙上
+  时钟追上。只影响新得标记、不改收录数；属时钟类边界，未写成缺陷。
+- **B15 非连续寄卖格号**只影响柜面行（UI 以 `slot` 为 key），`collectConsign`
+  逐笔入账、不吞钱；与既有「超格不吞钱」边界同规，未写修复。
+
+### 故障注入验证（第七组）
+
+每条都把对应产品文件临时改回修复前行为，跑本组 spec、确认点名红，再用备份恢复；
+恢复后逐字节核对回修复版。四次注入全部当场点名：
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `stores/quests.ts` 去掉 `petMoments` 修形 | `legacyArchiveFuzz.spec.ts` | F28 与「坏值被丢」「坏形状 null」三条点名红：`petMoments 没有修成对象: expected null to deeply equal {}`；`TypeError: Cannot convert undefined or null to object` |
+| `stores/player.ts` 的 `lives` 改回 `Array.isArray(r?.lives) ? r.lives : []` | `legacyArchiveFuzz.spec.ts` | F26 与「元素全垃圾的数组」两条点名红：`TypeError: Cannot read properties of null (reading 'index')` |
+| 同处 `bonds` 改回原样透传 | `legacyArchiveFuzz.spec.ts` | F27 与「元素全垃圾的数组」两条点名红：`合法的那一段同行必须留下: expected [null, +0, '同行', [], {}, …(5)] to have a length of 2 but got 10`；`TypeError: … (reading 'stage')` |
+| `src/utils/saveShape.ts` 的 `asPrice` 改回 `return gn({ m, e })` | `marketLedgerFuzz.spec.ts` | `asPrice` 输入空间、负价货架、负价寄卖、坏档寄卖桩四条点名红：`坏价没有被归零：{"m":-1,"e":0}: expected -1 to be +0`；`修形后仍有负价` |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                    Test Files  22 passed (22)
+bun run test -- <本组相关既有 spec 24 个>                         Test Files  24 passed (24)
+bun run type-check                                               exit=0
+bunx vp lint <改动文件>                                           0 warning / 0 error
+bunx vp fmt --check <改动文件>                                    All matched files use the correct format
+```
+
+相关既有 spec 的清单包括 `utils/saveShape.spec.ts`、`stores/player.rebirth.spec.ts`、
+`stores/quests.spec.ts`、`stores/market.spec.ts`、`stores/bounty.spec.ts`、
+`core/reincarnationConfirm.spec.ts`、`core/samsara.spec.ts`、`core/lifeEpitaph.spec.ts`、
+`core/heritage*.spec.ts`、`ui/petMoment.spec.ts`、`ui/lifeChronicle.spec.ts`、
+`ui/titleMoment.spec.ts`、`core/importCorruption.spec.ts`、`core/saveRoundTrip.spec.ts`、
+`core/storeResilience.spec.ts`、`core/formal/saveShardLaws.spec.ts` 等。
+
+未跑全量 test，也未跑真浏览器门；F28 的名号页取数按 `TitlesView.vue:771`、
+历世页取数按 `LegacyView.vue:1376` 与 `:1546` 核对，F27 的宿缘分支按
+`core/exploration.ts:570` 与 `core/daoluService.ts:158` 核对，均未做组件渲染断言
+（本组用产品函数 + 真实导入链路验证，视图只做同源取数的源码核对）。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/stores/player.ts
+ M src/stores/quests.ts
+ M src/utils/saveShape.ts
+ M src/utils/saveShape.spec.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/legacyArchiveFuzz.spec.ts
+?? src/core/fuzz/marketLedgerFuzz.spec.ts
+?? src/core/fuzz/collectionCodexFuzz.spec.ts
+```
+
+`src/utils/saveShape.spec.ts` 原来有一条「负价也算合法形状（扣款语义在上层）」的契约
+断言。它守的前提已被证伪（上层没有扣款语义，见 F29），本次按新契约改成「负尾数归零」，
+并在注释里写明旧断言为什么不再成立。
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；那两处（README /
 `docs/development.md`）按既有约定由 Lead 统一收口，不在本组改动范围内。

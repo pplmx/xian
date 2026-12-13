@@ -20,6 +20,11 @@ export {
 /**
  * 存档里某个 GNum 价坏了就归零(买卖贪便宜亦无妨 —— 上货/换版会重填,不会真以零成交)。
  * 坊市与悬赏两店共用,别各写一份(前者写坏了后者照样漏)。
+ *
+ * 负尾数是**坏值**而不是「便宜」:引擎的 `pay` 把负额当加账处理
+ * (实测 `spendStone(gn(-100))` 返回 true 且余额 +100),留着它等于
+ * 「买货反而进账」。故负尾数一律归零,正价原样(判据见
+ * `src/core/fuzz/marketLedgerFuzz.spec.ts` 的 F29)。
  */
 export function asPrice(v: unknown): GNum {
   if (!v || typeof v !== "object" || !("m" in v) || !("e" in v)) return gnZero();
@@ -27,7 +32,7 @@ export function asPrice(v: unknown): GNum {
   const m = shaped.m;
   const e = shaped.e;
   if (typeof m === "number" && typeof e === "number" && Number.isFinite(m) && Number.isFinite(e))
-    return gn({ m, e });
+    return m < 0 ? gnZero() : gn({ m, e });
   return gnZero();
 }
 

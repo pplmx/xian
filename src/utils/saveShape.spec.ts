@@ -16,13 +16,23 @@ describe("asPrice · 好数据原样入账", () => {
   it("未归一化的 {m,e} 走 gn 归一化(123 × 10^0 → 1.23 × 10^2)", () => {
     expect(asPrice({ m: 123, e: 0 })).toEqual({ m: 1.23, e: 2 });
   });
-
-  it("负价也算合法形状(扣款语义在上层)", () => {
-    expect(asPrice({ m: -5, e: 3 })).toEqual({ m: -5, e: 3 });
-  });
 });
 
 describe("asPrice · 坏形状归零", () => {
+  /*
+   * 负价不是「合法形状」。
+   *
+   * 旧契约写的是「扣款语义在上层」，而实测上层**没有**扣款语义：引擎的 `pay`
+   * 把负额当加账处理（`spendStone(gn(-100))` 返回 true、余额 0 → 100）。于是
+   * 一份 `price:{m:-100,e:0}` 的货架格会让 `market.buy(0)` 既拿到货又拿到灵石；
+   * 悬赏的 `reward` 同理（负额在领取时倒扣）。故负尾数在这里就归零，正价原样。
+   * 判据：`src/core/fuzz/marketLedgerFuzz.spec.ts` 的 F29。
+   */
+  it("负价是坏值：尾数为负一律归零（不是扣款）", () => {
+    expect(asPrice({ m: -5, e: 3 })).toEqual({ m: 0, e: 0 });
+    expect(asPrice({ m: -1, e: 9 })).toEqual({ m: 0, e: 0 });
+  });
+
   it("null / undefined / 原始类型:全部 {m:0,e:0}", () => {
     const bad = [null, undefined, 42, "1e5", true] as unknown[];
     for (const v of bad) {
