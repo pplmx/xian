@@ -166,6 +166,10 @@ const EXEMPT_SUBJECTS = [
   "s.smartKeep.minQuality",
   "s.smartKeep.minTier",
   "desk.level",
+  // ⑭ 形式化:境界门槛与音量域均下界 0
+  "cond.min",
+  "settings.musicVol",
+  "settings.sfxVol",
 ] as const;
 
 /**
