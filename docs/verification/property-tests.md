@@ -6,7 +6,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 第三批建立历史 Bug 登记表并补 7 个 spec，第四批把登记表里「可转未做」的项落成属性，
 补 4 个 spec。第五批另起 `src/core/fuzz/`（首批 4 个 spec）做「先选输入空间、再对抗搜索」的
 反例搜猎；第六批在同一目录再补 3 个 spec（装备坏档 / 灵气丹药 / 秘境预览），
-见下「反例搜猎」与「反例搜猎（第二组）」两节；它们不并入本目录的 33 个。
+见下「反例搜猎」与「反例搜猎（第二组）」两节；第七批再补 3 个（秘境层间状态 /
+道侣待决事件指针 / 炼丹保料边界），见「反例搜猎（第三组）」。它们不并入本目录的 33 个。
 
 ## 结论
 
@@ -724,6 +725,155 @@ README / `docs/development.md` 为全量 986 / 本作 906；
 ?? src/core/fuzz/pillOverflowFuzz.spec.ts
 ?? src/core/fuzz/secretPreviewFuzz.spec.ts
 ```
+
+## 反例搜猎（第三组：秘境层间状态 / 道侣 / 炼丹）
+
+### 为什么是这三组
+
+第二组已覆盖装备坏档、灵气回气丹、秘境**预览的随机流**；本组不重复那三处，
+在「秘境 / 道侣 / 炼丹 / 成就」里挑剩余状态最密的三组。三组的输入空间与既有判据
+的分工如下：
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 秘境 · 层间状态 | `secretLayerStateFuzz.spec.ts` | `(major, 本境 rules, carriedHpPct, 已落档 foe, 全局种子)`；两层入口（进境 / 直接摆状态） | `secretRealm.spec` 只查了 `healMult` / `maxRounds`；F10 守预览吃哪条随机流；层间状态机另有守卫。**没人问过本境 `playerStartHpPct` 有没有落到结算** |
+| 道侣 · 待决事件 | `bondSaveFuzz.spec.ts` | 导入信封里的 `player.bond.pendingEventId` / `doneEvents` 任意字符串 | `bondEvents` / `bondCausality` / `bondTiming` / `bondQuiet` 都从合法状态出发；`badSaveFuzz` 修的是 player 的另外九个字段，道侣只夹了三维数值 |
+| 炼丹 · 保料边界 | `alchemySalvageFuzz.spec.ts` | `(丹方, 技艺, 装备 craftSalvage 词条, 定心丹 buff, 资源, 种子)`；单炉与炉前账 | `pillBatch` 守批量等价与残料账不丢；`pillService` 守单炉成败；`useBrewing` 守存货/药力。它们都默认保料率 < 1 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F11 | 秘境 · 层间状态 | **真缺陷，已修复** | 轩辕剑冢「以 50% 气血开战」/ 道源劫渊「60%」被 `carriedHpPct`（进境时为 1）原地覆盖，两层都从满血开打；界面「本境之则」还写着 50% |
+| F12 | 道侣 · 待决事件 | **真缺陷，已修复（坏档/前向兼容，低危但软锁）** | `pendingEventId` 指向不存在的事件时：既没有待决事件可点、也不会再抽下一件、连「还差几个情境」都不报；`player.sanitize()` 不修这个指针，这一世道侣线静默停摆 |
+| F13 | 炼丹 · 保料边界 | **真缺陷，已修复（低危读数/契约）** | 保料率 `salvageRatio × (1+craftSalvage)` 可超过 100%：`spentOnFail` 返回负实扣，炉前与炸炉回执报「保得灵草 ×N」大于这一炉下过的草 |
+| B6 | 道侣 | 边界（同批收口，不另计） | `doneEvents` 里的未知 id 本身无害（只让 `availableBondEvents` 多滤一遍），但既然修 `pendingEventId`，同批只留真实 id，免得两本账 |
+| — | 秘境 | 误报排除 | F11 不是设计：同一件事在远征 `withCarriedHp`（`expedition.ts:177`）与护法 `runGauntlet`（`gauntlet.ts:345`）都写 `Math.min(startCap, carried)`；且界面自己承诺「以 50% 气血开战」 |
+| — | 道侣 | 误报排除 | 「pending 非空就不再抽」本身是防叠加的正确设计；缺陷只在 id 悬空时没有自愈出口。`intent` 半坏（`intentPending` 为真而 `intent` 为 null）可被下一次 `sparkIntent` 重新填上，不记 |
+| — | 炼丹 | 误报排除 | 资源侧没有凭空多退草（`stores/resources.ts` 的 `spendHerbs` 对负数静默拒收），所以不写成「资源缺陷」；数据侧 sal1/sal2 / 定心丹各自合法，问题是合成没有上界 |
+
+### F11：本境「开局气血」被层间携带覆盖
+
+**最小输入。** 真仙（`major=9`）、九槽里取 5 件 `tier32` 天品（固定种子生成并 equip），
+`useEndgameStore().addDaoSource(1000)`、种子 41 进轩辕剑冢（`sr_xuanyuan`，道源 55）；
+进境后 `currentRealm().carriedHpPct === 1`。本境规则是 `playerStartHpPct: 0.5`。
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 实战 `resolveCombat` 收到的规则 | `playerStartHpPct: 1`（`carriedHpPct` 覆盖了 mergeRules 的 0.5） | `Math.min(0.5, 1) = 0.5` |
+| 预览 `sampleWinRate` 收到的规则 | 同上，1 | 同上，0.5 |
+| 同一场可观察后果（foe 种子 1、全局种子 1000） | 按 1.0 开战：4 回合胜（`php 0.17`）；按 0.5 开战：第 2 回合败（`php 0`）——实际走了前者 | 实际战报与「按 0.5」逐字段一致 |
+| 界面 `SecretRealmCard.vue` | 「本境之则:攻势 +30% · 以 50% 气血开战」 | 同左（现在与结算一致） |
+
+**证据链。** `data/secretRealms.ts` 的 `sr_xuanyuan` 写 `rules.playerStartHpPct: 0.5`、
+`sr_daoyuan` 写 0.6；`secretFightRules` 经 `mergeRules` 取 min 后明明是 0.5/0.6，
+但 `fightSecretLayer` / `secretLayerPreview` 从前各自再写一遍
+`{ ...secretFightRules(state), playerStartHpPct: state.carriedHpPct }`。进境时
+`enterSecretRealm` 把 `carriedHpPct` 置 1，于是这一格永远是 1。
+
+**可达性。** 真仙（9 境）付 55 道源即可进入轩辕剑冢；道源劫渊 18 境 / 180 道源同理。
+两层都从满血开战，两处高代价秘境的难度契约（「以血试剑」「攻强而命薄」）当场失效。
+
+**修复。** `core/secretRealm.ts` 抽出 `layerRules(state)`：
+`playerStartHpPct: Math.min(merged.playerStartHpPct ?? 1, state.carriedHpPct)`，
+预览与实战共用这一处。与远征/护法同口径。
+
+### F12：悬空的待决道侣事件指针
+
+**最小输入。** 合法道侣状态（`stage:"together"`、fate 40 / trust 25 / shared 1、
+`opportunities` 已过门槛），但 `pendingEventId: "be_removed_from_content"`。可走
+导入信封（导入门槛只要求 `data.player` 是对象），也可直接把这一条写进 store。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `pendingBondEvent()` | null（`bondEventDef` 查不到） | null（本来就不该有） |
+| `bondEventGap()` | null（被 pending 挡住，界面上连「还差几个情境」都不显示） | `{ have, need }` 恢复 |
+| `offerBondEvent("bossDefeated")`（连续四种 trigger 共 20 次） | 全 null；`opportunities` 不再推进 | 给出 `be_recipe`，pending 落成它的 id |
+| `player.sanitize()` 之后 | 仍保留 `"be_removed_from_content"` | 置 null；`doneEvents` 只留真实 id |
+
+**证据链。** `daoluService.ts:395` 的闸门是 `if (b.pendingEventId) return null`；
+`bondEventGap` 同样以 pending 非空提前返回；`stores/player.ts` 的 bond 修形只夹三维
+数值与 `daoluId`。界面侧 `BondDialog` 在无待决事件时落回 `bondQuietLine` 的 idle 文案
+（「此刻没有未了之言 · 多走几处地界」），玩家读到的是一条永远做不到的建议。
+
+**可达性。** 手改/导入半损坏档（F2/F8 同一口径）；以及后续版本删改/重命名
+`BOND_EVENTS` 的 id 时，旧档里正挂着的待决事件当场变成悬空指针。后者不需要玩家做错
+任何事。影响限于这一世的道侣线（转世后 bond 清空可自愈），故记为低危。
+
+**修复。** `stores/player.ts` 的 bond 修形里以 `BOND_EVENTS` 为准：
+`pendingEventId` 只保留真实 id（否则 null），`doneEvents` 过滤未知 id。
+
+### F13：保料比例超过 100% 时的负实扣
+
+**最小输入。** `major=20`、丹方 `p_kaitian`（开天丹，576 草）、技艺约 98.5；
+项链/戒指/法宝位各一件首饰，词条 `sal1` + `sal2`（roll≈1，`craftSalvage` 合计 0.9），
+再服定心丹（`buff_dingxin`，`craftSalvage +0.5`）。此时
+`finalStats.mods.craftSalvage = 1.4`，`salvageRatio(98.5) ≈ 0.4956`，
+乘积 `1.19 > 1`。强制炸炉（`rng.rand = 1`）。
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 引擎 `spentOnFail` 的 herb | `576 − floor(576 × 1.189) = −109`（负实扣） | `0`（保料夹到投入，实扣下限 0） |
+| `craftPill` 返回的 `salvaged` | 685（> 投入 576） | 576 |
+| 炸炉回执 | 「残料尚存,保得灵草 ×685」 | 「保得灵草 ×576」 |
+| 炉前 `useBrewing.keptHerb` | 685（承诺保得比下过的还多） | 576 |
+
+**可达性。** 三项条件都在公开写入口内：装备词条（三件首饰各两条）、定心丹 buff、
+技艺曲线。`craftSalvage` 上限 1.4，保料率超过 100% 的门槛是
+`salvageRatio > 1/2.4 ≈ 0.4167`，即技艺约 72（「精通」档）—— 后期玩家可达。
+用 roll=1 的端点值构造（`sanitize` 接受 `[0,1]` 闭区间）。
+
+**影响。** 资源账不受影响（`spendHerbs` 拒绝负数，草实际没多退），但炉前承诺与炸炉
+回执都在往多里报，且破坏引擎 `spent` 契约（负数会被调用方当成「扣了负数的料」再算一遍）。
+
+**修复。** `core/engineCraft.ts` 的 herb 分支把保料夹到 `[0, 投入]`；
+`composables/useBrewing.ts` 的 `keptHerb` 同步 `Math.min(cost.herb, …)`。两处同源。
+
+### 故障注入验证（第七批）
+
+每条都单独把对应产品文件回退到修复前、跑本组 spec、确认点名反例，随后恢复；
+四份产品文件的 `git diff` 与修复内容一致（未提交 git）。
+
+| 注入的旧行为 | 跑哪条 | 当场结果 |
+| --- | --- | --- |
+| 把 `layerRules` 的 `Math.min(merged.playerStartHpPct ?? 1, carried)` 改回 `carried` | `secretLayerStateFuzz.spec.ts` | 4 条红：两层入口 / 可观察后果 / 源码守卫；数据、界面、无规则秘境三条守卫绿 |
+| 撤掉 bond 修形里的 `knownEvent` 过滤（pending 只做类型检查） | `bondSaveFuzz.spec.ts` | 3 条红：导入链 / `doneEvents` / 最小单元；合法 pending 与非法道侣 id 两条守卫绿 |
+| 撤掉 `spentOnFail` 与 `keptHerb` 的夹取 | `alchemySalvageFuzz.spec.ts` | 3 条红：引擎 spent / 回执 / 炉前账；普通保料（6 草保 1 扣 5）守卫绿 |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                      Test Files  10 passed (10)
+bun run test -- <秘境 6 个既有 spec>                                Test Files  6 passed (6)
+bun run test -- <道侣/存档 11 个既有 spec>                          Test Files  11 passed (11)
+bun run test -- <炼丹 8 个既有 spec>                                Test Files  8 passed (8)
+bun run type-check                                                 exit=0
+bunx vp lint <本轮 7 个改动文件>                                   0 warning / 0 error
+bunx vp fmt --check <本轮 7 个改动文件>                            All matched files use the correct format
+```
+
+未跑全量 test。本批涉及以下路径，未提交 git：
+
+```text
+ M src/core/secretRealm.ts
+ M src/stores/player.ts
+ M src/core/engineCraft.ts
+ M src/composables/useBrewing.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/secretLayerStateFuzz.spec.ts
+?? src/core/fuzz/bondSaveFuzz.spec.ts
+?? src/core/fuzz/alchemySalvageFuzz.spec.ts
+```
+
+工作区里的 `src/data/*` 与 `docs/{design,development}.md` 改动是并行数据减量任务的行号
+刷新，不属于本组；本组的 7 个文件已单独确认。
 
 ## 没覆盖的 Bug 与原因
 

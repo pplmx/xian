@@ -28,6 +28,11 @@
   条目/字段值/数组长度一条未动;66 个 data 模块的运行时值严格对照零差异。产品数据并非
   「可减 0」,但其余候选多因长中文 prose(工厂调用每实参一行)或源码文本判据而不赚,
   逐项见下「第六批」。
+- **第七批(嵌套效果与派生字段:5 个 data 文件):净减 1,399 行(−21.9%)** —— 事件/奇缘里
+  241 处被展开成多行的效果对象压成一行本地构造器,88 处显式 `{ type: "nothing" }` 省略
+  (`o()` 本来就以它为默认);境界成就的 id 与 cond 由境界序号派生;技艺表与灵材表的重复
+  字段名收进本地工厂。66 个 data 模块深序列化零差异,69 个相关 spec 全绿。
+  逐项见下「第七批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -742,6 +747,8 @@ core 侧:跨文件逐字相同的 `const` 初始化只有 2 组(九槽清单 `SL
 
 ### 放弃清单(量过,不改)
 
+第六批的放弃项逐条复核后结论不变(长 prose / 源码文本判据 / 已工厂化三档);下表另列本轮新量过的候选。
+
 | 候选 | 现状 | 估算 | 不做的原因 |
 | --- | ---: | ---: | --- |
 | `qualities.ts` `QUALITIES` | 9 条 / 99 行 | −80 | 改后 `docs/verification/invariants.md:191` 的 `data/qualities.ts:143-174` 行号失效,而该文档不在本任务可编辑范围 |
@@ -797,6 +804,150 @@ for f in chains mutators pets pills quests titles veins ziwei; do
   cp "src/data/$f.ts" "/tmp/xian-tc/src/data/$f.ts"
 done
 cd /tmp/xian-tc && bun run type-check
+```
+
+## 第七批:嵌套效果与派生字段 —— 5 个文件净减 1,399 行
+
+2026-12-14 第七轮(`git HEAD` = c89f943e)。第六批之后,`src/data` 里剩下的不是「整表没有
+工厂」,而是**工厂内部的嵌套字面量**:`o(...)` 一旦因长文案折行,末实参里的效果对象也会被
+oxfmt 展开成四行,而它的字段名(`type` / `id` / `amount`)每条都一样。另一类是可从位置
+派生的重复字段(境界成就的 id 与 cond、灵材的 lore 三元组)。
+
+### 先量:两类新候选
+
+| 指标 | 数值 |
+| --- | ---: |
+| `events.ts` 里的效果对象 | 561 个(其中 241 个已被展开成多行,共 1,106 行) |
+| `chains.ts` 里的效果对象 | 98 个(其中 35 个多行) |
+| 显式 `{ type: "nothing" }` | 89 处(88 处独占一条后果,可省略;1 处是 `o()` 自己的默认值) |
+| `achievements.ts` 境界成就 | 21 条 / 148 行,`a_rN` 与 `major: N` 逐条重抄 |
+| `crafting.ts` `SKILLS` | 9 条 × 7 行对象字面量 |
+| `materials.ts` `MATERIALS` | 16 条,`lore` 三元组把每条调用撑成 14 行 |
+
+版心约束仍是 oxfmt 的 100 列(中文按 2 列):只有「整条调用能压成 1 行」的才净赚,
+所以本批的写法是**一行构造器 + 位置派生**,而不是把整表搬进 `map`。
+
+### 逐文件
+
+| 文件 | 前 → 后 | Δ | 改写条目 | 写法 |
+| --- | ---: | ---: | ---: | --- |
+| `events.ts` | 4,668 → 3,592 | −1,076 | 553 处效果调用 + 88 处 `nothing` 省略 | 本地一行构造器 `mt/xp/bf/pt/eq/st/pl`;`cond` 里的同形对象保持字面量 |
+| `chains.ts` | 865 → 708 | −157 | 98 处效果调用 | 本地 `mt/xp/bf/eq`(与 `o/c/ev` 一样各带一份) |
+| `achievements.ts` | 284 → 198 | −86 | 21 条境界成就 | `realmAch(major, name, desc, reward)`;id 与 cond 由 major 派生,reward 仍写字面量 |
+| `crafting.ts` | 264 → 214 | −50 | 9 项技艺 | `SKILLS` → `sk()` |
+| `materials.ts` | 300 → 270 | −30 | 16 味灵材 | `lore` 三元组改为 3 个实参,工厂重装为元组 |
+| **合计** | **6,381 → 4,982** | **−1,399(−21.9%)** | — | — |
+
+`git diff --stat -- src/data`:`5 files changed, 936 insertions(+), 2335 deletions(-)`。
+事件条数、选项条数、后果条数、效果条数、字段值、数组长度一条未变。
+
+### 等价证据
+
+1. **运行时值逐字段对照(66 个非 spec data 模块,零差异)**:在 `HEAD` 的干净 worktree 与
+   工作区各跑一次深序列化(保留键序、`undefined` 键、数组长度、嵌套对象、`Map` 键值、
+   `-0` / `NaN`),4,002,704 字节输出 `diff` 完全一致。函数记为占位符,但**所有被改动的
+   构造器产物**(553 + 98 个效果对象、21 条成就的 `reward`、9 项技艺、16 味灵材)都逐字段
+   参与了对照。
+2. **类型**:在 `HEAD` 干净 worktree 里只替换这 5 个文件后 `bun run type-check` **exit 0**。
+   改过程中它抓到一类真错:`{ type: "stone", tierAmount }` 同时属于 `EventEffect` 与
+   `EventCond`,被误改成 `st(...)` 的 8 处 `cond` 当场报 TS2322 —— 已改回字面量,这 8 处
+   不是效果,不能走效果构造器。
+3. **相关 spec**:按 import 反查的 69 个 spec 文件全绿;`walkFiles` 扫全仓的
+   44 个元判据也全绿,含 `dataHeaderAudit`(事件/奇缘/成就的头注计数)与
+   `deadExportAudit`。
+4. **源码文本判据的边界**:`rewardReachability` 用正则扫全仓 `titleId: "..."` 判定称号
+   发放点。第一版把 reward 整份放进位置参数,它立刻报 21 顶称号「无来源」—— 故
+   `realmAch` 的 reward 仍以字面量对象传入(工厂内部再按 `stoneTier → wudao → titleId`
+   的键序重建),该 spec 全绿。**这条判据守的是源码文本,不是运行时值**;改数据写法时
+   必须让 `titleId:` 仍可被扫到。
+5. **头注与结构数**:`data/events.ts`(178 个随机事件)、`chains.ts`(9 条缘 · 24 个阶段
+   事件)、`achievements.ts`(66 个)的头注计数与真实数组长度仍一致。本批没有新增
+   `src/data/*.ts`(构造器写在两个事件表各自文件里,与既有的 `o/c/ev` 同形),
+   `docs-check` 的结构块计数仍是 66 个模块。
+6. **格式与 lint**:`bunx vp fmt --check` 与 `bunx vp lint` 对 5 个文件 0 warnings / 0 errors。
+
+### 引用行号校正(只改数字)
+
+减行会让文档里按行号引用的证据失效。经 Lead 授权,只更新数字、不动正文,并逐处核对
+新行号确实落在被引用的那句话上:
+
+| 文档 | 原文引用 | 改为 | 该行现在是什么 |
+| --- | --- | --- | --- |
+| `docs/verification/invariants.md` EV-1 | `events.ts:65,4204`、`chains.ts:130` | `events.ts:79,3244`、`chains.ts:134` | 两张事件表的开头;奇缘首个效果行 |
+| 同上 EV-3 | `events.ts:65-4670` | `events.ts:79-3592` | `EVENTS` 开头 → `eventDef` 结束 |
+| 同上 边界二 | `events.ts:67` | `events.ts:81` | `...CHAIN_EVENTS,` 那一行 |
+| `docs/design.md:9631`、`docs/development.md:14861` | `chains.ts:113` | `chains.ts:122` | `CHAIN_EVENTS` 定义行 |
+
+**原文引用本身已经漂移**:`chains.ts:113` 在 `HEAD` 实际是 115(`CHAIN_EVENTS` 定义行),
+`events.ts:65-4670` 的终点 4670 已越过 `HEAD` 的 4668 行文件尾。故不是机械偏移,而是
+**按引用目标重新取的真实行号**。
+
+### 放弃清单(量过,不改)
+
+第六批的放弃项逐条复核后结论不变(长 prose / 源码文本判据 / 已工厂化三档);下表另列本轮新量过的候选。
+
+| 候选 | 现状 | 估算 | 不做的原因 |
+| --- | ---: | ---: | --- |
+| `qualities.ts` `QUALITIES` | 9 条 / 101 行 | 约 −80 | `invariants.md` 的 QL-1/QL-2/QL-3 引用了 `qualities.ts:39-140` 与 `143-174`;这组行号不在本轮授权的 6 处内,缩表会让三条证据指空 |
+| `regions.ts` | 44 条 / 661 行 | −43 | 去掉显式 `requireCleared`、改为「上一条的 id」可由数组顺序派生;但这把内容变成位置契约,且要引入模块级可变状态,收益不抵维护风险 |
+| `realms.ts` `REALMS` | 21 条 / 339 行 | ≤0 | 7 字段含长 `lore`;工厂调用仍逐实参一行(8 行 vs 对象 9 行),`world`/寿元按序号派生同样把内容变成位置契约 |
+| `secretRealms.ts` | 18 条 / 324 行 | −4 | 长 `desc` 撑爆版心;上一批已量过,扣工厂后不足 |
+| `endgame.ts` `TRIALS` / `DAO_PATHS` | 10 条 / 170 行;8 条 / 274 行 | 增行 | 13+ 字段、嵌套 `ruleText`/`rules`,且条目里有位置相关的「为什么」注释 |
+| `linggenAffinity.ts` / `souls.ts` / `heritage.ts` / `yijing.ts` | 11 / 6 / 8 / 8 条 | ≤0 | 字段数与实参一一对应,长中文让调用退化为每实参一行 |
+| `buffs.ts` | 43 条 / 487 行 | ≤ −20 | 只有「kind 默认 pill、icon 默认值」能省 1 行/条;`desc` 与 `mods` 仍撑宽,调用照旧展开 |
+| `pills.ts` | 99 条 / 831 行 | 0 | 已是「末实参对象展开」的最小形状;拍平成位置实参会变成 9~10 行/条 |
+| `earlyGame` / `qimen` / `bondEvents` / `daolu` / `buildings` / `equipSets` | — | 0 | spec **按源码文本**解析(`EARLY_EVENT_DECAY` 键、`desc:` 字段、qimen/bondEvents/daolu 的 DATA 文本、buildingCardSource、uiLayering 的 equipSets);改写法会让判据空转 |
+| 已工厂化的 `pets` / `titles` / `quests` / `ziwei` / `mutators` / `veins` / `chains` / `pills` | — | 0 | 第六批已压;本批只动了 `chains` 的嵌套效果 |
+| core 对象组(`weather` / `bossArchetypes` / 各审计模块) | — | ≤0 | 同版心约束:对象属性每行一条,工厂不省行;九槽清单共享约 −24 行需动 4 个 core 文件,且本轮有并行任务在改 core,故不动 |
+
+### 风险与边界
+
+- **减的是排版,不是内容**:事件/选项/后果/效果一条未删,成就与技艺、灵材的字段值一个未改;
+  删除的 88 个 `{ type: "nothing" }` 是 `o()` 的默认值,等价对象仍由 `o()` 生成。
+- **构造器是文件本地工厂**:`events.ts` 与 `chains.ts` 各带一份 `mt/xp/bf/...`,与两文件
+  本来就各带一份 `o/c/ev` 一致;没有新增 data 模块,`docs-check` 的结构数不受影响。
+- **位置派生只用在「阶梯」上**:成就的 `a_rN`/`major` 是 0~20 连续阶梯,序列号就是契约
+  (境界表同序);不是通用做法,别的表不套用。
+- **源码文本判据仍能扫到**:`realmAch` 的 reward 保持字面量 `titleId:`;若将来把 reward
+  再压成纯位置参数,`rewardReachability` 会立刻报 21 顶称号无来源。
+- **未提交 git**。范围只有 5 个 `src/data` 文件、本轮新增的引用行号(3 个文档)与本文件;
+  `package.json`、`vite.config.ts`、测试文件均未改。工作区里 `src/core/secretRealm.ts`、
+  `src/stores/player.ts`、`src/composables/useBrewing.ts`、`src/core/engineCraft.ts` 与
+  `src/core/fuzz/` 下的 spec 属并行任务,与本批无关。
+
+### 复现(第七批)
+
+```bash
+cd /workspace/xian
+git diff --stat -- src/data
+for f in events chains achievements crafting materials; do
+  echo "$f $(git show HEAD:src/data/$f.ts | wc -l) -> $(wc -l < src/data/$f.ts)"
+done
+
+# 等价对照:HEAD 干净 worktree 与工作区各 import 66 个 data 模块后深序列化
+git worktree add --detach /tmp/xian-data-base HEAD
+ln -s "$PWD/node_modules" /tmp/xian-data-base/node_modules
+# 快照脚本:保留键序与 undefined 键,函数记 "<fn>";两边各跑一次后 diff
+#   cd /tmp/xian-data-base && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts src/data > /tmp/base.json
+#   cd /workspace/xian   && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts src/data > /tmp/now.json
+#   diff -q /tmp/base.json /tmp/now.json
+
+# 相关 spec(文件清单由 import 反查生成,不在文档里手抄;排除并行任务的 fuzz 目录)
+bun run test -- $(grep -rlE '@/(data/(events|chains|achievements|crafting|materials))' \
+  --include=*.spec.ts src | grep -v '/fuzz/' | tr '\n' ' ')
+# 扫全仓的元判据(deadExportAudit / dataHeaderAudit / rewardReachability 等)
+bun run test -- $(grep -rl 'walkFiles(' --include=*.spec.ts src | grep -v '/fuzz/' | tr '\n' ' ')
+
+bunx vp fmt --check src/data/{events,chains,achievements,crafting,materials}.ts
+bunx vp lint src/data/{events,chains,achievements,crafting,materials}.ts
+
+# 类型检查(主工作区并行任务的未跟踪 fuzz spec 会报 TS6133,故隔离)
+git worktree add --detach /tmp/xian-tc2 HEAD
+ln -s "$PWD/node_modules" /tmp/xian-tc2/node_modules
+for f in events chains achievements crafting materials; do
+  cp "src/data/$f.ts" "/tmp/xian-tc2/src/data/$f.ts"
+done
+cd /tmp/xian-tc2 && bun run type-check
 ```
 
 ## 复现

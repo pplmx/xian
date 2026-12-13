@@ -37,6 +37,7 @@ import {
 } from "@/utils/saveShape";
 import { SECRET_LAYERS, SECRET_MAX_LOSSES, SECRET_REALMS, SECRET_RULES } from "@/data/secretRealms";
 import { DAOLU, STAGE_ORDER } from "@/data/daolu";
+import { BOND_EVENTS } from "@/data/bondEvents";
 import { regionDef } from "@/data/regions";
 import { petDef } from "@/data/pets";
 import { fateChart, fateMods, fateSeed } from "@/core/fate";
@@ -805,6 +806,16 @@ export const usePlayerStore = defineStore(
         } else {
           const clamp100 = (v: unknown, fallback = 0): number =>
             Math.min(100, asFiniteNumber(v, fallback, 0));
+          /*
+           * 共同事件的指针只许指向真实存在的 id。
+           *
+           * `pendingEventId` 是道侣线的闸门：`offerBondEvent` 只看它非空就不再抽
+           * 下一件（见 core/daoluService）。悬空 id（手改档、或后续版本删改了事件
+           * id）会让「待决事件」既点不出来、又不让新事件进来 —— 这一世的道侣线
+           * 静默停摆，界面上还落回「此刻没有未了之言」。
+           * 同批把 doneEvents 也收成已知 id；未知 id 本身无害，但留着就是第二本账。
+           */
+          const knownEvent = (id: string): boolean => BOND_EVENTS.some((e) => e.id === id);
           bond.value = {
             ...b,
             stage: STAGE_ORDER.includes(b.stage) ? b.stage : "met",
@@ -815,10 +826,13 @@ export const usePlayerStore = defineStore(
             metAt: asFiniteNumber(b.metAt, Date.now(), 0),
             fallen: b.fallen === true,
             departed: b.departed === true,
-            doneEvents: asStringArray(b.doneEvents),
+            doneEvents: asStringArray(b.doneEvents).filter(knownEvent),
             opportunities: Math.floor(asFiniteNumber(b.opportunities, 0, 0)),
             nextEventAt: Math.floor(asFiniteNumber(b.nextEventAt, 0, 0)),
-            pendingEventId: typeof b.pendingEventId === "string" ? b.pendingEventId : null,
+            pendingEventId:
+              typeof b.pendingEventId === "string" && knownEvent(b.pendingEventId)
+                ? b.pendingEventId
+                : null,
             intentPending: b.intentPending === true,
             // 意图结构复杂且由经历催生:形状不对就整块作废,让她重新酝酿
             intent:

@@ -20,156 +20,70 @@ function ac(
   return { id, name, desc, cond, reward };
 }
 
+/**
+ * 境界成就 —— 二十一大境界各一顶。id 与 cond.major 由境界序号派生;
+ * 奖励仍以字面量对象传入:称号的「发放点」由 rewardReachability 按源码文本
+ * 扫描 titleId 键,字段名若省掉,判据会把 21 顶称号读成「无来源」。
+ */
+function realmAch(
+  major: number,
+  name: string,
+  desc: string,
+  reward: { stoneTier: number; wudao?: number; titleId: string },
+): AchievementDef {
+  return {
+    id: `a_r${major}`,
+    name,
+    desc,
+    cond: { type: "realm", major },
+    reward: {
+      stoneTier: reward.stoneTier,
+      ...(reward.wudao === undefined ? {} : { wudao: reward.wudao }),
+      titleId: reward.titleId,
+    },
+  };
+}
+
 export const ACHIEVEMENTS: AchievementDef[] = [
   // ---- 境界 ----
-  ac(
-    "a_r0",
-    "初窥仙途",
-    "首次踏入炼气境",
-    { type: "realm", major: 0 },
-    { stoneTier: 20, titleId: "ti_churu" },
-  ),
-  ac(
-    "a_r1",
-    "筑基修士",
-    "突破筑基境",
-    { type: "realm", major: 1 },
-    { stoneTier: 40, wudao: 10, titleId: "ti_zhuji" },
-  ),
-  ac(
-    "a_r2",
-    "金丹得道",
-    "突破金丹境",
-    { type: "realm", major: 2 },
-    { stoneTier: 60, wudao: 20, titleId: "ti_jindan" },
-  ),
-  ac(
-    "a_r3",
-    "元婴出窍",
-    "突破元婴境",
-    { type: "realm", major: 3 },
-    { stoneTier: 80, wudao: 30, titleId: "ti_yuanying" },
-  ),
-  ac(
-    "a_r4",
-    "神游太虚",
-    "突破化神境",
-    { type: "realm", major: 4 },
-    { stoneTier: 100, wudao: 40, titleId: "ti_huashen" },
-  ),
-  ac(
-    "a_r5",
-    "返虚合道",
-    "突破炼虚境",
-    { type: "realm", major: 5 },
-    { stoneTier: 120, wudao: 50, titleId: "ti_lianxu" },
-  ),
-  ac(
-    "a_r6",
-    "天人合一",
-    "突破合体境",
-    { type: "realm", major: 6 },
-    { stoneTier: 140, wudao: 60, titleId: "ti_heti" },
-  ),
-  ac(
-    "a_r7",
-    "大道将成",
-    "突破大乘境",
-    { type: "realm", major: 7 },
-    { stoneTier: 160, wudao: 80, titleId: "ti_dacheng" },
-  ),
-  ac(
-    "a_r8",
-    "雷海渡厄",
-    "突破渡劫境",
-    { type: "realm", major: 8 },
-    { stoneTier: 200, wudao: 100, titleId: "ti_dujie" },
-  ),
-  ac(
-    "a_r9",
-    "得证仙位",
-    "飞升真仙境",
-    { type: "realm", major: 9 },
-    { stoneTier: 300, wudao: 200, titleId: "ti_zhenxian" },
-  ),
+  realmAch(0, "初窥仙途", "首次踏入炼气境", { stoneTier: 20, titleId: "ti_churu" }),
+  realmAch(1, "筑基修士", "突破筑基境", { stoneTier: 40, wudao: 10, titleId: "ti_zhuji" }),
+  realmAch(2, "金丹得道", "突破金丹境", { stoneTier: 60, wudao: 20, titleId: "ti_jindan" }),
+  realmAch(3, "元婴出窍", "突破元婴境", { stoneTier: 80, wudao: 30, titleId: "ti_yuanying" }),
+  realmAch(4, "神游太虚", "突破化神境", { stoneTier: 100, wudao: 40, titleId: "ti_huashen" }),
+  realmAch(5, "返虚合道", "突破炼虚境", { stoneTier: 120, wudao: 50, titleId: "ti_lianxu" }),
+  realmAch(6, "天人合一", "突破合体境", { stoneTier: 140, wudao: 60, titleId: "ti_heti" }),
+  realmAch(7, "大道将成", "突破大乘境", { stoneTier: 160, wudao: 80, titleId: "ti_dacheng" }),
+  realmAch(8, "雷海渡厄", "突破渡劫境", { stoneTier: 200, wudao: 100, titleId: "ti_dujie" }),
+  realmAch(9, "得证仙位", "飞升真仙境", { stoneTier: 300, wudao: 200, titleId: "ti_zhenxian" }),
   // ---- 仙界及以上 ----
-  ac(
-    "a_r10",
-    "玄之又玄",
-    "突破玄仙境",
-    { type: "realm", major: 10 },
-    { stoneTier: 340, wudao: 240, titleId: "ti_xuanxian" },
-  ),
-  ac(
-    "a_r11",
-    "金性不朽",
-    "突破金仙境",
-    { type: "realm", major: 11 },
-    { stoneTier: 380, wudao: 300, titleId: "ti_jinxian" },
-  ),
-  ac(
-    "a_r12",
-    "太乙近道",
-    "突破太乙境",
-    { type: "realm", major: 12 },
-    { stoneTier: 420, wudao: 360, titleId: "ti_taiyi" },
-  ),
-  ac(
-    "a_r13",
-    "大罗逍遥",
-    "突破大罗境",
-    { type: "realm", major: 13 },
-    { stoneTier: 460, wudao: 420, titleId: "ti_daluo" },
-  ),
-  ac(
-    "a_r14",
-    "神光照世",
-    "踏入神界,证得神人境",
-    { type: "realm", major: 14 },
-    { stoneTier: 520, wudao: 500, titleId: "ti_shenren" },
-  ),
-  ac(
-    "a_r15",
-    "代天行罚",
-    "突破神将境",
-    { type: "realm", major: 15 },
-    { stoneTier: 580, wudao: 580, titleId: "ti_shenjiang" },
-  ),
-  ac(
-    "a_r16",
-    "神域之主",
-    "突破神王境",
-    { type: "realm", major: 16 },
-    { stoneTier: 640, wudao: 660, titleId: "ti_shenwang" },
-  ),
-  ac(
-    "a_r17",
-    "神帝临尘",
-    "突破神帝境",
-    { type: "realm", major: 17 },
-    { stoneTier: 720, wudao: 760, titleId: "ti_shendi" },
-  ),
-  ac(
-    "a_r18",
-    "混沌真灵",
-    "踏入混沌海,证得混沌真灵",
-    { type: "realm", major: 18 },
-    { stoneTier: 820, wudao: 880, titleId: "ti_hundunling" },
-  ),
-  ac(
-    "a_r19",
-    "开天辟地",
-    "突破混沌神魔,神魔一体",
-    { type: "realm", major: 19 },
-    { stoneTier: 940, wudao: 1000, titleId: "ti_hundunshenmo" },
-  ),
-  ac(
-    "a_r20",
-    "万道之祖",
-    "证道混沌道祖,与混沌同寿",
-    { type: "realm", major: 20 },
-    { stoneTier: 1200, wudao: 1300, titleId: "ti_daozu" },
-  ),
+  realmAch(10, "玄之又玄", "突破玄仙境", { stoneTier: 340, wudao: 240, titleId: "ti_xuanxian" }),
+  realmAch(11, "金性不朽", "突破金仙境", { stoneTier: 380, wudao: 300, titleId: "ti_jinxian" }),
+  realmAch(12, "太乙近道", "突破太乙境", { stoneTier: 420, wudao: 360, titleId: "ti_taiyi" }),
+  realmAch(13, "大罗逍遥", "突破大罗境", { stoneTier: 460, wudao: 420, titleId: "ti_daluo" }),
+  realmAch(14, "神光照世", "踏入神界,证得神人境", {
+    stoneTier: 520,
+    wudao: 500,
+    titleId: "ti_shenren",
+  }),
+  realmAch(15, "代天行罚", "突破神将境", { stoneTier: 580, wudao: 580, titleId: "ti_shenjiang" }),
+  realmAch(16, "神域之主", "突破神王境", { stoneTier: 640, wudao: 660, titleId: "ti_shenwang" }),
+  realmAch(17, "神帝临尘", "突破神帝境", { stoneTier: 720, wudao: 760, titleId: "ti_shendi" }),
+  realmAch(18, "混沌真灵", "踏入混沌海,证得混沌真灵", {
+    stoneTier: 820,
+    wudao: 880,
+    titleId: "ti_hundunling",
+  }),
+  realmAch(19, "开天辟地", "突破混沌神魔,神魔一体", {
+    stoneTier: 940,
+    wudao: 1000,
+    titleId: "ti_hundunshenmo",
+  }),
+  realmAch(20, "万道之祖", "证道混沌道祖,与混沌同寿", {
+    stoneTier: 1200,
+    wudao: 1300,
+    titleId: "ti_daozu",
+  }),
   // ---- 突破 ----
   ac("a_bt10", "拾级而上", "累计突破 10 次", counter("breakthroughs", 10), { stoneTier: 30 }),
   ac("a_bt30", "道途不辍", "累计突破 30 次", counter("breakthroughs", 30), { wudao: 20 }),

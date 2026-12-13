@@ -9628,7 +9628,7 @@ stages: ["old_man_stone_1", "old_man_stone_2", "old_man_stone_3"],
 
 去 `data/events.ts` 里 grep `"old_man_stone_1"` —— **0 命中**，差点写成「链引用了不存在的事件」。
 
-查 `chains.ts:113` 才发现：**链的事件定义在 `chains.ts` 自己的 `CHAIN_EVENTS` 里**。
+查 `chains.ts:122` 才发现：**链的事件定义在 `chains.ts` 自己的 `CHAIN_EVENTS` 里**。
 **又一次查错了文件。**
 
 #### 正确的对比

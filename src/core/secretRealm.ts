@@ -323,6 +323,25 @@ function previewRngFor(state: SecretRealmState): RandomService {
 }
 
 /**
+ * 本层实战与预览共用的最终规则。
+ *
+ * 本境自带的 `playerStartHpPct` 是**开局气血上限**（轩辕剑冢 50% / 道源劫渊 60%），
+ * 层间携带的气血只能更低 —— 与远征 `withCarriedHp`、护法 `runGauntlet` 的
+ * `Math.min(startCap, carried)` 同一口径。
+ *
+ * 从前两处都写 `{ ...secretFightRules(state), playerStartHpPct: state.carriedHpPct }`：
+ * 进境时 `carriedHpPct = 1`，于是本境规则里的 0.5/0.6 被原地覆盖，第一层永远满血开战，
+ * 而界面「本境之则」还写着「以 50% 气血开战」——规则写了却没生效。
+ */
+function layerRules(state: SecretRealmState): CombatRules {
+  const merged = secretFightRules(state);
+  return {
+    ...merged,
+    playerStartHpPct: Math.min(merged.playerStartHpPct ?? 1, state.carriedHpPct),
+  };
+}
+
+/**
  * 战前预览(「再入一层」所见即所打):敌人、战利、胜算都来自本层将用的那一份。
  * 胜算与实战同口径 —— buildPlayerSnap × 已落档的 state.foe × 同一套 secretFightRules
  * (含携带气血),与 fightSecretLayer 里 resolveCombat 的判定同源。
@@ -347,7 +366,7 @@ export function secretLayerPreview(state: SecretRealmState): SecretLayerPreview 
       isFinalLayer,
     };
   const playerSnap = buildPlayerSnap();
-  const rules = { ...secretFightRules(state), playerStartHpPct: state.carriedHpPct };
+  const rules = layerRules(state);
   const rate = sampleWinRate(playerSnap, state.foe, previewRngFor(state), 3, rules);
   return {
     foe: state.foe,
@@ -373,7 +392,7 @@ export function fightSecretLayer(): SecretLayerResult | null {
   const snap = state.foe ?? secretLayerFoe(state).snap;
   const tier = tierOfMajor(player.major);
   const playerSnap: CombatantSnap = buildPlayerSnap();
-  const rules = { ...secretFightRules(state), playerStartHpPct: state.carriedHpPct };
+  const rules = layerRules(state);
   const result = resolveCombat(playerSnap, snap, rng, rules);
   const lines: string[] = [];
 

@@ -152,7 +152,12 @@ export function useBrewing() {
       // 4 株 20% 实际一株不退,写「~20%」就是骗。合体守拙本世首败灵草全保,也在炉前亮开。
       const hasShouzhuo = player.reincarnation.heritage.includes("shouzhuo");
       const shouzhuoLeft = hasShouzhuo && (player.reincarnation.heritageUses.shouzhuo ?? 0) === 0;
-      const keptHerb = shouzhuoLeft ? cost.herb : Math.floor(cost.herb * salvageFraction);
+      // 保料率可因「技艺 × (1+定心护料)」叠过 100%:保回的上限就是全保,
+      // 与 engineCraft.spentOnFail 的 `Math.min(投入, kept)` 同一处夹取 ——
+      // 否则炉前会承诺「保得 685 株」而这一炉只下了 576 株。
+      const keptHerb = shouzhuoLeft
+        ? cost.herb
+        : Math.min(cost.herb, Math.floor(cost.herb * salvageFraction));
       // 分级后「灵草不足」太笼统:满兜仙品草也可能缺几株凡品 —— 逐案点名缺什么,
       // 缺草的直接指路灵草坊(那是唯一买草的地方)
       const shortHerb = !resources.hasHerbs(cost.herbGrade, cost.herb);

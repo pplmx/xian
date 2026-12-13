@@ -36,8 +36,9 @@
   小量级 ≤8u、`|T|≥200` 时 >100u，单个反例 `19^403.5` 相对误差 1.87e-13。产品可达域被
   指数上界压住，最大 4.56e-15（`19^20`，§5.11）。
 - **§9 另计**：`src/core/fuzz/` 的反例搜猎第二组（装备坏档 / 灵气丹药 / 秘境预览）
-  又搜出 3 条**真实可达的产品反例**，已修复并在该目录留了回归；它们不属于上面
-  77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
+  与第三组（秘境层间状态 / 道侣待决指针 / 炼丹保料边界）各搜出 3 条**真实可达的产品
+  反例**，已修复并在该目录留了回归；它们不属于上面 77 条不变量清单（那 77 条是
+  `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
 
@@ -164,9 +165,9 @@
 
 | 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| EV-1 | 效果类型全集恰为联合的 12 个成员，且每种都在真实数据里出现；数据中不出现未声明类型 | `types/index.ts:595-628`、`eventEngine.ts:298-489`、`events.ts:65,4204`、`chains.ts:130` | 197 事件 / 857 条效果 | 编译期键表 + 运行时全扫 | 已证 |
+| EV-1 | 效果类型全集恰为联合的 12 个成员，且每种都在真实数据里出现；数据中不出现未声明类型 | `types/index.ts:595-628`、`eventEngine.ts:298-489`、`events.ts:79,3244`、`chains.ts:134` | 197 事件 / 857 条效果 | 编译期键表 + 运行时全扫 | 已证 |
 | EV-2 | 每条效果的载荷落在其类型定义域内：数量/权重为正有限、丹药/功法/法宝/增益/灵兽 id 可解析、`lifespan` 恰好给一种且 `years` 只出现在人间界 | `types/index.ts:595-628`、`data/events.ts` 全表、`data/{pills,buffs,artifacts,pets,gongfa}.ts` | 857 条效果逐条 | 全枚举 + 引用存在性 | 已证 |
-| EV-3 | 每个事件至少一个选项、每个选项至少一条后果、后果权重正有限、后果的 effects 非空；事件 id 唯一且 `eventDef` 可取回 | `types/index.ts:630-644`、`events.ts:65-4670` | 197 事件 / 433 选项 / 788 后果 | 全枚举 | 已证 |
+| EV-3 | 每个事件至少一个选项、每个选项至少一条后果、后果权重正有限、后果的 effects 非空；事件 id 唯一且 `eventDef` 可取回 | `types/index.ts:630-644`、`events.ts:79-3592` | 197 事件 / 433 选项 / 788 后果 | 全枚举 | 已证 |
 | EV-4 | `nothing` 与零增益是恒等元：解释器返回空行，资源总账逐字段不变 | `eventEngine.ts:298,486-488,588-595` | 2 条合成效果 × 全账快照 | 有限域 + 状态快照 | 已证 |
 | EV-5 | 加性效果结算两次 = 单次增量的两倍（材料五类 + 灵石正效果） | `eventEngine.ts:323-327`、`stores/resources.ts:130-139` | 6 种 id × 两次结算 | 真 Pinia + 精确增量 | 已证 |
 | EV-6 | 付不起的灵石负效果被拒绝：不扣款、不改状态；付得起时恰好扣 `stoneByTier(tier, abs(amount))`，再付一次仍被拒绝 | `eventEngine.ts:302-317`、`stores/resources.ts:74-80` | 数据中全部 15 条负灵石效果 + 付清路径 | 全枚举 + 状态快照 | 已证 |
@@ -655,7 +656,7 @@ stone（故 stone 不降、dust 不变）；`f` 非增且被 0.4 夹住（discou
 - **边界一（测量分辨率，非分布错误）**：double 只能分辨约 `2⁻⁵³ ≈ 1.11e-16` 的概率。
   第 1 层神品的真实份额约 `1.3e-28`，其区间测度必然塌成 0。QS2 因此按「份额 ≥1e-12 的档
   必须测到正概率 + 所有档绝对误差 ≤1e-12」陈述；证明与理由见 §5.6。
-- **边界二（判据自己的口径，非产品缺陷）**：`src/data/events.ts:67` 的 `EVENTS` 在定义时就
+- **边界二（判据自己的口径，非产品缺陷）**：`src/data/events.ts:81` 的 `EVENTS` 在定义时就
   展开了 `...CHAIN_EVENTS`。把 `EVENTS`、`FORTUNE_EVENTS`、`CHAIN_EVENTS` 三者相加会把
   24 个奇缘阶段事件数两遍 —— 实测重复口径是 221 事件 / 496 选项 / 875 后果 / 971 条效果，
   去重后是 **197 / 433 / 788 / 857**。本清单采用后者；事件牌堆另用 `chainOfEvent` 把奇缘
@@ -743,12 +744,14 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二、三组）
 
 > 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。三条都**真实可达且已修复**；完整最小复现、
+> `src/core/formal/` 的有限域证明。两组的六条都**真实可达且已修复**；完整最小复现、
 > 输入空间与故障注入记录在 `docs/verification/property-tests.md` 的
-> 「反例搜猎（第二组）」一节，本节只登记不变量编号与判定，避免两本账。
+> 「反例搜猎」两节，本节只登记不变量编号与判定，避免两本账。
+
+### 第二组（F8–F10）
 
 | 编号 | 候选不变量 | 最小反例 | 判定与修复 |
 | --- | --- | --- | --- |
@@ -761,6 +764,18 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 `decomposeEquipment` 不检查佩戴，但三个界面入口都先过滤或置灰（不可达）；坏档里重复的
 规则文本会让同一倍率叠两遍（只影响手改档）。
 
+### 第三组（F11–F13）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-4 | 秘境本境声明的开局气血是上限，实战与预览取 `min(规则, 携带)` | 真仙付 55 道源进轩辕剑冢（本境 `playerStartHpPct=0.5`、进境 `carriedHpPct=1`）：实战/预览收到的规则都是 1；同一种子下按 0.5 必败、按 1.0 必胜，实际走了后者 | 反例（真实可达）。`core/secretRealm.ts` 抽出 `layerRules(state)` 取 min，预览与实战共用；回归 `secretLayerStateFuzz.spec.ts` |
+| FX-5 | 持久化指针只指向真实存在的内容；悬空指针不得让抽取永久停摆 | 导入道侣档 `pendingEventId:"be_removed_from_content"`：`pendingBondEvent`/`bondEventGap` 都 null，四种 trigger 连试 20 次 `offerBondEvent` 全 null；`player.sanitize()` 不修 | 反例（坏档/前向兼容，真实可达）。`stores/player.ts` 修形只留 `BOND_EVENTS` 里的 id；回归 `bondSaveFuzz.spec.ts` |
+| FX-6 | 炸炉保料夹在 `[0, 投入]`：引擎实扣非负，炉前与回执不超过投入 | 开天丹 576 草、技艺 98.5、三件首饰 sal1+sal2 + 定心丹（`craftSalvage=1.4`）：`spent=-109`，`salvaged=685`，回执「保得灵草 ×685」 | 反例（真实可达，低危）。`core/engineCraft.ts` 与 `composables/useBrewing.ts` 同步夹取；回归 `alchemySalvageFuzz.spec.ts` |
+
+判定边界（不另计反例）：道侣 `doneEvents` 里的未知 id 本身无害（只让可用事件多滤一遍），
+同批随 FX-5 一起收成已知 id；炼丹这一条只影响读数与 `spent` 契约 —— 资源侧
+`spendHerbs` 拒绝负数，草没有凭空多退。
+
 复现：
 
 ```text
@@ -769,6 +784,7 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测：`src/core/fuzz` 为 `Test Files 7 passed (7)`；`bun run type-check` 退出码 0。
-修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、`src/core/secretRealm.ts`、
-`src/views/CultivationView.vue`，未提交 git。
+实测（两组修复后）：`src/core/fuzz` 为 `Test Files 10 passed (10)`；`bun run type-check`
+退出码 0。修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
+`src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
+`src/core/engineCraft.ts`、`src/composables/useBrewing.ts`，未提交 git。

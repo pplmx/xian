@@ -71,14 +71,23 @@ const RUNNER = createRecipeRunner<CraftCtx, number | GNum>({
     if (cost.key === "herb") {
       // 合体守拙(宿命传承):本世首次炼制失败,灵草全保
       if (usePlayerStore().consumeHeritageUse("shouzhuo")) return 0;
-      return (
-        (cost.amount as number) -
+      /*
+       * 保下的量 = 投入 × 技艺保料率 × (1 + 定心护料)，再按整株取整。
+       *
+       * 它**必须夹在 [0, 投入]**：技艺逼近 100 且定心护料叠满时（三件首饰词条
+       * 各 +0.1/+0.2，定心丹再 +0.5），乘积可以超过 100% —— 不夹的话 `spent`
+       * 变负数，`spendHerbs` 静默拒收，而回执照样报「保得灵草 ×N」（N > 投入）。
+       * 保料上限就是「全保」，实扣下限就是 0。
+       */
+      const kept = Math.min(
+        cost.amount as number,
         Math.floor(
           (cost.amount as number) *
             salvageRatio(craftability(ctx.pillId)?.skill ?? 0) *
             (1 + modOf(usePlayerStore().finalStats.mods, "craftSalvage")),
-        )
+        ),
       );
+      return (cost.amount as number) - kept;
     }
     return cost.amount;
   },
