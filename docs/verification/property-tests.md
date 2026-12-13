@@ -20,6 +20,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 见「反例搜猎（第九组）」。第十五批再补 3 个 fuzz spec（转世道果逆旅契 / 闭关顿悟 /
 平台生命的暂停顺延），见「反例搜猎（第十组）」。第十六批再补 3 个 fuzz spec
 （事件选项与后果 / 道途规则 / 神界规则与虚界），见「反例搜猎（第十一组）」。
+第十七批再补 3 个 fuzz spec（战斗奖励期望 / 丹方与批量服丹 / 设置与导航），
+见「反例搜猎（第十二组）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 41 个。
 
 ## 结论
@@ -106,6 +108,15 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   另登记 1 条边界（B23：两条乘算变数的原文各自为真，合并后的总倍率不在文案里）。
   五条都先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见
   「反例搜猎（第十一组）」。
+- 第十七批在 `src/core/fuzz/` 再补 3 个 spec（战斗奖励期望 / 丹方与批量服丹 /
+  设置与导航），搜出并修复 **3 条缺陷**：装备期望漏「双倍战利」多抽的一次
+  （福缘 build 的「约 N 场一件」把装备密度低估 8%~49%）；禁丹逆旅契下批量服丹
+  报「丹药不足」而单服报禁令（把玩家引向买来也不能用的丹）；`settings.sanitize()`
+  漏 5 个布尔字段（坏档里字符串 `"off"` 让设置页同屏「俱静」与「开 · 50」，
+  并让 `privacyAccepted` 的 truthy 值绕过隐私门槛）。另登记 3 条边界
+  （B24：首领口径的 `isBoss` 参数未被读；B25：当场折尘的装备仍计「拾获」；
+  B26：批量入口把 `count ≤ 1` 当 1 次）与 4 条误报排除。三条都先按旧实现复现红、
+  再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十二组）」。
 
 ```bash
 cd /workspace/xian
@@ -2644,6 +2655,195 @@ bunx vp fmt --check <7 个改动文件>                      All matched files u
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
 那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 反例搜猎（第十二组：战斗奖励 / 丹方与批量服丹 / 设置与导航）
+
+### 为什么是这三组
+
+前面 34 份 fuzz 已覆盖市场、坏档、战斗、离线、装备、回气丹、秘境、道侣、炼丹保料、
+日课、天时、转世、收徒、试炼、洞府、奇门、星象、坊市、历世、藏珍、悬赏、灵根、
+主线、称号、技能、重铸、平台、闭关、事件、道途、神界。这三组是**有判据、但没被
+问过某一边**的空白：
+
+```text
+战斗奖励   loot.spec 只钉「单调」与「取整」；engineDropsParity 钉迁移对账
+           → 没人问「卡上的 N 场一件，与 afterWin 真掷的那张表是不是同一个数」
+丹方/批量  pillBatch.spec 钉「批量 = 连点」的**账**；pillBanWiring 钉接线存在
+           → 没人问「阻断理由」是否也同源（usePill 有禁令与存量两条失败路径）
+设置/导航  settingsSanitize 的布尔那条只喂了两个字段；navigation / atlas 只钉结构
+           → 没人问「坏档字段 × 同屏读数」「路由 ↔ 册目 ↔ 分册页 ↔ 寻册链接」同源
+```
+
+### 发现清单
+
+| # | 类型 | 缺陷 | 落点 | 输入空间 | 旧实现为什么红 |
+| --- | --- | --- | --- | --- | --- |
+| F39 | 真缺陷（可达） | 装备期望漏「双倍战利」多抽的一次 | `core/loot.ts` `expectedEquipmentBattlesPerPiece` | `rewardMult × doubleDropRate × dropRate × bias` | 每场期望件数只算 `chance`，而装备条目 `scalesWithAttempts`、`afterWin` 传 `countMult: doubled` |
+| F40 | 真缺陷（低危，可达） | 禁丹契下批量服丹报「丹药不足」 | `core/pillService.ts` `usePillBatch` | `逆旅契（无 / 禁丹 / 禁法宝）× 丹（即时 / 增益）× 存量 × 批量数` | 批量只看「第一枚没服下」就报存量不足；单服报「本世契下不得服丹」 |
+| F41 | 真缺陷（坏档可达） | `settings.sanitize()` 漏 5 个布尔字段 | `stores/settings.ts` | 七个布尔开关 × 字符串/数字/null/数组/NaN/±Infinity | 5 项原样透传：`soundDesk.active` 变 NaN、`label` 仍按 truthy 写「开 · 50」 |
+| B24 | 边界（当前不可达） | `isBoss` 参数未被函数读；首领战实际「每场必出一件」 | `core/loot.ts` | `isBoss: true × rewardMult` | 传 true 仍给普通战口径（3.3 场/件），真值是 1.0 |
+| B25 | 边界（口径） | 当场折成器灵尘的装备仍计「拾获」件数 | `core/loot.ts` `DropSummary.items` | 智能收纳开启 × 只放行装备掉落 | 与接口注释「真正新增的实物条数」不一致；尘另有一本账 |
+| B26 | 边界（不可达） | 批量入口把 `count ≤ 1`（含 0 / 负数）当 1 次 | `core/pillService.ts` 两个 batch 函数 | `count ∈ {0,-3,1,2,5,7} × stock` | `count ≤ 1` 直接落到单次路径；UI 只传 `PILL_BATCH = 5` |
+
+### F39：装备期望漏「双倍战利」多抽的一次
+
+**最小输入** `{ mods: { doubleDropRate: 0.5 }, rewardMult: 1, isBoss: false }`。
+
+```text
+期望（与 afterWin 同一张表）  装备条目命中率 0.3，翻倍场多抽一次
+                            → 每场期望 0.3 × (1 + 0.5) = 0.45 件 → 2.22 场/件
+实际（旧实现）              1 / 0.3 = 3.3 场/件
+```
+
+**证据链**：
+
+```text
+loot.ts:433   equipment 条目 scalesWithAttempts: true
+loot.ts:480   afterWin 掷 doubled，并以 countMult: doubled 掷表
+drops.ts:80   attemptsOf = base × countMult  → 翻倍场 attempts 从 1 变 2
+loot.ts:627   expectedMaterialsPerBattle 含 1 + clamp(doubleDropRate) —— 同卡另一行认
+```
+
+**可达性**：`AdventureView.vue:1662` → `exploreModeText.ts:199/203/275`，同一张模式行
+上的「装备 N 件」「约 N 场一件」「余 N 件装不下，当场折作器灵尘」全从这个数派生。
+福缘来源是正常内容：丰饶（dd1）/满载（dd2）词条各部位可叠、探宝天赋、灵兽性格、
+功法分支。按 `0.3 × (1+p)` 反算，p = 0.1 / 0.2 / 0.5 时卡上读数比实际疏 8% / 19% / 49%。
+原文写作 `mods` 入参却只取了 `dropRate`、漏了同为掉落词条的 `doubleDropRate`。
+
+**修复（已获 Lead 授权，最小 1 行口径）**：每场期望件数
+`chance × (1 + clamp(modOf(mods, "doubleDropRate"), 0, 1))`，与材料行同口径。
+`isBoss` 仍保留在签名里（见 B24），不删签名。
+
+**残留表示边界（B27）**：`1 / 期望件数` 的下限 1 是为「场一件」的文案口径写的。
+当 `chance × (1 + p) > 1`（dropRate 叠到 0.58 以上且福缘不为 0，词条 + 天赋 + 灵兽 +
+功法可达）时，卡上仍写「约 1 场一件」，而实际已是「每场 1.x 件」。这是**文案口径**
+装不下期望 > 1，不是本次修复漏项；本轮只登记，未改产品（改法要给 `exploreModeText`
+加「每场 N 件」分支，属产品决定）。
+
+### F40：禁丹契下批量服丹报错原因错
+
+**最小复现**：
+
+```text
+player.setLifeTrial({ trialId: "tr_duanliang", at: 0, paid: 36 })   // 断粮契：本世不得服丹
+inventory.addPill("p_jvqidan", 5)
+usePillBatch("p_jvqidan", 5)   →   0 枚服下、包内仍 5 枚
+```
+
+```text
+期望（与单服同源）  「本世契下不得服丹」
+实际（旧实现）      「丹药不足」—— 而包里明明有五枚
+```
+
+**可达性**：`data/lifeTrials.ts` 的 `tr_duanliang` 是正常可签的契（cost 36）；
+即时丹的批量按钮由 `InventoryView` 的 `canBatchPill = !def.buffId` 挂出。玩家被引向
+「再去买丹」——而买来仍然不能服。单服路径 `pillService.ts:85-86` 的理由本来是对的。
+
+**修复（已获 Lead 授权）**：`usePillBatch` 入口先判 `lifeTrialBansItem("pill")`，
+命中就报与单服逐字相同的禁令并返回 0（`pillService.ts:181`）。
+
+### F41：`settings.sanitize()` 漏 5 个布尔字段
+
+**最小复现**（坏档切片 → 启动修形 → 设置页首屏）：
+
+```text
+settings 落盘切片   {"musicOn":"off","sfxOn":"off","...}
+sanitizeOfflineInputs()（core/offline.ts:916）→ settings.sanitize()
+旧实现：两个字符串原样留下
+soundDesk.active = Number("off") + Number("off") = NaN
+```
+
+```text
+期望  布尔开关收成 false → 章首「俱静」、声道行「乐静 · 音静」
+实际  章首「俱静」（active 两个 === 都不成立），声道行「开 · 50」（truthy）
+      —— 同一屏两句话（SettingsView.vue:59 与 settingsDesk.ts:61/68）
+```
+
+**同族后果**：`privacyAccepted = "no"` 被 `router/guard.ts:31` 的 truthy 判定当成
+「已同意隐私」，欢迎页的勾选整页绕过；`hapticsOn` / `reduceMotion` 的坏值同样直接
+渗进触感与战报回放。**可达性与前几组坏档同一条路**：落盘 / 导入只校验 JSON
+（`utils/storage.ts:447-449` serializer 就是 JSON.parse；`validateImportPayload`
+只查 player/game 两片存在），`sanitizeOfflineInputs` 是唯一修形口。
+
+**修复（已获 Lead 授权）**：五项都收成 `=== true`（`stores/settings.ts:84-88`），
+与既有 `installNoticeDismissed` / `dndEvents` 同一条纪律。
+
+### 边界登记（不另计缺陷，产品未改）
+
+- **B24** `expectedEquipmentBattlesPerPiece` 的 `isBoss` 参数**没有被函数读**。
+  首领战的装备是「每胜一场保底一件」（`guaranteed` + `guarantee: isBoss`），
+  与普通战的「约 N 场一件」不是一个口径：传 true 仍给 3.3，而实际是 1.0。
+  当前全仓没有调用方传 true（`core/fuzz/lootRateFuzz.spec` 反向扫描全仓，传 true 即红），
+  故按边界登记；传 true 之前要先实现首领口径。这也解释了为什么保留参数而不删签名。
+- **B25** `DropSummary.items` 把「掉落即被自动回收折成器灵尘」的装备也计 1 件，
+  而接口注释写「战报里真正新增的实物条数」。实测（智能收纳开、只放行装备那一掷）：
+  `items = 1`、入包 0、`dust = 2`、`DropSummary.dust` 与资源账同源。会话总结因此写
+  「拾获 1 件、器灵尘 2」——尘另有账，玩家不会丢信息，但「拾获」与「入包」在
+  自动回收玩家身上不是同一个数。属口径边界，本轮不改（改成只计入包会与「掉落件数」
+  的既有读法打架）。
+- **B26** `usePillBatch` / `craftPillBatch` 在 `count ≤ 1` 时直接走单次路径：
+  `count = 0` 或负数仍会服/炼 1 次。UI 只传 `PILL_BATCH = 5`，故不可达；按钮数若
+  改成可配置，要先定「0 是取消还是照做一次」。
+
+### 误报排除
+
+1. **`expectedMaterialsPerBattle` 的 `isBoss` 不参与数值**：材料三渠道（灵草 / 玄铁 /
+   残页）在 `dropEntriesFor` 里本来就没有首领倍率（×4 / ×2.5 / ×3 只给灵石、装备、丹药），
+   传 true 与 false 结果相同是**正确**的；不能按「参数没读就是漏」判缺陷。
+2. **`afterWin` 的概率钳制 / 首领保底 / 翻倍多抽**：已有 `loot.spec` 的 ISS-030 与
+   `engineDropsParity` 逐颗骰子覆盖。本组只把它们当口径复核，没有新反例。
+3. **`noteBeats("4t")` 被 `parseInt` 读成 4 拍**：数据里没有三连音记法（`MELODY` /
+   `PIPA` / `CHIME` 只用 `Nn` 与 `Nn.`），且兜底给出正有限拍数。判它错需要构造数据里
+   不存在的记法，属「不可测的假设」，不登记。
+4. **材料期望与种子化模拟差 0.04 件/场**：那是「一位小数四舍五入」的正常量化误差
+   （模拟 20 万场后收敛到表口径，偏差 < 0.04），不是不同源；`loot.spec` 已把取整方式
+   （round 而非 floor）钉死。
+
+### 故障注入验证（第十二组）
+
+三条修复都先按旧实现跑红，再用「把对应产品文件 `git checkout` 回 HEAD」的方式复演一次；
+恢复后与备份 `cmp` 一致。注入的是真实旧实现，不是另写一个假函数。
+
+| 注入 | 命中用例（红） | 红点原文 |
+| --- | --- | --- |
+| `git checkout -- src/core/loot.ts` | `lootRateFuzz` F39 两条 | `doubleDropRate=0.1:卡上写「约 3.3 场一件」，而掉落表期望是 3.03 场一件` |
+| `git checkout -- src/core/pillService.ts` | `alchemyBatchFuzz` F40 两条 | `禁丹契下连服报的是「丹药不足」` / `批量与单服说了两句不同的话` |
+| `git checkout -- src/stores/settings.ts` | `settingsBoolFuzz` F41 三条 | `musicOn = "false" 修形后仍不是布尔` / `soundDesk.active 不是有限数` / `privacyAccepted = "no" 未被归一` |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 37 passed (37)
+相关既有 spec（24 个）                            Test Files 24 passed (24)
+bun run type-check                               exit=0
+bunx vp lint <6 个改动文件>                       0 warning / 0 error
+bunx vp fmt --check <6 个改动文件>                All matched files use the correct format
+```
+
+相关既有 spec 清单：`loot`、`engineDropsParity`、`explorationPlan`、`exploreModes`、
+`ui/exploreModeRowFoe`、`ui/bagOverflow`、`pillBatch`、`pillService`、`pillRecipeLedger`、`recipeGate`、`craftability`、
+`pillBanWiring`、`engineCraft`、`stores/settingsSanitize`、`stores/settings`、
+`ui/settingsDesk`、`settingsWiring`、`audioVolumeChain`、`audio`、`ui/navigation`、
+`ui/atlas`、`dailyRouteTab`、`saveRoundTrip`、`hapticReduceMotion`。未跑全量 test；
+未跑真浏览器门（设置页同屏两说的证据是 `soundDesk` 纯函数 + 模板行号，
+不是截图）。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/core/loot.ts
+ M src/core/pillService.ts
+ M src/stores/settings.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/lootRateFuzz.spec.ts
+?? src/core/fuzz/alchemyBatchFuzz.spec.ts
+?? src/core/fuzz/settingsBoolFuzz.spec.ts
+```
+
+工作区里其余 `M` 是并行任务（文案 vs 结算审计、结构减量）的改动，不属于本组交付。
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
+那两处按既有约定由 Lead 统一收口。
 
 ## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
 

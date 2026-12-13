@@ -161,6 +161,11 @@ const EXEMPT_SUBJECTS = [
   "discountValue",
   // ⑫ 事件选项 fuzz:结算后各资源键都不得为负
   "res[key]",
+  // ⑬ 设置坏档 fuzz:音量、保留阈值与导航档位都可为 0、不许为负
+  "s.musicVol",
+  "s.smartKeep.minQuality",
+  "s.smartKeep.minTier",
+  "desk.level",
 ] as const;
 
 /**

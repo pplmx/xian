@@ -173,6 +173,15 @@ export function usePill(id: string, quiet = false): boolean {
 export function usePillBatch(id: string, count: number): number {
   const def = pillDef(id);
   if (!def) return 0;
+  /*
+   * 禁令先于存量:单服 usePill 有两条失败路径(禁令 / 存量),批量这里若只看
+   * 「第一枚没服下」就报「丹药不足」,会把签了断粮契、包里还有丹的玩家引向
+   * 「再去买丹」——而买来也不能用。阻断理由与单服同源,读同一枚布尔。
+   */
+  if (lifeTrialBansItem("pill")) {
+    notify("本世契下不得服丹", "warn");
+    return 0;
+  }
   if (def.buffId) return usePill(id) ? 1 : 0;
   if (count <= 1) return usePill(id) ? 1 : 0;
   let eaten = 0;

@@ -655,13 +655,24 @@ export function expectedEquipmentBattlesPerPiece(input: {
   rewardMult: number;
   isBoss: boolean;
 }): number | null {
+  /*
+   * 「双倍战利」在掉落表里是**多抽一次**（equipment 条目 `scalesWithAttempts`,
+   * `afterWin` 传 `countMult: doubled`),故每场期望件数 = chance × (1 + p)。
+   * 与 `expectedMaterialsPerBattle` 同一口径(那条翻的是份数,这条翻的是次数);
+   * 漏掉这一项时,福缘 build 卡上的「约 N 场一件」会比实际高 8%~49%。
+   *
+   * `isBoss` 保留在签名里但**不参与**计算:首领战的装备是「每胜一场保底一件」,
+   * 不是普通战的「约 N 场一件」口径。当前没有调用方传 true ——
+   * `core/fuzz/lootRateFuzz.spec` 反向扫描守着,传 true 之前先实现首领口径。
+   */
   const chance = clamp(
     EQUIP_DROP_CHANCE * input.rewardMult * (1 + modOf(input.mods, "dropRate")),
     0,
     0.9,
   );
-  if (!(chance > 0)) return null;
-  return Math.max(1, Math.round((1 / chance) * 10) / 10);
+  const perBattle = chance * (1 + clamp(modOf(input.mods, "doubleDropRate"), 0, 1));
+  if (!(perBattle > 0)) return null;
+  return Math.max(1, Math.round((1 / perBattle) * 10) / 10);
 }
 
 /**

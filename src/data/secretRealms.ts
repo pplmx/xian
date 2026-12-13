@@ -121,7 +121,6 @@ export const SECRET_REALMS: SecretRealmDef[] = [
     cost: { stone: 120 },
     rules: {
       enemyAtkMult: 1.25,
-      shieldCapRatio: 0.5,
       playerExtraMods: { damageReduction: 0.12 },
     },
     healBetweenPct: 0.5,

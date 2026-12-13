@@ -6,6 +6,7 @@
  */
 import { describe, it, expect } from "vite-plus/test";
 import { GATES } from "@/data/qimen";
+import { SECRET_REALMS } from "@/data/secretRealms";
 import { gateRuleSummary } from "./gateRuleText";
 
 describe("行军一指 · 八门数值摊开", () => {
@@ -43,6 +44,21 @@ describe("行军一指 · 八门数值摊开", () => {
       if (g.rules.playerStartHpPct != null) expect(summary).toContain("气血开战");
       if (g.rules.maxRounds != null) expect(summary).toContain("回合上限");
     }
+  });
+
+  it("秘境本境之则也摊开敌方词条与护盾上限", () => {
+    const wanyao = SECRET_REALMS.find((r) => r.id === "sr_wanyao")!;
+    const wanyaoText = gateRuleSummary(wanyao.rules);
+    expect(wanyaoText, "万妖谷不能整行为空").not.toBe("");
+    expect(wanyaoText).toContain("敌方额外");
+    expect(wanyaoText).toContain("连击");
+    const wuxiang = SECRET_REALMS.find((r) => r.id === "sr_wuxiang")!;
+    expect(gateRuleSummary(wuxiang.rules)).toContain("不得使用护盾");
+    const chiyan = SECRET_REALMS.find((r) => r.id === "sr_chiyan")!;
+    expect(gateRuleSummary(chiyan.rules)).toContain("护盾上限 70%");
+    // 默认 0.5 不再印成承诺
+    const tiebi = SECRET_REALMS.find((r) => r.id === "sr_tiebi")!;
+    expect(gateRuleSummary(tiebi.rules)).not.toContain("护盾上限");
   });
 
   it("无生效字段返回空串(防御:不给空白凑行)", () => {

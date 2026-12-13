@@ -76,6 +76,16 @@ export const useSettingsStore = defineStore(
       sfxVol.value = Math.min(100, asFiniteNumber(sfxVol.value, 70, 0));
       if (![1, 2, 4].includes(battleSpeed.value)) battleSpeed.value = 1;
       if (!["auto", "light", "dark"].includes(theme.value)) theme.value = "auto";
+      /*
+       * 布尔开关**只认真布尔**。字符串 "false" / 数字 0 / null 都是 truthy 或 NaN 的
+       * 温床:消费方有的按 truthy 读、有的按 Number 读,同一屏就会「俱静」与「开 · 50」
+       * 并排(见 ui/settingsDesk 的 active 与 label)。与下面两项同一纪律。
+       */
+      musicOn.value = musicOn.value === true;
+      sfxOn.value = sfxOn.value === true;
+      hapticsOn.value = hapticsOn.value === true;
+      reduceMotion.value = reduceMotion.value === true;
+      privacyAccepted.value = privacyAccepted.value === true;
       lastExportAt.value = asFiniteNumber(lastExportAt.value, 0, 0);
       installNoticeDismissed.value = installNoticeDismissed.value === true;
       dndEvents.value = dndEvents.value === true;

@@ -71,6 +71,12 @@
   长生道卡面承诺「护盾效率 +50%」而实现只加治疗、虚界规则列表把同一个
   `maxRounds` 印成 30 与 32、坏档道痕 `replay` 让忆战抛错、坏档 `voidWorld`
   让天界页渲染 / 预估抛错；另登记 1 条乘算展示口径边界（B23）。详见 §9。
+- **§9 续**：第十二组（战斗奖励期望 / 丹方与批量服丹 / 设置与导航）再搜出 3 条并已修复：
+  装备期望漏「双倍战利」多抽的一次（福缘 build 的「约 N 场一件」低估装备密度
+  8%~49%）、禁丹逆旅契下批量服丹报「丹药不足」而单服报禁令、`settings.sanitize()`
+  漏 5 个布尔字段（坏档字符串让设置页同屏「俱静」与「开 · 50」）。另登记
+  B24–B27 四条边界（首领口径参数、折尘仍计拾获、批量 count ≤ 1、期望 > 1 件/场
+  的文案口径）。详见 §9。
 
 ## 2. 方法与边界
 
@@ -1164,3 +1170,94 @@ hint）、`src/data/endgame.ts`（长生道 `ruleText` 只承诺治疗）、
 天界 store / 导入 / 生成器 7 个，均全绿；`bun run type-check` 退出码 0；
 lint / fmt 对 7 个改动文件 0 问题。
 均未提交 git。
+
+### 第十二组（F39–F41 / B24–B27）
+
+第十二组换的三对「被比对象」与前几组不同：不是状态机，而是**两处读数是否同源**。
+
+```text
+派发前读数   vs  结算表（战斗奖励）
+批量阻断理由 vs  单服阻断理由（丹方 / 批量服丹）
+坏档字段     vs  同屏两个读数 / 路由守卫（设置 / 导航）
+```
+
+#### 不变量（I12）
+
+- **I12-1 派发前读数 = 掉落表期望**。定义域：`rewardMult ∈ {1,1.4,1.9}` ×
+  `doubleDropRate ∈ {0,0.1,0.2,0.5}` × `dropRate ∈ {0,0.3}` ×
+  `bias ∈ {无} ∪ BIAS_POOL` × `isBoss ∈ {false,true}`。材料三渠道按
+  `Σ clamp(chance,0,1) × 均份数 × (1+p)`（一位小数）；丹药按 `1/clamp(chance,0,1)`
+  （首领 ×3 落在表上）；装备按 `1/(clamp(chance,0,0.9) × (1+p))`。期望值从
+  `dropEntriesFor` 的表本身推导，再用固定种子 10,000 场的引擎 `roll` 收账
+  （p=0.5 时模拟与表口径差 < 0.12 场/件）。**F39 修复前装备这一支不成立。**
+- **I12-2 批量 = 连点的账 + 阻断理由**。定义域：`逆旅契 ∈ {无, 断粮契 tr_duanliang,
+  弃器契 tr_qi}` × `丹 ∈ {即时, 增益}` × `存量 0~6` × `批量数 ∈ {1,2,5,7}`；
+  炼丹批量再乘 `材料 ∈ {足, 零}` × `成/败（rng 固定 0 / 0.999）`。账：服下枚数
+  `= min(存量, 批量数)`、余量为差、修为增量 = 枚数 × 单枚；炸炉批量报的保料总额
+  `= 投入总额 − 实扣`。理由：禁丹契下批量与单服逐字相同。**F40 修复前理由这一半不成立。**
+- **I12-3 坏档布尔只认真布尔，且同屏读数与守卫同源**。定义域：七个布尔开关 ×
+  `{字符串, 数字, null, undefined, 数组, {}, NaN, ±Infinity}`；另加音量/倍速/主题/
+  时间戳/分解档位/`smartKeep` 的坏形状。断言：修形后类型合法、`sanitize` 是幂等的
+  不动点；`soundDesk.active = Number(on1)+Number(on2) ∈ 0..2`、`quiet ⇔ active=0`、
+  `level ∈ [0,1]`、`label` 与开关逐位一致；`active` 必须有限（章首三元靠它）。
+  **F41 修复前五项布尔与 soundDesk 的有限性不成立。**
+- **I12-4 导航四处同源**。路由名集合 = 玄枢册目 + `create`/`welcome`；七个分册页
+  传给 `useRouteTab` 的章节常量 = 册目里那一份（含 `CelestialView` 的三元默认册，
+  两个分支都必须是合法 id）；寻册结果 `to` 只能是 `entry.to` 或
+  `entry.to?tab=<该册真实分册>`；`navigationPositionOf` 双向可查；
+  `atlasJumpIndex` 在 `count ≥ 1` 上循环 / Home / End / 未知键不动、`count=0` 给 -1；
+  `atlasSearchStatusOf` 的序号夹在 `1..total`。**无新反例。**
+- **I12-5 `noteBeats` 对任意字符串给正有限拍数**（合法 `Nn` / `Nn.` 按 `4/N × 1.5`，
+  非法串兜底 1）。**无新反例。**
+
+#### 反例与最小复现
+
+- **F39** `expectedEquipmentBattlesPerPiece({mods:{doubleDropRate:0.5}, rewardMult:1,
+  isBoss:false})`：旧实现 3.3 场/件，掉落表期望 2.22 场/件。根因是只算
+  `chance`，而 `loot.ts:433` 的 equipment 条目 `scalesWithAttempts: true`、
+  `loot.ts:480` 以 `countMult: doubled` 掷表（引擎 `drops.ts:80` 把 attempts 翻倍）。
+  同卡材料行 `loot.ts:627` 含同一项。修复：每场件数补 `1 + clamp(doubleDropRate)`。
+- **F40** `setLifeTrial({trialId:"tr_duanliang"})` + 5 枚即时丹 +
+  `usePillBatch(id,5)`：旧实现 0 枚服下并报「丹药不足」，单服报
+  「本世契下不得服丹」。修复：批量入口先判 `lifeTrialBansItem("pill")`。
+- **F41** 坏档 `{"musicOn":"off","sfxOn":"off"}` → `settings.sanitize()` 后仍是字符串；
+  `soundDesk.active = NaN`（章首「俱静」）而 `label = "乐 50 · 音 70"`（truthy）。
+  `privacyAccepted = "no"` 还会被 `router/guard.ts` 当已同意。修复：五项收成
+  `=== true`。
+
+#### 边界
+
+- **B24** `isBoss` 参数未被 `expectedEquipmentBattlesPerPiece` 读。首领战实际是
+  「每胜一场保底一件」（1.0），普通战口径（3.3）不适用；当前无调用方传 true，
+  反向扫描守之。传 true 之前先实现首领口径。
+- **B25** `DropSummary.items` 把当场折尘的装备也计 1 件（实测：items=1、入包 0、
+  dust=2），与接口注释「真正新增的实物条数」不同口径；尘另有账。未改产品。
+- **B26** `usePillBatch` / `craftPillBatch` 的 `count ≤ 1`（含 0 / 负数）走单次路径，
+  仍会服/炼 1 次。UI 只传 `PILL_BATCH = 5`，不可达。
+- **B27** 修复后当 `chance × (1+p) > 1`（dropRate 叠到 0.58 以上且福缘不为 0）时，
+  「场一件」口径被 `max(1, …)` 夹住，卡上仍写「约 1 场一件」，而实际是每场 1.x 件。
+  这是文案口径装不下期望 > 1，不是修复漏项；要改需给 `exploreModeText` 加
+  「每场 N 件」分支，属产品决定。
+
+#### 误报排除
+
+- **`expectedMaterialsPerBattle` 的 `isBoss` 不参与数值**：材料三渠道本就没有首领
+  倍率（首领倍率只给灵石/装备/丹药），传 true 与 false 相同是正确口径，不是漏读。
+- **`afterWin` 的钳制 / 保底 / 翻倍多抽**：`loot.spec`（ISS-030）与
+  `engineDropsParity` 已逐颗骰子覆盖，本组只作口径复核。
+- **`noteBeats("4t")`**：作曲数据没有三连音记法，且非法串兜底正有限；构造不存在
+  的记法去判错属不可测假设。
+- **材料期望与模拟差 0.04**：一位小数四舍五入的正常量化误差，非不同源。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 37 passed (37)
+相关既有 spec（24 个）                            Test Files 24 passed (24)
+bun run type-check                               exit=0
+```
+
+修复涉及 `src/core/loot.ts`、`src/core/pillService.ts`、`src/stores/settings.ts`；
+新增 `src/core/fuzz/lootRateFuzz.spec.ts`、`alchemyBatchFuzz.spec.ts`、
+`settingsBoolFuzz.spec.ts`。三条都用「`git checkout` 回 HEAD 旧实现 → 红 → 恢复」
+做过故障注入，恢复后与备份 `cmp` 一致。未提交 git。

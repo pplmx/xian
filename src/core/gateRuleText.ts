@@ -8,6 +8,7 @@
 import type { CombatRules } from "@/types";
 import { formatPercent, formatSignedPercent } from "@/utils/format";
 import { modsText } from "@/data/statNames";
+import { SHIELD_CAP_RATIO } from "@/data/constants";
 
 /** 倍率字段(m≈1 即无改动) → 自己的/敌方的 攻势/气血/治疗 增贬 */
 function multLine(parts: string[], m: number | undefined, label: string): void {
@@ -37,6 +38,17 @@ export function gateRuleSummary(rules: CombatRules): string {
   if (rules.playerExtraMods) {
     const t = modsText(rules.playerExtraMods);
     if (t) parts.push(`额外 ${t}`);
+  }
+  if (rules.enemyExtraMods) {
+    const t = modsText(rules.enemyExtraMods);
+    if (t) parts.push(`敌方额外 ${t}`);
+  }
+  if (rules.shieldCapRatio != null && rules.shieldCapRatio !== SHIELD_CAP_RATIO) {
+    parts.push(
+      rules.shieldCapRatio === 0
+        ? "不得使用护盾"
+        : `护盾上限 ${formatPercent(rules.shieldCapRatio, 0)}`,
+    );
   }
   if (rules.perRounds) parts.push(perRoundsLine(rules.perRounds));
   return parts.join(" · ");
