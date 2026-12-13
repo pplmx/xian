@@ -2,15 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import type { CombatResult, CombatSideStats } from "@/types";
 import { gn, gnZero } from "@/utils/gnum";
 import { analyzeBattle, battleDataRows } from "./battleAnalysis";
-import { runGauntlet } from "./gauntlet";
+import { runGauntlet, celestialFoeOrigin, celestialJudgement } from "./gauntlet";
 import { BUILD_PROFILES, buildSnap } from "./buildSim";
 import { RandomService, mulberry32 } from "@/utils/random";
-import { celestialFoeOrigin, celestialJudgement } from "./gauntlet";
 import { BUILD_STYLES } from "./buildDetect";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-function stats(partial: Partial<CombatSideStats>): CombatSideStats {
+function stats(partial: Partial<CombatSideStats> = {}): CombatSideStats {
   return {
     dealt: gn(1000),
     taken: gn(2000),
@@ -35,26 +34,9 @@ function result(win: boolean, player: CombatSideStats, rounds = 20): CombatResul
   return { win, rounds, playerHpPct: win ? 0.6 : 0, log: [], stats: { player, enemy: stats({}) } };
 }
 
-/** 另一套默认值(器魂触发记 0),与上面的 `stats` 只差 artifactProcs */
+/** 器魂触发记 0 的那一套 —— 与 `stats` 只差 `artifactProcs` 一个默认值 */
 function mkStats(o: Partial<CombatSideStats> = {}): CombatSideStats {
-  return {
-    dealt: gn(1000),
-    taken: gn(2000),
-    pierceTaken: gnZero(),
-    biggestHitTaken: gn(100),
-    healed: gnZero(),
-    shieldAbsorbed: gnZero(),
-    dodges: 0,
-    missedHits: 0,
-    hitsLanded: 20,
-    counters: 0,
-    combos: 0,
-    crits: 2,
-    skillCasts: 3,
-    artifactProcs: 0,
-    stunnedTurns: 0,
-    ...o,
-  };
+  return stats({ artifactProcs: 0, ...o });
 }
 
 describe("战斗分析", () => {

@@ -39,6 +39,19 @@ import { expFromSecs, expRequirement } from "./formulas";
 import { layerSeconds } from "./pillValue";
 import { toNum } from "@/utils/gnum";
 
+/** 境界 → 审计分段 —— 修为与材料两条「横向可比」判据共用同一套分段 */
+function bandOf(realm: number): string {
+  return realm <= 4
+    ? "0-4"
+    : realm <= 8
+      ? "5-8"
+      : realm <= 13
+        ? "9-13"
+        : realm <= 17
+          ? "14-17"
+          : "18-20";
+}
+
 describe("修为收入 · 设计不变量", () => {
   const rows = expIncomeAudit();
 
@@ -199,16 +212,7 @@ describe("修为收入 · 新内容不许整批比同段既有内容肥", () => 
     const bins = new Map<string, { secs: number; id: string }[]>();
     for (const e of [...EVENTS, ...FORTUNE_EVENTS]) {
       const realm = e.minRealm ?? 0;
-      const key =
-        realm <= 4
-          ? "0-4"
-          : realm <= 8
-            ? "5-8"
-            : realm <= 13
-              ? "9-13"
-              : realm <= 17
-                ? "14-17"
-                : "18-20";
+      const key = bandOf(realm);
       const bucket = bins.get(key) ?? [];
       for (const choice of e.choices) {
         for (const outcome of choice.outcomes) {
@@ -292,16 +296,7 @@ describe("奖励横向可比 · 材料单格不许被整体抬一个量级", () 
     const bins = new Map<string, { amount: number; id: string }[]>();
     for (const e of [...EVENTS, ...FORTUNE_EVENTS]) {
       const realm = reachableRealm(e);
-      const band =
-        realm <= 4
-          ? "0-4"
-          : realm <= 8
-            ? "5-8"
-            : realm <= 13
-              ? "9-13"
-              : realm <= 17
-                ? "14-17"
-                : "18-20";
+      const band = bandOf(realm);
       for (const choice of e.choices) {
         for (const outcome of choice.outcomes) {
           for (const effect of outcome.effects) {

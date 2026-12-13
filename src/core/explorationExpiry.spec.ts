@@ -61,6 +61,9 @@ vi.mock("./combat", async (importOriginal) => {
 
 const NOW = 1_800_000_000_000;
 
+/** 已到点、还压着 5 秒前际遇的一程 —— 两条「到点收尾」判据共用 */
+const OVERDUE = { endsInMs: -1_000, pendingEventId: "ev_spring", pendingSinceMs: 5_000 };
+
 function seedTrip(input: { endsInMs: number; pendingEventId?: string; pendingSinceMs?: number }) {
   const adventure = useAdventureStore();
   useSettingsStore().dndEvents = false;
@@ -98,11 +101,7 @@ describe("际遇阻塞时,这一程到点了必须收尾", () => {
      * 还早)。修之前 tickExploration 直接 return,会话一直挂着 ——
      * 真浏览器里就是「余 00分00秒」配「逾时默选 · 余 01分39秒」。
      */
-    const adventure = seedTrip({
-      endsInMs: -1_000,
-      pendingEventId: "ev_spring",
-      pendingSinceMs: 5_000,
-    });
+    const adventure = seedTrip(OVERDUE);
     tickExploration(NOW, 0);
     expect(adventure.session, "到点了却没结束这一程 —— 玩家会卡在际遇弹窗里").toBeNull();
     expect(adventure.pendingEventId, "收尾时挂着的际遇要当场结清,不留给下一页").toBeNull();
@@ -110,11 +109,7 @@ describe("际遇阻塞时,这一程到点了必须收尾", () => {
   });
 
   it("收尾时把事件按超时同一条路结清:仍计一次际遇,奖励照拿", () => {
-    const adventure = seedTrip({
-      endsInMs: -1_000,
-      pendingEventId: "ev_spring",
-      pendingSinceMs: 5_000,
-    });
+    const adventure = seedTrip(OVERDUE);
     tickExploration(NOW, 0);
     const trip = adventure.lastTrip;
     expect(trip, "没有回执,判据会空转").not.toBeNull();

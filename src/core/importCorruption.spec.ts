@@ -41,6 +41,30 @@ function envelope(data: Record<string, unknown>): string {
   return JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data });
 }
 
+/**
+ * 内存 localStorage —— 五处「坏存储」夹具共用。
+ *
+ * 只把 getItem/key/length 写死;会变的 setItem / removeItem 由调用方给(抛出、
+ * 静默丢写、拒绝删除各是一段测试脚本),这样「存储有哪些坏法」一眼能看清,
+ * 而不是在五份逐字相同的对象字面量里找差异。
+ */
+function stubWrites(
+  writes: Map<string, string>,
+  over: {
+    setItem?: (k: string, v: string) => void;
+    removeItem?: (k: string) => void;
+  } = {},
+): void {
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => writes.get(k) ?? null,
+    setItem: over.setItem ?? ((k: string, v: string) => void writes.set(k, v)),
+    removeItem: over.removeItem ?? ((k: string) => void writes.delete(k)),
+    clear: () => writes.clear(),
+    key: () => null,
+    length: 0,
+  });
+}
+
 const NASTY: { name: string; data: Record<string, unknown> }[] = [
   { name: "player 是 null", data: { game: { started: true }, player: null } },
   { name: "player 是数组", data: { game: { started: true }, player: [] } },
@@ -131,14 +155,7 @@ describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
     vi.setSystemTime(1_000_000);
     try {
       const writes = new Map<string, string>();
-      vi.stubGlobal("localStorage", {
-        getItem: (k: string) => writes.get(k) ?? null,
-        setItem: (k: string, v: string) => void writes.set(k, v),
-        removeItem: (k: string) => void writes.delete(k),
-        clear: () => writes.clear(),
-        key: () => null,
-        length: 0,
-      });
+      stubWrites(writes);
       // 一份 30 天前导出的旧备份(lastActiveAt 还是那时的时刻)
       const err = importSaveText(
         envelope({
@@ -159,16 +176,11 @@ describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
   it("导入写盘中途失败:回滚,旧档原样保留(不清成半档)", () => {
     // 配额不足的存储:resources 分片写不进,其余照常
     const writes = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => writes.get(k) ?? null,
-      setItem: (k: string, v: string) => {
+    stubWrites(writes, {
+      setItem: (k, v) => {
         if (k === storageKey("resources")) throw new DOMException("quota", "QuotaExceededError");
         writes.set(k, v);
       },
-      removeItem: (k: string) => void writes.delete(k),
-      clear: () => writes.clear(),
-      key: () => null,
-      length: 0,
     });
     // 先有份旧档(直接铺两张分片)
     writes.set(storageKey("game"), "OLD_GAME");
@@ -193,14 +205,9 @@ describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
       [storageKey("inventory"), "OLD_INVENTORY"],
     ]);
     const writes = new Map(before);
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => writes.get(k) ?? null,
-      setItem: (k: string, v: string) => void writes.set(k, v),
+    stubWrites(writes, {
       // 个别 WebView 会静默拒绝删除：清档回报失败，导入不能继续盖写
       removeItem: () => undefined,
-      clear: () => writes.clear(),
-      key: () => null,
-      length: 0,
     });
 
     const err = importSaveText(
@@ -223,18 +230,13 @@ describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
       [storageKey("player"), "OLD_PLAYER"],
     ]);
     let rejectAll = true;
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => writes.get(k) ?? null,
-      setItem: (k: string, v: string) => {
+    stubWrites(writes, {
+      setItem: (k, v) => {
         if (rejectAll || k === storageKey("resources")) {
           throw new DOMException("quota", "QuotaExceededError");
         }
         writes.set(k, v);
       },
-      removeItem: (k: string) => void writes.delete(k),
-      clear: () => writes.clear(),
-      key: () => null,
-      length: 0,
     });
     const { storage, serializer, key } = persistConfig("player");
     storage.setItem(key, serializer.serialize({ major: 9 }));
@@ -269,19 +271,14 @@ describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
     ]);
     const writes = new Map(before);
     let dropNextResourcesWrite = true;
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => writes.get(k) ?? null,
-      setItem: (k: string, v: string) => {
+    stubWrites(writes, {
+      setItem: (k, v) => {
         if (k === storageKey("resources") && dropNextResourcesWrite) {
           dropNextResourcesWrite = false;
           return;
         }
         writes.set(k, v);
       },
-      removeItem: (k: string) => void writes.delete(k),
-      clear: () => writes.clear(),
-      key: () => null,
-      length: 0,
     });
 
     const err = importSaveText(

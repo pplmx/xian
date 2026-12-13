@@ -42,9 +42,9 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { MUTATORS } from "@/data/mutators";
-import { SECRET_RULES } from "@/data/secretRealms";
+import { SECRET_RULES, SECRET_LAYERS } from "@/data/secretRealms";
 import { AFFIXES } from "@/data/affixes";
-import { ARTIFACTS } from "@/data/artifacts";
+import { ARTIFACTS, ARTIFACT_MAX_SLOTS, ARTIFACT_SLOT_UNLOCK_MAJOR } from "@/data/artifacts";
 import { EQUIPMENT_TEMPLATES } from "@/data/equipment";
 import { PETS } from "@/data/pets";
 import { STAT_NAMES } from "@/data/statNames";
@@ -77,8 +77,6 @@ import { HEXAGRAMS, TRIGRAMS } from "@/data/yijing";
 import { PALACES, STARS } from "@/data/ziwei";
 import { MANSIONS } from "@/data/xiangxiu";
 import { GATES } from "@/data/qimen";
-import { SECRET_LAYERS } from "@/data/secretRealms";
-import { ARTIFACT_MAX_SLOTS, ARTIFACT_SLOT_UNLOCK_MAJOR } from "@/data/artifacts";
 import { CELESTIAL_WORLDS, EXPEDITION_ROUTE_LAYERS } from "@/data/endgame";
 import { MUTATION_FIGHTS } from "@/core/expedition";
 import { PROFILE_MIN_MARKS } from "@/core/identity";
@@ -102,6 +100,34 @@ function percentBacked(percent: number, nums: number[]): boolean {
 function percentsOf(text: string): number[] {
   return [...text.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].map((m) => Number(m[1]!));
 }
+
+/** 递归收集一组规则里的全部数字 —— 天界世界、秘境规则与契约对账共用 */
+function numbersIn(value: unknown, out: number[] = []): number[] {
+  if (typeof value === "number") out.push(value);
+  else if (value && typeof value === "object") {
+    Object.values(value as object).forEach((v) => numbersIn(v, out));
+  }
+  return out;
+}
+
+/** 契约的规则数字(含 sourceMult)—— 两条「契约文案数字对得上」判据共用 */
+function pactNumbers(p: (typeof PACTS)[number]): number[] {
+  const nums = numbersIn(p.rules ?? {});
+  if (typeof p.sourceMult === "number") nums.push(p.sourceMult);
+  return nums;
+}
+
+/**
+ * 读一份界面源码并去掉注释。
+ *
+ * 四条「视图不手抄数字 / 数量 / 门槛」判据读的是同一批组件,注释里提到某个名字
+ * 是好事、不该被当成界面在用 —— 故剥注释这段口径收在一处,免得四份副本各改各的。
+ */
+const src = (from: string): string =>
+  readFileSync(resolve(__dirname, from), "utf8")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
 
 describe("文案数值对账 · 天道变数", () => {
   it("每条变数说明里的百分比,都能在它自己的 rules 里找到", () => {
@@ -134,12 +160,7 @@ describe("文案数值对账 · 天界世界规则", () => {
   it("每个世界说明里的百分比,都能在它自己的 rules 里找到", () => {
     let checked = 0;
     for (const w of CELESTIAL_WORLDS) {
-      const nums: number[] = [];
-      const push = (v: unknown): void => {
-        if (typeof v === "number") nums.push(v);
-        else if (v && typeof v === "object") Object.values(v as object).forEach(push);
-      };
-      Object.values(w.rules ?? {}).forEach(push);
+      const nums = numbersIn(w.rules ?? {});
       for (const line of w.ruleText) {
         for (const pc of percentsOf(line)) {
           checked += 1;
@@ -157,12 +178,7 @@ describe("文案数值对账 · 天界世界规则", () => {
     // 注入:把赤炎天的敌人攻击倍率从 1.4 改成 1.9,文案里的 40% 立刻没有依据
     const chiyan = CELESTIAL_WORLDS.find((w) => w.id === "chiyan")!;
     const mutated = { ...chiyan, rules: { ...chiyan.rules, enemyAtkMult: 1.9 } };
-    const nums: number[] = [];
-    const push = (v: unknown): void => {
-      if (typeof v === "number") nums.push(v);
-      else if (v && typeof v === "object") Object.values(v as object).forEach(push);
-    };
-    Object.values(mutated.rules ?? {}).forEach(push);
+    const nums = numbersIn(mutated.rules ?? {});
     expect(percentBacked(40, nums), "改完倍率后 40% 不该还站得住").toBe(false);
   });
 });
@@ -171,9 +187,7 @@ describe("文案数值对账 · 秘境随机规则", () => {
   it("每条规则的说明与它自己的 rules 一致", () => {
     let checked = 0;
     for (const r of SECRET_RULES) {
-      const nums = Object.values(r.rules).flatMap((v) =>
-        typeof v === "number" ? [v] : typeof v === "object" && v !== null ? Object.values(v) : [],
-      ) as number[];
+      const nums = numbersIn(r.rules);
       for (const pc of percentsOf(r.text)) {
         checked += 1;
         expect(
@@ -219,11 +233,7 @@ describe("文案数值对账 · 天道契约", () => {
   it("每条契约的规则文案,数字都能在它自己的 rules / sourceMult / special 里找到", () => {
     let checked = 0;
     for (const p of PACTS) {
-      const rules = p.rules ?? {};
-      const nums = Object.values(rules).flatMap((v) =>
-        typeof v === "number" ? [v] : typeof v === "object" && v !== null ? Object.values(v) : [],
-      ) as number[];
-      if (typeof p.sourceMult === "number") nums.push(p.sourceMult);
+      const nums = pactNumbers(p);
       for (const pc of percentsOf(p.ruleText)) {
         checked += 1;
         const inSpecial = typeof p.special === "string" && p.special.includes(String(pc));
@@ -241,11 +251,7 @@ describe("文案数值对账 · 天道契约", () => {
     // 契约文案是公式化的,故这里连裸数字一起对账(变数/增益的文案更散文,不适用)。
     let checked = 0;
     for (const p of PACTS) {
-      const rules = p.rules ?? {};
-      const nums = Object.values(rules).flatMap((v) =>
-        typeof v === "number" ? [v] : typeof v === "object" && v !== null ? Object.values(v) : [],
-      ) as number[];
-      if (typeof p.sourceMult === "number") nums.push(p.sourceMult);
+      const nums = pactNumbers(p);
       for (const m of p.ruleText.matchAll(/(\d+(?:\.\d+)?)/g)) {
         const n = Number(m[1]);
         checked += 1;
@@ -326,12 +332,6 @@ describe("文案数值对账 · 天道契约", () => {
  * 数字却是手打的),改常数就会撒谎。判据 = 引用来源 + 不再出现那个字面量。
  */
 describe("文案数值对账 · 视图不手抄数字", () => {
-  const src = (from: string): string =>
-    readFileSync(resolve(__dirname, from), "utf8")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
-
   it("人物页的道果说明与边际收益都取自 DAO_FRUIT_* 常数", () => {
     // 拆分后轮回弹窗(道果条的所在)归 RebirthDialog,判据随本体改指子面板
     const view = src("../components/character/RebirthDialog.vue");
@@ -499,12 +499,6 @@ describe("文案数值对账 · 视图不手抄数字", () => {
  * 六十四卦、三层……),否则接线就成了改文案的借口。
  */
 describe("文案数值对账 · 视图不手抄数量", () => {
-  const src = (from: string): string =>
-    readFileSync(resolve(__dirname, from), "utf8")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
-
   it("接线换的是算法,不是玩家看到的数", () => {
     expect(`${cnNumber(WORLDS.length)}界${cnNumber(REALMS.length)}境`).toBe("四界二十一境");
     expect(cnNumber(TRIGRAMS.length)).toBe("八");
@@ -653,12 +647,6 @@ describe("文案数值对账 · 视图不手抄数量", () => {
  * 而这张表正是最常被调的东西 —— 调完数值,句子还在说旧数。
  */
 describe("文案数值对账 · 手写的门槛与容量", () => {
-  const src = (from: string): string =>
-    readFileSync(resolve(__dirname, from), "utf8")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
-
   it("灵脉卡的自陈数字取自 constants(接线换的是算法,不是玩家看到的数)", () => {
     expect(VEIN_MAIN_CAPACITY).toBe(70);
     expect(VEIN_SIDE_CAP).toBe(30);
@@ -874,12 +862,6 @@ describe("术语一致性 · 用户可见文本", () => {
  * 故障注入:把 InventoryView 的神通行换回 `row.def.active.desc`,本文件立刻红。
  */
 describe("文案数值对账 · 用具三类的界面读同源函数", () => {
-  const src = (from: string): string =>
-    readFileSync(resolve(__dirname, from), "utf8")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
-
   it("法宝卡片的神通说明随祭炼走,等级也不叫「阶」", () => {
     // 法宝面板拆出后判据随本体走(components/inventory/ArtifactPanel.vue)
     const view = src("../components/inventory/ArtifactPanel.vue");

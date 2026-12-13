@@ -43,8 +43,11 @@ const ACTIONS = join(ROOT, ".github/actions");
 const PRE_COMMIT = join(ROOT, ".vite-hooks/pre-commit");
 const COMMIT_MSG = join(ROOT, ".vite-hooks/commit-msg");
 
+/** package.json 原文 —— 需要看字面量的判据(命令名、版本字段)读它 */
+const PKG_RAW = readFileSync(join(ROOT, "package.json"), "utf8");
+
 /** package.json 的本仓契约(脚本、运行时与直接依赖) */
-const PKG = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+const PKG = JSON.parse(PKG_RAW) as {
   scripts: Record<string, string>;
   catalog?: Record<string, string>;
   engines?: { node?: string };
@@ -621,12 +624,7 @@ describe("门禁自检 · 每道门失败时都得真的红", () => {
    * 这条判据守的正是「门会不会真的红」。既然引擎三兄弟也是门,就得在名单上。
    */
   const GATES = [
-    "scripts/build-timed.mjs",
-    "scripts/first-paint.mjs",
-    "scripts/perf-profile.mjs",
-    "scripts/layout-check.mjs",
-    "scripts/ui-smoke.mjs",
-    "scripts/offline-check.mjs",
+    ...BROWSER_GATES,
     "scripts/docs-check.mjs",
     "scripts/env-check.mjs",
     "scripts/test-report.mjs",
@@ -785,11 +783,10 @@ describe("发版体检自己也得有人看着", () => {
    * release:check 是「打 tag 之前跑的那一条」,它自己断了没人会知道 ——
    * 脚本被删、命令被摘、判断搬回脚本里(绕开纯函数与单测),都算退化。
    */
-  const PKG = readFileSync(resolve(__dirname, "../../package.json"), "utf8");
   const SCRIPT = readFileSync(resolve(__dirname, "../../scripts/release-check.mjs"), "utf8");
 
   it("命令还挂在 package.json 上", () => {
-    expect(PKG, "release:check 命令没了").toContain('"release:check"');
+    expect(PKG_RAW, "release:check 命令没了").toContain('"release:check"');
   });
 
   it("判断仍然走 core 的纯函数 —— 脚本里不许自己判", () => {
@@ -928,7 +925,7 @@ describe("运行时门 · 交互段也要被采样", () => {
  * ② 清 dist 只有一处实现(`clean-dist.mjs`),不许再冒出 `find -delete` 那种写法。
  */
 describe("npm 钩子 · 指向 vite task 的 pre* 一定是死代码", () => {
-  const SCRIPTS = Object.keys((PKG as { scripts?: Record<string, string> }).scripts ?? {});
+  const SCRIPT_NAMES = Object.keys(SCRIPTS);
   const VITE_CFG = readFileSync(join(ROOT, "vite.config.ts"), "utf8");
 
   it("没有指向 vite task 的 pre* 钩子", () => {
@@ -942,9 +939,9 @@ describe("npm 钩子 · 指向 vite task 的 pre* 一定是死代码", () => {
      */
     const tasksBlock = /tasks:\s*\{([\s\S]*?)\n\s{4}\},/.exec(VITE_CFG)?.[1] ?? "";
     const taskNames = [...tasksBlock.matchAll(/^\s*(\w[\w:-]*):\s*\{/gm)].map((m) => m[1]!);
-    const dead = SCRIPTS.filter((s) => s.startsWith("pre")).filter((s) => {
+    const dead = SCRIPT_NAMES.filter((s) => s.startsWith("pre")).filter((s) => {
       const target = s.slice(3);
-      return taskNames.includes(target) && !SCRIPTS.includes(target);
+      return taskNames.includes(target) && !SCRIPT_NAMES.includes(target);
     });
     expect(
       dead,
@@ -954,7 +951,7 @@ describe("npm 钩子 · 指向 vite task 的 pre* 一定是死代码", () => {
   });
 
   it("清 dist 只有一处实现 —— 不许再冒出 find -delete", () => {
-    const offenders = SCRIPTS.filter((s) =>
+    const offenders = SCRIPT_NAMES.filter((s) =>
       /find\s+dist\b[^;]*-delete/.test((PKG as { scripts: Record<string, string> }).scripts[s]!),
     );
     expect(

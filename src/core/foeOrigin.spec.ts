@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CombatSideStats, EnemyDef, FoeOrigin, RegionDef, WorldFoeShape } from "@/types";
 import { gn, gnZero, ratio } from "@/utils/gnum";
-import { COMBAT_ATK_BASE } from "@/data/constants";
+import { COMBAT_ATK_BASE, EXPLORE_MODES } from "@/data/constants";
 import { enemyGearFactor, powerScale } from "./formulas";
 import { makeEnemySnap, mortalFoeOrigin, mortalFoeOriginFromParts, resolveCombat } from "./combat";
 import { dangerFactorFor, explorationFoeDanger, regionFoeOrigin } from "./exploration";
@@ -32,7 +32,6 @@ import {
 } from "./gauntlet";
 import { analyzeBattle, battleDataRows, foeOriginLines, foeOriginRow } from "./battleAnalysis";
 import { RandomService, mulberry32 } from "@/utils/random";
-import { EXPLORE_MODES } from "@/data/constants";
 import { MAX_MAJOR } from "@/data/realms";
 import { personalityEffects } from "./petPersonality";
 

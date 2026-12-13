@@ -113,6 +113,16 @@ function fieldsOf(src: string, iface: string): string[] {
   return [...src.slice(open, end).matchAll(/^\s{2}(\w+)\??:/gm)].map((m) => m[1]!);
 }
 
+/** 全仓生产代码语料(除类型文件自己)—— 两处「只写不读」判据共用 */
+function productionCorpus(): string {
+  let corpus = "";
+  for (const f of walkFiles("src", isSourceFile)) {
+    if (f.endsWith("types/index.ts")) continue;
+    corpus += stripComments(readSource(f)) + "\n";
+  }
+  return corpus;
+}
+
 describe("类型字段 · 要么有人读，要么登记为预留", () => {
   it("扫到了足够多的接口与字段（防空转）", () => {
     const src = stripComments(readSource(TYPES));
@@ -166,12 +176,7 @@ describe("类型字段 · 要么有人读，要么登记为预留", () => {
     const src = sources.map((f) => stripComments(readSource(f))).join("\n");
     const ifaces = [...src.matchAll(/^export interface (\w+)/gm)].map((m) => m[1]!);
 
-    /* 全仓生产代码（除类型文件自己） */
-    let corpus = "";
-    for (const f of walkFiles("src", isSourceFile)) {
-      if (f.endsWith("types/index.ts")) continue;
-      corpus += stripComments(readSource(f)) + "\n";
-    }
+    const corpus = productionCorpus();
 
     const dead: string[] = [];
     for (const iface of ifaces) {
@@ -194,11 +199,7 @@ describe("类型字段 · 要么有人读，要么登记为预留", () => {
   });
 
   it("RESERVED 里的每条都还真的没人读（接上了就该销账）", () => {
-    let corpus = "";
-    for (const f of walkFiles("src", isSourceFile)) {
-      if (f.endsWith("types/index.ts")) continue;
-      corpus += stripComments(readSource(f)) + "\n";
-    }
+    const corpus = productionCorpus();
     const nowRead = [...RESERVED.keys()].filter((key) => {
       const field = key.split(".")[1]!;
       return new RegExp(`\\.${field}\\b`).test(corpus);
@@ -315,11 +316,7 @@ describe("类型字段 · 从没被写过的也要有人认领", () => {
     const src = stripComments(readSource(TYPES));
     const ifaces = [...src.matchAll(/^export interface (\w+)/gm)].map((m) => m[1]!);
 
-    let corpus = "";
-    for (const f of walkFiles("src", isSourceFile)) {
-      if (f.endsWith("types/index.ts")) continue;
-      corpus += stripComments(readSource(f)) + "\n";
-    }
+    const corpus = productionCorpus();
 
     const hollow: string[] = [];
     for (const iface of ifaces) {

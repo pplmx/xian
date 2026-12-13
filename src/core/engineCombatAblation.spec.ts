@@ -59,6 +59,11 @@ interface Scenario {
   skills?: EnemySkill[];
 }
 
+/** 同一批种子 —— 四段对照共用;200 颗足够看出方向,又不至于让用例跑成分钟级 */
+const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
+/** 百分比读数 —— 两段读数打印共用 */
+const pct = (n: number, total = SEEDS.length): string => `${Math.round((n / total) * 100)}%`;
+
 const SCENARIOS: Scenario[] = [
   {
     name: "强弱悬殊·玩家压制",
@@ -204,7 +209,6 @@ function hostResolve(
 
 describe("消融实验 · 库的战斗 vs 本作的战斗", () => {
   it("读数:同一批场景与种子下,两边的胜负 / 回合 / 血线差多少", () => {
-    const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
     const rows: string[] = [];
     for (const s of SCENARIOS) {
       let agree = 0;
@@ -246,7 +250,6 @@ describe("消融实验 · 库的战斗 vs 本作的战斗", () => {
   });
 
   it('结论:量级接近但不可互换 —— 均势场景的同种子一致率远低于"换得过去"的标准', () => {
-    const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
     for (const s of [SCENARIOS[2]!, SCENARIOS[3]!]) {
       const agree =
         SEEDS.filter((seed) => hostResolve(s, seed).win === libraryResolve(s, seed).win).length /
@@ -340,7 +343,6 @@ describe("消融实验续 · 接上主权之后能对齐到哪一步", () => {
 
   it("均势·无技能:接上主权后同种子逐位对齐(胜负与回合数全部相同)", () => {
     const s = SCENARIOS[2]!;
-    const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
     let agreeDefault = 0;
     let agreeSovereign = 0;
     let roundsMatch = 0;
@@ -351,7 +353,6 @@ describe("消融实验续 · 接上主权之后能对齐到哪一步", () => {
       if (host.win === mine.win) agreeSovereign += 1;
       if (host.rounds === mine.rounds) roundsMatch += 1;
     }
-    const pct = (n: number): string => `${Math.round((n / SEEDS.length) * 100)}%`;
     console.log(
       `\n—— 接上主权之后(${s.name},200 颗种子)——\n  库(默认)胜负一致 ${pct(agreeDefault)} · ` +
         `库 + 三处主权 胜负一致 ${pct(agreeSovereign)}(回合数相同 ${pct(roundsMatch)})\n`,
@@ -497,7 +498,6 @@ describe("消融实验续 · 接上主权之后能对齐到哪一步", () => {
 
   it("均势·带技能护盾反击:把主权做完整之后同样逐位对齐", () => {
     const s = SCENARIOS[3]!;
-    const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
     let agreeDefault = 0;
     let agreeSovereign = 0;
     let roundsMatch = 0;
@@ -510,7 +510,6 @@ describe("消融实验续 · 接上主权之后能对齐到哪一步", () => {
       if (host.win === mine.win) agreeSovereign += 1;
       if (host.rounds === mine.rounds) roundsMatch += 1;
     }
-    const pct = (n: number): string => `${Math.round((n / SEEDS.length) * 100)}%`;
     console.log(
       `\n—— 带技能 / 护盾 / 反击(${s.name},200 颗种子)——\n  库(默认)胜负一致 ${pct(agreeDefault)} · ` +
         `库 + 三处主权(完整版)胜负一致 ${pct(agreeSovereign)}(回合数相同 ${pct(roundsMatch)})\n`,

@@ -2,23 +2,25 @@
 
 本页记录 `src/core/property/` 的属性测试：从 `docs/development.md` 的轮次结论与
 git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「任意输入都该成立」的性质，
-而不是只复述某一条手写样例。当前包含三批：首批 11 个 spec，第二轮扩面 11 个 spec，
-第三批建立历史 Bug 登记表并补 7 个 spec。
+而不是只复述某一条手写样例。当前包含四批：首批 11 个 spec，第二轮扩面 11 个 spec，
+第三批建立历史 Bug 登记表并补 7 个 spec，第四批把登记表里「可转未做」的项落成属性，
+补 4 个 spec。
 
 ## 结论
 
-- 本目录共 **29 个 spec + 1 个装置**；其中 **45 个历史缺陷在旧实现上会红**
-  （首批 22 + 第二轮 15 + 第三批 8）。另有 **4 条历史问题只能以守卫形式覆盖**
+- 本目录共 **33 个 spec + 1 个装置**；其中 **50 个历史缺陷在旧实现上会红**
+  （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5）。另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
 - **历史 Bug 登记表共 67 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
-  （见下「第三批登记表」）。67 条里属性目录覆盖 49 条（45 条旧实现会红 + 4 条守卫），
-  未属性覆盖 18 条（已有其他判据 7、可转未做 5、不可转 6）。
-- 累计覆盖 **45 个提交**：首批 18 个，第二轮 15 个，第三批 12 个。第三批补上了
+  （见下「第三批登记表」）。67 条里属性目录覆盖 54 条（50 条旧实现会红 + 4 条守卫），
+  未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
+- 累计覆盖 **50 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个。第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
-  试炼预览同源**。
+  试炼预览同源**；第四批补上了 **问卦先摇后扣的原子性、离线残页/装备的模式倍率、
+  离线普通战的资源偏向、终局五天规则文案与实算的同源、引擎掷槽位不掷空槽位**。
 - 全部固定种子，无新增依赖；`bun run type-check`、`vp lint`、`vp fmt --check`
   在本目录均 0 error；属性目录连续跑两次结果一致。
 
@@ -30,8 +32,8 @@ bun run test -- src/core/property
 实测输出（两次均通过；此处只摘录文件级结果，时长随并行负载浮动）：
 
 ```text
-Test Files  29 passed (29)
-  Duration  ~1.1s / ~3.8s   （同一目录连续两次；并行负载下浮动）
+Test Files  33 passed (33)
+  Duration  ~1.8s / ~1.5s   （同一目录连续两次；并行负载下浮动）
 ```
 
 类型与风格门槛：
@@ -150,8 +152,8 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 
 ```text
 登记总数        37（前两批，引用） + 30（本表） = 67
-属性目录覆盖    49 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫）
-未属性覆盖      18 = 7（已有非属性判据） + 5（可转未做） + 6（不可转）
+属性目录覆盖    54 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
 ### 本批新属性覆盖的 8 条（旧实现会红）
@@ -176,9 +178,9 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | 48 | `5f5a5a4c`：转世 `nextLinggen ?? rollLinggen(...)` 是二次 roll 的死兜底，正常路径不可达 | 转世/道果 | `samsaraResidual.spec.ts:121` | 死代码在正常路径不执行，行为判据挡不住；本属性守「确认后拿到的一定是预览那枚」 |
 | 49 | `2d3b908c`：顿悟冷却那一行把毫秒的 `gameNowSec` 又乘 1000，剩余被夹成 0，v-if 恒假 | 闭关/顿悟 | `cultivationResidual.spec.ts:171` | 原缺陷在 Vue 视图接线；本属性守核心 `enlightenmentCooldownMs` 在任意真实时刻落在 `[0,300000]` |
 
-### 本批筛出但未属性覆盖的 18 条
+### 登记表 #50–#67：第四批收口后的状态
 
-| # | 历史 Bug 与证据 | 类别 | 未覆盖原因 |
+| # | 历史 Bug 与证据 | 类别 | 状态与原因 |
 | --- | --- | --- | --- |
 | 50 | `7419b209`：到顶玩家主线停在 28/32，末四条赏格未发（`docs/development.md:9398`） | 进度/终局 | **已有非属性判据**：`mainChainApex.spec` 已量「一次结算推到 length」 |
 | 51 | `ef26fbf6`：秘境「禁疗」把层间 20% 回血一起否掉（`docs/development.md:21738`） | 秘境/文案 | **已有非属性判据**：`secretRealmHealScope.spec` 守语义 |
@@ -187,17 +189,43 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | 54 | `9fc6ac39`：天时兜底把「池名写错/条 id 认不出」伪装成清和（`docs/development.md:21673`） | 天时 | **已有非属性判据**：`weatherPoolCoverage.spec`；运行期数据合法，属性无法触发配置错误 |
 | 55 | `36fef368`：十道试炼九道奖励同一个数，难度与回报不同向（`docs/development.md:4362`） | 试炼/平衡 | **已有非属性判据**：`celestialCaliber.spec` 已按难度排序验奖励不回落 |
 | 56 | `76e178d2`：越难的天界给得越少，奖励未随层级递增（`docs/development.md:5950`） | 天界/平衡 | **已有非属性判据**：`celestialReward.spec` |
-| 57 | `4ddd95d3`：先扣悟道点、再摇卦，那条 throw 一旦真抛，钱白扣（`docs/development.md:14308`） | 卦象/原子性 | **可转未做**：需要构造 `rollHexagram` 抛错的路径，当前公开输入不可达 |
-| 58 | `06e11663`：离线残页/装备掉落漏乘模式倍率，与在线 `afterWin` 不同源 | 离线/掉落 | **可转未做**：需要离线掉落钩子与同一随机流对照，成本高于本批 |
-| 59 | `67168cd3`：区域资源偏向只对离线首领生效，普通战没进 | 离线/世界偏向 | **可转未做**：需构造区域偏向 + 离线普通战夹具 |
-| 60 | `84f9fdf5`：终局五天规则两个方向都对不上（`docs/development.md:23650`） | 天界/规则 | **可转未做**：需把五条规则与预览/实算的语义对照抽成可判定口径 |
-| 61 | `a4c2ef3c`：引擎掷槽位会掷到「一件模板都没有」的空槽位 | 引擎/掉落 | **可转未做**：缺陷在 `packages/engine`，需造空模板表夹具；本目录此前未跨包 |
+| 57 | `4ddd95d3`：先扣悟道点、再摇卦，那条 throw 一旦真抛，钱白扣（`docs/development.md:14308`） | 卦象/原子性 | **属性覆盖（第四批）**：`divinationAtomic.spec.ts`。诚实随机源走不到那条 throw，但 `askDivination(rand)` 的 `RandomService` 是公开参数，注入一个 `chance()` 抛错的实现即可从行为层守原子性；旧顺序在异常抛出时余额已少 `DIVINATION_COST` |
+| 58 | `06e11663`：离线残页/装备掉落漏乘模式倍率，与在线 `afterWin` 不同源 | 离线/掉落 | **属性覆盖（第四批）**：`offlineRewardFactors.spec.ts` ①。每胜场残页与装备件数必须按 `modeDef.rewardMult` 与寻常游历成比例；旧实现三档相同 |
+| 59 | `67168cd3`：区域资源偏向只对离线首领生效，普通战没进 | 离线/世界偏向 | **属性覆盖（第四批）**：`offlineRewardFactors.spec.ts` ②。换偏向、同一随机流：对应渠道必须变多（非丹药档另要求其余四个渠道一分不动）；旧实现五个渠道全不动 |
+| 60 | `84f9fdf5`：终局五天规则两个方向都对不上（`docs/development.md:23650`） | 天界/规则 | **属性覆盖（第四批）**：`celestialRuleParity.spec.ts`。按「世界 × 文案行」「世界 × 顶层规则键」抽样：至少一条带数、文案里的数实现里找得到、顶层键必须被文案提到；旧万刃天/旧无相天全是形容，当场红 |
+| 61 | `a4c2ef3c`：引擎掷槽位会掷到「一件模板都没有」的空槽位 | 引擎/掉落 | **属性覆盖（第四批）**：`engineSlotRoll.spec.ts`。引擎公开装配接口收任意 `slots`/`templates`，给一份「部分槽位没有模板」的合法配置即可；旧实现从全部槽位里掷，掷中空槽就抛 |
 | 62 | `bda28fe1`：`LifeRecord.bond` 注释写着「本世关系结局」，实际既没写过也没读过（`docs/development.md:22895`） | 转世/死字段 | **不可转**：删除死字段，没有可观察行为；已有 `typeFieldCoverage.spec` |
 | 63 | `1852aa9e`：「不可逆的人生选择」标着尚无宿主，而逆旅契早就做了（`docs/development.md:16388`） | 数据/元数据 | **不可转**：登记位与实现的元数据，无外部行为 |
 | 64 | `f76c8dcb`：轮回台账三档相加 40，而副题写「36 项」（`docs/design.md:4923`） | 显示/文案 | **不可转**：视图取数文案；已有浏览器门量渲染后的数 |
 | 65 | `9f535970`：建筑卡的「现 / 将」来自两个不同的集合（`docs/development.md:9074`） | 显示/洞府 | **不可转**：视图拼装错误，核心侧两组数各自正确 |
 | 66 | `dcd91c8f`：只读页仍跑「归来结算」，加的钱永远进不了档 | 视图/生命周期 | **不可转**：`saveReader` 的页面级短路，属于视图生命周期 |
 | 67 | `1ffcddfd`：「去服药」点进去是装备页，链接只送到书的封面（`docs/development.md:10284`） | 路由/接线 | **不可转**：路由落点接线，核心无出口 |
+
+### 第四批：5 条登记项「可转未做」的落点
+
+这 5 条原先都判「可转、本批未做」。逐条核下来**全部可转**，各自的入口与判定口径如下
+（不写用例条数，文件级落点见末尾统计表）。
+
+| # | 属性文件 | 输入与判定 | 旧实现为什么红 |
+| --- | --- | --- | --- |
+| 57 | `divinationAtomic.spec.ts` | 任意起始悟道点 × 第 1~18 次 `chance` 调用中的某个抛错点。抛错 ⇒ 余额不变、无卦在身、异常照常上抛；不抛错 ⇒ 恰好扣 `DIVINATION_COST`、卦在身。悟道点不足时早退不许扣钱 | 旧顺序先 `spendSmall` 再 `drawHexagram`，异常抛出时余额已少 2 点。诚实随机源走不到那条断言（`castLines` 必成六爻），但 `RandomService` 是公开参数，注入一个 `chance()` 抛错的实现即可从行为层触发 —— 这比源码层「两行 indexOf 谁在前」更贴近契约 |
+| 58 | `offlineRewardFactors.spec.ts` ① | 固定种子、玩家、世界与时长，只换模式：残页与装备件数的「每胜场产出」必须按 `modeDef.rewardMult` 与寻常游历成比例。容差只留两次 `Math.round` 的取整噪声；装备件数从归来卷轴的「另有 N 件寻常之物」反推（`6 + N`），绕开 6 件实发上限 | 旧实现残页写死 `wins * 0.15`、装备漏乘 `modeDef.rewardMult`，三档的每胜场产出完全相同（1.0 倍而非 1.4/1.9/2.4 倍） |
+| 59 | `offlineRewardFactors.spec.ts` ② | 同一随机流下只换本世偏向：对应渠道必须变多，且不超过单次 `+15%` 的上界；其余四个渠道一分不动。丹药档因「丹药条数改变会改变后续随机流消耗」只守「真的变多」，跨渠道隔离交给其余四档 | 旧实现只把偏向接进 `afterWin`，离线普通战按期望整段结算时一条都没乘 —— 五个渠道的增量全是 0 |
+| 60 | `celestialRuleParity.spec.ts` | 按「世界 × 文案行」「世界 × 顶层规则键」抽样：每个世界至少一条带数；文案里的每个数都能在 `rules`/`foes` 找到同一个（容差 1、比例与百分数互认、减量写法认 1-n）；`rules` 的顶层标量键至少被一条文案提到。跑完断言五天、每条文案、每个键都被扫到 | 旧万刃天三条文案全是形容（「受击反制收益极高」在 `rules` 里什么都没有），旧无相天三条也没提 `enemyExtraMods.critRate`；两条都红在「至少一条带数」 |
+| 61 | `engineSlotRoll.spec.ts` | 用引擎公开的 `createEquipmentSystem(config)`，给任意合法的「部分槽位没有模板」配置，连续 `generate` 不许抛、只出有内容槽位的模板；全空时错误信息必须说清「层级 N 没有任何可掉落的模板」；`opts.slot` 点名空槽位必须报错并指名道姓 | 旧实现从全部可掉落槽位里掷，掷中空槽位就抛 `层级 N 的槽位 X 没有任何模板`。缺陷跨包，但公开配置入口就是夹具入口，不需要改引擎源码 |
+
+第四批的夹具口径（都写在各 spec 文件头）：
+
+- `divinationAtomic`：不伪造卦象，只把公开的 `RandomService` 换成一个在指定调用点抛错的实现；
+  测的是「失败时资源与状态不许落一半」，仍保留既有 `divinationCost.spec` 的源码顺序判据。
+- `offlineRewardFactors`：每次运行 `resetPinia()`，在 `try/finally` 里把全局单例 `rng.rand`
+  换成固定种子 `mulberry32`，结束后无条件还原；世界用一份最小 `mortalWorld`
+  （青云山麓、`eventTags: []`），离线际遇回落到四条默认通用际遇，不给残页，
+  故「残页 = wins × 0.18 × 模式倍率」这条差分不被际遇收益淹没。
+- `celestialRuleParity`：静态数据无法「造输入」，故随机的是遍历顺序；末尾的反空转
+  断言保证五天、每条文案、每个顶层键都真的被扫到，而不是靠抽样碰巧绿。
+- `engineSlotRoll`：`wanxiang-engine` 在开发配置里按包名指到 `packages/engine/src`，
+  属公开依赖而不是被测宿主的私有实现；连第三参数 `newUid` 也固定，实例 uid 不掺 `Math.random`。
 
 ### 故障注入验证（第三批）
 
@@ -214,6 +242,21 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `settleOffline` 去掉 `pruneBuffs(nowMs)` | 离府 122 秒、buff 已挂 91351 秒：有 buff +261.69、无 buff +182.39 |
 | 功业三条改回 `full: false` | 功业「敌手」`full=false`，按来源应为 `true` |
 | `sanitize()` 去掉道号规整 | 控制字符（`"\t\n "`）进来后，道号仍是空白而不是默认道号 |
+
+### 故障注入验证（第四批）
+
+与第三批同一流程：临时把产品改回旧行为跑一次、确认属性点名反例，随后
+`git checkout -- <文件>` 恢复；下表是注入点与当场报出的反例。恢复后这四个产品路径的
+`git status --short` 为空。
+
+| 注入的旧行为 | 属性当场报出 |
+| --- | --- |
+| `divinationService` 把 `spendSmall` 换回 `drawHexagram` 之前 | 最小反例 `{wudao:2, failAt:1}`：摇卦抛错时悟道点被白扣 4 → 2 |
+| `offline.ts` 残页去掉 `modeDef.rewardMult`、装备同样去掉 | `deep` 的残页每胜场 0.1797，按 ×1.4 应为 0.2516（差 0.0719 > 取整容差 0.0017） |
+| `offline.ts` 普通战五处 `biasChanceMult` 全摘掉 | 偏向「草木丰饶」应让灵草变多，实测没有一笔增量（无偏向 806） |
+| `data/endgame.ts` 万刃天文案换回旧三句 | 万刃天 3 条规则一条带数的都没有（抽查「受击反制收益极高」） |
+| `data/endgame.ts` 星陨天文案把 +25% 改成 +30% | 星陨天文案里的 30 在 `rules`/`foes` 里找不到同一个数 |
+| `packages/engine/src/equipment.ts` 掷槽位改回从全部 `dropSlots` 里掷 | 最小反例 `{mask:1, tier:0, seed:0}`：第 2 次 `generate` 掷到空槽位 `body` 并抛错 |
 
 ## 不变量守卫（前两批 8 条；不声称旧实现必红）
 
@@ -248,7 +291,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **29 个 spec**（3711 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **33 个 spec**（4519 行）
 与 1 个 145 行的装置。
 
 | 文件 | 批次 | 行数 |
@@ -283,16 +326,21 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/samsaraResidual.spec.ts` | 第三批 | 156 |
 | `src/core/property/offlineResidual.spec.ts` | 第三批 | 74 |
 | `src/core/property/badSaveResidual.spec.ts` | 第三批 | 75 |
-| **spec 合计** | | **3711** |
+| `src/core/property/divinationAtomic.spec.ts` | 第四批 | 135 |
+| `src/core/property/engineSlotRoll.spec.ts` | 第四批 | 157 |
+| `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 202 |
+| `src/core/property/offlineRewardFactors.spec.ts` | 第四批 | 314 |
+| **spec 合计** | | **4519** |
 
-> 本批新增 7 个 spec 后，仓库其他文档里的「全量 N 个 spec / 本作自己那部分 N 个」
+> 第四批新增 4 个 spec 后，仓库其他文档里的「全量 N 个 spec / 本作自己那部分 N 个」
 > 会暂时对不上（README、`docs/development.md` 的规模数由 `docs-check` 核对）。
 > 本任务范围只到本页与 `src/core/property/`，这些计数由 Lead 统一收口时更新。
 
 ## 没覆盖的 Bug 与原因
 
-第三批未属性覆盖的 18 条已逐条登记在 #50–#67：7 条已有非属性判据、5 条可转未做、
-6 条不可转。这里只订正上一版报告里几条「曾判不可转」的现状，避免两本账：
+登记表仍未属性覆盖的 13 条已逐条登记在 #50–#56 与 #62–#67：7 条已有非属性判据、
+6 条不可转；原先「可转未做」的 #57–#61 已在第四批全部收口。这里只订正上一版报告里
+几条「曾判不可转」的现状，避免两本账：
 
 - `2d3b908c`「gameNowSec 其实返回毫秒」：缺陷仍在 Vue 视图，本目录执行不到；
   第三批以 `cultivationResidual.spec.ts:171` 守卫核心算式的物理区间（#49），
@@ -333,30 +381,38 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
    不是预算极差；当前数据严格支配已清零，但同档最弱与最强仍差近一倍。未写成判据：
    1.3 倍阈值是拍出来的，提交也只说「收窄」未承诺上限，写死会把未来的设计取舍判红。
    留给平衡轮决定「同档该不该有预算上限」。
+6. **终局五天「做了的没说」只查了顶层键。** `celestialRuleParity.spec` 与
+   `celestialRuleTruth.spec` 的 ③ 都只认 `rules` 的顶层标量键；`enemyExtraMods.critRate`
+   这类嵌套细项不在覆盖里。当前数据有两处同形疑点:赤炎天与无生天的
+   `enemyExtraMods.critRate` 都是 0.1,而三条文案一句都没提「会心」——
+   与 #60 里旧无相天被修掉的那处同一形状。补文案会改终局界面的规则描述(且与
+   第 425 轮「文案里的数必须在 `rules` 里找得到」的既有判据有交叉),属产品决定,未动。
+7. **#57 的 throw 在诚实随机源下仍不可达。** 本目录用「公开参数注入一个 `chance()` 抛错的
+   `RandomService`」把失败路径变成可观察的,护的是**失败时的原子性**,不是可达性 ——
+   诚实随机源下 `castLines` 必成六爻这件事没有改变。若哪天把那条 `throw` 改成哨兵返回值,
+   本属性与既有 `divinationCost.spec` 的源码顺序判据要一起改口径,不能只删一边。
 
 ## 范围确认
 
-本轮只新增/修改以下路径，未改产品源码、既有 spec、`package.json` 或 `vite.config.ts`：
+第四批只新增/修改以下路径，未改产品源码、既有 spec、`package.json`、
+`vite.config.ts` 或 `src/test/propertyHarness.ts`：
 
 ```text
  M docs/verification/property-tests.md
-?? src/core/property/achievementQualityPeak.spec.ts
-?? src/core/property/battleAnalysisHints.spec.ts
-?? src/core/property/challengeFeeOrder.spec.ts
-?? src/core/property/combatComboRules.spec.ts
-?? src/core/property/combatDodgeAndSpeed.spec.ts
-?? src/core/property/equipResonance.spec.ts
-?? src/core/property/eventGiftPool.spec.ts
-?? src/core/property/marketExpiry.spec.ts
-?? src/core/property/pactRules.spec.ts
-?? src/core/property/petLadderBalance.spec.ts
-?? src/core/property/titleOwnership.spec.ts
+?? src/core/property/celestialRuleParity.spec.ts
+?? src/core/property/divinationAtomic.spec.ts
+?? src/core/property/engineSlotRoll.spec.ts
+?? src/core/property/offlineRewardFactors.spec.ts
 ```
 
-故障注入验证期间临时改过 `combat.ts`、`battleAnalysis.ts`、`eventEngine.ts`、
-`stores/market.ts`、`stores/player.ts`、`challenge.ts`、`data/pets.ts`、`data/equipment.ts`、
-`data/equipSets.ts`、`data/events.ts`、`data/pacts.ts`、`qualityPeak.ts`，每次都用
-`git checkout -- <文件>` 恢复；这十二条路径的 `git status --short` 为空。
+故障注入验证期间临时改过 `src/core/divinationService.ts`、`src/core/offline.ts`、
+`src/data/endgame.ts`、`packages/engine/src/equipment.ts`，每次都用
+`git checkout -- <文件>` 恢复；这四个路径的 `git status --short` 为空。
 
-工作区里其他 `M` / `??` 是并行任务的改动（如 `src/core/formal/`、`src/test/specKit.ts`、
-`src/core/*.spec.ts` 的表驱动合并），不属于本交付。
+工作区里其他 `M src/core/*.spec.ts` 是并行任务的改动（表驱动/减量合并），不属于本交付；
+共享工作区的 `bun run type-check` 在并行改动落定后为 0 error（并行编辑中途曾短暂报过
+`gateWiring.spec.ts` 一处与本目录无关的类型错误，随后由该任务自行修正）。
+
+`bun scripts/docs-check.mjs` 仍报 README/`docs/development.md` 的全量 spec 数
+（975 → 979、本作部分 895 → 899）：这正是上面 4 个新 spec 的规模数，按本页既有约定
+由 Lead 统一收口时更新，不属于本任务范围。

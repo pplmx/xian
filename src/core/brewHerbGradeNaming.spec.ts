@@ -36,8 +36,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { stripComments } from "@/test/stripComments";
-import { HERB_GRADE_SHORT, HERB_GRADE_NAMES } from "@/data/herbGrades";
-import { HERB_GRADES } from "@/data/herbGrades";
+import { HERB_GRADE_SHORT, HERB_GRADE_NAMES, HERB_GRADES } from "@/data/herbGrades";
 
 const DIALOG = "src/components/inventory/BrewingDialog.vue";
 

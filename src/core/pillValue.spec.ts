@@ -635,12 +635,14 @@ describe("定价法则 · 清单本身不许漂移", () => {
  * 判据取词条数值本身,不折算时间:buff 丹的药力就是这个数值 × 时长。
  */
 describe("法则 J · 同一词条跨丹比较,更高境界不许更弱", () => {
+  /** 全部带 buff 的丹 —— 下面三条法则判据共用同一层筛选 */
+  const buffPills = (): typeof PILLS => PILLS.filter((p) => p.kind === "buff" && !!p.buffId);
+
   /** 词条 → 带该词条的丹(按准入境界升序) */
   function statLadder(stat: string) {
     const ladder: { name: string; realm: number; value: number; quality: string }[] = [];
-    for (const p of PILLS) {
-      if (p.kind !== "buff" || !p.buffId) continue;
-      const b = buffDef(p.buffId);
+    for (const p of buffPills()) {
+      const b = buffDef(p.buffId!);
       if (!b) continue;
       const value = (b.mods as Record<string, number | undefined>)[stat];
       if (value === undefined) continue;
@@ -657,12 +659,8 @@ describe("法则 J · 同一词条跨丹比较,更高境界不许更弱", () => 
   /** 同一境界处的两味(如神威丹与神将丹都是境 15)不比大小,只要求都 ≥ 更低境界那味 */
   it("每个词条的数值随准入境界单调不降", () => {
     const stats = new Set<string>();
-    for (const p of PILLS) {
-      if (p.kind !== "buff" || !p.buffId) continue;
-      const b = buffDef(p.buffId);
-      if (!b) continue;
-      for (const k of Object.keys(b.mods)) stats.add(k);
-    }
+    for (const p of buffPills())
+      for (const k of Object.keys(buffDef(p.buffId!)!.mods)) stats.add(k);
     expect(stats.size, "一个 buff 词条都没扫到 —— 判据空转").toBeGreaterThan(5);
 
     const violations: string[] = [];
@@ -721,12 +719,8 @@ describe("法则 J · 同一词条跨丹比较,更高境界不许更弱", () => 
    */
   it("同境界同词条不许撞成同一个值", () => {
     const stats = new Set<string>();
-    for (const p of PILLS) {
-      if (p.kind !== "buff" || !p.buffId) continue;
-      const b = buffDef(p.buffId);
-      if (!b) continue;
-      for (const k of Object.keys(b.mods)) stats.add(k);
-    }
+    for (const p of buffPills())
+      for (const k of Object.keys(buffDef(p.buffId!)!.mods)) stats.add(k);
     const clashes: string[] = [];
     for (const stat of stats) {
       const ladder = statLadder(stat);

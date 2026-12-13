@@ -6,11 +6,10 @@
  *   二 修存档:坏值丢掉而不是印出「undefined 岁」,认不得的分支 id 也不留;
  *   三 拼句:一句里有年岁、境界与舍掉的路 —— 且不碰任何结算。
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, beforeEach } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { MAX_MAJOR } from "@/data/realms";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach } from "vite-plus/test";
 import { useCultivationStore } from "@/stores/cultivation";
 import { type DaoNote, daoNoteLine, makeDaoNote, sanitizeDaoNotes } from "./daoNote";
 

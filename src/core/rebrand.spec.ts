@@ -23,12 +23,16 @@ import {
 
 const ROOT = resolve(__dirname, "../..");
 
-/** 最小的 localStorage 替身:用例环境是 node,没有真 Storage */
-function installFakeStorage(): Map<string, string> {
-  const disk = new Map<string, string>();
+let disk = new Map<string, string>();
+
+/**
+ * 最小的 localStorage 替身:用例环境是 node,没有真 Storage。
+ * `setItem` 可替换 —— 用来演「不抛错、也不落盘」的 WebView。
+ */
+function installFakeStorage(setItem?: (k: string, v: string) => void): void {
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => disk.get(k) ?? null,
-    setItem: (k: string, v: string) => void disk.set(k, v),
+    setItem: setItem ?? ((k: string, v: string) => void disk.set(k, v)),
     removeItem: (k: string) => void disk.delete(k),
     clear: () => disk.clear(),
     key: (i: number) => [...disk.keys()][i] ?? null,
@@ -36,13 +40,11 @@ function installFakeStorage(): Map<string, string> {
       return disk.size;
     },
   });
-  return disk;
 }
 
-let disk: Map<string, string>;
-
 beforeEach(() => {
-  disk = installFakeStorage();
+  disk = new Map<string, string>();
+  installFakeStorage();
 });
 
 /**
@@ -122,17 +124,8 @@ describe("更名 —— 《玄枢录》", () => {
 
   it("旧前缀搬到新键没写成时,旧键不能先删掉", () => {
     disk.set(`${LEGACY_SAVE_PREFIX}player`, "old-player");
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => disk.get(k) ?? null,
-      // 个别 WebView 的 setItem 会不抛错、也不落盘
-      setItem: () => undefined,
-      removeItem: (k: string) => void disk.delete(k),
-      clear: () => disk.clear(),
-      key: (i: number) => [...disk.keys()][i] ?? null,
-      get length() {
-        return disk.size;
-      },
-    });
+    // 个别 WebView 的 setItem 会不抛错、也不落盘
+    installFakeStorage(() => undefined);
 
     const moved = migrateLegacyPrefix();
 

@@ -227,29 +227,35 @@ describe("模型假设 · 每一分都得真实凑得出", () => {
     );
     return cultOf(id) + Math.max(0, ...branches);
   };
+  /** 某境界可凑出的最佳「主修 + 辅修」修速 —— 两条假设审计共用同一份算法 */
+  function bestGongfaAt(m: number): { main: number; sub: number } {
+    const subSlotCap =
+      1 + Math.floor((BUILDINGS.find((b) => b.id === "library")?.maxLevel ?? 20) / 3);
+    const usable = GONGFA.filter((g) => g.minRealm <= m);
+    const main = Math.max(
+      0,
+      ...usable.filter((g) => g.type === "main").map((g) => cultWithBranch(g.id)),
+    );
+    const sub = usable
+      .filter((g) => g.type !== "main")
+      .map((g) => cultWithBranch(g.id))
+      .sort((a, b) => b - a)
+      .slice(0, subSlotCap)
+      .reduce((s, v) => s + v, 0);
+    return { main, sub };
+  }
+  /** 六部位各一条顶级修速词条能给的量 —— 两处装备假设共用 */
+  const BEST_AFFIX =
+    Math.max(...AFFIXES.filter((a) => a.key === "cultivationSpeed").map((a) => a.max)) / 100;
 
   it("模型拆出来的每一项,都不超过真实内容能给的上限", () => {
     // 建筑满级合计(洞府 4×4% + 聚灵阵 20×3%)与藏经阁(辅修槽位依据)
     expect(BUILDING_CULT_CAP).toBeCloseTo(0.76, 6);
-    const libraryMax = BUILDINGS.find((b) => b.id === "library")?.maxLevel ?? 20;
-    const subSlotCap = 1 + Math.floor(libraryMax / 3);
-    const bestAffix =
-      Math.max(...AFFIXES.filter((a) => a.key === "cultivationSpeed").map((a) => a.max)) / 100;
 
     for (let m = WORLD_BREAK_MAJOR; m <= MAX_MAJOR; m++) {
       const parts = cultMultParts(m, 0);
       const part = (name: string): number => parts.find((p) => p.name === name)?.value ?? 0;
-      const usable = GONGFA.filter((g) => g.minRealm <= m);
-      const bestMain = Math.max(
-        0,
-        ...usable.filter((g) => g.type === "main").map((g) => cultWithBranch(g.id)),
-      );
-      const bestSubs = usable
-        .filter((g) => g.type !== "main")
-        .map((g) => cultWithBranch(g.id))
-        .sort((a, b) => b - a)
-        .slice(0, subSlotCap)
-        .reduce((s, v) => s + v, 0);
+      const { main: bestMain, sub: bestSubs } = bestGongfaAt(m);
 
       expect(
         part("洞府"),
@@ -261,29 +267,17 @@ describe("模型假设 · 每一分都得真实凑得出", () => {
       ).toBeLessThanOrEqual(bestMain + bestSubs + 1e-9);
       expect(
         part("装备"),
-        `境界 ${m}:模型假设装备给 ${part("装备").toFixed(2)},六部位各一条顶级修速词条只有 ${(6 * bestAffix).toFixed(2)}`,
-      ).toBeLessThanOrEqual(6 * bestAffix + 1e-9);
+        `境界 ${m}:模型假设装备给 ${part("装备").toFixed(2)},六部位各一条顶级修速词条只有 ${(6 * BEST_AFFIX).toFixed(2)}`,
+      ).toBeLessThanOrEqual(6 * BEST_AFFIX + 1e-9);
       // 灵根那一项是「典型值」而非顶配:生成器的顶配远高于它
       expect(part("灵根"), "典型灵根不该按顶配算").toBeLessThan(3);
     }
   });
 
   it("功法与辅修那一项不超过该境可凑出的功法合计(模型还漏算了秘术与分支,只会更保守)", () => {
-    const subSlotCap =
-      1 + Math.floor((BUILDINGS.find((b) => b.id === "library")?.maxLevel ?? 20) / 3);
     for (let m = WORLD_BREAK_MAJOR; m <= MAX_MAJOR; m++) {
-      const usable = GONGFA.filter((g) => g.minRealm <= m);
-      const bestMain = Math.max(
-        0,
-        ...usable.filter((g) => g.type === "main").map((g) => cultWithBranch(g.id)),
-      );
       // 辅修栏不挑类型(秘术也能占,见 cultivation.toggleSub),故候选是「除主修之外的全部」
-      const bestSubs = usable
-        .filter((g) => g.type !== "main")
-        .map((g) => cultWithBranch(g.id))
-        .sort((a, b) => b - a)
-        .slice(0, subSlotCap)
-        .reduce((s, v) => s + v, 0);
+      const { main: bestMain, sub: bestSubs } = bestGongfaAt(m);
       const assumed = 0.12 + 0.055 * m + (0.06 + 0.05 * m);
       expect(
         assumed,
@@ -293,14 +287,12 @@ describe("模型假设 · 每一分都得真实凑得出", () => {
   });
 
   it("装备那一项不超过六个部位各出一条修速词条能给的量", () => {
-    const bestAffix =
-      Math.max(...AFFIXES.filter((a) => a.key === "cultivationSpeed").map((a) => a.max)) / 100;
-    expect(bestAffix, "词条表里没有修炼速度词条,这项假设无从校准").toBeGreaterThan(0);
+    expect(BEST_AFFIX, "词条表里没有修炼速度词条,这项假设无从校准").toBeGreaterThan(0);
     const assumed = 0.05 + 0.03 * MAX_MAJOR;
     expect(
       assumed,
-      `模型假设装备给 ${assumed.toFixed(2)},六部位各一条顶级修速词条只有 ${(6 * bestAffix).toFixed(2)}`,
-    ).toBeLessThanOrEqual(6 * bestAffix + 1e-9);
+      `模型假设装备给 ${assumed.toFixed(2)},六部位各一条顶级修速词条只有 ${(6 * BEST_AFFIX).toFixed(2)}`,
+    ).toBeLessThanOrEqual(6 * BEST_AFFIX + 1e-9);
   });
 
   it("灵根那一项取的是典型值而非顶配 —— 顶配远高于它", () => {

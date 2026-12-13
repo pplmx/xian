@@ -31,9 +31,8 @@ import {
   stoneByTier,
   upgradeCost,
 } from "./formulas";
-import { MAX_MAJOR, WORLD_BREAK_MAJOR } from "@/data/realms";
+import { MAX_MAJOR, WORLD_BREAK_MAJOR, LIFESPAN_WORLDS, REALMS, lifespanOf } from "@/data/realms";
 import { toNum } from "@/utils/gnum";
-import { LIFESPAN_WORLDS, REALMS, lifespanOf } from "@/data/realms";
 
 const axis = (id: string) => PROGRESSION_AXES.find((a) => a.id === id)!;
 

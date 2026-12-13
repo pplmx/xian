@@ -408,6 +408,116 @@ bunx vp fmt --check $(git diff --name-only -- 'src/core/*.spec.ts')
 bunx vp lint $(git diff --name-only -- 'src/core/*.spec.ts')
 ```
 
+## 第四批:语义减量扩面(45 个 spec,净减 334 行)
+
+2026-12-13 第四轮。第三批验证了「同形准备重复 ≥5 次」的文件能减 15~133 行/文件;
+本批把同一方法扩到 45 个既有 `src/core/*.spec.ts`,目标再净减 500~1,000 行。
+**实测净减 334 行**(`git diff --stat`:45 files changed, 580 insertions(+), 914 deletions(-)),
+未达目标;逐文件上界与原因见下,未硬凑。
+
+### 方法与筛选
+
+只选满足下面任一条的文件,三类改写都不碰断言本体:
+
+1. **整份输入字面量重复 ≥3 次**:抽一份 `EMPTY` 默认值 + `xxxOf(over)` 覆盖(如
+   `celestialOverview` 的 12 行输入 ×4、`soulOverview` 的空卷 ×6)。
+2. **同形夹具 / 安装器 ≥3 次**:收成一个本地函数(如 `singleSourceAudit` 的调用点扫描 ×3、
+   `importCorruption` 的坏 localStorage ×5、`storeResilience` 的历练会话 ×4)。
+3. **同源 import / 重复 `beforeEach`**:合并同一模块的多条 import,把重复钩子上提。
+   这类只减准备行,不碰任何 `expect`。
+
+### 逐文件
+
+| 文件 | 行数 | Δ | 运行时条目 | 断言(词法) | 主要改写 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `soulOverview.spec.ts` | 183 → 135 | −48 | 5 → 5 | 22 → 22 | 空卷输入 ×6 → `EMPTY` + `overviewOf(over)`;`nextAction` 六例收成一行一条 |
+| `celestialOverview.spec.ts` | 107 → 68 | −39 | 4 → 4 | 17 → 17 | 12 行输入字面量 ×4 → `EMPTY` + `overviewOf(over)`;`atCap` / `malformed` 复用同一份默认值 |
+| `storeResilience.spec.ts` | 718 → 694 | −24 | 30 → 30 | 84 → 84 | 四份历练会话字面量 → `sessionOf(over)`,只写要坏的那几项 |
+| `artifactEffects.spec.ts` | 638 → 619 | −19 | 22 → 22 | 66 → 66 | 中文数字表 ×2、玩家侧战斗夹具 ×5、战报文本 ×4 收成模块函数 |
+| `singleSourceAudit.spec.ts` | 250 → 231 | −19 | 15 → 15 | 32 → 32 | 生产代码调用点扫描 ×3 → `callSites(pattern)` |
+| `battleAnalysis.spec.ts` | 813 → 795 | −18 | 40 → 40 | 94 → 94 | `stats` 与 `mkStats` 合成一份(只差 `artifactProcs` 默认值);同源 import 合并 |
+| `dataTextAudit.spec.ts` | 1804 → 1786 | −18 | 87 → 87 | 316 → 316 | 注释剥离 `src` ×4 提到模块级;递归数字收集 ×2 → `numbersIn`、契约数字 → `pactNumbers`;import 合并 |
+| `saveRoundTrip.spec.ts` | 491 → 477 | −14 | 13 → 13 | 66 → 66 | 四份 localStorage 字面量 → `stubStorage(disk, over)`;复用 `specKit.bootStores` |
+| `componentCoverage.spec.ts` | 159 → 147 | −12 | 4 → 4 | 5 → 5 | spec 语料 ×3 → `SPEC_TEXT`;组件名提取 ×2 → `baseName(rel)` |
+| `saveMigration.spec.ts` | 251 → 240 | −11 | 11 → 11 | 41 → 41 | 两个存储安装器合成 `stubStorage(drop)`;重复 `beforeEach` 上提 |
+| `engineChoiceParity.spec.ts` | 137 → 128 | −9 | 4 → 4 | 9 → 9 | 抉择上下文 ×2 → `CTX` |
+| `astronomy.spec.ts` | 175 → 167 | −8 | 14 → 14 | 36 → 36 | 值日查找 ×2 → `mortalFavoredDay()`;两地参照收成两枚模块常量 |
+| `progressionSim.spec.ts` | 310 → 302 | −8 | 14 → 14 | 40 → 40 | 最佳功法 ×2 → `bestGongfaAt(m)`;修速词条上限 → `BEST_AFFIX` |
+| `apexNextStep.spec.ts` | 93 → 86 | −7 | 3 → 3 | 4 → 4 | 三份 8 行阶段输入 → `stageOf(over)` |
+| `rebrand.spec.ts` | 157 → 150 | −7 | 5 → 5 | 14 → 14 | localStorage 替身收成带 `setItem` 覆盖的 `installFakeStorage` |
+| `trialForecast.spec.ts` | 144 → 137 | −7 | 6 → 6 | 13 → 13 | 两份相同 `beforeEach` 上提;两条同源 import 合并 |
+| `celestialCaliber.spec.ts` | 281 → 275 | −6 | 12 → 12 | 32 → 32 | 天品武器字面量 ×2 → `armWeapon(affixId)` |
+| `pillValue.spec.ts` | 777 → 771 | −6 | 32 → 32 | 60 → 60 | buff 丹筛选 ×3 → `buffPills()` |
+| `expIncome.spec.ts` | 337 → 332 | −5 | 12 → 12 | 29 → 29 | 境界分段三元 ×2 → `bandOf(realm)` |
+| `explorationExpiry.spec.ts` | 156 → 151 | −5 | 5 → 5 | 14 → 14 | 已到点会话 ×2 → `OVERDUE` |
+| `offlineParity.spec.ts` | 171 → 166 | −5 | 10 → 10 | 32 → 32 | `offline.ts` 源码 ×7 → `OFFLINE` 常量 |
+| `enlightenBalance.spec.ts` | 197 → 193 | −4 | 7 → 7 | 12 → 12 | buff 字面量 ×2 → `buffOf(mods)` |
+| `engineCraftParity.spec.ts` | 253 → 250 | −3 | 6 → 6 | 28 → 24 | `runCase×2 + toEqual` 收进 `parity()`;断言执行次数不变(见下) |
+| `importCorruption.spec.ts` | 441 → 438 | −3 | 14 → 14 | 50 → 50 | 五份 localStorage 字面量 → `stubWrites(writes, over)` |
+| `layoutMeasure.spec.ts` | 452 → 449 | −3 | 21 → 21 | 137 → 137 | `perf-profile.mjs` 源码 ×4 → `PERF` 常量 |
+| `gateWiring.spec.ts` | 1070 → 1067 | −3 | 34 → 34 | 90 → 90 | 六门清单改用 `BROWSER_GATES`;`package.json` 原文只读一次;脚本名去重 |
+| `typeFieldCoverage.spec.ts` | 342 → 339 | −3 | 7 → 7 | 10 → 10 | 生产语料构建 ×2 → `productionCorpus()` |
+| `contentReachabilityAudit.spec.ts` | 515 → 513 | −2 | 22 → 22 | 43 → 43 | 同源 import 合并 |
+| `economySim.spec.ts` | 356 → 354 | −2 | 17 → 17 | 43 → 43 | 同源 import 合并 |
+| `samsaraAudit.spec.ts` | 389 → 388 | −1 | 22 → 22 | 52 → 52 | 四条同形 `byId` 提到模块级 |
+| `apexDeedsFull.spec.ts` | 103 → 102 | −1 | 4 → 4 | 8 → 8 | 「零功业」档由 `ALL_DONE` 展开 |
+| `engineCombatAblation.spec.ts` | 576 → 575 | −1 | 6 → 6 | 12 → 12 | 200 颗种子常量上提 |
+| `brewHerbGradeNaming` / `daoNote` / `daoPathCoverage` / `dataHeaderAudit` / `equipGen` / `foeOrigin` / `gongfaRealmCoverage` / `heritageRefIntegrity` / `peakRealm` / `poolProximity` / `progressionDoc` / `statBreakdown` / `synergyScan` | 各 −1 | −13 | 不变 | 不变 | 同源 import 合并 |
+| **合计** | **15,677 → 15,343** | **−334** | **626 → 626** | **1,804 → 1,800** | 平均 −7.4/文件 |
+
+### 断言映射(旧 → 新)
+
+- 除 `engineCraftParity` 外,44 个文件的断言**逐条原样未动**:只合并准备代码,
+  `expect` 的接收者、期望值、消息都没变。
+- `engineCraftParity` 的 5 条 `const now = runCase(...); const old = runCase(...); expect(now).toEqual(old);`
+  → `const now = parity(...);`。`parity` 内仍是同一条 `toEqual`,每个用例仍执行一次 ——
+  **执行断言次数不变**,词法 28 → 24 是「5 条同构断言收进 1 个函数」的结果,
+  与第三批 `suppress` 的 91 → 87 同形。
+- 无 `toEqual(精确)` → `toContain`、无 `expect(true)`、无删边界;没有删除测试文件、
+  没有跳过用例、没有降低断言阈值。本批也没有合并任何边界用例。
+
+### 为什么这一批到不了 500(逐文件上界)
+
+- 45 个文件里 Δ ≤ −10 的只有 12 个;24 个文件只减 1~5 行。经过前三批,
+  core spec 里「同形准备 ≥5 次」的大块重复已基本抽空,剩余重复低于「每条工厂
+  3~8 行脚手架」的门槛。
+- 本批之后对 45 个文件重扫 6 行 / 4 行不重叠块:6 行块只剩 `deadExportAudit` 1 组
+  (单个大函数,没有可抽的夹具),4 行块多为 `});` / 空行之类的结构重复,不构成改写对象。
+- 剩余两条路都与第二批/第三批量过的上界一致,且更差:
+  - **同源 import 合并**:本批已做 20 处;544 个 core spec 里还剩约 20 处可合并,
+    合计约 20~30 行,但多是 `import type` 与值导入混用,不能机械合并;
+  - **同一 receiver 的连续 `toContain` 分组**:`layoutMeasure` 有 12 组 57 条,但本仓
+    oxfmt 版心 100 列、中文按 2 列计宽,数组字面量会被拆成多行 —— 实测试排 3 组,
+    2 组持平、1 组增 2 行,已放弃(与第二批 D 节、第三批「断言层上界」同一结论)。
+- 因此本批的安全上界约 **350~380 行 / 45 文件**(已取 334)。要在「不删测试文件、
+  不降断言、不改产品源码」三条约束下凑到 500,需再选 50~80 个文件做 1~5 行/文件的
+  机械合并;单位收益低于本批,且每多一个文件就多一份维护面。按任务要求「不硬凑」,
+  本批到此为止。
+
+### 复现(第四批)
+
+```bash
+cd /workspace/xian
+# 本批文件(45 个,全部在 src/core/*.spec.ts;无产品源码、无 specKit 改动)
+git diff --name-only -- 'src/core/*.spec.ts'
+
+# 行数对照(逐个文件:HEAD 与工作区各数一次)
+for f in $(git diff --name-only -- 'src/core/*.spec.ts'); do
+  echo "$f $(git show HEAD:$f | wc -l) -> $(wc -l < $f)"
+done
+
+# 45 个文件全绿(本次 45 files passed,运行时条目 626 不变)
+bun run test -- $(git diff --name-only -- 'src/core/*.spec.ts' | tr '\n' ' ')
+bun run type-check
+bunx vp fmt --check $(git diff --name-only -- 'src/core/*.spec.ts')
+```
+
+范围证据:本批只改 `src/core/*.spec.ts`;`src/core/property/`、`src/core/formal/`、
+`mortal*`、`worldGen*`、`voidWorld*`、`inventory*`、`worldReroll*`、`exportReach*`、
+`tautologyGuard*` 一个文件未碰;`src/test/specKit.ts`、`package.json`、`vite.config.ts`
+与全部产品源码未改;没有删除任何测试文件。工作区里 `src/core/property/` 的未跟踪文件
+属于并行的属性测试任务,与本批无关。
+
 ## 复现
 
 ```bash

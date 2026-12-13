@@ -8,9 +8,8 @@
  *   四 界域志读它:谱上那一行盖「曾至」,卷首报一行;
  *   五 它不进任何门槛 —— 本模块不 import 结算 / 门槛 / 掉落模块。
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, beforeEach } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { MAX_MAJOR } from "@/data/realms";
 import { clampPeakMajor, notePeakMajor } from "./peakRealm";

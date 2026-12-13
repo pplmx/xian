@@ -24,19 +24,20 @@ import { useAdventureStore } from "@/stores/adventure";
 import { useLoreStore } from "@/stores/lore";
 
 const src = (f: string) => resolve(__dirname, f);
+/** 离线结算源码 —— 七条契约读同一份 */
+const OFFLINE = readFileSync(src("./offline.ts"), "utf8");
 
 describe("离线历练 · 战斗规则与在线同源(逆旅契)", () => {
   beforeEach(resetWorld);
 
   it("逆旅契合并只此一份:在线与离线都经 explorationRules,离线不再内联 currentDaoRules", () => {
     const exploration = readFileSync(src("./exploration.ts"), "utf8");
-    const offline = readFileSync(src("./offline.ts"), "utf8");
     // 逆旅契规则在此实现,在线调用点不另起炉灶
     expect(exploration).toContain("lifeTrialRules()");
     // 离线普通战与首领战都走共用函数
-    expect(offline).toContain("explorationRules");
+    expect(OFFLINE).toContain("explorationRules");
     // 前车之鉴:离线只带 currentDaoRules 就会漏契 —— 此调法再不得出现在离线结算
-    expect(offline).not.toContain("currentDaoRules()");
+    expect(OFFLINE).not.toContain("currentDaoRules()");
   });
 
   it("签下逆锋契后,explorationRules 并入敌攻/敌命加成", () => {
@@ -53,44 +54,41 @@ describe("离线历练 · 战斗规则与在线同源(逆旅契)", () => {
 
 describe("离线历练 · doubleDropRate 与在线同源", () => {
   it("离线普通战结算并入福缘词条:doubleDropRate 按期望值乘入灵石/修为/材料/装备", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
     // 词条不能只对在线 afterWin 生效 —— 离线普通战公式必须读到它(首领战走 afterWin 天然生效)
-    expect(offline).toContain('modOf(mods, "doubleDropRate")');
+    expect(OFFLINE).toContain('modOf(mods, "doubleDropRate")');
     // 期望值乘子(doubleMult)要真的乘进了四处产出公式(stones/exp/materials/equip)
-    expect(offline).toContain("* doubleMult");
+    expect(OFFLINE).toContain("* doubleMult");
   });
 });
 
 describe("离线历练 · 事件池与在线同源(本世路线)", () => {
   it("离线事件走 placeContent 的 regionEventPoolFor,不再只剩硬编码通用池", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
-    expect(offline).toContain("regionEventPoolFor");
-    expect(offline).toContain("placeContent(region.id).eventTags");
+    expect(OFFLINE).toContain("regionEventPoolFor");
+    expect(OFFLINE).toContain("placeContent(region.id).eventTags");
     // 但世界事件不能无条件自动结算:身份/永久构筑类(pet/gongfa/artifact/lifespan)
     // 会被 isOfflineSafeEvent 拦下 —— 它在离线作用域红线段言(offlineScope)里被真实验证
-    expect(offline).toContain("isOfflineSafeEvent");
-    expect(offline).toContain("OFFLINE_SAFE_EFFECTS");
+    expect(OFFLINE).toContain("isOfflineSafeEvent");
+    expect(OFFLINE).toContain("OFFLINE_SAFE_EFFECTS");
   });
 });
 
 describe("离线历练 · 区域事件加丰与加难成对(regReward)", () => {
   it("离线普通战与首领战的奖励都并上 regionEventReward,不再只有危险", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
     // 与 danger 同源:妖潮/古墓/商队在加难的同时也加丰(奖励倍率进石头/修为/掉落数)
-    expect(offline).toContain("regionEventReward");
+    expect(OFFLINE).toContain("regionEventReward");
     // 第四个参数是本世资源偏向:离线首领战也要与在线同口径(见 core/mortalBias)
-    expect(offline).toMatch(
+    expect(OFFLINE).toMatch(
       /afterWin\(\s*region,\s*modeDef\.rewardMult \* OFFLINE_BOSS_REWARD_MULT \* regionEventReward,\s*true,\s*currentWorldBias\(\),\s*\)/,
     );
-    expect(offline).toContain("modeDef.rewardMult * regionEventReward");
-    expect(offline).toMatch(
+    expect(OFFLINE).toContain("modeDef.rewardMult * regionEventReward");
+    expect(OFFLINE).toMatch(
       /EQUIP_DROP_CHANCE\s*\*\s*modeDef\.rewardMult\s*\*\s*regionEventReward/,
     );
     // 残页与在线同源:在线 page 掉落判定是 rng.chance(PAGE_DROP_CHANCE * rewardMult),
     // rewardMult 参数含 mode×reg —— 离线残页若只写死 0.15、不吃模式倍率,高收益模式赌残页就落空
     // 用允许换行/空白的正则,别锁死单行写法:本轮给 page 乘区补 biasChanceMult 时
     // 把这行折成了多行,字面量判据当场误红 —— 判据该管「乘式还在」,不该管换行
-    expect(offline).toMatch(
+    expect(OFFLINE).toMatch(
       /PAGE_DROP_CHANCE\s*\*\s*1\.5\s*\*\s*modeDef\.rewardMult\s*\*\s*regionEventReward/,
     );
   });
@@ -100,11 +98,10 @@ describe("离线历练 · 战后语义与在线同源", () => {
   beforeEach(resetWorld);
 
   it("离线普通战写入图鉴照面与区域统计,并走镇压判定", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
-    expect(offline).toContain("noteEnemyMany");
-    expect(offline).toContain("applyRegionWinBatch");
-    expect(offline).toContain("checkSuppression");
-    expect(offline).toContain("noteEnemy(bossDef.id, bossResult.win)");
+    expect(OFFLINE).toContain("noteEnemyMany");
+    expect(OFFLINE).toContain("applyRegionWinBatch");
+    expect(OFFLINE).toContain("checkSuppression");
+    expect(OFFLINE).toContain("noteEnemy(bossDef.id, bossResult.win)");
   });
 
   /**
@@ -113,9 +110,8 @@ describe("离线历练 · 战后语义与在线同源", () => {
    * 「将自动产出资源」,同一件大事两套口径,玩家算不出挂机一夜值多少。
    */
   it("离线镇压达成的回执报产出账,与在线 suppressRateLine 同源", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
-    expect(offline).toContain("suppressRateLine");
-    expect(offline, "空话口径不许再出现").not.toContain("此地将自动产出资源");
+    expect(OFFLINE).toContain("suppressRateLine");
+    expect(OFFLINE, "空话口径不许再出现").not.toContain("此地将自动产出资源");
   });
 
   /**
@@ -124,13 +120,12 @@ describe("离线历练 · 战后语义与在线同源", () => {
    * 「此行胜 2 场」判不出打过 5 场,「胜+负 ≥3 才算走过一趟」的门槛也永远差着。
    */
   it("离线会话账记胜负两本:普通战整批、首领胜败各一场", () => {
-    const offline = readFileSync(src("./offline.ts"), "utf8");
     // 会话推进处:两本账都进 setSession
-    expect(offline).toMatch(/wins: current\.wins \+ sessionWins/);
-    expect(offline).toMatch(/losses: current\.losses \+ sessionLosses/);
+    expect(OFFLINE).toMatch(/wins: current\.wins \+ sessionWins/);
+    expect(OFFLINE).toMatch(/losses: current\.losses \+ sessionLosses/);
     // 首领两臂各记一场(在线同一口径:胜败都是一场)
-    expect(offline).toContain("sessionWins += 1");
-    expect(offline).toContain("sessionLosses += 1");
+    expect(OFFLINE).toContain("sessionWins += 1");
+    expect(OFFLINE).toContain("sessionLosses += 1");
   });
 
   it("挂机归来后 regionStats / 图鉴照面随胜场推进", () => {

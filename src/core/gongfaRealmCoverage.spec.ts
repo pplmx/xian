@@ -32,8 +32,7 @@
  * **只剩一个选择**才是。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { GONGFA } from "@/data/gongfa";
-import { GONGFA_TYPE_NAMES } from "@/data/gongfa";
+import { GONGFA, GONGFA_TYPE_NAMES } from "@/data/gongfa";
 import { REALMS } from "@/data/realms";
 
 /** 每一准入境界收着哪几类功法 */

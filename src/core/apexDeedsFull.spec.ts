@@ -55,6 +55,19 @@ const ALL_DONE = {
   milestonesTotal: 14,
 } as const;
 
+/** 一条都没做 —— 分母照旧、达成计数全零 */
+const NOTHING_DONE = {
+  ...ALL_DONE,
+  trialsCleared: 0,
+  marks: 0,
+  worldsCrossed: 0,
+  gongfaLearned: 0,
+  enemiesKnown: 0,
+  blueprintsMastered: 0,
+  worldClears: 0,
+  milestonesDone: 0,
+};
+
 describe("此世功业 · 八条都要能满", () => {
   it("不许有写死 full:false 的条目", () => {
     /*
@@ -83,21 +96,7 @@ describe("此世功业 · 八条都要能满", () => {
   });
 
   it("一条都没做时，汇总读 0 / 8（不是「靠 full:false 凑出来的 0」）", () => {
-    const deeds = apexDeeds({
-      trialsCleared: 0,
-      trialsTotal: 20,
-      marks: 0,
-      marksCap: 60,
-      worldsCrossed: 0,
-      worldsTotal: 4,
-      gongfaLearned: 0,
-      gongfaTotal: 92,
-      enemiesKnown: 0,
-      blueprintsMastered: 0,
-      worldClears: 0,
-      milestonesDone: 0,
-      milestonesTotal: 14,
-    });
+    const deeds = apexDeeds(NOTHING_DONE);
     expect(apexDeedSummary(deeds).done).toBe(0);
   });
 });

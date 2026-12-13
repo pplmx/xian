@@ -40,16 +40,23 @@ import { cultivationStageOf } from "@/core/cultivationStage";
 /** 终局之后确实存在、且只在终局展开的去处 */
 const APEX_TERMS = ["天界", "远征", "道途", "奇缘", "转世", "逆旅"] as const;
 
+/** 一档修行阶段输入 —— 三条反差判据只差 atMaxRealm / expFull 两项 */
+const stageOf = (
+  over: Partial<Parameters<typeof cultivationStageOf>[0]> = {},
+): ReturnType<typeof cultivationStageOf> =>
+  cultivationStageOf({
+    atMaxRealm: false,
+    expFull: false,
+    breakthroughReady: false,
+    breakthroughReason: "",
+    retreating: false,
+    injured: false,
+    ...over,
+  });
+
 describe("终局 · 「到此为止」之后还有去处", () => {
   it("① 终局那一条提示要指向至少一处终局独有的去处", () => {
-    const stage = cultivationStageOf({
-      atMaxRealm: true,
-      expFull: true,
-      breakthroughReady: false,
-      breakthroughReason: "",
-      retreating: false,
-      injured: false,
-    });
+    const stage = stageOf({ atMaxRealm: true, expFull: true });
     const hit = APEX_TERMS.filter((t) => stage.hint.includes(t));
     expect(
       hit.length,
@@ -64,28 +71,14 @@ describe("终局 · 「到此为止」之后还有去处", () => {
      * 到此为止 —— 那是真的。而「再无可破之境」如果被读者理解成「无事可做」，
      * 就与本作的终局设计相反。
      */
-    const stage = cultivationStageOf({
-      atMaxRealm: true,
-      expFull: true,
-      breakthroughReady: false,
-      breakthroughReason: "",
-      retreating: false,
-      injured: false,
-    });
+    const stage = stageOf({ atMaxRealm: true, expFull: true });
     expect(stage.label, "终局那一档的名字变了 —— 这条判据的前提要重看").toBe("大道已尽");
     /* 它仍该说「境」到头了，只是不许停在那一句 */
     expect(stage.hint.length, "终局提示太短 —— 一句话说不清「之后做什么」").toBeGreaterThan(20);
   });
 
   it("③ 反差：非终局时不许出现终局话术", () => {
-    const mid = cultivationStageOf({
-      atMaxRealm: false,
-      expFull: false,
-      breakthroughReady: false,
-      breakthroughReason: "",
-      retreating: false,
-      injured: false,
-    });
+    const mid = stageOf();
     for (const t of APEX_TERMS) {
       expect(mid.hint, `非终局时提到了「${t}」—— 提前泄了终点那口气`).not.toContain(t);
     }

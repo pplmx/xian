@@ -31,13 +31,11 @@ import { MATERIALS } from "@/data/materials";
 import { HERB_GRADES } from "@/data/herbGrades";
 import { ENEMIES } from "@/data/enemies";
 import { REGIONS } from "@/data/regions";
-import { GONGFA } from "@/data/gongfa";
+import { GONGFA, gongfaDef } from "@/data/gongfa";
 import { EVENTS, FORTUNE_EVENTS } from "@/data/events";
-import { ARTIFACTS } from "@/data/artifacts";
-import { artifactDef } from "@/data/artifacts";
+import { ARTIFACTS, artifactDef } from "@/data/artifacts";
 import { buffDef } from "@/data/buffs";
 import { PETS, petDef } from "@/data/pets";
-import { gongfaDef } from "@/data/gongfa";
 import { EQUIPMENT_TEMPLATES } from "@/data/equipment";
 import { REALMS, MAX_MAJOR, WORLD_BREAK_MAJOR } from "@/data/realms";
 import {

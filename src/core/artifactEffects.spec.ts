@@ -37,14 +37,46 @@ import {
 } from "@/data/artifacts";
 import { RandomService, mulberry32 } from "@/utils/random";
 import { formatPercent } from "@/utils/format";
-import { gn, toNum } from "@/utils/gnum";
+import { gn, toNum, mulN } from "@/utils/gnum";
 import { MITIGATION_K } from "@/data/constants";
-import { mulN } from "@/utils/gnum";
 import { resolveCombat, makeEnemySnap } from "./combat";
 import { buildPlayerSnap } from "./playerSnap";
 import { enemyDef } from "@/data/enemies";
+import type { CombatantSnap } from "@/types";
 
 const seeded = (seed = 1): RandomService => new RandomService(mulberry32(seed));
+
+/** 中文数字 —— 说明里的「每四回合」「七成」两处对账共用,免得各抄一张表 */
+const CN_NUM: Record<string, number> = {
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+  十: 10,
+};
+
+/** 战报纯文本 —— 四条按台词断言的用例共用 */
+const logText = (r: ReturnType<typeof resolveCombat>): string =>
+  r.log.map((l) => l.text).join("\n");
+
+/**
+ * 「打不死彼此」的玩家侧夹具:默认攻低、防高、血厚,只覆盖各用例关心的那几项。
+ * 震慑 / 破甲 / 净念 / 吸命四条量的都是"发生了什么",不是玩家本身。
+ */
+function combatPlayer(over: Partial<CombatantSnap> = {}): CombatantSnap {
+  const p = buildPlayerSnap();
+  p.mods = {};
+  p.attack = gn(1);
+  p.defense = gn(1e12);
+  p.maxHp = gn(1e12);
+  p.artifacts = [];
+  return Object.assign(p, over);
+}
 
 /**
  * 一只「厚甲但打不死人」的靶子:防御让减伤落在五成上下(不是被上限压死),
@@ -106,18 +138,6 @@ describe("法宝效果 · 词汇表不虚设", () => {
    * 见 types 里 ArtifactEffect.purge 的注释),文案也刻意不写回合数。
    */
   it("说明里写的回合数 = 它真的出手的节拍", () => {
-    const CN: Record<string, number> = {
-      一: 1,
-      二: 2,
-      三: 3,
-      四: 4,
-      五: 5,
-      六: 6,
-      七: 7,
-      八: 8,
-      九: 9,
-      十: 10,
-    };
     const bad: string[] = [];
     let checkedCount = 0;
     for (const a of ARTIFACTS) {
@@ -128,7 +148,7 @@ describe("法宝效果 · 词汇表不虚设", () => {
         continue;
       }
       const raw = m[1]!;
-      const n = /^\d+$/.test(raw) ? Number(raw) : CN[raw];
+      const n = /^\d+$/.test(raw) ? Number(raw) : CN_NUM[raw];
       checkedCount += 1;
       if (n !== a.active.interval)
         bad.push(`${a.name}:说明写「每 ${raw} 回合」,节拍却是 ${a.active.interval}`);
@@ -147,18 +167,6 @@ describe("法宝效果 · 词汇表不虚设", () => {
    * 例外:净念写的是「七成」(中文成数),单独换算。
    */
   it("说明里写的数值 = 数据里的数值", () => {
-    const CN: Record<string, number> = {
-      一: 1,
-      二: 2,
-      三: 3,
-      四: 4,
-      五: 5,
-      六: 6,
-      七: 7,
-      八: 8,
-      九: 9,
-      十: 10,
-    };
     const bad: string[] = [];
     let checkedCount = 0;
     for (const a of ARTIFACTS) {
@@ -171,7 +179,7 @@ describe("法宝效果 · 词汇表不虚设", () => {
       if (pct) claimed = Number(pct[1]);
       else if (cheng) {
         const raw = cheng[1]!;
-        const n = /^\d+$/.test(raw) ? Number(raw) : CN[raw];
+        const n = /^\d+$/.test(raw) ? Number(raw) : CN_NUM[raw];
         // 「七成」= 70%
         if (n !== undefined) claimed = n * 10;
       }
@@ -446,11 +454,7 @@ describe("法宝效果 · 震慑真打断敌人那一手", () => {
 
   it("仙琴每四回合摄神:敌人的出手被掐掉", () => {
     // 造一场「打不死彼此」的仗,好让回合数走到第 4 回合(法宝每 4 回合出手一次)
-    const p = buildPlayerSnap();
-    p.attack = gn(1);
-    p.defense = gn(1e12);
-    p.maxHp = gn(1e12);
-    p.artifacts = [{ def: artifactDef("af_xianqin")!, level: 0 }];
+    const p = combatPlayer({ artifacts: [{ def: artifactDef("af_xianqin")!, level: 0 }] });
     const enemy = makeEnemySnap(enemyDef("e_wolf")!, 1, 1);
     enemy.attack = gn(1);
     enemy.defense = gn(1e12);
@@ -460,7 +464,7 @@ describe("法宝效果 · 震慑真打断敌人那一手", () => {
     let proc = 0;
     for (let seed = 1; seed <= 20; seed += 1) {
       const result = resolveCombat(p, enemy, seeded(seed));
-      const text = result.log.map((l) => l.text).join("\n");
+      const text = logText(result);
       if (text.includes("摄住")) proc += 1;
       // 真正算数的是**敌人的那一手被跳过**那一条(只数法宝自己的台词等于没验)
       broken += result.log.filter((l) => l.text.includes("被生生打断")).length;
@@ -480,26 +484,15 @@ describe("法宝效果 · 破甲真让后续打得更疼", () => {
      * 于是同样的伤害掷点打出更高的有效伤害,结束得更早。
      */
     const withSunder = (): { rounds: number; text: string } => {
-      const p = buildPlayerSnap();
-      p.mods = {};
-      p.attack = gn(1e6);
-      p.defense = gn(1e12);
-      p.maxHp = gn(1e12);
-      p.artifacts = [{ def: artifactDef("af_shenbian")!, level: 0 }];
-      const enemy = tankyWolf();
-      const result = resolveCombat(p, enemy, seeded(11));
-      return { rounds: result.rounds, text: result.log.map((l) => l.text).join("\n") };
+      const p = combatPlayer({
+        attack: gn(1e6),
+        artifacts: [{ def: artifactDef("af_shenbian")!, level: 0 }],
+      });
+      const result = resolveCombat(p, tankyWolf(), seeded(11));
+      return { rounds: result.rounds, text: logText(result) };
     };
-    const without = (): number => {
-      const p = buildPlayerSnap();
-      p.mods = {};
-      p.attack = gn(1e6);
-      p.defense = gn(1e12);
-      p.maxHp = gn(1e12);
-      p.artifacts = [];
-      const enemy = tankyWolf();
-      return resolveCombat(p, enemy, seeded(11)).rounds;
-    };
+    const without = (): number =>
+      resolveCombat(combatPlayer({ attack: gn(1e6) }), tankyWolf(), seeded(11)).rounds;
     const a = withSunder();
     const b = without();
     expect(a.text, "破甲的台词没出现 —— 效果没接上").toContain("护体被撕开");
@@ -528,12 +521,9 @@ function stunningFoe(): ReturnType<typeof makeEnemySnap> {
 
 /** 打一场「打不死彼此」的对局,返回玩家被震慑跳过的回合数 */
 function stunnedTurnsAgainst(withPurge: boolean, seed: number): number {
-  const p = buildPlayerSnap();
-  p.mods = {};
-  p.attack = gn(1);
-  p.defense = gn(1e12);
-  p.maxHp = gn(1e12);
-  p.artifacts = withPurge ? [{ def: artifactDef("af_wuxiangzhu")!, level: 0 }] : [];
+  const p = combatPlayer({
+    artifacts: withPurge ? [{ def: artifactDef("af_wuxiangzhu")!, level: 0 }] : [],
+  });
   return resolveCombat(p, stunningFoe(), seeded(seed)).stats!.player.stunnedTurns;
 }
 
@@ -559,17 +549,14 @@ describe("法宝效果 · 净念真能挣脱震慑", () => {
     const withPearls = (
       foe: ReturnType<typeof makeEnemySnap>,
       seed: number,
-    ): ReturnType<typeof resolveCombat> => {
-      const p = buildPlayerSnap();
-      p.mods = {};
-      p.attack = gn(1);
-      p.defense = gn(1e12);
-      p.maxHp = gn(1e12);
-      p.artifacts = [{ def: artifactDef("af_wuxiangzhu")!, level: 0 }];
-      return resolveCombat(p, foe, seeded(seed));
-    };
+    ): ReturnType<typeof resolveCombat> =>
+      resolveCombat(
+        combatPlayer({ artifacts: [{ def: artifactDef("af_wuxiangzhu")!, level: 0 }] }),
+        foe,
+        seeded(seed),
+      );
     const fight = withPearls(stunningFoe(), 7);
-    const text = fight.log.map((l) => l.text).join("\n");
+    const text = logText(fight);
     expect(text, "念珠一次的台词都没出现 —— 挣脱没接上").toContain("摄魂之力散于无形");
     // 它是随身被动:对手不摄魂时,它一次都不该"出手"
     // (若有人把 combat 里那句 purge 跳过删掉,它就会每回合掉进 weaken 分支刷满触发)
@@ -603,12 +590,12 @@ describe("法宝效果 · 吸命真把伤害补回自己身上", () => {
   }
 
   function fight(withDrain: boolean, seed: number): ReturnType<typeof resolveCombat> {
-    const p = buildPlayerSnap();
-    p.mods = {};
-    p.attack = gn(1e6);
-    p.defense = gn(1e6);
-    p.maxHp = gn(1e9);
-    p.artifacts = withDrain ? [{ def: artifactDef("af_xuanxu")!, level: 0 }] : [];
+    const p = combatPlayer({
+      attack: gn(1e6),
+      defense: gn(1e6),
+      maxHp: gn(1e9),
+      artifacts: withDrain ? [{ def: artifactDef("af_xuanxu")!, level: 0 }] : [],
+    });
     return resolveCombat(p, bleedingFoe(), seeded(seed));
   }
 
@@ -619,13 +606,7 @@ describe("法宝效果 · 吸命真把伤害补回自己身上", () => {
     for (let seed = 1; seed <= 12; seed += 1) {
       const a = fight(true, seed);
       const b = fight(false, seed);
-      if (
-        a.log
-          .map((l) => l.text)
-          .join("\n")
-          .includes("吸取敌手精血")
-      )
-        sawLine += 1;
+      if (logText(a).includes("吸取敌手精血")) sawLine += 1;
       withDrain += toNum(a.stats!.player.healed);
       bare += toNum(b.stats!.player.healed);
     }

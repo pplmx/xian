@@ -190,10 +190,15 @@ beforeEach(() => {
 });
 
 describe("炼丹执行对账 —— 扣料、成败、双成与骰子数", () => {
+  /** 同一情景跑两遍(新实现 / 冻结镜像),先断言逐字段相同 —— 本文件每条判据的第一句 */
+  const parity = (opts: Parameters<typeof prepare>[0], script: boolean[]): Snapshot => {
+    const now = runCase(opts, script, "now");
+    expect(now).toEqual(runCase(opts, script, "legacy"));
+    return now;
+  };
+
   it("成功且双成:扣全额、出两枚、计数器 +2,两颗骰子都掷了", () => {
-    const now = runCase({ mastery: 1, skill: 200 }, [true, true], "now");
-    const old = runCase({ mastery: 1, skill: 200 }, [true, true], "legacy");
-    expect(now).toEqual(old);
+    const now = parity({ mastery: 1, skill: 200 }, [true, true]);
     expect(now.outcome).toMatchObject({ ok: true, count: 2 });
     expect(now.pills).toBe(2);
     expect(now.crafted).toBe(2);
@@ -202,17 +207,13 @@ describe("炼丹执行对账 —— 扣料、成败、双成与骰子数", () =>
   });
 
   it("成功但不双成:出 1 枚", () => {
-    const now = runCase({ mastery: 1, skill: 200 }, [true, false], "now");
-    const old = runCase({ mastery: 1, skill: 200 }, [true, false], "legacy");
-    expect(now).toEqual(old);
+    const now = parity({ mastery: 1, skill: 200 }, [true, false]);
     expect(now.outcome.count).toBe(1);
     expect(now.draws).toBe(2);
   });
 
   it("失败:灵草按技艺保下一部分、灵石不退,并记一次失败(只掷一颗骰子)", () => {
-    const now = runCase({ mastery: 1, skill: 200 }, [false], "now");
-    const old = runCase({ mastery: 1, skill: 200 }, [false], "legacy");
-    expect(now).toEqual(old);
+    const now = parity({ mastery: 1, skill: 200 }, [false]);
     expect(now.outcome).toMatchObject({ ok: false, count: 0 });
     expect(now.failed).toBe(1);
     expect(now.pills).toBe(0);
@@ -225,9 +226,7 @@ describe("炼丹执行对账 —— 扣料、成败、双成与骰子数", () =>
   });
 
   it('"没开炉"与"开炉失败"分开:不算失败、不扣料、灵石不动、一颗骰子都不掷', () => {
-    const now = runCase({ forget: true }, [], "now");
-    const old = runCase({ forget: true }, [], "legacy");
-    expect(now).toEqual(old);
+    const now = parity({ forget: true }, []);
     expect(now.outcome).toMatchObject({ ok: false, count: 0, aborted: true });
     expect(now.herb).toBe(99);
     expect(now.failed).toBe(0);
@@ -236,9 +235,7 @@ describe("炼丹执行对账 —— 扣料、成败、双成与骰子数", () =>
   });
 
   it('材料不足同样只是"没开炉":提示语与冻结口径一致', () => {
-    const now = runCase({ mastery: 1, herb: 0 }, [], "now");
-    const old = runCase({ mastery: 1, herb: 0 }, [], "legacy");
-    expect(now).toEqual(old);
+    const now = parity({ mastery: 1, herb: 0 }, []);
     expect(now.outcome.aborted).toBe(true);
     expect(now.toasts).toEqual(["灵草或灵石不足"]);
     expect(now.draws).toBe(0);

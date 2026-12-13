@@ -22,9 +22,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPinia, setActivePinia } from "pinia";
-import { createApp, nextTick } from "vue";
-import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
+import { nextTick } from "vue";
 import {
   PERSISTED_STORES,
   SAVE_VERSION,
@@ -50,6 +48,7 @@ import { RandomService, mulberry32 } from "@/utils/random";
 import { gn } from "@/utils/gnum";
 import { analyzeBattle } from "./battleAnalysis";
 import type { EnemyDef } from "@/types";
+import { bootStores } from "@/test/specKit";
 
 const STORES_DIR = resolve(__dirname, "../stores");
 
@@ -64,27 +63,37 @@ function persistedIdsFromSource(): string[] {
   return [...ids].sort();
 }
 
-/** 一份能进存档的内存 localStorage */
-function installStorage(): Map<string, string> {
-  const disk = new Map<string, string>();
+/**
+ * 一份能进存档的内存 localStorage。
+ *
+ * `over` 用来做「坏存储」:拒绝删除、读某个分片就抛、长度是快照值 —— 三种坏法
+ * 共用同一份 getItem/setItem 骨架,免得每处再抄一遍。
+ */
+function stubStorage(
+  disk = new Map<string, string>(),
+  over: {
+    getItem?: (k: string) => string | null;
+    removeItem?: (k: string) => void;
+    clear?: () => void;
+    length?: number;
+  } = {},
+): Map<string, string> {
   vi.stubGlobal("localStorage", {
-    getItem: (k: string) => disk.get(k) ?? null,
+    getItem: over.getItem ?? ((k: string) => disk.get(k) ?? null),
     setItem: (k: string, v: string) => void disk.set(k, v),
-    removeItem: (k: string) => void disk.delete(k),
-    clear: () => disk.clear(),
-    key: () => null,
-    length: 0,
+    removeItem: over.removeItem ?? ((k: string) => void disk.delete(k)),
+    clear: over.clear ?? (() => disk.clear()),
+    key: (i: number) => [...disk.keys()][i] ?? null,
+    // 动态长度:清档之后要读到 0;`over.length` 用来冻结快照(个别用例需要)
+    get length() {
+      return over.length ?? disk.size;
+    },
   });
   return disk;
 }
 
-/** 真 pinia + 真持久化插件:让 store 与存档之间那条路完整跑起来 */
-function bootStores(): void {
-  const pinia = createPinia();
-  pinia.use(piniaPluginPersistedstate);
-  // pinia 得先装进一个 app,插件才会从「待安装」队列真正生效
-  createApp({ render: () => null }).use(pinia);
-  setActivePinia(pinia);
+function installStorage(): Map<string, string> {
+  return stubStorage();
 }
 
 describe("存档往返 · 分片清单从源码倒推", () => {
@@ -236,17 +245,10 @@ describe("存档往返 · 导出再导入一模一样", () => {
       [storageKey("game"), JSON.stringify({ started: true })],
       [storageKey("player"), JSON.stringify({ major: 5 })],
     ]);
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => {
+    stubStorage(disk, {
+      getItem: (key) => {
         if (key === storageKey("player")) throw new DOMException("blocked", "SecurityError");
         return disk.get(key) ?? null;
-      },
-      setItem: (key: string, value: string) => void disk.set(key, value),
-      removeItem: (key: string) => void disk.delete(key),
-      clear: () => disk.clear(),
-      key: (i: number) => [...disk.keys()][i] ?? null,
-      get length() {
-        return disk.size;
       },
     });
 
@@ -405,14 +407,7 @@ describe("存档重置 · 清档成功后才停引擎和封存写盘", () => {
     });
     vi.stubGlobal("document", { removeEventListener: () => undefined });
     disk = new Map([[storageKey("player"), "still-here"]]);
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => disk.get(k) ?? null,
-      setItem: (k: string, v: string) => void disk.set(k, v),
-      removeItem: () => undefined,
-      clear: () => undefined,
-      key: () => null,
-      length: disk.size,
-    });
+    stubStorage(disk, { removeItem: () => undefined, clear: () => undefined, length: disk.size });
     Object.defineProperty(window, "localStorage", { value: localStorage, configurable: true });
   });
 
@@ -435,16 +430,7 @@ describe("存档重置 · 清档成功后才停引擎和封存写盘", () => {
 
   it("清档成功后停引擎、封存写盘并重载", () => {
     disk.set(storageKey("player"), "old-run");
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => disk.get(k) ?? null,
-      setItem: (k: string, v: string) => void disk.set(k, v),
-      removeItem: (k: string) => void disk.delete(k),
-      clear: () => disk.clear(),
-      key: (i: number) => [...disk.keys()][i] ?? null,
-      get length() {
-        return disk.size;
-      },
-    });
+    stubStorage(disk);
     Object.defineProperty(window, "localStorage", { value: localStorage, configurable: true });
     const stop = vi.spyOn(engine, "stop");
 

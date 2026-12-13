@@ -32,11 +32,14 @@ import { useGameStore } from "@/stores/game";
 import { usePlayerStore } from "@/stores/player";
 import { bootStores } from "@/test/specKit";
 
-function installStorage(): Map<string, string> {
+/** 内存 localStorage;`drop` 为真时写入被丢弃 —— 两个安装器共用同一份,只差这一条 */
+function stubStorage(drop: () => boolean = () => false): Map<string, string> {
   const disk = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => disk.get(k) ?? null,
-    setItem: (k: string, v: string) => void disk.set(k, v),
+    setItem: (k: string, v: string) => {
+      if (!drop()) disk.set(k, v);
+    },
     removeItem: (k: string) => void disk.delete(k),
     clear: () => disk.clear(),
     key: (i: number) => [...disk.keys()][i] ?? null,
@@ -47,24 +50,16 @@ function installStorage(): Map<string, string> {
   return disk;
 }
 
+function installStorage(): Map<string, string> {
+  return stubStorage();
+}
+
 function installDroppingStorage(): {
   disk: Map<string, string>;
   allowWrites: (ok: boolean) => void;
 } {
-  const disk = new Map<string, string>();
   let dropping = false;
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => disk.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      if (!dropping) disk.set(k, v);
-    },
-    removeItem: (k: string) => void disk.delete(k),
-    clear: () => disk.clear(),
-    key: (i: number) => [...disk.keys()][i] ?? null,
-    get length() {
-      return disk.size;
-    },
-  });
+  const disk = stubStorage(() => dropping);
   return {
     disk,
     allowWrites: (ok) => {
@@ -72,6 +67,14 @@ function installDroppingStorage(): {
     },
   };
 }
+
+/** 每个用例前:清掉上一个用例留下的全局桩与待写队列(纯迁移用例也走同一套,无副作用) */
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  installStorage();
+  dropPendingWrites();
+  clearAllSave();
+});
 
 const LEGACY_V1 = {
   items: [{ uid: "u1", templateId: "w_zhuqing", quality: "fine", tier: 1, level: 0, affixes: [] }],
@@ -104,13 +107,6 @@ describe("迁移 · v1 单法宝位 → v2 多法宝位", () => {
 });
 
 describe("迁移 · 启动时就地升级本机分片", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-  });
-
   it("旧明文档被升级并转成密文", () => {
     localStorage.setItem(storageKey("inventory"), JSON.stringify(LEGACY_V1));
     migrateLocalSchema();
@@ -216,13 +212,6 @@ describe("迁移 · 启动时就地升级本机分片", () => {
 });
 
 describe("迁移 · 导入一份 v1 存档", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-  });
-
   it("导得进来,法宝位有东西,旧字段不残留", () => {
     const payload = {
       game: "xuanshu",

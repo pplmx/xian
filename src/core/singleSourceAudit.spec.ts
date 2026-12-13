@@ -36,6 +36,26 @@ function readSrc(fileName: string): string {
 
 const SRC = resolve(__dirname, "..");
 
+/**
+ * 生产代码里调用了某个 store 方法的文件(相对 `src` 的路径)。
+ *
+ * 三个「只许一处入口」的判据共用这份扫描:先列全部源码,去掉注释(注释里解释
+ * 这件事本身是好事),再看正文里有没有那次调用。收成一处也是为了让三条判据
+ * 的扫描口径永远相同 —— 一个用 `readFileSync`、另一个用 `readSource`,扫出的
+ * 集合就会悄悄不同。
+ */
+function callSites(pattern: RegExp): string[] {
+  return walkFiles(SRC, isSourceFile)
+    .map((file) => {
+      const src = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "");
+      return [file.slice(SRC.length + 1), src] as const;
+    })
+    .filter(([, src]) => pattern.test(src))
+    .map(([file]) => file);
+}
+
 describe("同源审计 · 镇压速率", () => {
   it("历练页的镇压速率走 suppressRateFor,自己不许再算一遍 stoneByTier", () => {
     const src = readSrc("AdventureView.vue");
@@ -158,20 +178,7 @@ describe("同源审计 · 收徒成本", () => {
  */
 describe("同源审计 · 丹药获得", () => {
   it("生产代码只有 acquirePill 能直接写 inventory.addPill", () => {
-    const hits = walkFiles(SRC, isSourceFile)
-      .map(
-        (file) =>
-          [
-            file.slice(SRC.length + 1),
-            readFileSync(file, "utf8")
-              .replace(/\/\*[\s\S]*?\*\//g, "")
-              .replace(/\/\/.*$/gm, ""),
-          ] as const,
-      )
-      .filter(([, src]) => /\.addPill\s*\(/.test(src))
-      .map(([file]) => file);
-
-    expect(hits).toEqual(["core/progress.ts"]);
+    expect(callSites(/\.addPill\s*\(/)).toEqual(["core/progress.ts"]);
   });
 
   it("自证:绕过漏斗的写法会被判红", () => {
@@ -190,20 +197,7 @@ describe("同源审计 · 功法习得", () => {
   const LEARN_CALL = /\bcultivation\.learn\s*\(/;
 
   it("生产代码只有 core/gongfaService.ts 能直接调用 cultivation.learn", () => {
-    const hits = walkFiles(SRC, isSourceFile)
-      .map(
-        (file) =>
-          [
-            file.slice(SRC.length + 1),
-            readFileSync(file, "utf8")
-              .replace(/\/\*[\s\S]*?\*\//g, "")
-              .replace(/\/\/.*$/gm, ""),
-          ] as const,
-      )
-      .filter(([, src]) => LEARN_CALL.test(src))
-      .map(([file]) => file);
-
-    expect(hits).toEqual(["core/gongfaService.ts"]);
+    expect(callSites(LEARN_CALL)).toEqual(["core/gongfaService.ts"]);
   });
 
   it("旧档补账接在引擎启动路径上,不是只在测试里可调", () => {
@@ -225,20 +219,7 @@ describe("同源审计 · 功法习得", () => {
  */
 describe("同源审计 · 装备获得", () => {
   it("生产代码只有 core/loot.ts 能直接写 inventory.addEquipment", () => {
-    const hits = walkFiles(SRC, isSourceFile)
-      .map(
-        (file) =>
-          [
-            file.slice(SRC.length + 1),
-            readFileSync(file, "utf8")
-              .replace(/\/\*[\s\S]*?\*\//g, "")
-              .replace(/\/\/.*$/gm, ""),
-          ] as const,
-      )
-      .filter(([, src]) => /\.addEquipment\s*\(/.test(src))
-      .map(([file]) => file);
-
-    expect(hits).toEqual(["core/loot.ts"]);
+    expect(callSites(/\.addEquipment\s*\(/)).toEqual(["core/loot.ts"]);
   });
 
   it("自证:绕过漏斗直接加装备会被判红", () => {

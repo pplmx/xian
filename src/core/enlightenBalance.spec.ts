@@ -32,6 +32,18 @@ const ROUNDS = 40;
 /** 血做成极大值:40 回合打不掉,于是「剩余血量」直接读出双方各自造成的总伤害 */
 const BIG = 1e9;
 
+/** 一件「只有 mods 不同」的增益定义 —— 自证两条判据只换这一项 */
+const buffOf = (mods: StatMods): BuffDef =>
+  ({
+    id: "probe",
+    name: "探针",
+    kind: "blessing",
+    durationSec: 600,
+    desc: "",
+    mods,
+    icon: "sword",
+  }) as BuffDef;
+
 /**
  * 一对固定的对手。攻 1000 / 防 500 对 攻 600 / 防 600 ——
  * 玩家防御是敌人攻击的八成,这是从中期战斗里取的常见一档,
@@ -169,28 +181,12 @@ describe("判据自证 · 认得出该出局的写法", () => {
   });
 
   it("离谱的增伤也出局 —— 带宽不是只拦一边", () => {
-    const e = effectOf({
-      id: "big",
-      name: "离谱",
-      kind: "blessing",
-      durationSec: 600,
-      desc: "",
-      mods: { damageBonus: 0.5 },
-      icon: "sword",
-    } as BuffDef);
+    const e = effectOf(buffOf({ damageBonus: 0.5 }));
     expect(e.offense).toBeGreaterThan(BAND[1]);
   });
 
   it("空 buff 的两个倍数都是 1 —— 量出来的不是常数", () => {
-    const e = effectOf({
-      id: "none",
-      name: "空",
-      kind: "blessing",
-      durationSec: 600,
-      desc: "",
-      mods: {},
-      icon: "sword",
-    } as BuffDef);
+    const e = effectOf(buffOf({}));
     expect(e.offense).toBeCloseTo(1, 6);
     expect(e.survivability).toBeCloseTo(1, 6);
   });

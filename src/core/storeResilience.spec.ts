@@ -346,40 +346,40 @@ describe('坏档韧性 · 复杂状态的值也要修回来(不只是"不炸")',
 });
 
 describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
+  /** 一份合法形状的历练会话 —— 坏档用例只改它要坏的那几项 */
+  const sessionOf = (over: Record<string, unknown>) => ({
+    regionId: "qingyun",
+    mode: "normal",
+    startedAt: 1,
+    endsAt: 2,
+    nextBattleAt: 3,
+    wins: 0,
+    losses: 0,
+    events: 0,
+    stoneGain: {},
+    expGain: {},
+    itemGain: 0,
+    ...over,
+  });
+
   it("历练会话:区域认不得或时间戳坏了就结束会话,不硬撑", () => {
     const adventure = freshPinia(useAdventureStore);
     adventure.$patch({
-      session: {
-        regionId: "nope",
-        mode: "normal",
-        startedAt: 1,
-        endsAt: 2,
-        nextBattleAt: 3,
-        wins: -1,
-        losses: NaN,
-        events: -5,
-        stoneGain: {},
-        expGain: {},
-        itemGain: -2,
-      },
+      session: sessionOf({ regionId: "nope", wins: -1, losses: NaN, events: -5, itemGain: -2 }),
     } as never);
     adventure.sanitize();
     expect(adventure.session).toBeNull();
 
     adventure.$patch({
-      session: {
-        regionId: "qingyun",
+      session: sessionOf({
         mode: "怪",
         startedAt: -1,
         endsAt: NaN,
-        nextBattleAt: 3,
         wins: -1,
         losses: 2.7,
         events: -5,
-        stoneGain: {},
-        expGain: {},
         itemGain: -2,
-      },
+      }),
     } as never);
     adventure.sanitize();
     expect(adventure.session).toBeNull();
@@ -390,19 +390,7 @@ describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
     // null 形状:旧版 sanitize 经 ...s 原样保留,首胜 add(null,…) 读 .m 抛 TypeError、
     // 被 tickSafe 吞掉后历练永久卡死;现在必须归一为合法 GNum
     adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 1,
-        endsAt: 2,
-        nextBattleAt: 3,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: null,
-        expGain: null,
-        itemGain: 0,
-      },
+      session: sessionOf({ stoneGain: null, expGain: null }),
     } as never);
     adventure.sanitize();
     expect(adventure.session).not.toBeNull();
@@ -411,19 +399,7 @@ describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
 
     // 裸数字:也归一成 GNum,而不是 (123).m → undefined 的静默归零路径
     adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 1,
-        endsAt: 2,
-        nextBattleAt: 3,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: 123,
-        expGain: 456,
-        itemGain: 0,
-      },
+      session: sessionOf({ stoneGain: 123, expGain: 456 }),
     } as never);
     adventure.sanitize();
     expect(adventure.session!.stoneGain.m).toBeCloseTo(1.23, 10);

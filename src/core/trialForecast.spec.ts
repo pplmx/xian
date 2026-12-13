@@ -10,13 +10,11 @@ import { describe, expect, it, beforeEach } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
 import { usePlayerStore } from "@/stores/player";
 import { useEndgameStore } from "@/stores/endgame";
-import { challengeTrial } from "./endgameService";
+import { challengeTrial, currentDaoRules } from "./endgameService";
 import { forecastTrial, trialForecastText, seedOf } from "./trialForecast";
 import { buildPlayerSnap } from "./playerSnap";
 import { mergeRules } from "./gauntlet";
-import { currentDaoRules } from "./endgameService";
-import { trialDef } from "@/data/endgame";
-import { TRIALS } from "@/data/endgame";
+import { TRIALS, trialDef } from "@/data/endgame";
 
 /** 一个真仙期的玩家 —— 试炼要跃过锚点层级，故不能从炼气开始量 */
 function celestialPlayer(): void {
@@ -53,12 +51,12 @@ function forecastOf(trialId: string) {
   });
 }
 
-describe("试炼预览 · 与真打同源", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    celestialPlayer();
-  });
+beforeEach(() => {
+  setActivePinia(createPinia());
+  celestialPlayer();
+});
 
+describe("试炼预览 · 与真打同源", () => {
   it("预览与真打逐位相同（胜负、场次、回合）", () => {
     const endgame = useEndgameStore();
     for (const trial of TRIALS) {
@@ -100,11 +98,6 @@ describe("试炼预览 · 与真打同源", () => {
 });
 
 describe("试炼预览 · 读数", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    celestialPlayer();
-  });
-
   it("打不过时把「止步第几战」说出来，并提醒道源照扣", () => {
     /*
      * 找一个真的打不过的试炼:不给道途加成、把玩家压回低境界即可。

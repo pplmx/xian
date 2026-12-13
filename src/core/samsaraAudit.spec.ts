@@ -25,6 +25,9 @@ import {
   talentsAfterLives,
 } from "./samsaraAudit";
 
+/** 按 id 取一条继承项 —— 四条分组判据共用 */
+const byId = (id: string) => HERITAGE.find((r) => r.id === id)!;
+
 describe("轮回审计 · 继承清单(逐条对照代码核实)", () => {
   // 审计报告(只打印,不断言):继承清单底稿;
   // 「状态类资产已基本重建」「外物全清」等结论由本文件其余用例逐项断言。
@@ -42,7 +45,6 @@ describe("轮回审计 · 继承清单(逐条对照代码核实)", () => {
   });
 
   it("「状态」类资产已基本重建,玩家反馈的清单与代码实际有出入", () => {
-    const byId = (id: string) => HERITAGE.find((r) => r.id === id)!;
     // 装备、丹药、法宝、材料、区域进度都是全清,不是「继承」
     for (const id of ["equipment", "pills", "artifacts", "materials", "regions", "realm"]) {
       expect(byId(id).mode).toBe("reset");
@@ -157,7 +159,6 @@ describe("轮回审计 · 与数值膨胀共根", () => {
   });
 
   it("认知与成就不压缩成长空间——它们只让人「知道得更多」", () => {
-    const byId = (id: string) => HERITAGE.find((r) => r.id === id)!;
     // 这两项是「遗产」的正例:完整继承却不侵蚀重新成长的意义
     expect(byId("lore").mode).toBe("full");
     expect(byId("lore").compressesGrowth).toBe(false);
@@ -317,7 +318,6 @@ describe("轮回审计 · 继承清单最小完备", () => {
   });
 
   it("外物一律归零:装备/法宝/丹药/材料/灵兽/洞府/灵脉/区域/本世/秘境/事件/契约", () => {
-    const byId = (id: string) => HERITAGE.find((r) => r.id === id)!;
     for (const id of [
       "equipment",
       "artifacts",
@@ -339,7 +339,6 @@ describe("轮回审计 · 继承清单最小完备", () => {
   });
 
   it("记忆/精神/灵魂一律留:认知/成就/道果/天赋/宿慧/称号/师承/道痕/世界记忆/机缘记忆", () => {
-    const byId = (id: string) => HERITAGE.find((r) => r.id === id)!;
     for (const id of [
       "lore",
       "quests",

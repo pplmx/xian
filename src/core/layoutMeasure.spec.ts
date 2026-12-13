@@ -22,6 +22,7 @@ import { makeBigBagItems } from "../../scripts/lib/bigBagFixture";
 import { equipmentTemplate } from "../data/equipment";
 
 const SCRIPT = readFileSync(resolve(__dirname, "../../scripts/layout-check.mjs"), "utf-8");
+const PERF = readFileSync(resolve(__dirname, "../../scripts/perf-profile.mjs"), "utf-8");
 
 describe("排版量法口径", () => {
   it("三把尺子都要注入动画禁令:整页 / 弹窗 / 开局子集", () => {
@@ -250,19 +251,18 @@ describe("排版量法口径", () => {
     expect(card, "共鸣要进标记").toContain("setName.value ? `共鸣 ${setName.value}`");
     expect(card, "强化等级要进标记").toContain("props.item.level > 0");
 
-    const perf = readFileSync(resolve(__dirname, "../../scripts/perf-profile.mjs"), "utf-8");
-    expect(perf).toContain("maxDomByView");
-    expect(perf).toContain("inventory: 800");
-    expect(perf).toContain("maxInteractiveDomByView");
-    expect(perf).toContain("inventory: 1100");
-    expect(perf).toContain("makeBigBagItems");
-    expect(perf).toContain("data-inventory-total");
-    expect(perf).toContain("夹具只装进");
-    expect(perf).toContain("newVisible === promised");
-    expect(perf).toContain("焦点没有落到新露出条目");
-    expect(perf).toContain("!beforeSet.has(focused)");
-    expect(perf).toContain("startAfter < startBefore");
-    expect(perf).toContain("清单只可达");
+    expect(PERF).toContain("maxDomByView");
+    expect(PERF).toContain("inventory: 800");
+    expect(PERF).toContain("maxInteractiveDomByView");
+    expect(PERF).toContain("inventory: 1100");
+    expect(PERF).toContain("makeBigBagItems");
+    expect(PERF).toContain("data-inventory-total");
+    expect(PERF).toContain("夹具只装进");
+    expect(PERF).toContain("newVisible === promised");
+    expect(PERF).toContain("焦点没有落到新露出条目");
+    expect(PERF).toContain("!beforeSet.has(focused)");
+    expect(PERF).toContain("startAfter < startBefore");
+    expect(PERF).toContain("清单只可达");
   });
 
   it("寄卖逐页验收只交一份续开选择器，总量与回翻契约不右移", () => {
@@ -271,13 +271,12 @@ describe("排版量法口径", () => {
      * 选择器，两个配置对象会整体右移：运行时门会拿对象当选择器，件数校验与回翻
      * 校验都失效。这里钉住调用前缀，避免“门在，但没按预期验收”。
      */
-    const perf = readFileSync(resolve(__dirname, "../../scripts/perf-profile.mjs"), "utf-8");
-    const start = perf.indexOf("const consign = await expandAllBatches(");
-    const end = perf.indexOf("let candidates;", start);
+    const start = PERF.indexOf("const consign = await expandAllBatches(");
+    const end = PERF.indexOf("let candidates;", start);
     expect(start, "寄卖逐页验收调用要能定位到 —— 定位不到这条就是空转").toBeGreaterThan(-1);
     expect(end, "寄卖逐页验收调用的结尾要能定位到").toBeGreaterThan(start);
 
-    const call = perf.slice(start, end);
+    const call = PERF.slice(start, end);
     expect(call.match(/button\[data-market-more="consign"\]/g) ?? []).toHaveLength(1);
     expect(call).toContain('selector: "[data-market-consign-total]"');
     expect(call).toContain('startSelector: "[data-market-consign-start]"');
@@ -316,20 +315,19 @@ describe("排版量法口径", () => {
     expect(Object.keys(slices.lore.equipLore)).toHaveLength(FULL_COLLECTION_COUNTS.equip);
     expect(slices.inventory.artifacts).toHaveLength(FULL_COLLECTION_COUNTS.artifact);
 
-    const perf = readFileSync(resolve(__dirname, "../../scripts/perf-profile.mjs"), "utf-8");
-    expect(perf, "collection 视图要换全收集夹具").toContain("fullCollectionSlices");
-    expect(perf).toContain('getByRole("tab", { name: "收藏" })');
-    expect(perf, "册目收口后,运行时门要先逐册展开").toContain("data-collection-category-toggle");
-    expect(perf).toContain("data-collection-more");
-    expect(perf).toContain("collectionBatches");
-    expect(perf).toContain("rewindSpec");
-    expect(perf, "一窗已经全量的册目要按完整清单收口,不能把 0 次续开误判成失败").toContain(
+    expect(PERF, "collection 视图要换全收集夹具").toContain("fullCollectionSlices");
+    expect(PERF).toContain('getByRole("tab", { name: "收藏" })');
+    expect(PERF, "册目收口后,运行时门要先逐册展开").toContain("data-collection-category-toggle");
+    expect(PERF).toContain("data-collection-more");
+    expect(PERF).toContain("collectionBatches");
+    expect(PERF).toContain("rewindSpec");
+    expect(PERF, "一窗已经全量的册目要按完整清单收口,不能把 0 次续开误判成失败").toContain(
       "const singleWindow =",
     );
-    expect(perf).toContain("seen.size === expectedTotal.count");
-    expect(perf).toContain("singleWindow,");
-    expect(perf).toMatch(/collection:\s*\d+/);
-    expect(perf, "收藏要守住逐册续开后的交互峰值").toContain("collection: 1100");
+    expect(PERF).toContain("seen.size === expectedTotal.count");
+    expect(PERF).toContain("singleWindow,");
+    expect(PERF).toMatch(/collection:\s*\d+/);
+    expect(PERF, "收藏要守住逐册续开后的交互峰值").toContain("collection: 1100");
   });
 
   it("巡页与冒烟的路由表都要跟上 router —— 新页面不许悄悄漏在门外", () => {
@@ -383,8 +381,7 @@ describe("排版量法口径", () => {
      * 两页都在 router 里、冒烟也点得到,却从来没被帧率/DOM 预算量过。
      * 「门全绿」和「两页没量」在报告里长得一样,故这里与 router 逐页对账。
      */
-    const perf = readFileSync(resolve(__dirname, "../../scripts/perf-profile.mjs"), "utf-8");
-    const perfBlock = /const VIEWS = \[([\s\S]*?)\];/.exec(perf)?.[1];
+    const perfBlock = /const VIEWS = \[([\s\S]*?)\];/.exec(PERF)?.[1];
     expect(perfBlock, "perf-profile 的 VIEWS 要能定位得到").toBeTruthy();
     const measured = new Set(
       [...(perfBlock ?? "").matchAll(/route: "([^"]+)"/g)].map((m) => m[1]!),
@@ -398,14 +395,14 @@ describe("排版量法口径", () => {
       [...measured].filter((p) => !declared.has(p)),
       "帧率/DOM 预算里有 router 不认识的路由",
     ).toEqual([]);
-    expect(perf, "坊市要守住寄卖 + 贡器弹窗的峰值 DOM").toContain("market: 1100");
+    expect(PERF, "坊市要守住寄卖 + 贡器弹窗的峰值 DOM").toContain("market: 1100");
 
     /*
      * 只传 --view / --no-gate 时,旧写法会把 --view 当秒数读成 NaN,
      * 采样器只跑一帧并报负数。参数缺口要回落到 3 秒,不能把「没量」伪装成绿色。
      */
-    expect(perf).toContain('const si = args.indexOf("--seconds")');
-    expect(perf).toContain("Number.isFinite(parsedSecs) && parsedSecs > 0 ? parsedSecs : 3");
+    expect(PERF).toContain('const si = args.indexOf("--seconds")');
+    expect(PERF).toContain("Number.isFinite(parsedSecs) && parsedSecs > 0 ? parsedSecs : 3");
   });
 
   it("控件套控件的判据:宿主按按钮语义选,内层排除 -1,且带活信号", () => {

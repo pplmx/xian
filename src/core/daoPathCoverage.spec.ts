@@ -41,12 +41,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { DAO_PATHS } from "@/data/endgame";
+import { DAO_PATHS, CELESTIAL_WORLDS } from "@/data/endgame";
 import { MAX_COMBAT_ROUNDS } from "@/data/constants";
 import { SWORD_PURITY_MAX_LAYERS } from "@/core/daoDepth";
 import { mergeRules, runGauntlet, worldFoeSnap } from "@/core/gauntlet";
 import { BUILD_PROFILES, buildSnap } from "@/core/buildSim";
-import { CELESTIAL_WORLDS } from "@/data/endgame";
 import { mulberry32, RandomService } from "@/utils/random";
 import { SIM_REFERENCE } from "@/core/celestialSim";
 import type { CombatantSnap } from "@/types";

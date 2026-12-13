@@ -85,40 +85,39 @@ const DISPLAY_ONLY = new Map<string, string>([
   ],
 ]);
 
+/**
+ * 除本文件之外的全部 spec 文本 —— 三条判据共用。
+ *
+ * **排除自己**:本文件的 `DISPLAY_ONLY` 名单里写着那四个组件名,若不排除,
+ * 「它们有没有被提到」会永远为真 —— 第一版正是这么红的(实测)。
+ */
+const SPEC_TEXT = walkFiles("src", (f) => f.endsWith(".spec.ts"))
+  .filter((f) => !f.endsWith("componentCoverage.spec.ts"))
+  .map((f) => readSource(f))
+  .join("\n");
+
+/** 组件路径 → 组件名(`Foo.vue` → `Foo`) */
+const baseName = (rel: string): string =>
+  rel
+    .split("/")
+    .pop()!
+    .replace(/\.vue$/, "");
+
 describe("组件覆盖 · 零提及清单不许变长", () => {
   it("扫到了足够多的组件与 spec 文本（防空转）", () => {
     const vue = walkFiles("src", (f) => f.endsWith(".vue"));
     expect(vue.length, "一个 .vue 都没扫到 —— 路径变了").toBeGreaterThan(80);
-    /*
-     * 排除自己：本文件里的 `DISPLAY_ONLY` 名单本身就会写下这四个组件名，
-     * 若不排除，「它们有没有被提到」会永远为真 —— 第一版正是这么红的（实测）。
-     */
-    const specText = walkFiles("src", (f) => f.endsWith(".spec.ts"))
-      .filter((f) => !f.endsWith("componentCoverage.spec.ts"))
-      .map((f) => readSource(f))
-      .join("\n");
-    expect(specText.length, "spec 文本太短 —— 扫错地方了").toBeGreaterThan(100_000);
+    expect(SPEC_TEXT.length, "spec 文本太短 —— 扫错地方了").toBeGreaterThan(100_000);
   });
 
   it("零提及的组件都在 DISPLAY_ONLY 里", () => {
-    /*
-     * 排除自己：本文件里的 `DISPLAY_ONLY` 名单本身就会写下这四个组件名，
-     * 若不排除，「它们有没有被提到」会永远为真 —— 第一版正是这么红的（实测）。
-     */
-    const specText = walkFiles("src", (f) => f.endsWith(".spec.ts"))
-      .filter((f) => !f.endsWith("componentCoverage.spec.ts"))
-      .map((f) => readSource(f))
-      .join("\n");
     const zero: string[] = [];
     for (const full of walkFiles("src", (f) => f.endsWith(".vue"))) {
       const rel = relative(ROOT, full).split("\\").join("/");
       if (DISPLAY_ONLY.has(rel)) continue;
-      const base = rel
-        .split("/")
-        .pop()!
-        .replace(/\.vue$/, "");
+      const base = baseName(rel);
       /* 前面的字符不能是字母：更长标识符里的 `ValueRow` 不算提到（实测误判过一次） */
-      if (!new RegExp(`(?<![A-Za-z])${base}\\b`).test(specText)) zero.push(rel);
+      if (!new RegExp(`(?<![A-Za-z])${base}\\b`).test(SPEC_TEXT)) zero.push(rel);
     }
     expect(
       zero,
@@ -129,20 +128,9 @@ describe("组件覆盖 · 零提及清单不许变长", () => {
   });
 
   it("DISPLAY_ONLY 的每一条都还真的没人提（提了就该销账）", () => {
-    /*
-     * 排除自己：本文件里的 `DISPLAY_ONLY` 名单本身就会写下这四个组件名，
-     * 若不排除，「它们有没有被提到」会永远为真 —— 第一版正是这么红的（实测）。
-     */
-    const specText = walkFiles("src", (f) => f.endsWith(".spec.ts"))
-      .filter((f) => !f.endsWith("componentCoverage.spec.ts"))
-      .map((f) => readSource(f))
-      .join("\n");
     const nowCovered = [...DISPLAY_ONLY.keys()].filter((rel) => {
-      const base = rel
-        .split("/")
-        .pop()!
-        .replace(/\.vue$/, "");
-      return new RegExp(`(?<![A-Za-z])${base}\\b`).test(specText);
+      const base = baseName(rel);
+      return new RegExp(`(?<![A-Za-z])${base}\\b`).test(SPEC_TEXT);
     });
     expect(
       nowCovered,

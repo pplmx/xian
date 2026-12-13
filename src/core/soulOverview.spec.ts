@@ -25,6 +25,17 @@ const soul = (uid: string): SoulInstance => ({
   fromName: "测试",
 });
 
+/** 一份空卷 —— 各用例只写它关心的那几项,别再逐次抄全量输入 */
+const EMPTY: Parameters<typeof soulOverview>[0] = {
+  activeSouls: [],
+  soulList: [],
+  items: [],
+  equippedUids: new Set<string>(),
+  daoSource: 0,
+};
+const overviewOf = (over: Partial<Parameters<typeof soulOverview>[0]> = {}) =>
+  soulOverview({ ...EMPTY, ...over });
+
 describe("器魂卷首 · 可凝与道源同源", () => {
   it("只把未锁、未穿戴且真有形意的件算作可凝，并报出付不起的短差", () => {
     const overview = soulOverview({
@@ -48,11 +59,8 @@ describe("器魂卷首 · 可凝与道源同源", () => {
   });
 
   it("道源够几件就只报几件此刻可凝，不把整册都写成能按", () => {
-    const overview = soulOverview({
-      activeSouls: [],
-      soulList: [],
+    const overview = overviewOf({
       items: [weapon("a"), weapon("b"), weapon("c")],
-      equippedUids: new Set(),
       daoSource: SOUL_REFINE_COST * 2 + 7,
     });
 
@@ -63,12 +71,9 @@ describe("器魂卷首 · 可凝与道源同源", () => {
 
   it("槽位满与空闲数从同一份器魂清单派生", () => {
     const active = [soul("a"), soul("b"), soul("c")];
-    const overview = soulOverview({
+    const overview = overviewOf({
       activeSouls: active,
       soulList: [...active, soul("d")],
-      items: [],
-      equippedUids: new Set(),
-      daoSource: 0,
     });
 
     expect(overview.slotsFull).toBe(true);
@@ -80,56 +85,17 @@ describe("器魂卷首 · 可凝与道源同源", () => {
   it("下一步先装闲置、再取舍、再开炉,最后才回行囊找器", () => {
     const one = soul("one");
     const full = [soul("a"), soul("b"), soul("c")];
-    const base = {
-      soulList: [],
-      items: [],
-      equippedUids: new Set<string>(),
-      daoSource: 0,
-    };
 
+    expect(overviewOf({ soulList: [one] }).nextAction).toBe("wear");
+    expect(overviewOf({ activeSouls: full, soulList: [...full, one] }).nextAction).toBe("choose");
+    expect(overviewOf({ items: [weapon("ready")], daoSource: SOUL_REFINE_COST }).nextAction).toBe(
+      "refine",
+    );
     expect(
-      soulOverview({
-        ...base,
-        activeSouls: [],
-        soulList: [one],
-      }).nextAction,
-    ).toBe("wear");
-    expect(
-      soulOverview({
-        ...base,
-        activeSouls: full,
-        soulList: [...full, one],
-      }).nextAction,
-    ).toBe("choose");
-    expect(
-      soulOverview({
-        ...base,
-        activeSouls: [],
-        items: [weapon("ready")],
-        daoSource: SOUL_REFINE_COST,
-      }).nextAction,
-    ).toBe("refine");
-    expect(
-      soulOverview({
-        ...base,
-        activeSouls: [],
-        items: [weapon("ready")],
-        daoSource: SOUL_REFINE_COST - 1,
-      }).nextAction,
+      overviewOf({ items: [weapon("ready")], daoSource: SOUL_REFINE_COST - 1 }).nextAction,
     ).toBe("short");
-    expect(
-      soulOverview({
-        ...base,
-        activeSouls: full,
-        soulList: full,
-      }).nextAction,
-    ).toBe("settled");
-    expect(
-      soulOverview({
-        ...base,
-        activeSouls: [],
-      }).nextAction,
-    ).toBe("inventory");
+    expect(overviewOf({ activeSouls: full, soulList: full }).nextAction).toBe("settled");
+    expect(overviewOf().nextAction).toBe("inventory");
   });
 
   it("合计深度 —— 三席合起来有多深，与 souls.spec 同一把量尺", () => {
@@ -146,37 +112,23 @@ describe("器魂卷首 · 可凝与道源同源", () => {
       grade,
       fromName: "神品",
     });
-    const two = soulOverview({
+    const two = overviewOf({
       activeSouls: [soul("a", SOUL_TYPES[0]!.id, 0), soul("b", SOUL_TYPES[1]!.id, 0)],
-      soulList: [],
-      items: [],
-      equippedUids: new Set(),
-      daoSource: 0,
     });
     expect(two.totalDepth, "两枚零阶器魂的深度该 > 0").toBeGreaterThan(0);
     expect(two.baseDepth, "基准深度要报出来 —— 单看一个数没有参照").toBe(CELESTIAL_BASE_DEPTH);
 
     /* 一枚都没上 → 0（空席不贡献） */
-    const none = soulOverview({
-      activeSouls: [],
-      soulList: [],
-      items: [],
-      equippedUids: new Set(),
-      daoSource: 0,
-    });
+    const none = overviewOf();
     expect(none.totalDepth, "一席空着时不该有深度").toBe(0);
 
     /* 上满三席比两席深 —— 单调 */
-    const three = soulOverview({
+    const three = overviewOf({
       activeSouls: [
         soul("a", SOUL_TYPES[0]!.id, 0),
         soul("b", SOUL_TYPES[1]!.id, 0),
         soul("c", SOUL_TYPES[2]!.id, 0),
       ],
-      soulList: [],
-      items: [],
-      equippedUids: new Set(),
-      daoSource: 0,
     });
     expect(three.totalDepth, "多上一枚该更深").toBeGreaterThan(two.totalDepth);
   });

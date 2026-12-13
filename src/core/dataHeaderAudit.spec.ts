@@ -20,7 +20,7 @@ import { BUILDINGS } from "@/data/buildings";
 import { REGIONS } from "@/data/regions";
 import { PILLS } from "@/data/pills";
 import { ACHIEVEMENTS } from "@/data/achievements";
-import { EVENTS } from "@/data/events";
+import { EVENTS, FORTUNE_EVENTS } from "@/data/events";
 import { CHAINS } from "@/data/chains";
 import { TRIGRAMS } from "@/data/yijing";
 import { PALACES } from "@/data/ziwei";
@@ -37,7 +37,6 @@ import { LIFE_THEMES } from "@/data/lifeThemes";
 import { SAMSARA_STAGES } from "@/data/samsara";
 import { REALMS, WORLDS } from "@/data/realms";
 import { DAOLU } from "@/data/daolu";
-import { FORTUNE_EVENTS } from "@/data/events";
 import { TITLES } from "@/data/titles";
 import { PETS } from "@/data/pets";
 

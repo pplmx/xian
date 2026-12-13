@@ -31,9 +31,8 @@
  * 这条补的就是那一半。两条合起来，`HeritageId = string` 这个类型缺口才算被填上。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readdirSync } from "node:fs";
 import { HERITAGE_DEFS } from "@/data/heritage";
 
 /** core / stores / composables 下的非 spec 源码。 */

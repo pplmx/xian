@@ -2,17 +2,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fullEconomyAudit, qiFillSeconds } from "./economySim";
+import { fullEconomyAudit, qiFillSeconds, reachableEventWudao } from "./economySim";
 import { BT_QI_COST_RATIO } from "@/data/constants";
 import { MAX_MAJOR, worldOf } from "@/data/realms";
-import { maxTierForMajor } from "@/data/regions";
+import { maxTierForMajor, REGIONS } from "@/data/regions";
 import { layerSeconds } from "./pillValue";
 import { libraryWudaoPerHour } from "@/data/buildings";
-import { REGIONS } from "@/data/regions";
 import { createPinia, setActivePinia } from "pinia";
 import { RandomService, mulberry32 } from "@/utils/random";
 import { pickEventFor } from "./eventEngine";
-import { reachableEventWudao } from "./economySim";
 import { usePlayerStore } from "@/stores/player";
 
 /**

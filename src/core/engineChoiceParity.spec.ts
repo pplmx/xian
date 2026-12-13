@@ -36,6 +36,15 @@ function refDefaultIndex(def: EventDef, tier: number): number {
 /** 抽一批真实事件来对账(全量太长,这里取前 40 个事件的每个选项) */
 const SAMPLE: EventDef[] = EVENTS.slice(0, 40);
 const TIER = 2;
+/** 一次抉择结算的上下文 —— 两处对账共用:空行囊、无拾获,只差玩家状态 */
+const CTX = {
+  tier: TIER,
+  itemGain: 0,
+  equipment: [],
+  recycledDust: 0,
+  recycledEquipment: 0,
+  notableLines: [],
+};
 
 beforeEach(resetWorld);
 
@@ -92,14 +101,7 @@ describe("事件抉择对账 —— 掷后果与兜底逐次相同", () => {
         if (def.choices.length === 0) continue;
         const now = CHOICES.defaultIndex(
           def.choices.map((c) => asChoice(c, TIER)),
-          {
-            tier: TIER,
-            itemGain: 0,
-            equipment: [],
-            recycledDust: 0,
-            recycledEquipment: 0,
-            notableLines: [],
-          },
+          CTX,
         );
         expect(now, `${def.id}`).toBe(refDefaultIndex(def, TIER));
         compared += 1;
@@ -119,18 +121,7 @@ describe("事件抉择对账 —— 掷后果与兜底逐次相同", () => {
     if (!withStone) return; // 内容里若一个都没有,这条不适用
     usePlayerStore().major = 8;
     useResourcesStore().spiritStone = { m: 1, e: 12 }; // 够付
-    const receipt = CHOICES.resolve(
-      asChoice(withStone.choice, TIER),
-      {
-        tier: TIER,
-        itemGain: 0,
-        equipment: [],
-        recycledDust: 0,
-        recycledEquipment: 0,
-        notableLines: [],
-      },
-      createRng(3),
-    );
+    const receipt = CHOICES.resolve(asChoice(withStone.choice, TIER), CTX, createRng(3));
     expect(receipt.text).toBe(refRoll(withStone.choice, 3));
     for (const line of receipt.lines) expect(typeof line).toBe("string");
   });

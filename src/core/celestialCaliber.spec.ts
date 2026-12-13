@@ -40,6 +40,22 @@ import type { StatMods } from "@/types";
 const WORLD = CELESTIAL_WORLDS[0]!;
 const SHAPE = WORLD.foes[0]!;
 
+/** 给玩家上身一件天品武器 —— 两处「基础属性作数」判据只换词条 */
+function armWeapon(affixId: string): void {
+  const inv = useInventoryStore();
+  inv.items = [
+    {
+      uid: "w",
+      templateId: "w_zhuxian",
+      quality: "heaven",
+      tier: 20,
+      level: 5,
+      affixes: [{ id: affixId, roll: 1 }],
+    },
+  ];
+  inv.equip("w", "weapon");
+}
+
 describe("天界口径 · 基础三维作数", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
@@ -47,7 +63,6 @@ describe("天界口径 · 基础三维作数", () => {
     const player = usePlayerStore();
     player.initCharacter("口径自检", { roots: [{ element: "wood", aptitude: 80 }] } as never);
     player.major = 12;
-    const inv = useInventoryStore();
 
     const rows: { label: string; playerAtk: number; foeAtk: number }[] = [];
     const snap = (label: string): void => {
@@ -64,17 +79,7 @@ describe("天界口径 · 基础三维作数", () => {
       });
     };
     snap("裸装");
-    inv.items = [
-      {
-        uid: "w",
-        templateId: "w_zhuxian",
-        quality: "heaven",
-        tier: 20,
-        level: 5,
-        affixes: [{ id: "atk4", roll: 1 }],
-      },
-    ];
-    inv.equip("w", "weapon");
+    armWeapon("atk4");
     snap("一件天品");
     console.log("\n装备          玩家天界攻击      敌人攻击");
     for (const r of rows)
@@ -96,19 +101,8 @@ describe("天界口径 · 基础三维作数", () => {
     const player = usePlayerStore();
     player.initCharacter("口径自检", { roots: [{ element: "wood", aptitude: 80 }] } as never);
     player.major = 12;
-    const inv = useInventoryStore();
     const eg = useEndgameStore();
-    inv.items = [
-      {
-        uid: "w",
-        templateId: "w_zhuxian",
-        quality: "heaven",
-        tier: 20,
-        level: 5,
-        affixes: [{ id: "crit1", roll: 1 }],
-      },
-    ];
-    inv.equip("w", "weapon");
+    armWeapon("crit1");
     const gearOnly = { ...player.celestialStats.mods };
     eg.souls = [{ uid: "s1", type: "fengmang", grade: 5, fromName: "旧剑" }] as never;
     eg.equippedSouls = ["s1"];

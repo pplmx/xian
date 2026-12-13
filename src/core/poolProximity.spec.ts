@@ -24,13 +24,12 @@
  * 只守②会把旧内容关死(图鉴就补不齐了)。判据要同时钉两头。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { artifactDropWeight } from "./loot";
+import { artifactDropWeight, randomDropPill, PILL_NEAR_DECAY } from "./loot";
 import { GONGFA } from "@/data/gongfa";
 import { gongfaDrawWeight } from "./gongfaService";
 import { PILLS } from "@/data/pills";
 import { qualityDef } from "@/data/qualities";
 import { randomEventPill, randomGiftPets, EVENT_PILL_NEAR_DECAY } from "./eventEngine";
-import { randomDropPill, PILL_NEAR_DECAY } from "./loot";
 import type { ArtifactDef } from "@/types";
 
 /** 径路 1:法宝掉落 —— 加法窗口 W=5 / B=4 */
