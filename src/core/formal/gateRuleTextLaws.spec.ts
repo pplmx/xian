@@ -49,45 +49,44 @@ interface StateSpec {
  * 生效样本 —— `satisfies` 的映射类型是编译期完备性判据：
  * `CombatRules` 将来新增第 11 个字段时，这里缺一个键，`vue-tsc` 立刻报错。
  */
+const sample = (rules: CombatRules, segment: string | null): StateSpec => ({ rules, segment });
+
+/** perRounds 的四元组太长，单独一个构造器，避免在两张表里各套一层对象字面量 */
+const periodic = (
+  interval: number,
+  playerHealPct: number,
+  playerShieldPct: number,
+  enemyAtkGrowth: number,
+): CombatRules => ({ perRounds: { interval, playerHealPct, playerShieldPct, enemyAtkGrowth } });
+
 const FIELD_CASES = {
-  maxRounds: { rules: { maxRounds: 20 }, segment: "回合上限 20" },
-  playerAtkMult: { rules: { playerAtkMult: 1.15 }, segment: "攻势 +15%" },
-  enemyAtkMult: { rules: { enemyAtkMult: 1.2 }, segment: "敌方攻势 +20%" },
-  enemyHpMult: { rules: { enemyHpMult: 1.15 }, segment: "敌方气血 +15%" },
-  healMult: { rules: { healMult: 0.65 }, segment: "治疗 -35%" },
-  shieldCapRatio: { rules: { shieldCapRatio: 0.7 }, segment: "护盾上限 70%" },
-  playerExtraMods: {
-    rules: { playerExtraMods: { critRate: 0.1 } },
-    segment: "额外 暴击率 +10%",
-  },
-  enemyExtraMods: {
-    rules: { enemyExtraMods: { dodgeRate: 0.12 } },
-    segment: "敌方额外 闪避 +12%",
-  },
-  playerStartHpPct: { rules: { playerStartHpPct: 0.85 }, segment: "以 85% 气血开战" },
-  perRounds: {
-    rules: {
-      perRounds: { interval: 5, playerHealPct: 0.04, playerShieldPct: 0.04, enemyAtkGrowth: 0.06 },
-    },
-    segment: "每 5 回合 · 回 4% 气血 · 护盾 4% · 敌方攻势 +6%",
-  },
+  maxRounds: sample({ maxRounds: 20 }, "回合上限 20"),
+  playerAtkMult: sample({ playerAtkMult: 1.15 }, "攻势 +15%"),
+  enemyAtkMult: sample({ enemyAtkMult: 1.2 }, "敌方攻势 +20%"),
+  enemyHpMult: sample({ enemyHpMult: 1.15 }, "敌方气血 +15%"),
+  healMult: sample({ healMult: 0.65 }, "治疗 -35%"),
+  shieldCapRatio: sample({ shieldCapRatio: 0.7 }, "护盾上限 70%"),
+  playerExtraMods: sample({ playerExtraMods: { critRate: 0.1 } }, "额外 暴击率 +10%"),
+  enemyExtraMods: sample({ enemyExtraMods: { dodgeRate: 0.12 } }, "敌方额外 闪避 +12%"),
+  playerStartHpPct: sample({ playerStartHpPct: 0.85 }, "以 85% 气血开战"),
+  perRounds: sample(
+    periodic(5, 0.04, 0.04, 0.06),
+    "每 5 回合 · 回 4% 气血 · 护盾 4% · 敌方攻势 +6%",
+  ),
 } satisfies { [K in FieldKey]: StateSpec };
 
 /** 恒等样本 —— 同样用映射类型钉住字段全集 */
 const IDENTITY_STATES = {
-  maxRounds: { rules: { maxRounds: MAX_COMBAT_ROUNDS }, segment: `回合上限 ${MAX_COMBAT_ROUNDS}` },
-  playerAtkMult: { rules: { playerAtkMult: 1 }, segment: null },
-  enemyAtkMult: { rules: { enemyAtkMult: 1 }, segment: null },
-  enemyHpMult: { rules: { enemyHpMult: 1 }, segment: null },
-  healMult: { rules: { healMult: 1 }, segment: null },
-  shieldCapRatio: { rules: { shieldCapRatio: SHIELD_CAP_RATIO }, segment: null },
-  playerExtraMods: { rules: { playerExtraMods: { critRate: 0 } }, segment: null },
-  enemyExtraMods: { rules: { enemyExtraMods: { dodgeRate: 0 } }, segment: null },
-  playerStartHpPct: { rules: { playerStartHpPct: 1 }, segment: "以 100% 气血开战" },
-  perRounds: {
-    rules: { perRounds: { interval: 5, playerHealPct: 0, playerShieldPct: 0, enemyAtkGrowth: 0 } },
-    segment: "每 5 回合",
-  },
+  maxRounds: sample({ maxRounds: MAX_COMBAT_ROUNDS }, `回合上限 ${MAX_COMBAT_ROUNDS}`),
+  playerAtkMult: sample({ playerAtkMult: 1 }, null),
+  enemyAtkMult: sample({ enemyAtkMult: 1 }, null),
+  enemyHpMult: sample({ enemyHpMult: 1 }, null),
+  healMult: sample({ healMult: 1 }, null),
+  shieldCapRatio: sample({ shieldCapRatio: SHIELD_CAP_RATIO }, null),
+  playerExtraMods: sample({ playerExtraMods: { critRate: 0 } }, null),
+  enemyExtraMods: sample({ enemyExtraMods: { dodgeRate: 0 } }, null),
+  playerStartHpPct: sample({ playerStartHpPct: 1 }, "以 100% 气血开战"),
+  perRounds: sample(periodic(5, 0, 0, 0), "每 5 回合"),
 } satisfies { [K in FieldKey]: StateSpec };
 
 const FIELD_KEYS = Object.keys(FIELD_CASES) as FieldKey[];
@@ -138,31 +137,16 @@ describe("GC-1 · CombatRules 每个生效字段必有派生", () => {
       [{ enemyAtkMult: 0.8 }, "敌方攻势 -20%"],
       [{ healMult: 1.5 }, "治疗 +50%"],
       [{ shieldCapRatio: 0 }, "不得使用护盾"],
-      [
-        { perRounds: { interval: 3, playerHealPct: 0.06, playerShieldPct: 0, enemyAtkGrowth: 0 } },
-        "每 3 回合 · 回 6% 气血",
-      ],
-      [
-        {
-          perRounds: { interval: 4, playerHealPct: 0, playerShieldPct: 0, enemyAtkGrowth: 0.1 },
-        },
-        "每 4 回合 · 敌方攻势 +10%",
-      ],
+      [periodic(3, 0.06, 0, 0), "每 3 回合 · 回 6% 气血"],
+      [periodic(4, 0, 0, 0.1), "每 4 回合 · 敌方攻势 +10%"],
     ];
     for (const [rules, expected] of cases) {
       expect(gateRuleSummary(rules), JSON.stringify(rules)).toBe(expected);
     }
     // 零词条 / 零分量不该被印成「回 0% 气血」「敌方攻势 +0%」
-    expect(
-      gateRuleSummary({
-        perRounds: { interval: 3, playerHealPct: 0.06, playerShieldPct: 0, enemyAtkGrowth: 0 },
-      }),
-    ).not.toContain("护盾");
-    expect(
-      gateRuleSummary({
-        perRounds: { interval: 3, playerHealPct: 0.06, playerShieldPct: 0, enemyAtkGrowth: 0 },
-      }),
-    ).not.toContain("敌方攻势");
+    const healed = gateRuleSummary(periodic(3, 0.06, 0, 0));
+    expect(healed).not.toContain("护盾");
+    expect(healed).not.toContain("敌方攻势");
   });
 
   it("8 门 + 18 秘境的真实规则表：每个生效字段的隔离片段都出现在整串里", () => {
@@ -214,15 +198,11 @@ describe("GC-2 · 恒等值与空规则的边界", () => {
       checked += 1;
     }
     // 空词条 / 全零词条都是恒等元，不会凑出「额外 」的空行
-    const silent: CombatRules = {
-      playerAtkMult: 1,
-      enemyAtkMult: 1,
-      enemyHpMult: 1,
-      healMult: 1,
-      shieldCapRatio: SHIELD_CAP_RATIO,
-      playerExtraMods: { critRate: 0, speed: 0 },
-      enemyExtraMods: { dodgeRate: 0 },
-    };
+    const silent = mergeSingles(
+      FIELD_KEYS.filter((key) => IDENTITY_STATES[key].segment === null).map(
+        (key) => IDENTITY_STATES[key].rules,
+      ),
+    );
     expect(gateRuleSummary(silent), "全恒等规则应得空串").toBe("");
     checked += 1;
     expect(checked, "恒等边界检查数不足").toBeGreaterThan(10);
@@ -231,11 +211,7 @@ describe("GC-2 · 恒等值与空规则的边界", () => {
   it("边界 B29：显式写成的默认值仍会被印出来（登记，不是反例）", () => {
     expect(gateRuleSummary({ maxRounds: MAX_COMBAT_ROUNDS })).toBe(`回合上限 ${MAX_COMBAT_ROUNDS}`);
     expect(gateRuleSummary({ playerStartHpPct: 1 })).toBe("以 100% 气血开战");
-    expect(
-      gateRuleSummary({
-        perRounds: { interval: 5, playerHealPct: 0, playerShieldPct: 0, enemyAtkGrowth: 0 },
-      }),
-    ).toBe("每 5 回合");
+    expect(gateRuleSummary(periodic(5, 0, 0, 0))).toBe("每 5 回合");
   });
 });
 

@@ -197,32 +197,24 @@ describe("道痕忆战 · 坏 replay 修形后消费侧不抛", () => {
 
           for (let i = 0; i < endgame.marks.length; i += 1) {
             const mark = endgame.marks[i]!;
+            const valid = input.valid[i]!;
             if (mark.targetId !== "chiyan") {
               return `第 ${i} 条道痕的 targetId 被修形改掉（${String(mark.targetId)}）`;
             }
-            if (input.valid[i]) {
-              if (!mark.replay) {
-                return `第 ${i} 条合法 replay 被修形误删 —— 忆战会退成「年代久远」`;
-              }
-              let result: unknown;
-              try {
-                result = replayMark(mark);
-              } catch (e) {
-                return `第 ${i} 条合法 replay 忆战抛错 —— ${(e as Error).message}`;
-              }
-              if (result === null) return `第 ${i} 条合法 replay 忆战返回空`;
-            } else {
-              if (mark.replay !== undefined) {
-                return `第 ${i} 条坏 replay 没有被丢掉（${JSON.stringify(mark.replay)}）`;
-              }
-              let result: unknown;
-              try {
-                result = replayMark(mark);
-              } catch (e) {
-                return `第 ${i} 条坏 replay 忆战抛错 —— ${(e as Error).message}`;
-              }
-              if (result !== null) return `第 ${i} 条坏 replay 不该能重打`;
+            if (valid && !mark.replay) {
+              return `第 ${i} 条合法 replay 被修形误删 —— 忆战会退成「年代久远」`;
             }
+            if (!valid && mark.replay !== undefined) {
+              return `第 ${i} 条坏 replay 没有被丢掉（${JSON.stringify(mark.replay)}）`;
+            }
+            let result: unknown;
+            try {
+              result = replayMark(mark);
+            } catch (e) {
+              return `第 ${i} 条${valid ? "合法" : "坏"} replay 忆战抛错 —— ${(e as Error).message}`;
+            }
+            if (valid && result === null) return `第 ${i} 条合法 replay 忆战返回空`;
+            if (!valid && result !== null) return `第 ${i} 条坏 replay 不该能重打`;
           }
           return null;
         },

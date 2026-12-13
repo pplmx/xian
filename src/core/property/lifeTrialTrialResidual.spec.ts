@@ -80,19 +80,11 @@ function genTrialCase(rng: () => number): TrialCase {
 }
 
 function shrink(candidate: TrialCase, stillFails: (c: TrialCase) => boolean): TrialCase[] {
-  const out: TrialCase[] = [];
-  if (candidate.expectValid) {
-    out.push({
-      ...candidate,
-      raw: { trialId: candidate.validTrialId },
-      daoFruit: candidate.daoFruit,
-    });
-  } else {
-    out.push({ ...candidate, raw: null });
-    out.push({ ...candidate, raw: {} });
-  }
-  out.push({ ...candidate, daoFruit: 0 });
-  out.push({ ...candidate, daoFruit: 1 });
+  const raws: unknown[] = candidate.expectValid
+    ? [{ trialId: candidate.validTrialId }]
+    : [null, {}];
+  const out = raws.map((raw) => ({ ...candidate, raw }));
+  out.push({ ...candidate, daoFruit: 0 }, { ...candidate, daoFruit: 1 });
   return out.filter((c) => stillFails(c));
 }
 

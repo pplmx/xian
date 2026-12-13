@@ -83,11 +83,6 @@ function genTitleCase(rng: () => number): TitleCase {
   return { owned: genOwned(rng, titleId), titleId };
 }
 
-/** 与 `asStringArray` 同一口径：只有数组里的字符串才是拥有凭据 */
-function ownedIds(raw: unknown): string[] {
-  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
-}
-
 function shrink(input: TitleCase, stillFails: (candidate: TitleCase) => boolean): TitleCase[] {
   const candidates: TitleCase[] = [
     { owned: null, titleId: input.titleId },
@@ -148,10 +143,12 @@ describe("称号拥有权 · 跨 store 修形顺序", () => {
             return `拥有表里留着认不得的称号 ${JSON.stringify(unknown)}`;
           }
 
+          // 与 `asStringArray` 同一口径：只有数组里的字符串才是拥有凭据
+          const owned = Array.isArray(input.owned)
+            ? input.owned.filter((x): x is string => typeof x === "string")
+            : [];
           const legit =
-            input.titleId != null &&
-            !!titleDef(input.titleId) &&
-            ownedIds(input.owned).includes(input.titleId);
+            input.titleId != null && !!titleDef(input.titleId) && owned.includes(input.titleId);
           if (legit) sawLegit = true;
 
           const expected = legit ? input.titleId : null;

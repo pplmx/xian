@@ -89,27 +89,13 @@ function setup(c: PillCase): void {
   useUiStore();
 }
 
-function runSingle(c: PillCase): RunResult {
+/** 单服与批量走同一套夹具，只换调用：批量 = 连点的宏 */
+function run(c: PillCase, batch: boolean): RunResult {
   setup(c);
   const ui = useUiStore();
   const toast = vi.spyOn(ui, "toast");
   const banned = lifeTrialBansItem("pill");
-  const ok = usePill(c.pillId);
-  return {
-    ok,
-    eaten: ok ? 1 : 0,
-    reason: String(toast.mock.calls.at(-1)?.[0] ?? ""),
-    stockAfter: useInventoryStore().pills[c.pillId] ?? 0,
-    banned,
-  };
-}
-
-function runBatch(c: PillCase): RunResult {
-  setup(c);
-  const ui = useUiStore();
-  const toast = vi.spyOn(ui, "toast");
-  const banned = lifeTrialBansItem("pill");
-  const eaten = usePillBatch(c.pillId, c.count);
+  const eaten = batch ? usePillBatch(c.pillId, c.count) : Number(usePill(c.pillId));
   return {
     ok: eaten > 0,
     eaten,
@@ -143,8 +129,8 @@ describe("批量服丹 · 失败路径的阻断理由与单服同源", () => {
         gen: genPillCase,
         shrink,
         check: (input) => {
-          const single = runSingle(input);
-          const batch = runBatch(input);
+          const single = run(input, false);
+          const batch = run(input, true);
           if (single.banned) sawBanned = true;
           else sawAllowed = true;
           if (!single.ok) sawShortage = true;

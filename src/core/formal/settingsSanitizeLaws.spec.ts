@@ -69,6 +69,10 @@ function assignBoolean(settings: SettingsStore, key: BooleanField, value: unknow
   (settings as unknown as Record<string, unknown>)[key] = value;
 }
 
+beforeEach(() => {
+  setActivePinia(createPinia());
+});
+
 describe("ST-1 · 7 个布尔开关只认真布尔", () => {
   const BAD_VALUES: unknown[] = [
     "false",
@@ -87,10 +91,6 @@ describe("ST-1 · 7 个布尔开关只认真布尔", () => {
     () => true,
   ];
 
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
   it("任意坏值 → false；只有 true 保持 true；$state 里的顶层布尔恰好 7 个", () => {
     const settings = store();
     // 反向扫描：new 出来的设置档，顶层布尔必须恰好是登记的 7 个
@@ -104,17 +104,14 @@ describe("ST-1 · 7 个布尔开关只认真布尔", () => {
       for (const key of BOOLEAN_FIELDS) assignBoolean(settings, key, bad);
       settings.sanitize();
       const expected = bad === true;
-      for (const key of BOOLEAN_FIELDS) {
-        const value = settings[key] as unknown;
-        expect(typeof value, `${key} 修形后不是布尔（输入 ${String(bad)}）`).toBe("boolean");
-        expect(value, `${key} 修形结果错（输入 ${String(bad)}）`).toBe(expected);
-        checked += 1;
-      }
+      const first = BOOLEAN_FIELDS.map((key) => settings[key] as unknown);
       // 幂等：再修一次不许改变任何一个布尔
       settings.sanitize();
-      for (const key of BOOLEAN_FIELDS) {
+      for (const [index, key] of BOOLEAN_FIELDS.entries()) {
+        expect(typeof first[index], `${key} 修形后不是布尔（输入 ${String(bad)}）`).toBe("boolean");
+        expect(first[index], `${key} 修形结果错（输入 ${String(bad)}）`).toBe(expected);
         expect(settings[key], `${key} 第二次修形改变了结果`).toBe(expected);
-        checked += 1;
+        checked += 2;
       }
     }
     // 混合向量：每项独立修形，不互相串联
@@ -169,16 +166,11 @@ describe("ST-2 · 音量域：任意坏值 → 有限且落在 [0,100]", () => {
     [],
   ];
 
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
   it("逐值归位 + 两字段互不串扰 + 幂等", () => {
     const settings = store();
     let checked = 0;
     for (const bad of BAD_VALUES) {
-      settings.musicVol = bad as never;
-      settings.sfxVol = bad as never;
+      [settings.musicVol, settings.sfxVol] = [bad as never, bad as never];
       settings.sanitize();
       expect(Number.isFinite(settings.musicVol), `musicVol 输入 ${String(bad)} 后不是有限数`).toBe(
         true,
@@ -293,10 +285,6 @@ describe("ST-3 · 240 组坏档组合：全字段闭合 + 修形幂等", () => {
   ] as unknown[];
 
   const COMBOS = 240;
-
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
 
   function snapshot(settings: SettingsStore): string {
     return JSON.stringify({

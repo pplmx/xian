@@ -33,6 +33,12 @@
   (`o()` 本来就以它为默认);境界成就的 id 与 cond 由境界序号派生;技艺表与灵材表的重复
   字段名收进本地工厂。66 个 data 模块深序列化零差异,69 个相关 spec 全绿。
   逐项见下「第七批」。
+- **第八批(F31–F41 新增 spec 样板压缩:6 个试点文件):净减 69 行(−2.5%)** —— 12 个新增
+  spec(2,792 行)里,`gateRuleTextLaws` / `settingsSanitizeLaws` / `pillBanBatch` /
+  `markReplay` / `lifeTrialTrial` / `titleOwnershipOrder` 六份的可减样板已压完;其余六份
+  量过不赚(共享 fixture 的正确位置是 `src/test/`,超出本任务写范围)。用例 28、
+  `expect(` 145 个调用点逐个不变;`property` + `formal` 两目录连续两次 258 tests 全绿。
+  逐项见下「第八批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -949,6 +955,139 @@ for f in events chains achievements crafting materials; do
 done
 cd /tmp/xian-tc2 && bun run type-check
 ```
+
+## 第八批:F31–F41 新增 spec 样板压缩 —— 12 个文件净减 69 行
+
+2026-12-14 第八轮(`git HEAD` = 4dc9d400)。对象是 `4dc9d400` 新增的 12 个 spec:
+8 个 `src/core/property/` 种子化属性 + 4 个 `src/core/formal/` 有限域不变量。它们与
+第三批的「同形准备重复 ≥5 次」文件不同:每份的生成器 / 收缩器都是**这一条性质特有的**,
+可减的只有表构造器、成对的夹具函数与同一段 try/catch。
+
+### 范围证据
+
+```text
+git log --name-only --pretty=format:'%h %s' 6695fcf6..HEAD
+  → 只有 4dc9d400 一个提交
+  → 新增 spec 13 个:8 property + 4 formal + src/core/tautologyGuard.spec.ts
+    (tautologyGuard 在 src/core/ 根,不在本批三个目录,且它是元判据,不动)
+git log --diff-filter=A 6695fcf6..HEAD -- src/core/fuzz   → 空
+  fuzz 最近一批新增止于 6695fcf6 —— 即范围基线本身,故本批 fuzz 新增为 0
+开始工作时 git status --porcelain -uall                    → 空(无未提交批次文件)
+```
+
+12 个在范围 spec = **2,792 行**(提交里「约 3,000 行」还含 `tautologyGuard` 的 273 行)。
+运行期间工作区另有并行任务的改动(`src/App.vue`、`src/stores/*`、`src/core/fuzz/` 下
+新建的 spec 等),均未触碰;其中两条新 fuzz spec 后来各带一条未登记的 `>= 0`,
+会让 `tautologyGuard` 变红(见下「判据与断言的等价」)。
+
+### 先量:重复形状与可减上界
+
+12 个文件合计 2,792 行:代码 2,158、注释 452(16.2%)、空行 182(6.5%);`it` 28 个、
+`expect(` 145 个调用点。去注释 / 空行后按**不重叠** 4 行窗口跨文件比较,只有 13 组重复,
+其中真样板三处,其余是 `}` / `return null;` 这类结构行:
+
+| 重复块 | 位置 | 可删 | 结论 |
+| --- | --- | ---: | --- |
+| settings 的 7 个布尔名单 | `settingsBoolResidual` ↔ `settingsSanitizeLaws` | 18 | 收进共享模块要写 `src/test/specKit.ts`(超出本任务写范围) |
+| 事件 `ALL_EVENTS` + 灵石花费过滤 | `eventGateCostResidual` ↔ `eventChoiceGateLaws` | 28 | 同上;放进 `src/core` 会让产品树多一个测试专用模块 |
+| `corrupt*` 的 switch 骨架 | `markReplayResidual` ↔ `voidWorldShapeResidual` | 4 | 只有 `switch (int(rng, 0, 15))` 与 `case 0..3` 同形,case 体各不同 |
+
+共享模块的净账:三处可删 50 行,但 switch 壳能回收的不到一半,实收约 46 行;模块与 4 处
+import 约 +35 行,**净 ≤ −10 行**,且必须越过声明的写权限 —— 不赚。「逐字相同行」去重上界
+456 行是假上界,几乎全部来自 `});` 与注释围栏。
+**可减上界约 70~90 行(2.5%~3.2%)**;实减 69 行,已接近上界。
+
+### 逐文件(试点 6 个)
+
+| 文件 | 前 → 后 | Δ | 写法 |
+| --- | ---: | ---: | --- |
+| `formal/gateRuleTextLaws.spec.ts` | 284 → 260 | −24 | 本地 `sample(rules, segment)` 表构造器 + `periodic(...)` 四元组构造器;3 处重复的 `perRounds` 字面量与 2 处同值 `gateRuleSummary(...)` 复用变量;`silent` 改由恒等表派生 |
+| `property/pillBanBatchResidual.spec.ts` | 207 → 193 | −14 | `runSingle` / `runBatch` 合成 `run(c, batch)`:夹具、`vi.spyOn`、禁令读数只写一次 |
+| `formal/settingsSanitizeLaws.spec.ts` | 382 → 370 | −12 | 3 个 `describe` 各自的同一 `beforeEach` 提到文件级;ST-1 的「首修 7 键 + 幂等 7 键」两次同形循环合成一次(先存 `first` 快照);两个音量赋值合成一次解构赋值 |
+| `property/markReplayResidual.spec.ts` | 234 → 226 | −8 | 合法 / 坏 replay 两条分支共用一次 `try { replayMark } catch` 与结果判定;抛错信息按 `valid` 插值,逐字不变 |
+| `property/lifeTrialTrialResidual.spec.ts` | 206 → 198 | −8 | `shrink` 的候选构造改为「raw 表 + map」,候选顺序(合法化简 → null → `{}` → 道果 0 → 道果 1)不变 |
+| `property/titleOwnershipOrderResidual.spec.ts` | 180 → 177 | −3 | 只用一次的 `ownedIds` 内联到 `legit` 计算处,口径注释随行 |
+| **合计(6 文件)** | **1,493 → 1,424** | **−69** | `git diff --stat`:83 insertions / 152 deletions |
+
+12 个文件 2,792 → **2,723(−69,−2.5%)**;未改的 6 份为
+`daoRuleTextLaws`(380)、`eventChoiceGateLaws`(319)、`eventGateCostResidual`(120)、
+`lootExpectationResidual`(125)、`settingsBoolResidual`(162)、`voidWorldShapeResidual`(193)。
+
+### 判据与断言的等价
+
+- **用例数**:12 文件 `it` 28 → 28(6 个改动文件逐个不变)。
+- **静态 `expect(` 调用点**:145 → 145(逐文件计数不变;本批没有合并 / 删除断言)。
+- **执行断言**:ST-1 原来每档「7 键 × 2 断言 + 7 键 × 1 断言」= 21 次,改写后每键 3 次 × 7
+  = 21 次;其余循环 / 分支只重排执行顺序,次数不变。
+- **种子 / 阈值 / 错误信息**:改动文件的种子(`0x31f31` / `0x33f33` / `0x37f37` / `0x40f40`;
+  settings 用 `0x5eed5eed`)与 `runs` 32 / 56 / 64、GC-3 的 `59,049`、ST-3 的 240 组、
+  所有 `offenders.push(...)` 与 `return "..."` 文案逐字未改;
+  `BAD_*` 池、`TIERS`、`FIELD_CASES` / `IDENTITY_STATES` 的取值一条未动。
+- **测试**:`bun run test -- src/core/property src/core/formal` 连续两次均
+  **68 files / 258 tests passed**,exit 0(两次仅耗时与文件完成顺序不同);并行任务的改动
+  落盘后再跑一次仍是 68 files / 258 tests 全绿。
+- **类型**:`HEAD` 干净 worktree 只替换这 6 个文件后 `bun run type-check` **exit 0**。
+- **格式 / lint / 元判据**:6 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors;
+  `tautologyGuard` 在本批落盘时 3 tests 全绿(本批没有新增 `>= 0` 主语)。其后并行任务的
+  `src/core/fuzz/apprenticeCrossSaveFuzz.spec.ts` / `dongfuVeinOfflineFuzz.spec.ts` 带了两条
+  未登记主语,该元判据现在会红 —— 与本批 6 个文件无关。
+
+### 放弃清单(量过,不改)
+
+| 候选 | 估算 / 实测 | 不做原因 |
+| --- | --- | --- |
+| `settingsBoolResidual` 的 `shrink` 表驱动 | 试改 162 → 162(0) | oxfmt 把候选数组重新展开;已回退,文件回到 `HEAD` |
+| 音量两字段的循环合表 | 可 −7,但静态 `expect(` 从 4 个收成 2 个 | 与「断言调用点不减」的口径冲突;保留原写法,改从 ST-1 合循环与赋值合一拿回同样 −12 |
+| `daoRuleTextLaws` 的木桩快照工厂 | 实测 23 行 vs 原 23 行 | `tank` / `wall` 合并成 `snap(...)` 后,oxfmt 又把对象字面量展开成一行一属性 |
+| `eventChoiceGateLaws` 的 offender / validator 本地 helper | 每处省 1~2 行,helper 脚手架 3 行 | 两个 `it` 里各要一份,净 ≤ 0 |
+| `voidWorldShapeResidual` 去掉单行 `if` 的花括号 | 约 −6 | 那是排版不是样板;同目录风格是显式花括号,不动 |
+| `eventGateCostResidual` / `lootExpectationResidual` | 0 | 120 / 125 行,已是最小形状,无同形准备重复 |
+| 注释 452 行(16.2%) | — | 本文件「明确不可删的边界」把判据来路列为不可删;本批未动 |
+| `src/core/fuzz/` | 0 文件 | 范围内没有新增(见范围证据) |
+
+### 复现(第八批)
+
+```bash
+cd /workspace/xian
+
+# 范围:提交与新增文件;fuzz 的新增在范围基线之前
+git log --name-only --pretty=format:'%h %s' 6695fcf6..HEAD
+git log --diff-filter=A --pretty=format:'%h %s' --name-only 6695fcf6..HEAD -- src/core/fuzz
+
+# 逐文件行数(HEAD → 工作区)
+for f in src/core/formal/{gateRuleTextLaws,settingsSanitizeLaws}.spec.ts \
+         src/core/property/{lifeTrialTrialResidual,markReplayResidual,pillBanBatchResidual,titleOwnershipOrderResidual}.spec.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+
+# 连续两次(改动目录)
+bun run test -- src/core/property src/core/formal
+
+# 类型检查:并行任务的未跟踪 fuzz spec 会误报 TS6133,故用干净 worktree
+git worktree add --detach /tmp/xian-tc5 HEAD
+ln -s "$PWD/node_modules" /tmp/xian-tc5/node_modules
+for f in src/core/formal/{gateRuleTextLaws,settingsSanitizeLaws}.spec.ts \
+         src/core/property/{lifeTrialTrialResidual,markReplayResidual,pillBanBatchResidual,titleOwnershipOrderResidual}.spec.ts; do
+  cp "$f" "/tmp/xian-tc5/$f"
+done
+cd /tmp/xian-tc5 && bun run type-check
+
+# 格式 / lint / 元判据
+bunx vp fmt --check src/core/formal/{gateRuleTextLaws,settingsSanitizeLaws}.spec.ts \
+  src/core/property/{lifeTrialTrialResidual,markReplayResidual,pillBanBatchResidual,titleOwnershipOrderResidual}.spec.ts
+bunx vp lint src/core/formal/{gateRuleTextLaws,settingsSanitizeLaws}.spec.ts \
+  src/core/property/{lifeTrialTrialResidual,markReplayResidual,pillBanBatchResidual,titleOwnershipOrderResidual}.spec.ts
+bun run test -- src/core/tautologyGuard.spec.ts
+```
+
+### 风险与边界
+
+- 减的是构造与夹具的重复写法,不是判据:每条用例、每个 `expect`、每条错误信息、每个种子与阈值都在。
+- 本批没有新增测试文件、没有新增依赖、没有改产品源码与 `package.json`;`specKit` /
+  `propertyHarness` 未动。
+- 共享 fixture 的边界:真正的跨文件重复(事件侧 28 行、settings 侧 18 行)若要收,正确位置是
+  `src/test/specKit.ts` —— 不在本任务写范围;放进 `src/core` 会让产品树多一个测试专用模块,故不做。
+- 未提交 git。范围只有 6 个 spec 与本文件。
 
 ## 复现
 
