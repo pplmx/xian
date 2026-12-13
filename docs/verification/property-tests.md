@@ -17,7 +17,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 转成种子化属性：换任意境界 / 宿慧 / 认知 / 传承 / 关系状态 / 坏档形状，修形与
 同源读数仍须成立。它们见「第十三批：反例搜猎缺陷属性化」。
 第十四批再补 3 个 fuzz spec（战斗技能效果 / 装备重铸与封存 / 称号成就），
-见「反例搜猎（第九组）」。
+见「反例搜猎（第九组）」。第十五批再补 3 个 fuzz spec（转世道果逆旅契 / 闭关顿悟 /
+平台生命的暂停顺延），见「反例搜猎（第十组）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 41 个。
 
 ## 结论
@@ -89,6 +90,13 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   1 条边界 B20：重铸计入 `upgrades`，而成就 / 主线 / 日课把它写成「强化装备」。
   两条都按「旧实现红 → 修根因 → 新实现绿」处理，故障注入与范围见
   「反例搜猎（第九组）」。
+- 第十五批在 `src/core/fuzz/` 再补 3 个 spec（转世道果逆旅契 / 闭关顿悟 /
+  平台生命周期暂停顺延），搜出并修复 **1 条坏档可达的缺陷**：`reincarnation.trial`
+  从未修形 —— 认不得的契 id 被当成「已签」，`canSignLifeTrial()` 全 false 而
+  `activeLifeTrial()` 又认不得，道果的第一出口整世锁死、界面同屏「可补契」+ 按钮禁用。
+  另登记 2 条边界：B21 离线出关不掷顿悟（界面文案已限定「在线出关时」，结算未改）、
+  B22 挂着确认框切后台会让「时间停止」而产出也停。故障注入与范围见
+  「反例搜猎（第十组）」。
 
 ```bash
 cd /workspace/xian
@@ -2189,6 +2197,192 @@ bunx vp fmt --check <本组改动文件>                                All matc
 ?? src/core/fuzz/combatSkillLogFuzz.spec.ts
 ?? src/core/fuzz/titleSaveOrderFuzz.spec.ts
 ?? src/core/fuzz/reforgeSealFuzz.spec.ts
+```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
+那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 反例搜猎（第十组：转世道果 / 闭关顿悟 / 平台暂停）
+
+### 为什么是这三组
+
+候选池是「宗门弟子 / 云存档与平台生命周期 / 坊市寄卖 / 悬赏贡器 / 转世道果 / 闭关顿悟」。
+三处先被否掉：坊市寄卖见第七组的 `marketLedgerFuzz.spec`（价格符号与寄卖生命周期）、
+悬赏贡器见第八组的 `bountyFuzz.spec`、宗门弟子见第五组的 `apprenticeRosterFuzz.spec`
+（派活 / 归来 / 收徒 / 坏档编排与跨会话状态）。而「云存档」在本作**不存在**：
+`releasePipeline.spec` 第 88 行明确「自动云备份与换机迁移关闭 —— 存档只留本机」。
+故第三组取真正的平台生命周期：心跳暂停 × 后台冻结下的时限顺延。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 转世 / 道果（逆旅契） | `samsaraTrialFuzz.spec.ts` | `reincarnation.trial ∈ {合法契, 认不得的 id, 缺 trialId, 字符串, 数字, 数组, 布尔, at/paid 坏值}` × `daoFruit ∈ {0, 刚好够, 远超}` × `履历 trialId ∈ {已知, 未知}`；走真导入 → 水合 → `sanitizeOfflineInputs()` | 第四组 / 第十三批守的是**转世预告 ↔ 交割**（F17–F19）与**转账账目**（`reincarnationConfirm.spec`）；`worldReroll.spec` 守换界出口。`reincarnation.trial` 的**修形**没有判据，而它同时是「这一世还能不能立契」的闸 |
+| 闭关 / 顿悟 | `retreatEnlightenmentFuzz.spec.ts` | `(入口 ∈ 战斗 8% / 闭关 35%) × major 0..20 × 冷却剩余 ∈ {-1, 0, 1, 299999, 300000, 300001} × 随机源 ∈ {必中, 必不中, 种子序列} × 弹窗栈 ∈ {空, 占屏} × 离线时长 × buff 到期时刻` | `earlyGameService.spec` / `retreatEnlightenment.spec` / `enlightenCooldown.spec` / `retreatDecayDisclosure.spec` 都从**在线心跳**出发；离线结算那条路只验了「buff 被剪、到期名进明账」，没人问「出关那一掷去哪了」 |
+| 平台生命周期（暂停 / 后台） | `platformPauseFuzz.spec.ts` | `pausedMs ∈ {0, 1ms, 20s, 2h} × 暂停次数 ∈ {1, 2} × 系统时钟 ∈ {前进, 回拨} × 13 项在途时限 × 两个 60s/120s 窗口` | `pauseShiftsAllClocks.spec` 是**源码级**判据，文件头自己写着「这些函数一条用例都没有」；行为面只有 `exploration.spec` 一处三字段；「挂着确认框切后台」没有任何判据 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F33 | 转世 / 道果 | **真缺陷，已修复（坏档）** | `reincarnation.trial` 从未修形：认不得的契 id 被当成「已签」——`canSignLifeTrial()` 全 false、`signLifeTrial()` 只回「此生已有契在身」，而 `activeLifeTrial()` 认不得（契的规则一条不生效），道果的第一出口整世锁死 |
+| B21 | 闭关 / 顿悟 | 边界（未改结算，改文案） | 出关顿悟只在**在线那一拍**掷；切后台 / 关页再回来（放置游戏的常态）时离线结算只报「闭关期间增益到期」，35% 被静默吞掉，而界面承诺「出关时约 35% 携带顿悟」 |
+| B22 | 平台生命周期 | 边界（未修，产品取舍） | 挂着重置 / 导入确认框切后台：暂停让「时间停止」，于是 2h 修为 +0、buff 却仍剩 300s；同一段缺席若不暂停，离线结算会发 10764 修为 |
+
+### F33：坏档 `reincarnation.trial` 未修形 → 这一世的道果出口锁死
+
+**最小输入。** 导入信封 `data.player = {major:3, reincarnation:{daoFruit: 12,
+trial:{trialId:"trial_removed_from_content", at:1, paid:3}}}`（其余分片缺省），
+导入后从磁盘重建 store，再跑 `engine.start()` 的同一段 `sanitizeOfflineInputs()`。
+
+```text
+修复前（任意认不得的 trialId / 字符串 / 数字 / 数组 / 缺 trialId）
+    sanitize 后 reincarnation.trial 原样保留
+    activeLifeTrial() = null          ← 契的战斗规则一条不生效
+    canSignLifeTrial(任一契) = false  ← 闸门被这一条堵死
+    signLifeTrial(任一契) = false 且只 toast「此生已有契在身」
+    RebirthDialog 同屏：「可补契」+ 价签「N 道果」+ 所有契按钮禁用（signedTrial 为 null）
+修复后
+    trial = null（认不出不当作拥有凭据）
+    canSignLifeTrial = true；签下后 daoFruit 正好少 cost、trial.paid = cost
+    合法契不误伤：保留 trialId，at/paid 坏值修成有限值，仍不许反悔重签
+```
+
+**期望 / 实际。** 期望「认不得的 id 不能当拥有凭据，且这一世的道果出口还能用」。
+实际 `stores/player.ts` 的 `sanitize()` 写 `trial: r?.trial ?? null` —— 原样透传；
+而 `core/lifeTrialService.ts:105` 的 `if (player.reincarnation.trial) return false` 只看真值。
+同一处口径在仓里已有多例：`bond.pendingEventId` 只留 `BOND_EVENTS` 里的 id（F20 同族）、
+幽灵 `titleId` 清掉（F31 同批）、`heritage` / `talents` 按登记表过滤。
+
+**可达性。** 存档导入是明示支持的半损坏档修复路径（与 F19 / F26–F31 同一条口径）；
+另一条是内容侧改动：删改 / 改名某个 `LIFE_TRIALS` id 后，老档里的这一栏就悬空了。
+正常建号路径不会产生这种档。
+
+**影响。** 这一世的逆旅契（道果的第一出口）完全不可签，且界面同时说「可补契」与禁用；
+没有资源损失、不崩、无套利。低危但不可自愈 —— 刷新多少次都一样，只有改档能解。
+
+**修复。** `stores/player.ts` 抽出 `sanitizeLifeTrial(raw)`：非对象 / 数组 / 缺
+`trialId` / `lifeTrialDef(trialId)` 认不得 → `null`；`at` / `paid` 走 `asFiniteNumber`
+（坏值归 0）。`sanitize()` 改为 `trial: sanitizeLifeTrial(r?.trial)`。不改 `reincarnation`
+其它字段，不改 `lifeTrialService` 的闸。回归见 `samsaraTrialFuzz.spec.ts` 的 F33 一组
+（7 种坏形状 + 合法不误伤 + 履历链 + 修形链不中断）。
+
+### B21：离线出关不掷顿悟，而界面在承诺
+
+**最小输入。** `major=0`、`cultivation.buffs=[{defId:"retreat", endsAt: now-5min}]`、
+`game.lastActiveAt = now-10min`、`Math.random()=0`（必中）、`settleOffline(now)`。
+
+```text
+离线路径   归来明账：「离府 10 分 … | 闭关期间增益到期:闭关」
+           buff 被剪掉，getCurrentEnlightenment() = null —— 35% 一次都没掷
+同一状态   直接 mayTriggerRetreatEnlightenment(0) = true，事件开出
+线上路径   engine.ts 的 advance 在 buff 过期那一拍调它（retreatEnlightenment.spec 守着调用点）
+```
+
+**期望 / 实际。** 期望「出关时有 35% × 境界存在感的机会」；实际这条路径只在**在线心跳**
+里掷。闭关整整 5 分钟，切后台 / 关页再回来是放置游戏最常见的行为 ——
+手机 WebView 冻结超过 `OFFLINE_MIN_SECONDS`（120s）就走离线结算，这次机会静默消失。
+而 RetreatCard 那句「出关时约 X% 携带顿悟」没有任何限定。
+
+**为什么只登记 + 改文案（Lead 已定）。** 两边都不是免费修：若在 `settleOffline` 里掷，
+事件窗口 60s 会被归来卷轴（一个必须作答的浮层）吃掉，等于换个地方吞；若要顺延窗口到
+卷轴关闭之后，就要给离线事件一套独立的时窗与「界面忙」闸，属于新的产品机制。
+故本轮**不动结算**，只把界面那句改成「在线出关时约 X% 携带顿悟」——
+把承诺限定在它真实成立的那条路径上（与 `AGENTS.md`「改常数就撒谎」同一条纪律：
+这里不改常数，改的是「这句话什么时候成立」）。回归见 `retreatEnlightenmentFuzz.spec.ts`
+的 B21 两条（行为读数 + 文案限定），`ui/retreatDecayDisclosure.spec.ts` 的衰减披露不受影响。
+
+### B22：挂着确认框切后台 —— 时间停了，产出也停了
+
+**最小输入。** 正常在途状态（修为 buff / 问卦 / 区域事件 / 突破准备 / 历练会话 /
+两个早期窗口），`engine.pause()` 后把系统时钟拨到 +2h，`engine.resume()`。
+
+```text
+暂停路径   修为增量 = 0
+           retreat buff endsAt = T0 + 2h + 300s（时间被完整保留）
+           历练会话仍在途，归期与下一战一起顺延
+对照       同一段 2h 缺席、不暂停：settleOffline 发 10764 修为
+```
+
+**期望 / 实际。** 期望「玩家不在时仍在修行」（离线全额修为是既有承诺）；
+实际「暂停」的语义是**时间停止**：不结算、并把所有限时状态一起顺延。两条各自都自洽，
+叠在一起就出现「buff 的 2h 被保住、产出的 2h 蒸发」。可达路径是设置页的重置 / 导入
+确认框 —— 打开后切标签页 / 按 Home 键两小时，回来点「取消」即可复现（浏览器不冻结
+标签页时暂停一直有效）。
+
+**为什么只登记。** 修法至少有三条，且都改产品承诺：① 确认框不再暂停引擎（保存顺序的
+保护要另找）；② 页面隐藏时自动取消暂停或补算这段暂停（心跳在暂停里也要结算）；
+③ 接受它，并在确认框上写明「打开期间不产出」。① 会碰 `sealStorageWrites` /
+`shiftWallClocks` 那套既有保护，② 等于把「暂停」改成「半速/补算」，③ 是文案决定。
+Lead 已定本轮只登记、不改。行为现状由 `platformPauseFuzz.spec.ts` 的 B22 两条钉住；
+若哪天 ① 或 ② 落地，这两条会红，提醒回来改登记与文案。
+
+### 误报排除与边界（不另计缺陷）
+
+- **云存档不存在**：不是漏做。`releasePipeline.spec:88` 明确关闭系统云备份与换机迁移
+  （隐私政策承诺「只存本机」），故本组搜的是导出 / 导入 + 多标签只读页 + 暂停顺延。
+- **坊市寄卖 / 悬赏贡器 / 宗门弟子**：已被第七、八、五组覆盖，候选表里的重复项不再搜。
+- **市场寄卖的 `finishAt`、弟子任务的 `finishAt` 不在暂停顺延清单里**：它们是**挂机生产**
+  （离线结算照走、按 9 折折算），顺延反而会吞掉玩家的离线产出；暂停顺延只针对
+  「玩家的限时状态」（buff / 卦 / 事件窗 / 冷却）。两类时限口径不同，不是漏。
+- **`bond.nextEventAt` 不是时间戳**：它是机会点阈值（与 `opportunities` 比较，
+  见 `core/daoluService.ts:397`），不进顺延清单是对的。`bond.nextEventAt` 这个名字
+  容易让人把它当钟 —— 这是名字的坑，不是行为缺陷。
+- **历练会话 `startedAt` 不顺延**：全仓没有消费者（进度按 `endsAt` 现算，见
+  `ui/exploreSessionResume` 与 AdventureView），不是漏。若将来有人拿它算进度条，
+  这里会变成「暂停后进度倒退」。
+- **隐藏标签页继续按在线推进**：浏览器节流后每拍 dt 仍小于 `OFFLINE_MIN_SECONDS=120`；
+  手机冻结则走离线结算（9 折材料）。同一行为在两种平台上的两本账是浏览器行为决定的，
+  不是产品判据，不改。
+- **`chooseEnlightenment(-1)` 会抛错**：越界检查只挡 `optionIndex >= length`；界面只传
+  0..2，负数不可达。登记为不可达，不为它加判据（加了也只会是一条永不失败的断言）。
+- **暂停期间市场 / 悬赏 / 弟子的墙钟照走**：同上，是挂机层口径；`market.settle` 与
+  `bounty` 换版都在离线结算里有对应路径，不欠账。
+
+### 故障注入验证（第十组）
+
+三次注入都把产品文件临时改回「修复前 / 漏接」行为，跑本组 spec 确认点名红，再恢复：
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `stores/player.ts` 把 `trial: sanitizeLifeTrial(r?.trial)` 改回 `trial: r?.trial ?? null` | `samsaraTrialFuzz.spec.ts` | F33 点名红 9 条：7 种坏形状 + 合法不误伤 + 修形链不中断（`expected {...} to be null` / `canSignLifeTrial` 仍 false） |
+| `RetreatCard.vue` 把「在线出关时约」改回「出关时约」 | `retreatEnlightenmentFuzz.spec.ts` | B21 文案那条红：`文案没有限定「在线」—— 离线出关不掷，这句话就是空头承诺` |
+| `core/engine.ts` 删掉 `useAdventureStore().shiftTimedState(pausedMs)` | `platformPauseFuzz.spec.ts` | 顺延两条红：`妖气复聚 clearedAt 没有按暂停时长顺延: expected … to be …` |
+
+恢复后三对文件 `diff -q` 与注入前的备份逐字节一致；工作区里没有保留 `__probe*` / scratch spec。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                     Test Files 31 passed (31)
+模块 A 相关既有 spec 15 个                        Test Files 15 passed (15)
+模块 B 相关既有 spec 8 个                         Test Files  8 passed (8)
+模块 C 相关既有 spec 10 个                        Test Files 10 passed (10)
+bun run type-check                                exit=0
+bunx vp lint <5 个改动文件>                        0 warning / 0 error
+bunx vp fmt --check <本组 3 个 spec + 2 个产品文件>  All matched files use the correct format
+```
+
+相关既有 spec 的清单：`lifeTrialService`、`lifeTrialVisibility`、`ui/lifeTrialArchive`、
+`lifeEpitaph`、`worldReroll`、`daoFruitOutlets`、`daoFruitRoles`、`reincarnationConfirm`、
+`reincarnationLedgerCount`、`reincarnationViewFields`、`samsaraAudit`、`samsaraInsightOnly`、
+`samsara`、`importCorruption`、`storeResilience`；`earlyGameService`、
+`retreatEnlightenment`、`enlightenCooldown`、`enlightenBalance`、`earlyGameBuffs`、
+`ui/retreatDecayDisclosure`、`offlineCap`、`dataTextAudit`；`enginePause`、
+`pauseShiftsAllClocks`、`exploration`、`startupOrder`、`singleWriter`、`saveMigration`、
+`saveRoundTrip`、`saveFailureNotice`、`utils/storage`、`utils/savePersistence`。
+
+未跑全量 test，也未跑真浏览器门。B22 的「切后台」用假时钟 + 真 `engine.pause/resume`
+复现，不是真手机验证；B21 的离线路径用真 `settleOffline` + 固定随机源复现。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/stores/player.ts
+ M src/components/cultivation/RetreatCard.vue
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/samsaraTrialFuzz.spec.ts
+?? src/core/fuzz/retreatEnlightenmentFuzz.spec.ts
+?? src/core/fuzz/platformPauseFuzz.spec.ts
 ```
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`

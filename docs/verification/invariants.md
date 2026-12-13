@@ -945,10 +945,10 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至九组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至十组）
 
 > 本节不属于上面 93 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至九组搜出的二十五条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至十组搜出的二十六条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -1075,6 +1075,26 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
 调用方夹取（产品唯一调用点已过 `clampReforgeRolls`）；`reforgeAffixPool` 不筛
 `minTier`，而宿主 `AffixDef` 类型没有该字段，当前数据不可能声明。
 
+### 第十组（F33 / B21 / B22）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-26 | 认不得的内容 id 不得被当成「拥有凭据」；这一世的道果出口不得因一条坏字段整世锁死 | 导入 `player={major:3, reincarnation:{daoFruit:12, trial:{trialId:"trial_removed_from_content"}}}`（字符串 / 数字 / 数组 / 缺 id 同）：`sanitize()` 后 `trial` 原样保留；`activeLifeTrial()=null`（契规则不生效）而 `canSignLifeTrial(任一)=false`、`signLifeTrial` 只回「此生已有契在身」；RebirthDialog 同屏「可补契」+ 全部按钮禁用 | 反例（坏档 / 前向兼容，真实可达）。`stores/player.ts` 的 `sanitize()` 写 `trial: r?.trial ?? null`，而 `core/lifeTrialService.ts:105` 只看真值；口径应与 `bond.pendingEventId`（FX-6）、幽灵 `titleId`（FX-24）、`heritage` 一致。已抽 `sanitizeLifeTrial`（认不得 → null，`at/paid` 修有限值）。回归 `src/core/fuzz/samsaraTrialFuzz.spec.ts` 的 F33 |
+
+判定边界（不另计反例）：B21 —— 出关顿悟只在在线心跳那一拍掷（`core/engine.ts` 的
+`mayTriggerRetreatEnlightenment`），离线结算只把到期 buff 剪掉并在归来明账里点名
+（`core/offline.ts:163-168`），于是「切后台 / 关页超过 120s 再回来」这一放置游戏的常态
+路径会把 35% × 境界存在感的机会静默吞掉，而 RetreatCard 的「出关时约 X% 携带顿悟」没有
+限定。在 `settleOffline` 里补掷会让 60s 事件窗被归来卷轴吃掉，补窗口又需要一套离线事件
+时窗 —— 属产品机制，Lead 已定只改文案为「在线出关时约 X%」、不动结算。B22 ——
+挂着重置 / 导入确认框切后台：暂停 = 时间停止，13 项在途时限一起顺延、buff 的 2h 被保留，
+但修为产出为 0（同一段 2h 缺席不暂停时离线结算发 10764）；修法（去掉暂停 / 隐藏时补算 /
+文案声明）都会改产品承诺，只登记。两条都由 `src/core/fuzz/retreatEnlightenmentFuzz.spec.ts`
+与 `src/core/fuzz/platformPauseFuzz.spec.ts` 钉住现状；若哪天补上，用例会红并提醒回来改
+登记与文案。另三条误报排除：市场寄卖与弟子任务的 `finishAt` 顺延会吞挂机产出（两类时限
+口径不同）；`bond.nextEventAt` 是机会点阈值而非时间戳；隐藏标签页继续按在线推进是浏览器
+节流行为（dt 仍小于 120s），不是产品缺陷。
+
 复现：
 
 ```text
@@ -1083,10 +1103,10 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第九组修复后）：`src/core/fuzz` 为 `Test Files 28 passed (28)`；
-第九组相关既有 spec 分两批跑：战斗 13 个为 `Test Files 13 passed (13)`、
-称号 / 重铸 17 个为 `Test Files 17 passed (17)`；
-`bun run type-check` 退出码 0；
+实测（第十组修复后）：`src/core/fuzz` 为 `Test Files 31 passed (31)`；
+第十组相关既有 spec 分三批跑：转世 / 道果 / 导入 15 个为 `Test Files 15 passed (15)`、
+闭关 / 顿悟 8 个为 `Test Files 8 passed (8)`、暂停 / 存档 10 个为
+`Test Files 10 passed (10)`；`bun run type-check` 退出码 0；
 `vp lint` / `vp fmt --check` 对改动文件均 0 问题。
 第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
@@ -1105,5 +1125,8 @@ bun run type-check
 `src/utils/saveShape.spec.ts` 里「负价也算合法形状」的旧断言改成新契约）；
 第八组修复涉及 `src/stores/player.ts`（linggen 分支按 `ELEMENTS` 自有键过滤）；
 第九组修复涉及 `src/stores/player.ts`（`titlesOwned` 读取前归一成字符串数组）与
-`src/core/combat.ts`（bleed / shield / drain 三种技能附加效果补战报行）。
+`src/core/combat.ts`（bleed / shield / drain 三种技能附加效果补战报行）；
+第十组修复涉及 `src/stores/player.ts`（`sanitizeLifeTrial`：`reincarnation.trial`
+按 `lifeTrialDef` 过滤、`at/paid` 修有限值）与
+`src/components/cultivation/RetreatCard.vue`（B21 文案限定「在线出关时」）。
 均未提交 git。

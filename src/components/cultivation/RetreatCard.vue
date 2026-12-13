@@ -61,13 +61,20 @@
 
         到了不会再出的境界(元婴之后)这一行自动消失:留一条永远不会发生的
         承诺,比不说更糟。
+
+        「在线」两个字是 B21 补的:出关顿悟只在**在线那一拍**掷 —— 引擎在 buff
+        过期的那一拍调 `mayTriggerRetreatEnlightenment`,而离线结算只记「闭关期间
+        增益到期」、不掷。闭关整整 5 分钟,切后台 / 关页再回来是常态路径,
+        不说明「在线」,这句话就是给离线的空头承诺(离线出关暂不掷:产品取舍,
+        见 docs/verification/invariants.md 的 B21)。
       -->
       <p
         v-if="!retreating && retreatEnlightenRate > 0"
         class="cultivation-action__forecast"
         data-retreat-enlighten
       >
-        出关时约 {{ formatPercent(retreatEnlightenRate, 0) }} 携带顿悟(与历练偶遇同一套选项)<span
+        在线出关时约
+        {{ formatPercent(retreatEnlightenRate, 0) }} 携带顿悟(与历练偶遇同一套选项)<span
           v-if="retreatEnlightenFades"
           >· 前期才有, 境界越高越少</span
         >
@@ -84,7 +91,7 @@
         前一种等下去就有，后一种要一直等，而它们在界面上长得一模一样。
         这与第 410 轮的共同事件、第 411 轮的寿元构成是同一个形状。
 
-        只在冷却中显示 —— 已经可触发时再说一句「可再顿悟」，与上面那行「出关时约 N%」
+        只在冷却中显示 —— 已经可触发时再说一句「可再顿悟」，与上面那行「在线出关时约 N%」
         叠在一起，会把「随时可能」写成一个待办。
       -->
       <p

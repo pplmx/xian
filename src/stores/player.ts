@@ -20,6 +20,7 @@ import { clampPeakMajor, notePeakMajor } from "@/core/peakRealm";
 import { SUB_LEVELS, START_AGE } from "@/data/constants";
 import { QI_BANK_MULT, QI_RICH_THRESHOLD_RATIO } from "@/data/constants";
 import { insightOnLoad, type LifeRecord, type LifeVow } from "@/data/samsara";
+import { lifeTrialDef, type LifeTrialState } from "@/data/lifeTrials";
 import { titleDef } from "@/data/titles";
 import { COMPANION_SYSTEM } from "@/core/engineWorld";
 import { mentorDef } from "@/data/mentors";
@@ -116,7 +117,7 @@ export const usePlayerStore = defineStore(
       lives: [] as import("@/data/samsara").LifeRecord[],
       vow: null as import("@/data/samsara").LifeVow | null,
       /** 这一世签下的逆旅契(道果的第一个非效率出口);转世时清空 */
-      trial: null as import("@/data/lifeTrials").LifeTrialState | null,
+      trial: null as LifeTrialState | null,
       /**
        * 历世的关系履历(Phase 33.8)。
        *
@@ -605,6 +606,30 @@ export const usePlayerStore = defineStore(
     }
 
     /**
+     * 形状修复:本世逆旅契只保留「认得的契 + 可读的记账」。
+     *
+     * `reincarnation.trial` 在 `sanitize()` 里一直是 `r?.trial ?? null` —— 原样透传。
+     * 而它同时是**是否已立契**的闸:认不出的 id(手改档 / 半损坏档 / 后续版本删改了
+     * 契 id)在 `lifeTrialService` 里被当成"已签",于是 `canSignLifeTrial()` 全 false、
+     * `signLifeTrial()` 只回一句「此生已有契在身」;而 `activeLifeTrial()` 又认不得,
+     * 契的战斗规则一条也不生效。界面同屏写「可补契」、价签照印「N 道果」,按钮却全禁用
+     * —— 道果的第一个出口整世锁死。
+     *
+     * 口径与 `bond.pendingEventId` / 幽灵 `titleId` / `heritage` 一致:认不得的 id
+     * 不当作拥有凭据,整块作废(不补造一份"看起来签过"的契)。
+     */
+    function sanitizeLifeTrial(raw: unknown): LifeTrialState | null {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+      const t = raw as Partial<LifeTrialState>;
+      if (typeof t.trialId !== "string" || !lifeTrialDef(t.trialId)) return null;
+      return {
+        trialId: t.trialId,
+        at: asFiniteNumber(t.at, 0, 0),
+        paid: asFiniteNumber(t.paid, 0, 0),
+      };
+    }
+
+    /**
      * 形状修复:历世归档只保留「对象 + 世序可读」的记录,消费字段逐项修成形。
      *
      * `LegacyView` 的 `lifeRows` 先按 `index` 倒排、再逐行读 `themeId` / `realmLabel`;
@@ -1008,7 +1033,7 @@ export const usePlayerStore = defineStore(
         insight: insightOnLoad(r?.insight, count),
         lives: sanitizeLives(r?.lives),
         vow: sanitizeVow(r?.vow),
-        trial: r?.trial ?? null,
+        trial: sanitizeLifeTrial(r?.trial),
         bonds: sanitizeBonds(r?.bonds),
         heritageUses: sanitizeHeritageUses(r?.heritageUses),
         /*
