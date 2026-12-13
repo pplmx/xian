@@ -7,7 +7,9 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 补 4 个 spec。第五批另起 `src/core/fuzz/`（首批 4 个 spec）做「先选输入空间、再对抗搜索」的
 反例搜猎；第六批在同一目录再补 3 个 spec（装备坏档 / 灵气丹药 / 秘境预览），
 见下「反例搜猎」与「反例搜猎（第二组）」两节；第七批再补 3 个（秘境层间状态 /
-道侣待决事件指针 / 炼丹保料边界），见「反例搜猎（第三组）」。它们不并入本目录的 33 个。
+道侣待决事件指针 / 炼丹保料边界），见「反例搜猎（第三组）」；第八批再补 3 个
+（日课与成就计数 / 渡劫天时 / 转世预告与坏档 vow），见「反例搜猎（第四组）」。
+它们不并入本目录的 33 个。
 
 ## 结论
 
@@ -32,6 +34,11 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   灵气满时回气丹虚报、秘境预览消费全局随机流），另登记 4 条边界、1 条观察与
   3 条误报排除；
   `docs-check` 与 `test:report` 均已把该目录纳入。
+- 第八批在 `src/core/fuzz/` 再补 3 个 spec，搜出并修复 **6 条真实可达的缺陷**：
+  满级替代日课「每日渡劫」无满级来源、日课「尝试突破」只数成功、破境卡「等一天」
+  按旧界天时算、转世预告漏算真仙道痕、转世预告漏算睁眼补认的现量宿慧、坏档 `vow`
+  未修形导致 `vowProgress` / 转世准备抛错。六条都先按旧实现复现红、再修根因、再跑绿；
+  最小复现与注入记录见下「反例搜猎（第四组）」。
 
 ```bash
 cd /workspace/xian
@@ -874,6 +881,292 @@ bunx vp fmt --check <本轮 7 个改动文件>                            All ma
 
 工作区里的 `src/data/*` 与 `docs/{design,development}.md` 改动是并行数据减量任务的行号
 刷新，不属于本组；本组的 7 个文件已单独确认。
+
+## 反例搜猎（第四组：成就日课 / 渡劫天时 / 转世道果）
+
+### 为什么是这三组
+
+本组的选取标准是**状态最密**，不是候选列表最长。转世 / 道果是游戏里唯一一次
+不可撤销的交割（玩家、资源、背包、功法、世界、道侣、命题与两三本账同拍落账）；
+成就 / 日课是跨会话的计数器与领取状态；渡劫 / 天时是 21 境 × 9 条人间天时（界外另有
+三池）上的决策读数。坊市寄卖 / 贡器的状态是两条数组加时间戳，既有 `market.spec` /
+`bounty.spec` / `readOnlySettle.spec` 已覆盖生成、换货、过期、重复格号与只读闸，
+本组没有把它排进来。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 成就 / 日课 | `achievementDailyFuzz.spec.ts` | `(境界, 是否满级, 当日计数器向量, 日课日期 / 基准 / 已领, 凝魂入口的真实动作)`；真 store + 真器魂入口 + 真日课板 | `engineDailyParity` 对账结算搬库、`dailySettleOrder` 守先结算再换期、`apexCultivation.spec` 守满级板「不含突破类目标」。它们只问**形状**，没问「满级玩家真能推动这个计数器吗」；`apexCultivation.spec` 的守卫只检查源码里有 `track("tribulations")` 这个字符串，不检查它在满级时走不走得到 |
+| 渡劫 / 天时 | `tribulationWeatherFuzz.spec.ts` | `(major ∈ {8,13,17} 且 sub=9, 游戏日 totalPlaySec, 灵根, 词条)`；天时与劫型都是确定性派生 | `tribulationWeatherParity` 守预览与结算同取目标境、`tribPanelWeatherMajor` 守渡劫面板改读 `tribTargetMajor`、`tribulationWaitPayoff` 守等待收益走 `buildTribulationPlan`。**破境卡上另一条同样按天时算的 `waitPayoff` 没人守**：它仍按 `player.major` 取今日与未来六天 |
+| 转世 / 道果 | `reincarnationPreviewFuzz.spec.ts` | `(major, 存量宿慧, lore 认知表, heritage 含不含 daoben, vow 的 JSON 形状)`；真 `prepareReincarnation` / `confirmReincarnation` + 导入链 | `reincarnationConfirm.spec` 已对齐「道果 / **存量**宿慧 / 阶名 / 名号」，但它把 `player.reincarnation.insight` 当作「宿慧总量」，而玩家读到的 `totalInsight()` 是存量 + 认知现量；`carryLore` 补认灵材折的那份现量、`carriesAllLore` 的全带口径、`vow` 的坏档修形都没有判据 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F14 | 成就 / 日课 | **真缺陷，已修复** | 满级替代日课「每日渡劫」读 `tribulations`，而全仓唯一的累加点在 `attemptBreakthrough` 的成功分支里；满级时该函数第一道门就 `return null` —— 这条替代日课与被它替换掉的「每日破境」同样不可能。改为「每日凝魂」读 `soulsRefined`（满级仍在器魂页凝炼） |
+| F15 | 成就 / 日课 | **真缺陷，已修复（低危读数 / 契约）** | 「每日破境」描述写「今日尝试突破 2 次」，但计数只在突破**成功**时累加；两次失败之后日课仍是 0/2。改为「今日破境成功 2 次」，与计数器同源 |
+| F16 | 渡劫 / 天时 | **真缺陷，已修复（决策读数）** | 破境卡的「等一天值不值」用 `todayWeather(player.major)` / `upcomingWeather(6, player.major)`，而同一张卡的「此劫」与结算都按目标境 `major + 1` 取天时；跨界三步（8/13/17）上两行报两套天时，未来六天全部来自旧界。改读 `tribulationTargetMajor(player)` |
+| F17 | 转世 / 道果 | **真缺陷，已修复（预告读数）** | 转世预告的「来世睁眼即认得 N 味灵材」按阶位上限数，没读 `carriesAllLore`（真仙道痕）；真仙首世转世时它报 0 味，确认后实际认得全部。`carryLorePreview` 增加 `all` 口径并与 confirm 共用 heritageAfter |
+| F18 | 转世 / 道果 | **真缺陷，已修复（预告读数）** | 「回照后共有 X 宿慧 / 下一阶尚差 N」只算存量，漏掉确认时 `carryLore` 补认灵材折的现量宿慧；差额恰等于补认灵材数 × 3，补认跨阶时阶名也会报低一阶。预告与交割共用「补认前阶位」的同一个式子 |
+| F19 | 转世 / 道果 | **真缺陷，已修复（坏档软锁）** | `player.sanitize()` 不修 `reincarnation.vow`；导入一份 `vow: {themeId:"lt_lishi"}`（缺 `base`）后，`vowProgress()` 抛 `Cannot read properties of undefined`，转世准备与历世页一起崩。修形校验 themeId / base / baseBranches / baseAvenged / broken，坏则 null；`countersDelta` 另加 `base ?? {}` 防御 |
+
+### F14：满级替代日课「每日渡劫」没有满级来源
+
+**最小输入。** 真 store：`major = MAX_MAJOR (20)`、`sub = SUB_LEVELS - 1 (9)` →
+`player.atMaxRealm === true`。上一版 `dailyTasksFor(true)` 返回的 `d_trib` 读
+`counterKey: "tribulations"`。`breakthroughInfo()` 给 `ready: false`、`reason: "已至大道尽头"`；
+`attemptBreakthrough()` 返回 `null`，`quests.counter("tribulations")` 仍为 0；
+`settleDailies` 在 `{tribulations: 0}` 上不结算任何条目。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 满级日课 | `d_trib` 读 `tribulations`，唯一累加点在满级会返回的突破入口里 | `d_soul` 读 `soulsRefined`，满级玩家仍能在器魂页凝炼 |
+| 玩家做完一件事 | 只能永远停在 0/1 | 凝出一枚器魂后 1/1，`settleDailies` 当场结算 |
+| 去处链接 | 满级日课指向修行页的「去渡劫」（实际做不掉） | `dailyRouteOf("soulsRefined")` 指向 `/souls`「去凝魂」 |
+
+**证据链。** `src/core/breakthrough.ts` 里 `if (!info.ready) { … return null; }` 在
+`attemptBreakthrough` 开头；`track("tribulations")` 在 `if (success)` 分支内。
+全仓 `rg 'track\("tribulations"\)'` 只有这一处。`data/quests.ts` 的
+`APEX_DAILY_SUBSTITUTE` 注释与 `docs/design.md` 的「满级之后日课里不许有做不到的那一条」
+都写「满级玩家仍会为天界试炼与远征渡劫」，但 `celestial*` / `expedition` 并没有另一条会
+`track("tribulations")` 的渡劫入口。
+
+**为什么既有判据没挡住。** `src/core/apexCultivation.spec.ts` 的第四条形如
+`expect(readSource("src/core/breakthrough.ts")).toContain('track("tribulations")')` ——
+它守的是「源码里有这个字符串」，不是「这行代码在满级时走得到」。这是「判据守的是清单，
+不是产品」的又一例。
+
+**可达性与影响。** 走到「混沌道祖·圆满」的玩家每天都会看到一条做不掉的日课，
+与它替换掉的「每日破境」是同一种不可能；替代项的赏格（6 悟道）也永久拿不到。
+
+**修复。** `data/quests.ts` 的 `APEX_DAILY_SUBSTITUTE` 改成 `d_soul` /「每日凝魂」/
+`今日凝炼 1 枚器魂` / `counterKey: "soulsRefined"`；`ui/dailyRoutes.ts` 的
+`soulsRefined` 去处从 `/character`「去炼魂」改成 `/souls`「去凝魂」；
+`apexCultivation.spec` 的守卫补成「有 track 点 + 入口不读 `atMaxRealm` + 不再选
+`tribulations`」；`achievementDailyFuzz.spec.ts` 走真 `refineEquipment`，断言满级玩家
+凝魂后日课结算。
+
+### F15：「每日破境」的「尝试」只数成功
+
+**最小输入。** 日课板状态 `{period:"2026-01-01", base:{}, claimed:[]}`，今天的计数器是
+`{breakthroughFails: 2, breakthroughs: 0}`（两次失败、零次成功）。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 描述 | 「今日尝试突破 2 次」 | 「今日破境成功 2 次」 |
+| 两次失败 | `settleDailies` 返回空，仍是 0/2 | 仍是 0/2（描述已说清是「成功」） |
+| 两次成功 | 结算 | 结算（不变） |
+
+**证据链。** `src/core/breakthrough.ts` 成功分支 `track("breakthroughs")`；失败分支
+`track("breakthroughFails")`。`data/quests.ts` 的 `d_break` 读 `counterKey:"breakthroughs"`。
+成就「累计突破」也读同一个键，故不能把计数器简单改成失败也算成功（那会让成就虚高）。
+
+**可达性与影响。** 高境界突破失败是常态；修复前玩家试了两次、失败两次，看到 0/2，
+会以为「没试过」。这是低危读数 / 契约缺陷，没有资源损失。
+
+**修复。** 只改 `data/quests.ts` 的描述，不动判定与成就口径：
+「今日尝试突破 2 次」→「今日破境成功 2 次」。`achievementDailyFuzz.spec.ts` 同时钉住
+「失败两次不结算、成功两次结算」。
+
+### F16：破境卡的「等一天」按旧界天时算
+
+**最小输入。** `major = 8`（人间界最后一境）、`sub = 9`（大关）、`totalPlaySec = 123`
+（第 0 个游戏日）。此时 `todayWeather(8) = lingyu`（人间池），
+`todayWeather(9) = xianyu`（仙界池）；`upcomingWeather(6, 8)` 给出
+`lingyu / xiaguang / leiming / gangfeng / yueshi / chiyang`（全是人间池 id），
+而仙界池只有 `xianyu / ziqi / xianjie`。
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 「此劫」一格 | `currentTribulationPlan` 按 `todayWeather(targetMajor)` 取：本例 `xianyu` → `thunder`，把握 0.2781 | 同左（本来正确） |
+| 「等一天」一行 | 今日按 `lingyu` → `ironbody`、把握 0.2906；未来六天全部来自人间池 | 今日按 `xianyu` → 与「此劫」同一个劫；未来六天来自仙界池 |
+| 真正去渡劫 | 结算按 `targetMajor` 取 `xianyu` | 同左；三者同源 |
+
+**证据链。** `BreakthroughCard.vue` 的 `waitPayoff` 修复前写
+`todayWeather(player.major)` 与 `upcomingWeather(6, player.major)`；同一文件的
+`nextTribPreview` 已按 `player.major + 1`，`currentTribulationPlan` 与
+`runTribulation` 都按 `targetMajor`。这与 `tribPanelWeatherMajor.spec` 修掉的
+`TribulationPanel` 是同一形状：那一次只修了面板，没修破境卡。
+
+**可达性与影响。** 每一世只有三次跨界大关（8→9、13→14、17→18），恰好是玩家最会
+反复看破境屏的三次；「等一天」会用旧界的未来六天给出一个在新界根本不存在的等待建议，
+而今日把握也与「此劫」那一格对不上。
+
+**修复。** `waitPayoff` 里 `todayWeather(targetMajor)` 与
+`upcomingWeather(6, targetMajor)`（`targetMajor` 就是
+`tribulationTargetMajor(player)`）。回归覆盖三个跨界点：8→9、13→14、17→18。
+
+### F17：转世预告的灵材数漏了真仙道痕
+
+**最小输入。** `major = 9`（真仙）、存量宿慧 0、heritage 为空、lore 为空。
+`prepareReincarnation()` 的 `heritageGained = "daoben"`（真仙道痕），
+上一版 `knownMaterials = 0`；`confirmReincarnation(null, null)` 之后
+`lore.materialLore` 里 16 味灵材全为 1，弹窗脚注「来世睁眼即认得 0 味灵材」，
+同屏的传承说明却写着「所有灵材」。
+
+**修复前 / 修复后。** 修复前 `view.knownMaterials = 0`、确认后实际 16；
+修复后预告与确认后一致，均为 `MATERIALS.length`。
+
+**证据链。** `core/reincarnation.ts` 的 `knownMaterials: carryLorePreview(stageAfter)`；
+`confirmReincarnation` 用 `carryLore(stage, carriesAllLore(player.reincarnation.heritage))`，
+且先 `addHeritage(view.heritageGained)` 再 `carryLore`（同一段代码的 `gongfaKeep`
+预告已经按「含本世新锻传承」的 heritageAfter 算过，注释也写明这个先后）。
+`carryLorePreview(stage)` 没有 `all` 参数，只按 `stage.knownMaterialRank` 数。
+
+**可达性与影响。** 真仙首世转世就会锻出真仙道痕；之后任何一世持有它时同样。
+预告少报，玩家会低估来世的认知底账；同屏两句话互相打脸。
+
+**修复。** `carryLorePreview(stage, all = false)`：`all` 为真时返回
+`MATERIALS.length`。`prepareReincarnation` 先算
+`heritageAfter = heritageGained ? [...heritage, heritageGained] : [...heritage]`（与
+`gongfaKeep` 同一处口径），把 `carriesAllLore(heritageAfter)` 传进预览。
+
+### F18：转世预告的宿慧与阶名漏了「睁眼补认」的现量
+
+**最小输入 A。** `major = 4`、存量宿慧 85、lore 为空、heritage 为空。
+上一版 `prepareReincarnation()` 给 `insightAfter = 95`（85 + `lifeInsight(4)=10`）、
+`toNextStage = 165`、`stageName = "熟知凡间"`；确认后
+`totalInsight() = 107`（补认 4 味 rank≤2 的灵材 × 3），下一阶尚差 153。
+
+**最小输入 B（阶名跨阶）。** `major = 4`、存量宿慧 245 → 上一版预告
+`insightAfter = 255`（阶 1「熟知凡间」）；确认时补认 4 味 +12 → 实际
+`totalInsight() = 267`（阶 2「熟知修仙界」）。
+
+**修复前 / 修复后。**
+
+| 读数 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 回照后共有 | 只算存量；A 95、B 255 | 含补认现量：A 107、B 267 |
+| 下一阶尚差 | 按偏低的总额算（A 165） | A 153 |
+| 阶名 / 阶迁 | A 两处同阶；B 预告「熟知凡间」、实际「熟知修仙界」 | B 预告「熟知修仙界」，`stageAdvanced=true` |
+
+**证据链。** `prepareReincarnation` 旧版 `insightAfter = totalInsight() + review.insightGained`；
+`confirmReincarnation` 在 `addInsight(r.insightGained)` 之后还有
+`carryLore(stage, …)`，它会 `advanceLore(m.id, 1)`，而 `loreInsight` 对认知层 ≥1 的
+每味灵材计 3 点。`reincarnationConfirm.spec` 的「宿慧总量」旧断言读的是
+`player.reincarnation.insight`（纯存量），所以一直没发现现量这一半（本轮已改为
+`totalInsight()`）。
+
+**可达性与影响。** 任何「转世时补认了新材料」的玩家都会偏低：阶位刚够、材料还没认全时
+最明显；真仙道痕把差额放大到 48。玩家据此判断「离下一阶还差多少」，会高估距离；
+在少见的跨阶输入上还会读到低一阶的阶名。属于**少报**而不是多报，不会白送资源。
+
+**修复（根因，不调数字）。** 新增 `carryLoreInsight(stage, all)`：只数「会被补到认知层 1」
+的灵材（已认得的不会再涨），每味 +3，与 `carryLore` 的 `advanceLore(id, 1)` 同源。
+`prepareReincarnation` 分两层算：
+`preCarryInsight = totalInsight() + review.insightGained` → `carryStage = stageAt(preCarryInsight)`；
+`insightAfter = preCarryInsight + carryLoreInsight(carryStage, allLore)`；
+`stageAfter = stageAt(insightAfter)`、`toNextStage`、`stageAdvanced` 都用补认后的总额。
+补认只按**补认前**的阶做一次，不迭代到收敛。`confirmReincarnation` 另算同一个
+`stageForCarry = stageAt(totalInsight() + review.insightGained)`（在任何加减宿慧之前），
+`carryGongfa` / `carryLore` 都用它 —— 不能读 `view.insightAfter`（它已是补认后的展示总额），
+否则确认侧会多补认一阶，与预告的 `knownMaterials` / `gongfaKeep` 分叉。
+
+### F19：坏档的 `vow` 没有修形，`vowProgress` 抛错
+
+**最小输入。** 导入信封（导入门槛只要求 `data.player` 与 `data.game` 是对象）：
+
+```text
+{game:"xuanshu", version:2, exportedAt:<now>,
+ data:{game:{started:true}, player:{major:3,
+   reincarnation:{vow:{themeId:"lt_lishi"}}}}}
+```
+
+导入返回 `null`（通过）；旧版 `player.sanitize()` 与 `sanitizeOfflineInputs()` 之后
+`reincarnation.vow` 仍是 `{themeId:"lt_lishi"}`；`vowProgress()` 抛
+`TypeError: Cannot read properties of undefined (reading 'explores')`。
+`prepareReincarnation()` 在 `reviewLastLife` → `vowResult()` → `vowProgress()` 处同样抛错。
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 启动修形后的 vow | 原样保留 `{themeId:"lt_lishi"}` | `null`（形状不完整，整块作废） |
+| `vowProgress()` | 抛 `reading 'explores'` | 返回 `null`，不抛错 |
+| `prepareReincarnation()` | 在 `reviewLastLife` 抛错 | 正常出预览 |
+
+**证据链。** `stores/player.ts` 的 sanitize 里 reincarnation 分支重建了
+`count / daoFruit / talents / heritage / insight / lives / vow / trial / bonds /
+heritageUses / peakMajor`，其中旧版 `vow: r?.vow ?? null` 只做空值兜底，不修形状。
+`core/samsaraService.ts` 的 `countersDelta` 把 `vow.base` 原样传给
+`deltaSince`；库的 `deltaSince` 只容忍「缺某个键」，不容忍整个 base 为 `undefined`。
+
+**可达性与影响。** 手改 / 导入半损坏档（F2/F8/F12 同一口径）；以及将来
+`LifeVow` 增删字段时，老档里正挂着的 `vow` 可能缺新字段。受影响的存档每次打开历世页
+都会在 computed 里抛错，兵解 / 死亡转世入口也会在准备阶段抛错 —— 这不是少显示一行，
+而是**这一世的转世流程软锁**。
+
+**修复。** `stores/player.ts` 新增 `sanitizeVow`：`themeId` 必须在 `LIFE_THEMES` 里、
+`base` 必须是对象（`asNumberRecord(…, 0)`）、`baseBranches` / `baseAvenged` 缺省取 0、
+非有限负数则整块作废、`broken` 非布尔则作废；不满足则 `null`。
+`core/samsaraService.ts` 的 `countersDelta` 另加 `base ?? {}` 防御，不让只读函数把
+坏档的代价放大。
+
+### 误报排除与边界（不另计缺陷）
+
+| 标签 | 模块 | 结论 | 排除理由 |
+| --- | --- | --- | --- |
+| B7 | 转世 / 道果 | 边界（不另计） | F18 是**少报**不是多报：修复前也不会多发宿慧、不会改变 `carryLore` 实际补认的灵材数；`nextLinggen` / `aptitudeFloor` 的快照口径本身是对的（确认页读的是 prepare 那一刻的输入，与 WYSIWYG 一致） |
+| B8 | 转世 / 道果 | 边界（不另计） | F17 的少报同样不改变确认后的认知；`knownMaterials` 的「含已认得」口径（`rank ≤ 阶位 || 已认得`）是对的，缺陷只在漏了 `all` |
+| — | 渡劫 / 天时 | 误报排除 | 「未来六天里有些天时重复」不是缺陷：界外池只有三条，六天里重复是正常抽样；缺陷是「池子取错界域」，不是重复 |
+| — | 成就 / 日课 | 误报排除 | 「满级玩家不能突破」本身是设计（`atMaxRealm`），不是缺陷；缺陷是替代日课选了一个只有突破才能推动的计数器 |
+| — | 成就 / 日课 | 误报排除 | `d_break` 若被改成「失败也算成功」会让成就「累计突破」虚高 —— 所以修复选择改描述，而不是把 `breakthroughs` 改成失败也累加 |
+| — | 转世 / 道果 | 误报排除 | F19 的坏 `vow` 不是「设计接受半损坏档」：sanitize 的职责就是修成形；坏 `vow` 的代价是转世流程软锁，不是缺一行显示 |
+
+### 旧实现复现与故障注入
+
+每条都单独把对应产品文件回退到 HEAD（修复前）→ 跑本组 spec → 确认点名红 →
+恢复修复版 → 再跑绿。产品文件用 `git checkout -- <file>` 回退、`cp` 恢复；
+工作区最终 `git diff` 与修复内容一致，未提交 git。
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） | 恢复后 |
+| --- | --- | --- | --- |
+| `data/quests.ts` 回退：满级日课读 `tribulations`、d_break 描述「尝试」 | `achievementDailyFuzz.spec.ts` | F14：`满级日课里没有 d_soul — expected undefined to be defined`；F15：`expected '今日尝试突破 2 次' not to contain '尝试'` | 绿 |
+| `BreakthroughCard.vue` 回退：`waitPayoff` 用 `player.major` | `tribulationWeatherFuzz.spec.ts` | F16：`expected 'const waitPayoff = computed(…)' not to match /todayWeather\(\s*player\.major\s*\)/` | 绿 |
+| `samsaraService.ts` + `reincarnation.ts` 回退：预告只算存量、`knownMaterials` 无 `all` | `reincarnationPreviewFuzz.spec.ts` | F17：`expected +0 to be 16`（两处）；F18：`expected 95 to be 107`、`expected 165 to be 153`、`expected '熟知凡间' to be '熟知修仙界'`、差额 `expected 12 to be +0` | 绿 |
+| `stores/player.ts` 回退：不修 `vow` | `reincarnationPreviewFuzz.spec.ts` | F19：`expected { themeId: 'lt_lishi' } to be null`（两处）；修复前的崩溃读数另见本页顶部报告：`Cannot read properties of undefined (reading 'explores')` | 绿 |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                  Test Files  13 passed (13)
+bun run test -- <本组相关既有 spec 24 个>        Test Files  24 passed (24)
+bun run type-check                             exit=0
+bunx vp lint <本轮 9 个产品/测试文件>            0 warning / 0 error
+bunx vp fmt --check <本轮 9 个产品/测试文件>     All matched files use the correct format
+```
+
+未跑全量 test。本批改动以下路径，未提交 git：
+
+```text
+ M src/data/quests.ts
+ M src/ui/dailyRoutes.ts
+ M src/components/cultivation/BreakthroughCard.vue
+ M src/core/engineDailies.ts
+ M src/core/samsaraService.ts
+ M src/core/reincarnation.ts
+ M src/stores/player.ts
+ M src/core/apexCultivation.spec.ts
+ M src/core/reincarnationConfirm.spec.ts
+ M docs/design.md
+ M docs/development.md
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/achievementDailyFuzz.spec.ts
+?? src/core/fuzz/tribulationWeatherFuzz.spec.ts
+?? src/core/fuzz/reincarnationPreviewFuzz.spec.ts
+```
+
+`bun scripts/docs-check.mjs` 现在只剩 README / `docs/development.md` 的全量 spec 数
+（989 → 992、本作 909 → 912）—— 正是本批新增 3 个 spec 的规模数。这两个计数由 Lead
+统一收口，不在本组改动范围内。工作区里 `docs/verification/performance.md` 的改动是
+并行任务的，不属于本组。
 
 ## 没覆盖的 Bug 与原因
 

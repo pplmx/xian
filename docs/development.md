@@ -91,7 +91,7 @@ error: Failed to resolve vite command: GenericFailure, Expected
 
 | 命令 | 作用 |
 | --- | --- |
-| `bun run test` | 全量用例(全量 989 个 spec;本作自己那部分 909 个) |
+| `bun run test` | 全量用例(全量 992 个 spec;本作自己那部分 912 个) |
 | `bun run test:report` | 一次完整测试 + 按系统分类的摘要 + 文档例数核对:未登记分类、文档里的例数与本次运行不符都会直接红并列出(CI 与发布闸用它替代 `test`,少跑一遍测试) |
 | `bun run check` | 环境自检(`scripts/env-check.mjs`)+ 类型检查(`vue-tsc -b`)+ Oxlint(`vp lint`,类型感知 + 模板级规则由 vite.config 的 lint 块配置)+ 文档自检(`scripts/docs-check.mjs`) |
 | `bun run lint` | 只跑 Oxlint(经 Vite+ 的 `vp lint`) |
@@ -100,7 +100,7 @@ error: Failed to resolve vite command: GenericFailure, Expected
 | `bun run check:ui` | 六个浏览器门的本地入口:构建时长 → 首屏 → 帧率 → 排版 → 冒烟 → 离线(先 `bunx playwright install chromium`;一轮约五分钟,故**不进** verify / pre-commit,只在发版前与改界面后跑) |
 | `bun run shots` | 从当前构建重拍 README / 文档的界面图(默认写 `images/app/*.webp`;`--theme dark` / `--device desktop` / `--out <目录>` 可选) |
 | `bun run build:favicon` | 重出 `public/favicon.ico`:从 `public/icons/icon-512.png`(与安装图标同一枚)缩出 16/32/48 三档,装成一枚(判据见 `src/ui/favicon.spec.ts`) |
-| `bun run test:engine` | 只跑公共库(万象引擎)的用例。**`bun run test` 已经含它** —— `vite.config.ts` 的 `include` 同时列了 `src/**` 与 `packages/engine/**`,这条命令只用于快速迭代库本身。全量 989 个 spec = 宿主 909 + 引擎 80,别把 722 当成「只有宿主」 |
+| `bun run test:engine` | 只跑公共库(万象引擎)的用例。**`bun run test` 已经含它** —— `vite.config.ts` 的 `include` 同时列了 `src/**` 与 `packages/engine/**`,这条命令只用于快速迭代库本身。全量 992 个 spec = 宿主 912 + 引擎 80,别把 722 当成「只有宿主」 |
 | `bun run build:engine` | 出公共库的 dist |
 | `bun run check:engine` | 库的产物自检:编译 → 从 dist import → 跑完整一圈 → 发布包真装一遍 → 宿主引用方式 → 独立仓与本仓同树 |
 | `bun run check:engine:standalone` | 库的独立成库自检:复制到临时目录后独立编译 / 跑用例 / 跑示例 |
@@ -494,7 +494,7 @@ Round 107 修 `taskResetFlow` 时发现它没收拾取景,于是把同类全查�
 
 | 判据 | 钉住的事 |
 | --- | --- |
-| 用例 | 全量 989 个 spec(本作自己那部分 909 个),按 9 个系统分类归档 —— 新 spec 没登记分类,`test:report` 会红。文档只记 spec **文件数**(静态可数,由 `docs-check` 核对);**用例条数不写进文档** —— 它每次都随加删用例变,记在文档里只会逼人频繁改、且改漏就打红,而它的真实数 `test:report` 每次都会自己打出来 |
+| 用例 | 全量 992 个 spec(本作自己那部分 912 个),按 9 个系统分类归档 —— 新 spec 没登记分类,`test:report` 会红。文档只记 spec **文件数**(静态可数,由 `docs-check` 核对);**用例条数不写进文档** —— 它每次都随加删用例变,记在文档里只会逼人频繁改、且改漏就打红,而它的真实数 `test:report` 每次都会自己打出来 |
 | 门禁接线 | CI 里跑的每个 `bun scripts/*.mjs` 都必须在 package.json 或 verify 里有对等入口(反之 verify 点名的脚本必须真存在),由 `src/core/gateWiring.spec.ts` 守着 —— 「本地静态门过了,CI 静态门就过」这句话从此不是注释 |
 | 数值对账 | 四套系统迁移到万象引擎时,与**迁移前冻结的旧口径**逐位相等(见 [engine.md](./engine.md)) |
 | 数据自审 | 内容表的头注释计数与真实数组长度比对、敌人 / 区域 / 模板引用闭合、文本与词表覆盖 |
@@ -12368,14 +12368,18 @@ SUB_LEVELS = 10 · MAX_MAJOR = 20  →  每个大境界 10 次小层突破 · �
 查 `data/quests.ts` 才看见第 264 行那段：
 
 > 满级之后的替代日课 —— 只替换**满级玩家做不到的那一条**。
-> 「每日破境」要求今日尝试突破 2 次，而走到大道尽头之后突破**不可能发生**
+> 「每日破境」要求今日破境成功 2 次，而走到大道尽头之后突破**不可能发生**
 > （`player.atMaxRealm` 时破境卡整张都不渲染）。8 条固定任务板里，这一条会永远停在
 > 0/2 —— 玩家每天打开首页都看到一次「你做不到」，而且没有任何办法把它做掉。
 > 这不是难，是不可能。
 
-`dailyTasksFor(atMaxRealm)` 只把 `d_break` 换成 `d_trib`（渡劫），其余七条不动。
-注释还写了为什么选「渡劫」:满级玩家仍会为天界试炼与远征渡劫，且与被替换那条同属
-「战斗侧的进阶动作」，不是随便换个计数器。
+`dailyTasksFor(atMaxRealm)` 只把 `d_break` 换成 `d_soul`（凝魂），其余七条不动。
+注释还写了为什么选「凝魂」:满级玩家仍在器魂页凝炼，且它是一条**有真实代价的
+进阶动作**（销毁原器 + 耗道源），不是随便换个计数器。
+
+> 2026-12 反例搜猎（F14）更正：上一版选的是 `tribulations`（渡劫），
+> 但全仓唯一的 `track("tribulations")` 在满级会直接返回的突破入口里 —— 满级日课
+> 同样做不掉。现改为 `soulsRefined`；最小复现见 `docs/verification/property-tests.md`。
 
 **也就是说:「日课不随境界改」是设计，而真正会失效的那一条已经被单独处理过。**
 数量（15 只）不随境界变也不成问题 —— 难度由玩家所在的区域决定，日课管的是「今天有
@@ -20492,7 +20496,8 @@ d_boss     击败首领                 d_equip    获得装备
 
 进度口径也稳：**本期增量 = 当前计数 − 换期那一刻的基准**，计数器不清零
 （它同时喂生涯成就「累计击败 1000 个敌人」），换期幂等由引擎库保证。
-满级玩家做不到「每日破境」，故那一档换成 `APEX_DAILY_SUBSTITUTE`。
+满级玩家做不到「每日破境」，故那一档换成 `APEX_DAILY_SUBSTITUTE`（每日凝魂，
+读 `soulsRefined`）。
 
 **它刻意不覆盖长线系统**（灵脉投点 / 功法进修 / 收徒 / 道侣 / 天界远征 / 熔炉）——
 日课若把长线系统变成打卡，那些系统就从「想清楚了再做」变成「今天必须做」。

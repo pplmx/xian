@@ -253,9 +253,16 @@ describe("转世预告 · 许诺的数必须兑现", () => {
         fails.push(`${where} 道果 ${dFruit} ≠ 预告 ${view.daoFruitGained}`);
       if (dInsight !== view.review.insightGained)
         fails.push(`${where} 宿慧 ${dInsight} ≠ 预告 ${view.review.insightGained}`);
-      if (player.reincarnation.insight !== view.insightAfter)
-        fails.push(`${where} 宿慧总量 ${player.reincarnation.insight} ≠ 预告 ${view.insightAfter}`);
-      const stage = stageAt(player.reincarnation.insight);
+      /*
+       * 「宿慧总量」读 `totalInsight()`（存量 + 认知现量），不是只读
+       * `reincarnation.insight`。后者是 F18 之前的旧口径:它漏掉了确认时
+       * carryLore 补认灵材折的那一份现量,于是预告与结算看着一致、玩家读到的
+       * 总额却比预告高。
+       */
+      if (totalInsight() !== view.insightAfter)
+        fails.push(`${where} 宿慧总量 ${totalInsight()} ≠ 预告 ${view.insightAfter}`);
+      // 阶名也按 totalInsight()（含认知现量）比 —— 与 F18 的预览口径同源
+      const stage = stageAt(totalInsight());
       if (stage.name !== view.stageName)
         fails.push(`${where} 阶名 ${stage.name} ≠ 预告 ${view.stageName}`);
       if (player.name !== view.nameDraft) fails.push(`${where} 名号没落上`);

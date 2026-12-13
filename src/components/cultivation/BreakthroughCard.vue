@@ -484,8 +484,17 @@ const waitPayoff = computed(() => {
    * 守卫限定了"必是大关"，两者等价，但同一个语义只写一遍，别处改了这个数就跟着改。
    */
   const targetMajor = tribulationTargetMajor(player);
-  const todayId = todayWeather(player.major).id;
-  const future = upcomingWeather(6, player.major)
+  /*
+   * 天时也要按**目标境**取，不是按当前的 player.major。
+   *
+   * 界域池按 major 分（人间 9 条 / 仙界 3 条 / 神界 3 条 / 混沌 3 条），跨界三步
+   * （8→9、13→14、17→18）上两者会落进不同池：按 player.major 取时，「今日」用的是
+   * 旧界的今日天时、未来六天也全是旧界的天时，而「此劫」与结算都按目标界。
+   * 同一屏两行报两套天时，玩家会为旧界才有的天时白等。
+   * 这与 TribulationPanel 的 tribTargetMajor 是同一条口径（见 tribPanelWeatherMajor.spec）。
+   */
+  const todayId = todayWeather(targetMajor).id;
+  const future = upcomingWeather(6, targetMajor)
     .map((w) => w.id)
     // 第一条就是今天,`bestDayToBreakThrough` 自己会把它放进 days[0]
     .filter((id) => id !== todayId);

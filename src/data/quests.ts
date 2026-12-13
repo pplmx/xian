@@ -245,8 +245,8 @@ export interface DailyTaskDef {
   /**
    * 读哪个计数器。
    *
-   * 加 `tribulations` 是为了满级那条替代日课(见 `APEX_DAILY_SUBSTITUTE`):
-   * 满级玩家不能再突破,但仍在渡劫。
+   * 加 `soulsRefined` 是为了满级那条替代日课(见 `APEX_DAILY_SUBSTITUTE`):
+   * 满级玩家不能再突破,但仍在器魂页凝炼。
    */
   counterKey:
     | "kills"
@@ -257,7 +257,7 @@ export interface DailyTaskDef {
     | "upgrades"
     | "bossKills"
     | "equipsGained"
-    | "tribulations";
+    | "soulsRefined";
   target: number;
   reward: QuestDef["reward"];
 }
@@ -282,16 +282,21 @@ function daily(
  * 办法把它做掉。这不是难,是不可能。
  *
  * 替代项读的是满级玩家**真的还在做**的事:打天道试炼、渡劫、凝魂、打首领。
- * 这里选 `tribulations`(渡劫)—— 满级玩家仍会为天界试炼与远征渡劫,
- * 且它与被替换掉的那条同属「战斗侧的进阶动作」,不是随便换个计数器。
+ * 这里选 `soulsRefined`(凝魂)—— `refineEquipment` 不看境界，满级玩家仍能在
+ * 器魂页凝炼；而被替换掉的「每日破境」在满级时第一道门就返回 null。
+ *
+ * 这条同时是 2026-12 反例搜猎 F14 的修复：上一版选的是 `tribulations`(渡劫)，
+ * 注释说「满级玩家仍会为天界试炼与远征渡劫」，但全仓唯一的 `track("tribulations")`
+ * 在 `attemptBreakthrough` 的成功分支，而该函数在满级时直接返回 —— 于是替代项
+ * 与被替换项一样做不掉。
  */
 export const APEX_DAILY_SUBSTITUTE: Omit<DailyTaskDef, "counterKey"> & {
   counterKey: DailyTaskDef["counterKey"];
 } = {
-  id: "d_trib",
-  name: "每日渡劫",
-  desc: "今日渡劫 1 次",
-  counterKey: "tribulations",
+  id: "d_soul",
+  name: "每日凝魂",
+  desc: "今日凝炼 1 枚器魂",
+  counterKey: "soulsRefined",
   target: 1,
   reward: { wudao: 6 },
 };
@@ -317,7 +322,7 @@ export const DAILY_TASKS: DailyTaskDef[] = [
   daily("d_explore", "每日历练", "今日完成 1 次历练", "explores", 1, { wudao: 4 }),
   daily("d_craft", "每日炼丹", "今日炼成 2 枚丹药", "pillsCrafted", 2, { wudao: 6 }),
   daily("d_up", "每日炼制", "今日强化装备 3 次", "upgrades", 3, { dust: 12 }),
-  daily("d_break", "每日破境", "今日尝试突破 2 次", "breakthroughs", 2, { wudao: 6 }),
+  daily("d_break", "每日破境", "今日破境成功 2 次", "breakthroughs", 2, { wudao: 6 }),
   daily("d_boss", "每日斩将", "今日斩落王级妖邪 1 尊", "bossKills", 1, { wudao: 8 }),
   daily("d_equip", "每日鉴器", "今日获得 2 件装备", "equipsGained", 2, { wudao: 8 }),
 ];

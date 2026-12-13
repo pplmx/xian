@@ -158,21 +158,28 @@ describe("大道熔真 · 满级日课没有做不到的那一条", () => {
       "未满级仍要每日破境",
     ).toBe(true);
     expect(
-      base.some((t) => t.id === "d_trib"),
+      base.some((t) => t.id === "d_soul"),
       "未满级不该看到满级那条",
     ).toBe(false);
   });
 
-  it("替换项的计数器是真会被推高的那种 —— 不是编一个没人 inc 的键", () => {
+  it("替换项的计数器是满级玩家真能推动的 —— 不是编一个没人 inc 的键", () => {
     /*
-     * 反例:随便换个计数器,而没有任何代码 `track(那个键)`,那条日课同样做不掉,
-     * 只是换了个名字继续骗人。
+     * 反例有两层，这条都守:
+     *   ① 没有任何代码 `track(那个键)` —— 日课做不掉,只是换个名字继续骗人;
+     *   ② 有 `track`,但那个入口在 `atMaxRealm` 时被挡住 —— 同样做不掉。
+     *
+     * 上一版选的是 `tribulations`,第二层正好踩中:track 在
+     * `attemptBreakthrough` 的成功分支,而满级时该函数第一道门就返回 null。
+     * 现在换成 `soulsRefined`(器魂页凝炼),它不读境界门槛。
      */
-    const apex = dailyTasksFor(true).find((t) => t.id === "d_trib")!;
-    const src = readSource("src/core/breakthrough.ts");
+    const apex = dailyTasksFor(true).find((t) => t.id === "d_soul")!;
+    expect(apex.counterKey, "满级替代日课又选回了只有突破能推动的计数器").not.toBe("tribulations");
+    const src = readSource("src/core/soulService.ts");
     expect(src, `满级日课读 ${apex.counterKey},但没有人 track 它`).toContain(
       `track("${apex.counterKey}")`,
     );
+    expect(src, "凝魂入口自己读了 atMaxRealm —— 满级玩家又做不掉了").not.toContain("atMaxRealm");
   });
 });
 

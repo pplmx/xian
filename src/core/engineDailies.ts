@@ -50,7 +50,7 @@ function boardFor(atMaxRealm: boolean) {
 /**
  * 按 id 找定义 —— **两块板合起来**找。
  *
- * 只建一块会漏:未满级有 `d_break`,满级换成 `d_trib`,两张表各有一条对方没有的。
+ * 只建一块会漏:未满级有 `d_break`,满级换成 `d_soul`,两张表各有一条对方没有的。
  * 用满级那份建会丢掉 `d_break`(于是未满级玩家少一条日课),反之同理。
  */
 const DEF_BY_ID = new Map([...dailyTasksFor(false), ...dailyTasksFor(true)].map((t) => [t.id, t]));

@@ -69,8 +69,8 @@ export const DAILY_ROUTES: Readonly<Record<CounterKey, DailyRouteHint>> = {
   events: { route: "/adventure", label: "去历练" },
   // 转世 —— 人物页的往生帖
   reincarnations: { route: "/character", label: "去转世" },
-  // 魂修 —— 人物页 / 天界
-  soulsRefined: { route: "/character", label: "去炼魂" },
+  // 凝魂 —— 器魂页
+  soulsRefined: { route: "/souls", label: "去凝魂" },
   // 离线回执 —— 回首页就能领（本页即是）
   offlineClaims: { route: "/", label: "就在本页" },
   // 营造 —— 洞府页

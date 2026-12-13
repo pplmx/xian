@@ -35,10 +35,11 @@
 - **PW-2 是否证而非缺陷**：`powN` 的误差没有与量级无关的常数界（§6.9）；同一批底数上
   小量级 ≤8u、`|T|≥200` 时 >100u，单个反例 `19^403.5` 相对误差 1.87e-13。产品可达域被
   指数上界压住，最大 4.56e-15（`19^20`，§5.11）。
-- **§9 另计**：`src/core/fuzz/` 的反例搜猎第二组（装备坏档 / 灵气丹药 / 秘境预览）
-  与第三组（秘境层间状态 / 道侣待决指针 / 炼丹保料边界）各搜出 3 条**真实可达的产品
-  反例**，已修复并在该目录留了回归；它们不属于上面 77 条不变量清单（那 77 条是
-  `src/core/formal/` 的证明域），编号与细节见 §9。
+- **§9 另计**：`src/core/fuzz/` 的反例搜猎第二组（装备坏档 / 灵气丹药 / 秘境预览）、
+  第三组（秘境层间状态 / 道侣待决指针 / 炼丹保料边界）各搜出 3 条**真实可达的产品
+  反例**，已修复并在该目录留了回归；第四组（成就日课 / 渡劫天时 / 转世道果）再搜出
+  6 条真实可达反例，也已按「旧实现红 → 修根因 → 新实现绿」修复并留下回归。它们不属于
+  上面 77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
 
@@ -744,12 +745,12 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二、三组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四组）
 
 > 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。两组的六条都**真实可达且已修复**；完整最小复现、
-> 输入空间与故障注入记录在 `docs/verification/property-tests.md` 的
-> 「反例搜猎」两节，本节只登记不变量编号与判定，避免两本账。
+> `src/core/formal/` 的有限域证明。第二至四组的十二条都**真实可达且已修复**。完整
+> 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
+> 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
 ### 第二组（F8–F10）
 
@@ -776,6 +777,20 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 同批随 FX-5 一起收成已知 id；炼丹这一条只影响读数与 `spent` 契约 —— 资源侧
 `spendHerbs` 拒绝负数，草没有凭空多退。
 
+### 第四组（F14–F19）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-7 | 满级替代日课必须有一条满级玩家仍能走的计数来源 | `major=20, sub=9`：`attemptBreakthrough()` 返回 null（`已至大道尽头`），`tribulations` 仍 0；`d_trib` 永远 0/1 | 反例（真实可达，已修复）。`data/quests.ts` 的 `APEX_DAILY_SUBSTITUTE` 选了只有突破成功才累加的键；守卫只查源码里有没有 `track("tribulations")` 字符串。回归 `achievementDailyFuzz.spec.ts`；已改为 `soulsRefined`（`d_soul`）并同步去处表 |
+| FX-8 | 日课描述里的动词/数字与它读的计数器是同一件事 | `d_break` 描述「今日尝试突破 2 次」，计数器 `{breakthroughFails:2, breakthroughs:0}` 时 `settleDailies` 返回空 | 反例（真实可达，低危契约，已修复）。成功分支 `track("breakthroughs")`、失败分支 `track("breakthroughFails")`；成就「累计突破」也读前者，不能直接改语义。回归 `achievementDailyFuzz.spec.ts`；已改描述为「今日破境成功 2 次」（不改成就口径） |
+| FX-9 | 同一张破境屏上的「此劫」「等一天」与真正结算必须取同一个界域的天时 | `major=8, sub=9, totalPlaySec=123`：`todayWeather(8)=lingyu`、`todayWeather(9)=xianyu`；「等一天」按旧界得到 `ironbody`/0.2906，而「此劫」与结算按新界得到 `thunder`/0.2781，未来六天全是人间池 id | 反例（真实可达，决策读数，已修复）。`BreakthroughCard.vue` 的 `waitPayoff` 仍用 `player.major`；`TribulationPanel` 已改为 `tribTargetMajor`，破境卡漏了同一处。回归 `tribulationWeatherFuzz.spec.ts`；已改用 `tribulationTargetMajor(player)` |
+| FX-10 | 转世预告的「睁眼即认得 N 味灵材」与确认后的实际认知一致 | `major=9`、heritage 空、lore 空：预告 `knownMaterials=0`；确认时锻出 `daoben`（真仙道痕）并按 `all=true` 补认全部 16 味 | 反例（真实可达，预告读数，已修复）。`carryLorePreview` 缺 `all` 口；confirm 的 `gongfaKeep` 已按含新锻传承的 heritageAfter 算过。回归 `reincarnationPreviewFuzz.spec.ts`；已同源传 `carriesAllLore(heritageAfter)` |
+| FX-11 | 「回照后共有 X 宿慧 / 下一阶尚差 N / 阶名」按真实 `totalInsight()` 算 | `major=4`、存量 85：预告 95 / 尚差 165 / 熟知凡间；确认时补认 4 味 +12，实际 107 / 尚差 153。存量 245 时预告仍「熟知凡间」，实际 267 已「熟知修仙界」 | 反例（真实可达，预告读数，已修复）。`insightAfter` 只算存量，漏了 `carryLore` 折的现量（每味 3 点，真仙道痕最多 48）。回归 `reincarnationPreviewFuzz.spec.ts`；已让预览与 confirm 共用补认折算，且只补认一次（不迭代） |
+| FX-12 | 持久化 `vow` 的任意 JSON 形状都不该让只读进度抛错 | 导入 `reincarnation.vow={themeId:"lt_lishi"}`（缺 `base`）：`sanitize` 后仍原样，`vowProgress()` 抛 `Cannot read properties of undefined (reading 'explores')`；`prepareReincarnation()` 同伴崩 | 反例（坏档 / 前向兼容，真实可达，已修复）。`player.sanitize()` 对 vow 只做 `?? null`；`countersDelta` 把 `vow.base` 原样传给 `deltaSince`。回归 `reincarnationPreviewFuzz.spec.ts`；已修形 + `vow.base ?? {}` 防御 |
+
+判定边界（不另计反例）：F17/F18 都是**少报**，不会多发宿慧或改变确认时实际补认的灵材；
+`d_break` 若直接把失败并入 `breakthroughs` 会让「累计突破」成就虚高，故修复取改描述；「满级不能突破」本身是设计，缺陷在替代日课选键。
+
 复现：
 
 ```text
@@ -784,7 +799,10 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（两组修复后）：`src/core/fuzz` 为 `Test Files 10 passed (10)`；`bun run type-check`
-退出码 0。修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
+实测（第四组修复后）：`src/core/fuzz` 为 `Test Files 13 passed (13)`；`bun run type-check`
+退出码 0。第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
-`src/core/engineCraft.ts`、`src/composables/useBrewing.ts`，未提交 git。
+`src/core/engineCraft.ts`、`src/composables/useBrewing.ts`；第四组修复涉及
+`src/data/quests.ts`、`src/ui/dailyRoutes.ts`、
+`src/components/cultivation/BreakthroughCard.vue`、`src/core/samsaraService.ts`、
+`src/core/reincarnation.ts`、`src/stores/player.ts`，未提交 git。

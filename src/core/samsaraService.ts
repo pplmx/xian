@@ -30,6 +30,7 @@ import { REINCARNATE_APTITUDE_FLOOR } from "@/data/constants";
 import {
   INSIGHT_PER_APTITUDE,
   INSIGHT_PER_LIFE_REALM,
+  INSIGHT_PER_MATERIAL,
   stageAt,
   type LifeVow,
   type SamsaraStageDef,
@@ -144,11 +145,33 @@ export function carryLore(stage: SamsaraStageDef, all = false): number {
   return n;
 }
 
-/** 转世睁眼时一共认得几味灵材(不改动状态,供轮回界面预告) */
-export function carryLorePreview(stage: SamsaraStageDef): number {
+/**
+ * 转世睁眼时一共认得几味灵材(不改动状态,供轮回界面预告)。
+ *
+ * `all` 对应宿命传承「真仙道痕」：认知按最高档全带，不受本世境界限制。
+ * 预告必须与 `confirmReincarnation` 里的 `carryLore(stage, carriesAllLore(heritage))`
+ * 读同一份口径 —— 否则弹窗脚注会把「所有灵材」报成阶位上限。
+ */
+export function carryLorePreview(stage: SamsaraStageDef, all = false): number {
+  if (all) return MATERIALS.length;
   const lore = useLoreStore();
   return MATERIALS.filter((m) => m.rank <= stage.knownMaterialRank || lore.loreOf(m.id) >= 1)
     .length;
+}
+
+/**
+ * 本次转世补认灵材会折多少**现量**宿慧 —— 与 `carryLore` 的 `advanceLore(id, 1)`
+ * 同一份判据：只数「会被补到认知层 1」的那些（已认得的不会再涨），每味 +3。
+ *
+ * 预告 `insightAfter` / `toNextStage` / 阶名都要把这一份算进去，否则确认后
+ * `totalInsight()` 会比预告高出一截，下一阶的距离被报大。
+ */
+export function carryLoreInsight(stage: SamsaraStageDef, all = false): number {
+  const lore = useLoreStore();
+  const newly = MATERIALS.filter(
+    (m) => (all || m.rank <= stage.knownMaterialRank) && lore.loreOf(m.id) < 1,
+  ).length;
+  return newly * INSIGHT_PER_MATERIAL;
 }
 
 // ============ 这一世的命题 ============
@@ -165,9 +188,12 @@ export interface ThemeProgress {
  * 增量 = 当前 − 开世基准,夹到 ≥ 0。同一条减法不再各处各写一遍(少一处夹取,
  * 回档那天就会冒出负进度)。
  */
-function countersDelta(key: CounterKey, base: Partial<Record<CounterKey, number>>): number {
+function countersDelta(
+  key: CounterKey,
+  base: Partial<Record<CounterKey, number>> | undefined,
+): number {
   return deltaSince(
-    base as Record<string, number>,
+    (base ?? {}) as Record<string, number>,
     useQuestsStore().counters as Record<string, number>,
     key,
   );

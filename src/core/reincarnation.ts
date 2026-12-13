@@ -18,6 +18,7 @@ import {
   aptitudeFloorNow,
   beginLife,
   carryLore,
+  carryLoreInsight,
   carryLorePreview,
   currentStage,
   lifeInsight,
@@ -158,7 +159,26 @@ export function prepareReincarnation(): ReincarnationView {
 
   const review = reviewLastLife();
   const stageBefore = currentStage();
-  const insightAfter = totalInsight() + review.insightGained;
+  /*
+   * 传承的**先后**与 confirm 一致：先 addHeritage(这一世锻出的那一枚)再算效果。
+   * gongfaKeep 与「真仙道痕全带灵材」都读这一份 heritageAfter，两处同源。
+   */
+  const gained = lifeForge(player.major)?.id ?? null;
+  const heritageAfter = gained
+    ? [...player.reincarnation.heritage, gained]
+    : [...player.reincarnation.heritage];
+  const allLore = carriesAllLore(heritageAfter as never);
+  /*
+   * 两层宿慧：`preCarryInsight` 是 confirm 用来选「按哪一阶补认」的输入
+   * （confirm 用同一个式子现算，见 stageForCarry），`insightAfter` 是玩家回照后
+   * 真实的 `totalInsight()` —— 补认灵材折的现量也算进去。
+   *
+   * 补认只按**补认前**的阶做一次（与 confirm 的单程 carryLore 一致），
+   * 不迭代到收敛；否则预告会比结算多认一阶。
+   */
+  const preCarryInsight = totalInsight() + review.insightGained;
+  const carryStage = stageAt(preCarryInsight);
+  const insightAfter = preCarryInsight + carryLoreInsight(carryStage, allLore);
   const stageAfter = stageAt(insightAfter);
   const next = nextStageAfter(insightAfter);
 
@@ -179,7 +199,7 @@ export function prepareReincarnation(): ReincarnationView {
     stageDesc: stageAfter.desc,
     stageAdvanced: stageAfter.index > stageBefore.index,
     toNextStage: next ? next.insight - insightAfter : null,
-    knownMaterials: carryLorePreview(stageAfter),
+    knownMaterials: carryLorePreview(carryStage, allLore),
     nextLinggen: rollLinggen(rng, aptitudeFloorNow()),
     /*
      * 与上面那一枚灵根**同一刻**取的输入快照,供弹窗说「这副牌是垫着多少掷的」。
@@ -202,12 +222,8 @@ export function prepareReincarnation(): ReincarnationView {
      */
     gongfaKeep: (() => {
       const learned = useCultivationStore().learned;
-      const gained = lifeForge(player.major)?.id ?? null;
-      const heritageAfter = gained
-        ? [...player.reincarnation.heritage, gained]
-        : [...player.reincarnation.heritage];
       const keepAll = keepsAllGongfa(heritageAfter as never);
-      const keepOne = !keepAll && stageAfter.keepOneGongfa;
+      const keepOne = !keepAll && carryStage.keepOneGongfa;
       let keepOneId: string | null = null;
       let keepOneLevel = 0;
       for (const [id, lv] of Object.entries(learned)) {
@@ -219,7 +235,7 @@ export function prepareReincarnation(): ReincarnationView {
       return { total: Object.keys(learned).length, keepAll, keepOneId, keepOneLevel };
     })(),
     // ISS-302:这一世到的最高未锻造门槛 —— 深修的「我是谁」。只算不改,confirm 才落账
-    heritageGained: lifeForge(player.major)?.id ?? null,
+    heritageGained: gained,
     // 新一世的随机道号草稿(确认页可改回)
     nameDraft: rollReincarnateName(),
   };
@@ -276,6 +292,13 @@ export function confirmReincarnation(
   // 确认即先收走 view:整段结算接下来会改一堆 store,若某一步抛错,view 已空,
   // 重入立即返回 —— 不会把同一世阅历/道果/天赋再发一遍(view 就地保留用于结算)。
   setReincarnationView(null);
+  /*
+   * 「按哪一阶补认/留功法」是转世预告与交割的共用口径：在**任何加减宿慧之前**
+   * 用 `totalInsight() + 本世宿慧` 现算（prepare 的 carryStage 是同一个式子）。
+   * 不能读 `view.insightAfter` —— 它已是补认后的展示总额；拿它再补认会多认一阶，
+   * 与预告的 knownMaterials / gongfaKeep 分叉。
+   */
+  const stageForCarry = stageAt(totalInsight() + view.review.insightGained);
 
   // 永久收获
   player.addDaoFruit(view.daoFruitGained);
@@ -345,10 +368,9 @@ export function confirmReincarnation(
   inventory.artifacts = [];
   inventory.equippedArtifacts = [];
   // 已习功法保留但层数归零回一层(顶阶可留一门满层)—— 折半系数早已撤(见 constants 注)
-  const stage = stageAt(view.insightAfter);
   cultivation.learned = carryGongfa(
     cultivation.learned,
-    stage.keepOneGongfa,
+    stageForCarry.keepOneGongfa,
     keepsAllGongfa(player.reincarnation.heritage),
   );
   cultivation.buffs = [];
@@ -379,7 +401,7 @@ export function confirmReincarnation(
   useApprenticeStore().resetForRebirth();
 
   // 认知不因转世清零,只按阶补齐:该认得的药,睁眼就该认得
-  const recognized = carryLore(stage, carriesAllLore(player.reincarnation.heritage));
+  const recognized = carryLore(stageForCarry, carriesAllLore(player.reincarnation.heritage));
   const releasedSuppressed = player.suppressedRegions.length;
   /*
    * **直接用 view 里那一枚,不再 roll** —— 见 `types/index.ts` 的 `nextLinggen` 注释

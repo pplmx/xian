@@ -104,6 +104,17 @@ CPU profile 的热点分散在 Pinia 响应式克隆/订阅、可解锁项扫描
 预计算事件后果，而这两件事会改变响应式时序与结算顺序，风险与“每次归来 20ms”
 的收益不匹配。故本轮只登记基线，不做算法改写。
 
+### 已排除的其他第三路径候选
+
+- **测试套件 isolate:false**：`bunx vp test run --no-isolate` 实测 42.58s、20 个失败
+  （loot / offlineModeReward / smithingLore 等跨文件状态泄漏），比 isolate 版
+  39.5~41s 更慢，否决。不是用户路径，配置不改。
+- **存档加密**：写入早已延迟到 flush，且未变化的密文分片不重写
+  （`utils/storage.ts` 的 flush / skip 路径）；全量加密只在保存时发生，
+  收益不构成用户感知问题。
+- **构建/首屏**：构建约 13s、FCP 约 420ms，属于模块加载与渲染固定成本，
+  没有 10x 级算法空间。
+
 ## 边界与诚实说明
 
 - **行为差异**：旧实现按「从随机起点找第一个过审且够新的候选」；池化实现从预计算池里
@@ -122,7 +133,7 @@ CPU profile 的热点分散在 Pinia 响应式克隆/订阅、可解锁项扫描
 
 同一台机器、同一天（2026-12-13）：
 
-- `bun run test`：989 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
+- `bun run test`：992 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
   新增的 42 个 spec 里包含池子逐条复算与属性/形式化用例，总墙钟没有变慢）。
 - `bun scripts/build-timed.mjs`：第二次运行 15.9s（上限 90s；首次含全量类型检查会再慢数秒）。
 - `bun run test:report`：分类报告通过；新增的 formal / property / voidWorldPool / mortalWorldPool 已登记

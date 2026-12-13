@@ -18,7 +18,7 @@ import { themeLegacyMods } from "@/core/themeMods";
 import { clampPeakMajor, notePeakMajor } from "@/core/peakRealm";
 import { SUB_LEVELS, START_AGE } from "@/data/constants";
 import { QI_BANK_MULT, QI_RICH_THRESHOLD_RATIO } from "@/data/constants";
-import { insightOnLoad } from "@/data/samsara";
+import { insightOnLoad, type LifeVow } from "@/data/samsara";
 import { titleDef } from "@/data/titles";
 import { COMPANION_SYSTEM } from "@/core/engineWorld";
 import { mentorDef } from "@/data/mentors";
@@ -51,6 +51,7 @@ import { useEndgameStore } from "./endgame";
 import { useGameStore } from "./game";
 import { gameNow } from "@/core/enginePause";
 import { birthMajorFloor, craftGuaranteeCrafts } from "@/core/heritageEffects";
+import { lifeThemeDef } from "@/data/lifeThemes";
 import { liveRegionEvent, rollNewRegionEvent } from "@/core/regionEvent";
 import { rng } from "@/utils/random";
 
@@ -570,6 +571,38 @@ export const usePlayerStore = defineStore(
       return true;
     }
 
+    /**
+     * 形状修复:本世命题只保留「认得的题 + 完整快照 + 布尔破题」。
+     *
+     * `vow.base` 是 `vowProgress` 做「本世增量」的基准；缺它时 `deltaSince` 会收到
+     * `undefined` 的 base 对象、当场抛 `reading '<counter>'`，转世准备与历世页一起崩
+     * （见 2026-12 反例搜猎 F19）。缺 base / 题 id 认不出 / 快照不是有限非负数 ——
+     * 与 `bond.intent`、`breakthroughPrep` 同一口径:整块作废，不猜。
+     */
+    function sanitizeVow(raw: unknown): LifeVow | null {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+      const v = raw as Partial<LifeVow> & { base?: unknown };
+      if (typeof v.themeId !== "string" || !lifeThemeDef(v.themeId)) return null;
+      if (!v.base || typeof v.base !== "object" || Array.isArray(v.base)) return null;
+      const branchBase = v.baseBranches;
+      const avengeBase = v.baseAvenged;
+      if (
+        (branchBase !== undefined && (!Number.isFinite(branchBase) || branchBase < 0)) ||
+        (avengeBase !== undefined && (!Number.isFinite(avengeBase) || avengeBase < 0)) ||
+        (v.broken !== undefined && typeof v.broken !== "boolean")
+      ) {
+        return null;
+      }
+      return {
+        themeId: v.themeId,
+        at: asFiniteNumber(v.at, 0, 0),
+        base: asNumberRecord(v.base, 0) as LifeVow["base"],
+        baseBranches: asFiniteNumber(branchBase, 0, 0),
+        baseAvenged: asFiniteNumber(avengeBase, 0, 0),
+        broken: v.broken === true,
+      };
+    }
+
     /** 形状修复:传承用量只保留「认识的 id + 正整数次」 */
     function sanitizeHeritageUses(raw: unknown): Record<string, number> {
       const src = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -902,7 +935,7 @@ export const usePlayerStore = defineStore(
           : [],
         insight: insightOnLoad(r?.insight, count),
         lives: Array.isArray(r?.lives) ? r.lives : [],
-        vow: r?.vow ?? null,
+        vow: sanitizeVow(r?.vow),
         trial: r?.trial ?? null,
         bonds: Array.isArray(r?.bonds) ? r.bonds : [],
         heritageUses: sanitizeHeritageUses(r?.heritageUses),
