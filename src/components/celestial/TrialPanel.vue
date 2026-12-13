@@ -517,7 +517,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useEndgameStore } from "@/stores/endgame";
 import { CELESTIAL_WORLDS, TRIALS } from "@/data/endgame";
 import { PACTS, pactDef, pactRuleLine } from "@/data/pacts";
@@ -815,6 +815,35 @@ function toggleDraftMutator(id: string): void {
 function doVerify(): void {
   challengeVerdict.value = verifyChallenge(draft.value);
 }
+
+/**
+ * 面板打开时在空闲时先算一次默认草稿的裁判：首次「验约」从 26ms 降到缓存命中。
+ *
+ * 裁判是确定性的（见 core/challenge 的 VERDICT_CACHE）；这里只是把同一份计算
+ * 从「点击时」挪到「读面板时」。不预计算变数/契约组合，避免用户每改一次就白算。
+ */
+let warmHandle: number | ReturnType<typeof setTimeout> | null = null;
+onMounted(() => {
+  const warm = (): void => {
+    verifyChallenge(draft.value);
+  };
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+    warmHandle = window.requestIdleCallback(warm, { timeout: 1500 });
+  } else {
+    warmHandle = globalThis.setTimeout(warm, 300);
+  }
+});
+onUnmounted(() => {
+  if (warmHandle === null) return;
+  if (
+    typeof warmHandle === "number" &&
+    typeof window !== "undefined" &&
+    "cancelIdleCallback" in window
+  )
+    window.cancelIdleCallback(warmHandle);
+  else globalThis.clearTimeout(warmHandle);
+  warmHandle = null;
+});
 
 function doUndertake(): void {
   if (!challengeVerdict.value?.ok) return;
