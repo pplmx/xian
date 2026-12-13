@@ -51,6 +51,16 @@ describe("挑战书定价防作弊", () => {
     }
     expect(accepted).toBeGreaterThanOrEqual(1);
   });
+
+  it("同一草稿重复验证命中缓存,结果对象一致", () => {
+    const draft = { worldId: CELESTIAL_WORLDS[0]!.id, mutatorIds: [], pactId: null, name: "" };
+    const first = verifyChallenge(draft);
+    const second = verifyChallenge(draft);
+    expect(second).toBe(first);
+    // 不同世界的草稿不能误命中
+    const other = verifyChallenge({ ...draft, worldId: CELESTIAL_WORLDS[1]!.id });
+    expect(other).not.toBe(first);
+  });
 });
 
 describe("智能收纳判定", () => {

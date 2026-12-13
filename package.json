@@ -44,7 +44,8 @@
     "verify:release": "bun scripts/verify-release.mjs",
     "audit:scenes": "bun scripts/audit-scenes.mjs",
     "bench:mortal-world": "bun --tsconfig-override=tsconfig.app.json scripts/bench-mortal-world.mjs",
-    "bench:offline": "bun --tsconfig-override=tsconfig.app.json scripts/bench-offline.mjs"
+    "bench:offline": "bun --tsconfig-override=tsconfig.app.json scripts/bench-offline.mjs",
+    "bench:challenge": "bun --tsconfig-override=tsconfig.app.json scripts/bench-challenge.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

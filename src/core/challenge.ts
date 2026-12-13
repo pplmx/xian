@@ -85,7 +85,34 @@ function draftFoes(
  * 验证挑战:六大标准流派实测。近乎无解与形同虚设皆被天道驳回;
  * 奖励只由实测难度定价(契约/变数的难度贡献已被实测吸收,不重复计倍)
  */
+/**
+ * 验证结果缓存 —— 同一份草稿的裁判是确定性的（种子只由世界/变数个数/契约长度派生），
+ * 玩家在「改一个变数又改回来」或每日天道重开面板时会重复验证同一份草稿。
+ * 首次验证仍是完整模拟；重复命中直接复用结果，缓存有界，避免无限增长。
+ */
+const VERDICT_CACHE = new Map<string, ChallengeVerdict>();
+const VERDICT_CACHE_MAX = 64;
+
+function verdictKey(draft: ChallengeDraft): string {
+  return `${draft.worldId}|${draft.pactId ?? ""}|${draft.mutatorIds.join(",")}`;
+}
+
 export function verifyChallenge(draft: ChallengeDraft): ChallengeVerdict | null {
+  const key = verdictKey(draft);
+  const cached = VERDICT_CACHE.get(key);
+  if (cached) return cached;
+  const result = computeChallengeVerdict(draft);
+  if (result) {
+    if (VERDICT_CACHE.size >= VERDICT_CACHE_MAX) {
+      const oldest = VERDICT_CACHE.keys().next().value;
+      if (oldest !== undefined) VERDICT_CACHE.delete(oldest);
+    }
+    VERDICT_CACHE.set(key, result);
+  }
+  return result;
+}
+
+function computeChallengeVerdict(draft: ChallengeDraft): ChallengeVerdict | null {
   const world = celestialWorldDef(draft.worldId);
   if (!world) return null;
   const rules = draftRules(draft);
