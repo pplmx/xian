@@ -1027,7 +1027,14 @@ export const usePlayerStore = defineStore(
       if (titleId.value != null && !titleDef(titleId.value)) titleId.value = null;
       // 佩戴未拥有的称号:结算仍把 mods 并入面板,名号页三态又锁死没有「卸下」——
       // 与幽灵 id 同纪律,把越权/坏档直写进来的 titleId 清掉,让「佩/藏/未」回到真实。
-      if (titleId.value != null && !useQuestsStore().titlesOwned.includes(titleId.value))
+      //
+      // 读的是**归一后的**拥有表:`sanitizeOfflineInputs()` 先跑 player、后跑 quests,
+      // 此刻 titlesOwned 还是存档原值 —— 字符串的 includes 是子串匹配(把
+      // `"ti_daozu"` 当成拥有凭据),对象 / null 则直接抛错、让整条修形链中断。
+      if (
+        titleId.value != null &&
+        !asStringArray(useQuestsStore().titlesOwned).includes(titleId.value)
+      )
         titleId.value = null;
       if (mentor.value != null && !mentorDef(mentor.value)) mentor.value = null;
 

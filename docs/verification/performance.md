@@ -149,7 +149,7 @@ CPU profile 的热点分散在 Pinia 响应式克隆/订阅、可解锁项扫描
 
 同一台机器、同一天（2026-12-13）：
 
-- `bun run test`：1016 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
+- `bun run test`：1019 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
   新增的 42 个 spec 里包含池子逐条复算与属性/形式化用例，总墙钟没有变慢）。
 - `bun scripts/build-timed.mjs`：第二次运行 15.9s（上限 90s；首次含全量类型检查会再慢数秒）。
 - `bun run test:report`：分类报告通过；新增的 formal / property / voidWorldPool / mortalWorldPool 已登记

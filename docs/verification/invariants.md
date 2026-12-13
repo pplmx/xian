@@ -58,7 +58,11 @@
   灵兽道历从未修形、坊市价格的负号），藏珍九柜那一组无新反例、交付九册装配守卫；
   第八组（悬赏贡器 / 灵根五行 / 主线计数）再搜出 1 条（坏档灵根元素不是 ElementId，
   修形后原样留下让人物页/渡劫预览抛错），另登记 3 条边界（一键交换版竞态、
-  坏单 pill 位、满级换板当天多领一条日课）。
+  坏单 pill 位、满级换板当天多领一条日课）；第九组（战斗技能效果 / 装备重铸与封存 /
+  称号成就）再搜出 2 条（坏档 `quests.titlesOwned` 在跨 store 修形顺序里被字符串子串
+  当成拥有凭据、对象形状则让整条修形链中断；技能 bleed / shield / drain 只结算不落
+  战报），重铸/封存组无新反例、交付随机状态机守卫，另登记 1 条边界
+  （重铸计入 `upgrades` 而成就 / 主线 / 日课写「强化装备」）。
   它们不属于
   上面 93 条不变量清单（那 93 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
@@ -941,10 +945,10 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至八组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至九组）
 
 > 本节不属于上面 93 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至八组搜出的二十三条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至九组搜出的二十五条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -1054,6 +1058,23 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
 `kindId` 交叉、贡器跨档换本钱、`claim` 的自动取件、`daily.done` 未知 id、计数器未知键
 均逐条核过：前四条不可达或为时钟 / 坏档类边界，后两条无害。
 
+### 第九组（F31 / F32 / B20）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-24 | 持久化 `quests.titlesOwned` 在任何消费者读到之前必须归一成字符串数组；修形链不得因一个坏字段中断 | 导入 `player={major:5,sub:0,titleId:"ti_daozu"}`、`quests={titlesOwned:"ti_daozu"}`：`player.sanitize()` 直接对未修形字符串调 `.includes`，子串命中 → 保住未拥有的称号并把 mods 并入面板，随后 quests 把它洗成 `[]`（名号页同屏「佩戴中」与「未得」）；`titlesOwned={bogus:true}` 则抛 `includes is not a function`，`sanitizeOfflineInputs` 在 player 一步中断 | 反例（坏档，真实可达）。`stores/player.ts:1036` 改为 `asStringArray(useQuestsStore().titlesOwned).includes(...)`；合法数组不误伤，字符串 / 对象 / null / 数字按空表处理。回归 `src/core/fuzz/titleSaveOrderFuzz.spec.ts` 的 F31 |
+| FX-25 | 技能附加效果造成的每一笔伤害都要写进战报（伤害行合计 = `dealt`），改变的护盾 / 治疗也要有一行 | 玩家 `attack=100`、`skill={mult:1.2,rate:1,effect:"bleed"}` 对木桩 2 回合（rng 恒 0.5）：`dealt=300`，战报带伤害行合计只有 240（每回合 30 的 bleed 无行）；`effect:"shield"` 吸掉 200 却无护盾行；`effect:"drain"` 回复 100 却无治疗行 | 反例（真实可达）。`core/combat.ts:625-644` 的技能附加效果分支只结算不落字，法宝段同名效果全都有行；已补三条与法宝同形的 `push`（bleed 走 `proc` 带 `dmg`、shield 走 `shield`、drain 走 `heal`），不改随机流与数值。回归 `src/core/fuzz/combatSkillLogFuzz.spec.ts` 的 F32 |
+
+判定边界（不另计反例）：B20 —— 成功重铸计入 `upgrades`（`core/reforge.ts:203`），
+而成就 `a_up30` / 主线 `q_upgrade20` / 日课 `d_up` 都把它写成「强化装备」
+（`data/achievements.ts:127-128`、`data/quests.ts:90`、`data/quests.ts:324`），
+`data/counterText.ts:35` 又叫它「淬炼装备」。只重铸不强化也能推进这三处；无资源套利、
+不崩，属产品口径决定，Lead 已决定只登记。重铸 / 封存组本身没有新反例：400 步随机
+状态机与 160 组自动重铸的封存原样、扣费精确、至少一条新词条、容量不越界全部成立，
+见 `reforgeSealFuzz.spec.ts`。另两条登记过的边界：`autoReforge` 的 `maxRolls` 由
+调用方夹取（产品唯一调用点已过 `clampReforgeRolls`）；`reforgeAffixPool` 不筛
+`minTier`，而宿主 `AffixDef` 类型没有该字段，当前数据不可能声明。
+
 复现：
 
 ```text
@@ -1062,8 +1083,9 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第八组修复后）：`src/core/fuzz` 为 `Test Files 25 passed (25)`；
-`bun run test -- <本组相关既有 spec 17 个>` 为 `Test Files 17 passed (17)`；
+实测（第九组修复后）：`src/core/fuzz` 为 `Test Files 28 passed (28)`；
+第九组相关既有 spec 分两批跑：战斗 13 个为 `Test Files 13 passed (13)`、
+称号 / 重铸 17 个为 `Test Files 17 passed (17)`；
 `bun run type-check` 退出码 0；
 `vp lint` / `vp fmt --check` 对改动文件均 0 问题。
 第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
@@ -1081,5 +1103,7 @@ bun run type-check
 `src/stores/player.ts`（`sanitizeLives` / `sanitizeBonds`）、`src/stores/quests.ts`
 （`petMoments`）、`src/utils/saveShape.ts`（`asPrice` 负价归零，另把
 `src/utils/saveShape.spec.ts` 里「负价也算合法形状」的旧断言改成新契约）；
-第八组修复涉及 `src/stores/player.ts`（linggen 分支按 `ELEMENTS` 自有键过滤）。
+第八组修复涉及 `src/stores/player.ts`（linggen 分支按 `ELEMENTS` 自有键过滤）；
+第九组修复涉及 `src/stores/player.ts`（`titlesOwned` 读取前归一成字符串数组）与
+`src/core/combat.ts`（bleed / shield / drain 三种技能附加效果补战报行）。
 均未提交 git。

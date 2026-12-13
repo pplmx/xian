@@ -624,10 +624,22 @@ export function resolveCombat(
         tryStun(foe);
       } else if (effect === "drain") {
         healSelf(self, mulN(self.snap.maxHp, 0.06));
+        // 与法宝段同一条纪律:改了气血/护盾就要有一行说得出发生了什么。
+        // 此前 drain / shield / bleed 三种技能附加效果只结算不落字 —— 战报里
+        // 气血与护盾会莫名增减(bleed 的伤害甚至不在任何一行里)。
+        push("heal", side, `${name}的【${label}】反哺自身,伤势稍愈。`);
       } else if (effect === "shield") {
         gainShield(self, mulN(self.snap.maxHp, 0.1));
+        push("shield", side, `${name}的【${label}】灵光化盾,护体凝起。`);
       } else if (effect === "bleed") {
-        applyDamage(self, foe, mulN(self.snap.attack, 0.3));
+        const wound = mulN(self.snap.attack, 0.3);
+        applyDamage(self, foe, wound);
+        push(
+          "proc",
+          side,
+          `${name}的【${label}】在${foe.snap.isPlayer ? "你" : `【${foe.snap.name}】`}身上撕开裂口,暗伤迸发。`,
+          wound,
+        );
       }
     }
   };

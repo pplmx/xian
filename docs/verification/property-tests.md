@@ -16,6 +16,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 第十三批不再搜新反例，而是把反例搜猎已修的 F17–F21 / F23–F30 从固定样例
 转成种子化属性：换任意境界 / 宿慧 / 认知 / 传承 / 关系状态 / 坏档形状，修形与
 同源读数仍须成立。它们见「第十三批：反例搜猎缺陷属性化」。
+第十四批再补 3 个 fuzz spec（战斗技能效果 / 装备重铸与封存 / 称号成就），
+见「反例搜猎（第九组）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 41 个。
 
 ## 结论
@@ -79,6 +81,14 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   每条属性都固定种子、带原始/最小反例与复现命令，旧实现的红点按对应修复提交的
   父版本源码逐条核对（`git show <commit>^`）。F14–F16 / F22 未转，原因见
   「没覆盖的 Bug 与原因」。
+- 第十四批在 `src/core/fuzz/` 再补 3 个 spec（战斗技能效果 / 装备重铸与封存 / 称号成就），
+  搜出并修复 **2 条真实可达的缺陷**：坏档 `quests.titlesOwned` 不是数组时，
+  `player.sanitize()` 在其它 store 修形之前直接读它——字符串被当子串凭据（未拥有的
+  称号照吃加成），对象 / null 则抛错并让整条修形链中断；战斗技能的 `bleed` / `shield` /
+  `drain` 三种附加效果只结算不落战报（伤害凭空出现、护盾与治疗不可见）。另登记
+  1 条边界 B20：重铸计入 `upgrades`，而成就 / 主线 / 日课把它写成「强化装备」。
+  两条都按「旧实现红 → 修根因 → 新实现绿」处理，故障注入与范围见
+  「反例搜猎（第九组）」。
 
 ```bash
 cd /workspace/xian
@@ -1976,6 +1986,214 @@ B16 的视图路径按 `MarketView.vue:422` 的 `claimAllAuto` 核对，均用�
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
 那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
 
+## 反例搜猎（第九组：战斗技能 / 装备重铸与封存 / 称号成就）
+
+### 为什么是这三组
+
+候选池是「战斗技能 / 元素克制、装备重铸 / 封存、坊市寄卖、悬赏贡器、宗门弟子、
+称号成就」。前三组里三处**已被前几组覆盖**：坊市寄卖见第七组的
+`marketLedgerFuzz.spec`（价格符号与寄卖生命周期）、悬赏贡器见第八组的
+`bountyFuzz.spec`、宗门弟子见第五组的 `apprenticeRosterFuzz.spec`（门庭编排与
+跨会话状态）。故本组取剩下的三处：
+
+「元素克制」这一项先核过机制边界：`core/combat` 全文不读 `element`，
+`ELEMENTS` / `ELEMENT_AFFINITY` 只服务灵根、渡劫与机缘；敌人的 `element` 只进
+`engineWorld` 的 tags 与图鉴 / 敌志；真正的「流派克制」矩阵由 `buildAdvisor` +
+`styleAffinityCoverage.spec` 守。**没有一个可搜的「战斗元素克制」结算**，故本组
+搜的是战斗技能的 `effect` × Boss 阶段的真实结算与战报，而不是一个不存在的模块。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 战斗技能效果 | `combatSkillLogFuzz.spec.ts` | `effect ∈ {pierce, multi, stun, drain, shield, bleed, 无}` × 技能 `mult / rate` × `maxRounds ∈ {1,2,3,50}` × 真实敌人技能（8 处 bleed / 13 处 drain / 10 处 shield） | `combatFuzz` 只对账「遥测 ↔ 遥测」与计数器，没有问「这一笔伤害有没有一行战报」；`combatLogEvents.spec` 守的四类都在 `strike()` 内，技能附加效果发生在 `strike()` 之后 |
+| 装备重铸 / 封存 | `reforgeSealFuzz.spec.ts` | `(品质 ∈ 9 档) × (tier ∈ 1..12) × (词条 0..4 条，按真实部位/品质池) × (封存子集) × 动作 ∈ {封存, 解封, 重铸, 修形}`；自动重铸另加 `(目标 ∈ 真池 / 池外) × (minRoll ∈ [0,1)) × maxRolls ∈ 1..6` | `reforge.spec` 守价目与条数、`reforgeAuto.spec` 用固定 rng 守四种停法、`formal/equipAffixLaws.spec` 穷举封存子集；没有把封存 / 解封 / 重铸 / 自动重铸 / 修形放进同一条随机状态机量 |
+| 称号 / 成就 | `titleSaveOrderFuzz.spec.ts` | `titlesOwned ∈ {合法数组, 字符串, 对象, null, 数字} × titleId ∈ {真实称号, 未知称号, null} × 其它分片坏形状`；走真实导入 → 从磁盘重建 store → `sanitizeOfflineInputs()` | `property/titleOwnership.spec`、`storeResilience.spec`、`questProgress.spec`、`titleReunlock.spec` 都从**类型合法的数组**出发；没有覆盖「player 修形先跑、quests 还没修形」这一跨 store 顺序 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F31 | 称号 / 成就 | **真缺陷，已修复（坏档）** | `sanitizeOfflineInputs()` 先跑 player、后跑 quests；player 在 quests 修形前直接 `titlesOwned.includes(...)`——字符串被子串命中（未拥有的称号照吃加成），对象 / null 直接抛错并让整条修形链中断 |
+| F32 | 战斗技能 | **真缺陷，已修复** | 技能附加效果 `bleed` / `shield` / `drain` 只结算不落战报：bleed 的伤害凭空出现，护盾吸收与 drain 治疗完全不可见；法宝段同名效果全都有战报行 |
+| B20 | 装备重铸 / 封存 | 边界（未修，产品决定） | 成功重铸计入 `upgrades`，而成就 `a_up30` / 主线 `q_upgrade20` / 日课 `d_up` 三处都写「强化装备」；只重铸不强化也能推进这三处 |
+
+### F31：坏档 `titlesOwned` 不是数组时，称号佩戴检查先于 quests 修形
+
+**最小输入。** 导入信封 `data.player = {major:5, sub:0, titleId:"ti_daozu"}`、
+`data.quests = {titlesOwned:"ti_daozu"}`（`data.game = {started:true}`）；导入后
+从磁盘重建 store，再跑 `engine.start()` 的同一段 `sanitizeOfflineInputs()`。
+
+```text
+修复前（字符串）  player.titleId 仍是 "ti_daozu"
+                  quests.titlesOwned 被 quests.sanitize 洗成 []
+                  player.finalStats.mods 里仍有 ti_daozu 的 cultivationSpeed / breakthroughRate
+                  TitlesView 同屏：「佩在身上 佩戴中」+「余 29 顶未得」
+修复前（对象）    TypeError: …titlesOwned.includes is not a function
+                  player.sanitize 抛错 → sanitizeOfflineInputs 整条链中断，
+                  后面的背包 / 任务 / 图鉴 / 坊市 / 悬赏 / 收徒修形一次都不跑
+修复后            titleId 清成 null；titlesOwned 洗成 []；后续分片照常跑完
+```
+
+**期望 / 实际。** 期望「未拥有 / 坏值不得当拥有凭据，且修形链不因一个坏字段中断」。
+实际 `stores/player.ts:1036` 在 quests 尚未修形时直接对原值调 `.includes`：字符串的
+`includes` 是子串匹配，对象 / null 没有这个方法。`ui/titlesDesk.ts:54` 的
+`titleEntryState` 又先看 `worn`、再看 `owned`，于是名号页把「佩戴中」与「未得」
+同时显示出来（`TitlesView.vue:643-653`）。
+
+**可达性。** 存档导入是明示支持的半损坏档修复路径（与 F2、F26–F30 同一条口径；
+导入门槛只要求 `player` / `game` 是对象）。导入后刷新一次页面，`engine.start()` 就会走
+`core/offline.ts:905-906` 的 `player.sanitize()` → `quests.sanitize()` 顺序。
+正常建号路径不会产生这种档，故是坏档可达。
+
+**影响。** 字符串形状：一顶从未拥有的称号把 mods 并进面板（收益真实），名号页三态
+自相矛盾。对象 / null 形状：第一个 store 抛错后，13 个持久化分片里排在 player 之后的
+全部跳过修形——这是「一条坏字段让整条链中断」，比单页白屏更重。
+
+**修复。** `stores/player.ts:1036` 改为
+`asStringArray(useQuestsStore().titlesOwned).includes(titleId.value)`（`asStringArray`
+原本就在文件 import 里）。合法数组不受影响；字符串 / 对象 / null / 数字一律按空表处理，
+称号清掉，随后 quests.sanitize 把拥有表洗成数组。回归见
+`src/core/fuzz/titleSaveOrderFuzz.spec.ts` 的 F31（含字符串 / 对象 / null / 数字四种
+坏形状与「合法拥有不误伤」守卫）。
+
+### F32：技能附加效果不写战报
+
+**最小输入。** 玩家快照 `attack=100`、`skill={name:"毒牙", mult:1.2, rate:1, effect:"bleed"}`，
+对无词条 / 无技能的木桩打 2 回合，`RandomService` 恒 `0.5`（必中、不暴击、不闪避、
+不反击、不连击）。
+
+```text
+effect=bleed   stats.player.dealt = 300
+               战报带伤害的行合计 = 240（两回合各 30 的 bleed 伤害没有一行）
+               两回合之间 ehp 从 1.000 掉到 0.999，而没有任何一行解释这一掉
+effect=shield  护盾吸掉 200；战报每行仍印「击中你 dmg=100」，气血一点不掉，
+               没有一行说「护盾」从哪来
+effect=drain   stats.player.healed = 100；战报没有任何治疗行
+修复后         bleed 行带 30 的伤害；shield 行（t:"shield"）与 heal 行（t:"heal"）
+               各自出现；战报行伤害合计 = dealt
+```
+
+**期望 / 实际。** 本仓对战斗文本的既有承诺是「战报读得出刚才发生了什么」
+（`combatLogEvents.spec` 的文件头）；法宝的同名效果 `damage / drain / shield / heal`
+在 `combat.ts` 的法宝段全部先 `push` 一行再结算。实际技能附加效果在 `strike()` 之后
+只调 `applyDamage / healSelf / gainShield`，不落字——同一类结算，法宝说得出、技能
+说不出。
+
+**可达性。** `data/enemies.ts` 现有 8 处 bleed、13 处 drain、10 处 shield 技能；
+普通历练就会遇到（例如 t1 的毒系 / t5 的寒毒 / 各境界的 ghost 与 serpent）。
+
+**影响。** 战报的伤害数字与 HP 列对不上（bleed），或挨了打却不掉血、气血莫名增加
+（shield / drain）。玩家据此读不懂战况，战后分析只能从总量里看到那些数；不是数值
+错误，是「结算了但没说」。
+
+**修复。** `core/combat.ts:625-644` 的技能附加效果分支补三行与法宝段同形的 `push`：
+bleed 走 `t:"proc"` 且带 `dmg`（`CombatLogEntry` 的既有枚举没有 `damage`；法宝伤害行
+同样走 `proc`），shield 走 `t:"shield"`，drain 走 `t:"heal"`。金额在结算前取一次、
+结算与战报共用同一个量；**不改随机流、不改数值、不改结算顺序**。回归见
+`src/core/fuzz/combatSkillLogFuzz.spec.ts` 的 F32。
+
+### B20：重铸计入 `upgrades`，三处文案写「强化装备」
+
+**最小输入。** 一件界定的精品武器（`w_zhuqing`，2 条词条），资源充足；调用一次
+`reforgeEquipment(uid, true)`。
+
+```text
+修复前 / 现状  quests.counter("upgrades") 0 → 1
+               achievementProgressRows 里 a_up30（desc「累计强化 30 次」）显示 1 / 30
+               同一枚计数器还喂 q_upgrade20（desc「累计强化装备 20 次」）与
+               d_up（desc「今日强化装备 3 次」）；而 data/counterText.ts:35 管它叫
+               「淬炼装备」
+```
+
+**期望 / 实际。** 期望「计数器的口径与所有说给玩家听的文案是同一句话」。实际同一枚
+`upgrades` 在动作侧包含「强化 + 重铸」（`core/reforge.ts:203` 的 `track("upgrades")`），
+在成就 / 主线 / 日课三处却都写成「强化装备」。只重铸、从不强化的人也能拿
+「百炼成钢」与「千锤百炼」，每日「强化 3 次」也能用重铸交差。
+
+**为什么只登记。** 两种修法都说得通：改文案（「强化或重铸」/ 统一叫「淬炼」），或让
+重铸不再计入 `upgrades`。后者会改成就与日课的现实进度口径，属于产品决定；前者要改
+三处数据文案。Lead 已决定本轮只报告、不改产品。没有资源套利、没有崩，只有指引与
+名分不一致。
+
+**回归与守卫。** `reforgeSealFuzz.spec.ts` 末条钉住「一次成功重铸让 upgrades +1、
+`a_up30` 进度 1 / 30」的现状；若哪天把 `track` 从重铸里拿走，它会变红，提醒回来同步
+B20 与那三处文案。随机状态机与自动重铸账目在同一文件的另两组用例里。
+
+### 误报排除与边界（不另计缺陷）
+
+- **元素克制不存在**：不是缺口。战斗结算从不读 `element`；灵根五行与流派克制各有
+  `elementNeutral.spec` / `styleAffinityCoverage.spec` 守着；本组搜的是技能 `effect`。
+- **`autoReforge` 的 `maxRolls` 不做夹取**：`maxRolls=2.5` 会真洗 3 次而回执 `rolls:2.5`，
+  负数 / NaN 回执也原样带出；但产品里唯一调用方 `EquipReforgePanel.vue` 先过
+  `clampReforgeRolls`（[1,500]），`reforgeBudget.spec` 已守这道门。属公开服务的边界，
+  不是可达缺陷。
+- **`reforgeAffixPool` 不筛 `minTier`**：引擎 `pickAffixes` 有 `minTier` 过滤，而本作的
+  `AffixDef` 类型没有 `minTier` 字段（`src/types/index.ts`）——当前数据不可能声明它。
+  属「将来两处都扩类型时要同步」的潜在分叉，不是现在的反例。
+- **`reforgeCost` / `sealCost` 在 `inventory.sanitize()` 之前可能读到坏封存表**：
+  `engine.start()` 的修形顺序是 dongfu → inventory 先于 UI 与重铸入口；坏档
+  `sealedAffixIds` 会被 `stores/inventory.ts` 洗成子集。与 F2 同族的已知边界，此处不重复计。
+- **lifesteal / regenPerRound 不落战报**：既有口径，与本轮三条技能附加效果不同——
+  那两样是持续词条效果，不是「技能放出去了却没写一行」；本组没有把它们扩进 F32。
+- **多段 / 真伤 / 震慑**：`multi` 的追打每段都有行、`pierce` 在主动作行里、`stun`
+  成功时有 proc 行，均不是缺口；F32 只收真正没有落字的三种。
+
+### 故障注入验证（第九组）
+
+两次注入都把产品文件临时改回「修复前」行为，跑本组 spec 确认点名红，再恢复：
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `stores/player.ts` 把 `asStringArray(useQuestsStore().titlesOwned)` 改回直接 `.includes` | `titleSaveOrderFuzz.spec.ts` | F31 两条点名红：`expected 'ti_daozu' to be null`；`expected '(0 , …useQuestsStore)(...).titlesOwned.includes is not a function' to be null` |
+| `core/combat.ts` 删掉 bleed 的 `push`，改回只 `applyDamage` | `combatSkillLogFuzz.spec.ts` | F32 点名红：`effect=bleed: 战报行伤害合计 240.0 ≠ dealt 300.0（差额 60.0 没有写进任何一行）` |
+
+恢复后 `diff -q` 与注入前的备份逐字节一致；两文件再跑即绿。工作区里没有保留
+`__probe*` / scratch spec。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                    Test Files  28 passed (28)
+bun run test -- <战斗相关既有 spec 13 个>                         Test Files  13 passed (13)
+bun run test -- <称号 / 重铸相关既有 spec 17 个>                   Test Files  17 passed (17)
+bun run type-check                                               exit=0
+bunx vp lint <本组改动文件>                                       0 warning / 0 error
+bunx vp fmt --check <本组改动文件>                                All matched files use the correct format
+```
+
+相关既有 spec 的清单：`core/combat.spec.ts`、`core/combatLogEvents.spec.ts`、
+`core/artifactEffects.spec.ts`、`core/engineCombatAblation.spec.ts`、
+`core/engineCombatBounds.spec.ts`、`core/engineCombatFingerprint.spec.ts`、
+`core/mortalFateNotInCombat.spec.ts`、`core/property/combatComboRules.spec.ts`、
+`core/property/combatDodgeAndSpeed.spec.ts`、`core/property/realmCombatBoundary.spec.ts`、
+`core/formal/combatStateLaws.spec.ts`、`core/battleAnalysis.spec.ts`、
+`core/bossPhaseAudit.spec.ts`；`core/storeResilience.spec.ts`、
+`core/property/titleOwnership.spec.ts`、`core/titleReunlock.spec.ts`、
+`core/titleProgress.spec.ts`、`core/titleLadder.spec.ts`、`core/questProgress.spec.ts`、
+`core/achievementStartupSelfHeal.spec.ts`、`core/achievementProgress.spec.ts`、
+`ui/titleMoment.spec.ts`、`core/reforge.spec.ts`、`core/reforgeAuto.spec.ts`、
+`core/engineReforgeParity.spec.ts`、`core/fuzz/inventorySanitizeFuzz.spec.ts`、
+`ui/reforgeBudget.spec.ts`、`core/affixTransfer.spec.ts`、
+`core/affixTransferUnique.spec.ts`、`core/formal/equipAffixLaws.spec.ts`。
+
+未跑全量 test，也未跑真浏览器门。F31 的视图矛盾按 `TitlesView.vue:643-653` 与
+`ui/titlesDesk.ts:54` 的取数顺序核对，F32 的战报渲染按 `CombatPanel.vue:290`（dmg）
+与 `:793`（shield 特效）核对，均用产品函数 + 真实导入链路验证，未做组件渲染断言。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/stores/player.ts
+ M src/core/combat.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/combatSkillLogFuzz.spec.ts
+?? src/core/fuzz/titleSaveOrderFuzz.spec.ts
+?? src/core/fuzz/reforgeSealFuzz.spec.ts
+```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
+那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
+
 ## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
 
 反例搜猎先选输入空间、再对抗搜索；反例固定下来之后，用例本身仍是「一组手写样例」。
@@ -2094,6 +2312,11 @@ bunx vp fmt --check src/core/property      All matched files use the correct for
    `RandomService`」把失败路径变成可观察的,护的是**失败时的原子性**,不是可达性 ——
    诚实随机源下 `castLines` 必成六爻这件事没有改变。若哪天把那条 `throw` 改成哨兵返回值,
    本属性与既有 `divinationCost.spec` 的源码顺序判据要一起改口径,不能只删一边。
+8. **B20：`upgrades` 的两种口径。** 重铸成功时 `core/reforge.ts:203` 会
+   `track("upgrades")`，而 `data/achievements.ts:127-128`、`data/quests.ts:90`、
+   `data/quests.ts:324` 三处都把 `upgrades` 说成「强化装备」（`data/counterText.ts:35`
+   却叫它「淬炼装备」）。只重铸、从不强化也能推进这三处。无资源套利、不崩；
+   修文案还是改计数属产品决定，Lead 已决定本轮只登记，未改产品。
 
 ## 范围确认
 
