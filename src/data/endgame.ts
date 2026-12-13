@@ -102,7 +102,13 @@ export const DAO_PATHS: DaoPathDef[] = [
     name: "长生道",
     seal: "寿",
     desc: "不争一时之胜,只求万世长存",
-    ruleText: ["治疗与护盾效率 +50%", "护盾上限提升至 65%", "一切敌人生命 +10%"],
+    /*
+     * 只承诺实现里真有的那一半：`healMult` 在 `core/combat.ts` 只乘 `healSelf`
+     *（吸血 / 回复 / 法宝治疗），护盾量（开战盾 / 技能盾 / 长生印盾）一处都没乘。
+     * 从前写「治疗与护盾效率 +50%」，护盾那一半是空头承诺（F35）；
+     * 与 `gateRuleText` 对 healMult 的叫法（「治疗」）对齐。
+     */
+    ruleText: ["治疗效率 +50%", "护盾上限提升至 65%", "一切敌人生命 +10%"],
     rules: {
       healMult: 1.5,
       shieldCapRatio: 0.65,

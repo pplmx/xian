@@ -159,6 +159,8 @@ const EXEMPT_SUBJECTS = [
   "post.tier",
   "post.qualityRank",
   "discountValue",
+  // ⑫ 事件选项 fuzz:结算后各资源键都不得为负
+  "res[key]",
 ] as const;
 
 /**

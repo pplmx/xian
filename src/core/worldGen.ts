@@ -4,7 +4,7 @@
  * 裁判条件继承 P20/P22:≥3 可行流派、无近必胜、能被打穿、分布不塌缩;
  * 奖励由裁判实测难度定价,「奖励异常」被结构性排除
  */
-import type { CelestialWorldDef, WorldFoeShape, WorldRouteNode } from "@/types";
+import type { CelestialWorldDef, MutatorDef, WorldFoeShape, WorldRouteNode } from "@/types";
 import { mulberry32, RandomService } from "@/utils/random";
 import { CELESTIAL_WORLDS, TRIAL_FOES } from "@/data/endgame";
 import { MUTATORS, MUTATOR_THEMES, THEME_IDENTITY, type MutatorTheme } from "@/data/mutators";
@@ -168,6 +168,63 @@ export function defaultHistory(): HistoryEntry[] {
   }));
 }
 
+/**
+ * 单值字段 —— 两条变数都写它时，合并只可能有一个值（取严），展示也只能有一句。
+ *
+ * 其余字段（`healMult` / `enemyAtkMult` / `enemyHpMult` / `playerAtkMult`）是
+ * **乘算**：每条变数的原文各自成立，合并后的总倍率不写在任何一条原文里。
+ * 那是「展示口径」而非单值矛盾（见 B23 边界），不在这里合并 —— 保留各自原文，
+ * 玩家能逐条看出这一界由哪几条变数织成。
+ */
+const SINGLE_VALUED_KEYS = ["maxRounds", "shieldCapRatio"] as const;
+type SingleValuedKey = (typeof SINGLE_VALUED_KEYS)[number];
+
+const MERGED_RULE_LINE: Record<SingleValuedKey, (v: number) => string> = {
+  maxRounds: (v) => `天时交叠:回合上限 ${Math.round(v)}`,
+  shieldCapRatio: (v) => `护盾交叠:护盾上限 ${Math.round(v * 100)}%`,
+};
+
+/**
+ * 虚界的规则列表 —— 逐条变数原文，但**单值字段冲突时只留一条按合并值的行**。
+ *
+ * 旧实现直接 `picked.map((m) => \`${m.name}:${m.text}\`)`：若两条变数都写
+ * `maxRounds`，列表里就有「回合上限 30」与「回合上限 32」两句，而合并真值是
+ * `min` = 30 —— 32 那一句永远不成立（F36，全池 128 条里 1 条）。
+ *
+ * 变数原文是散文，没法拆出「只改其中一格」；故**写了冲突字段的那整条**略去，
+ * 在该位置补一句按合并真值写的行。当前单值字段只出现在只写这一格的变数上，
+ * 略去不会丢别的说明；将来若出现同时写多格的变数，这条列表需要改为按字段渲染 ——
+ * 本函数宁可少一句，也不印一个与合并真值相反的数。
+ */
+function ruleTextFor(picked: MutatorDef[], rules: CelestialWorldDef["rules"]): string[] {
+  const values = new Map<SingleValuedKey, number[]>();
+  for (const m of picked) {
+    for (const key of SINGLE_VALUED_KEYS) {
+      const v = m.rules[key];
+      if (typeof v === "number") values.set(key, [...(values.get(key) ?? []), v]);
+    }
+  }
+  const conflicting = new Set<SingleValuedKey>();
+  for (const [key, list] of values) if (new Set(list).size > 1) conflicting.add(key);
+
+  const lines: string[] = [];
+  const emitted = new Set<SingleValuedKey>();
+  for (const m of picked) {
+    const keys = [...conflicting].filter((k) => m.rules[k] !== undefined);
+    if (keys.length === 0) {
+      lines.push(`${m.name}:${m.text}`);
+      continue;
+    }
+    for (const key of keys) {
+      if (emitted.has(key)) continue;
+      emitted.add(key);
+      const merged = rules[key];
+      if (typeof merged === "number") lines.push(MERGED_RULE_LINE[key](merged));
+    }
+  }
+  return lines;
+}
+
 /** 生成一个候选世界;语义涣散(主题 >2 轴)或规则超预算者直接流产 */
 export function generateCandidate(seed: number): CelestialWorldDef | null {
   const rng = new RandomService(mulberry32(seed));
@@ -264,7 +321,7 @@ export function generateCandidate(seed: number): CelestialWorldDef | null {
     // 变数织成的天界站在阶梯最深处:比无相天更深一档(玩家自己改规则,敌人也就照着最深的一界定标)
     anchorTier: VOID_ANCHOR_TIER,
     desc: `此乃「${identity}」之界,天道以变数织成。`,
-    ruleText: picked.map((m) => `${m.name}:${m.text}`),
+    ruleText: ruleTextFor(picked, rules),
     rules,
     entryCost: 20,
     fights: 6,

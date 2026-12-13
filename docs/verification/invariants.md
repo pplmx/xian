@@ -65,6 +65,12 @@
   （重铸计入 `upgrades` 而成就 / 主线 / 日课写「强化装备」）。
   它们不属于
   上面 93 条不变量清单（那 93 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
+- **§9 续**：第十组（转世道果 / 闭关顿悟 / 平台暂停）搜出 1 条坏档可达的
+  `reincarnation.trial` 未修形，另登记 2 条边界；第十一组（事件选项 / 道途 /
+  神界规则）再搜出 5 条真实可达缺陷：事件「有门槛无扣款且 hint 永不显示」、
+  长生道卡面承诺「护盾效率 +50%」而实现只加治疗、虚界规则列表把同一个
+  `maxRounds` 印成 30 与 32、坏档道痕 `replay` 让忆战抛错、坏档 `voidWorld`
+  让天界页渲染 / 预估抛错；另登记 1 条乘算展示口径边界（B23）。详见 §9。
 
 ## 2. 方法与边界
 
@@ -945,10 +951,10 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至十组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至十一组）
 
 > 本节不属于上面 93 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至十组搜出的二十六条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至十一组搜出的三十一条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -1095,6 +1101,26 @@ spec 后已全部删除，仓库里没有残留。未提交 git。
 口径不同）；`bond.nextEventAt` 是机会点阈值而非时间戳；隐藏标签页继续按在线推进是浏览器
 节流行为（dt 仍小于 120s），不是产品缺陷。
 
+### 第十一组（F34–F38）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-27 | 选项声明了代价，结算就必须真收；界面给玩家的代价信息必须与结算同一笔账 | `ev_zaohualu_tou` 选项 0：`cond:{type:"stone",tierAmount:200}`（tier 30 下 291.1 亿），effects 只有 `{type:"pet",id:"pet_zaohualu"}`。`resolveEventChoice` 后灵石分文未扣（还因收集成就 +14.6 亿），神品灵兽到手；`choiceHintText` 只印「需备灵石 291.1亿」，数据里的 hint「它吃的是法宝:投三件」被 `costs.length===0` 分支吞掉、永不显示 | 反例（正常路径，真实可达）。`data/events.ts` 的选项只有门槛、没有扣款；已删 `cond` 与误导 `hint`，与其它「高界指名发放神品灵兽」事件同口径（`ev_zhenyuezun_budong` 等，均无 cond）。回归 `eventChoiceFuzz.spec.ts` 的 F34 与全事件「门槛 ↔ 扣款同源」 |
+| FX-28 | 卡面 / 章法承诺的机制必须在战斗里能观察到；数字存在不等于机制存在 | 长生道 `ruleText[0]`「治疗与护盾效率 +50%」。同快照 + 同种子（`mulberry32(42)`）两场 `resolveCombat`：护盾探针（长生印 `playerShieldPct:0.04`）在 `healMult` 1.5 与 1 下 `playerHpPct` 都是 `0.9270921841417441`；阳性对照（`playerHealPct:0.04`）为 `0.989667…` vs `0.956759…` | 反例（真实可达）。`healMult` 全仓唯一消费点是 `combat.ts:191/318` 的 `healSelf`；`gainShield` 与三处盾源都不乘。`data/endgame.ts` 已改成「治疗效率 +50%」，不动 `gainShield`。回归 `daoPathFuzz.spec.ts` 的 F35（文案 + 行为反证 + 阳性对照） |
+| FX-29 | 程序化世界的规则列表对**单值字段**只能有一个值，且必须等于合并真值 | `generateCandidate(28294588)`：`ruleText=["天时流尽:回合上限 30","敌势如潮:敌人攻击 +18%","天时紧迫:回合上限 32"]`，`rules.maxRounds=30`；玩家按 32 回合排技能会在第 30 回合被强判败。该种子在预计算池里，`generatePooledWorld(start=32, defaultHistory())` 就取到它 | 反例（正常路径，真实可达）。`core/worldGen.ts` 直接按变数原文逐行拼接（`picked.map(...)`）；已加 `ruleTextFor`：单值字段冲突只留一条按合并值的行，乘算字段保留各自原文（B23）。回归 `celestialWorldFuzz.spec.ts` 的 F36 三条（全池唯一 / 最小复现 / 快路径可达） |
+| FX-30 | 持久化道痕的 `replay` 必须修成消费侧读得下去的形状；修形只丢坏栏、不丢整条记录 | `endgame.marks=[{targetId:"chiyan", life:1, at:1, replay:{}}]` → `sanitize()` 只筛 targetId，`replay:{}` 原样保留 → `replayMark` 的 `snapFromReplay` 在 `r.artifacts.map` 抛 `Cannot read properties of undefined (reading 'map')` | 反例（坏档，真实可达）。`stores/endgame.ts` 已抽 `sanitizeMarkReplay`（`mods/attack/defense/maxHp/speed/skills/artifacts` 形状；不合法丢 replay，保留道痕）。回归 `celestialWorldFuzz.spec.ts` 的 F37 |
+| FX-31 | 持久化虚界必须是一个完整世界；世界里没了，在途的虚界远征也必须作废 | `endgame.voidWorld={id:"void",name:"残界"}` → `sanitize()` 只 `asObjectOrNull`，原样保留 → `resolveWorld("void")` 返回它，`expeditionForecastFoes` 抛 `reading '0'`；`ExpeditionPanel.vue:283/286` 的 `ruleText` / `foes.map` 在渲染期抛 `reading 'map'` | 反例（坏档，真实可达）。`stores/endgame.ts` 已抽 `sanitizeVoidWorld`（id/name/seal/desc/ruleText/foes/guardian/routes 3×2/rules/数值），不合法置 null；`worldRun.worldId==="void"` 时要求虚界真的存在。回归 `celestialWorldFuzz.spec.ts` 的 F38 |
+
+判定边界（不另计反例）：B23 —— 两条**乘算**变数写同一个字段时（治疗 / 敌攻），
+每句原文各自为真，合并后的总倍率不在任何一句里。全池 128 条实测两例：种子 45304600
+「治疗效率 -40%」+「-75%」而合 `healMult=0.15`（-85%）；种子 84432379
+「敌我攻击皆 +25%」+「敌人攻击 +18%」而合 `enemyAtkMult=1.475`。乘算叠层是
+`mergeRules` 的既有口径（qimen 组已守 `perRounds` 整份覆盖），改文案需要逐条变数写
+「与其他变数相乘」，属产品口径决定，只登记。另：事件 `resolveEventChoice` 不查可用性
+（产品调用方一个先查 `choiceAvailable`、一个走 `defaultIndex`；197 条事件 × 各自境界带
+× 0 灵石穷举无「全部不可选」状态）不是可达缺陷；`ev_yaodan_auction` 门槛 80 >
+部分后果花费 60 是「备足最高花费」，不是两本账。
+
 复现：
 
 ```text
@@ -1129,4 +1155,12 @@ bun run type-check
 第十组修复涉及 `src/stores/player.ts`（`sanitizeLifeTrial`：`reincarnation.trial`
 按 `lifeTrialDef` 过滤、`at/paid` 修有限值）与
 `src/components/cultivation/RetreatCard.vue`（B21 文案限定「在线出关时」）。
+第十一组修复涉及 `src/data/events.ts`（删 `ev_zaohualu_tou` 的无扣款门槛与误导
+hint）、`src/data/endgame.ts`（长生道 `ruleText` 只承诺治疗）、
+`src/core/worldGen.ts`（`ruleTextFor`：单值字段按合并值只印一条）、
+`src/stores/endgame.ts`（`sanitizeMarkReplay` / `sanitizeVoidWorld`，并把虚界修形
+挪到 `worldRun` 判定之前、虚界在途时一并作废）。第十一组实测：`src/core/fuzz` 为
+`Test Files 34 passed (34)`；事件相关既有 spec 13 个、道途 / 神界相关 9 个、
+天界 store / 导入 / 生成器 7 个，均全绿；`bun run type-check` 退出码 0；
+lint / fmt 对 7 个改动文件 0 问题。
 均未提交 git。

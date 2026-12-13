@@ -1,11 +1,23 @@
 /** 真仙终局状态 —— 道途 / 道源 / 战绩 / 道痕 / 远征进行时 */
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import type { CelestialWorldDef, DaoMark, DaoPathId, StatMods, WorldRunState } from "@/types";
+import type {
+  CelestialWorldDef,
+  DaoMark,
+  DaoPathId,
+  MarkReplay,
+  StatMods,
+  WorldRunState,
+} from "@/types";
 import { persistConfig } from "@/utils/storage";
 import { mergeMods } from "@/core/statsCalc";
 import { STAR_FAVOR_REWARD_MULT } from "@/core/astronomy";
-import { EXPEDITION_GUARDIAN_LAYER, celestialWorldDef, daoPathDef } from "@/data/endgame";
+import {
+  EXPEDITION_GUARDIAN_LAYER,
+  EXPEDITION_ROUTE_LAYERS,
+  celestialWorldDef,
+  daoPathDef,
+} from "@/data/endgame";
 import { SOUL_SLOTS, soulMods as soulModsOf, type SoulInstance } from "@/data/souls";
 import {
   asArray,
@@ -24,6 +36,91 @@ export interface TrialRecord {
 
 /** 路线远征进行时(可跨会话续行) */
 export const MAX_MARKS = 60;
+
+/**
+ * 道痕的忆战快照 —— 只收**消费侧读得下去**的形状。
+ *
+ * `replayMark` 直接进 `snapFromReplay`：它按 `r.artifacts.map(...)` 取法宝、按
+ * `r.attack/defense/maxHp/speed` 重打当年那一场。坏档里 `replay` 只要缺其中任何
+ * 一项（`{}` / `{artifacts:[]}` / 非对象），点「忆战」就抛 TypeError（F37）。
+ * 修形口径与历世归档 / 道侣待决指针一致：认不出的整栏丢掉，保留道痕本身；
+ * 界面据此退回「此痕年代久远，战况已不可考」。
+ */
+function sanitizeMarkReplay(raw: unknown): MarkReplay | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Partial<MarkReplay>;
+  const gnumLike = (v: unknown): boolean => {
+    if (!v || typeof v !== "object") return false;
+    const g = v as { m?: unknown; e?: unknown };
+    return (
+      typeof g.m === "number" &&
+      Number.isFinite(g.m) &&
+      typeof g.e === "number" &&
+      Number.isFinite(g.e)
+    );
+  };
+  if (!r.mods || typeof r.mods !== "object" || Array.isArray(r.mods)) return undefined;
+  if (!gnumLike(r.attack) || !gnumLike(r.defense) || !gnumLike(r.maxHp)) return undefined;
+  if (typeof r.speed !== "number" || !Number.isFinite(r.speed)) return undefined;
+  if (!Array.isArray(r.skills) || r.skills.some((s) => !s || typeof s !== "object"))
+    return undefined;
+  if (!Array.isArray(r.artifacts)) return undefined;
+  if (
+    r.artifacts.some(
+      (a) =>
+        !a ||
+        typeof a !== "object" ||
+        typeof a.defId !== "string" ||
+        typeof a.level !== "number" ||
+        !Number.isFinite(a.level),
+    )
+  )
+    return undefined;
+  return raw as MarkReplay;
+}
+
+/**
+ * 坏档虚界 —— 天界页与远征预估会直接读 `foes` / `routes` / `guardian` / `ruleText`：
+ * `voidWorld = {}` 能让 `voidWorld.foes.map` 与 `expeditionForecastFoes` 在渲染 / 预估
+ * 时抛 `reading '0'` / `reading 'map'`（F38）。虚界只可能由生成器产出一个完整世界，
+ * 故形状不全一律作废（返回 null，界面回到「虚门待窥」），settle 侧不用再防御。
+ * 生成的 `id` 恒为 "void"；认不得的 id 不能冒充虚界。
+ */
+function sanitizeVoidWorld(raw: unknown): CelestialWorldDef | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const w = raw as CelestialWorldDef;
+  if (w.id !== "void" || typeof w.name !== "string" || !w.name) return null;
+  if (typeof w.seal !== "string" || typeof w.desc !== "string") return null;
+  if (
+    !Number.isFinite(w.anchorTier) ||
+    !Number.isFinite(w.entryCost) ||
+    !Number.isFinite(w.rewardDaoSource) ||
+    !Number.isFinite(w.fights) ||
+    w.fights <= 0 ||
+    !Number.isFinite(w.healBetweenPct)
+  )
+    return null;
+  if (!Array.isArray(w.ruleText) || w.ruleText.length === 0) return null;
+  if (w.ruleText.some((line) => typeof line !== "string")) return null;
+  if (!w.rules || typeof w.rules !== "object" || Array.isArray(w.rules)) return null;
+  if (!Array.isArray(w.foes) || w.foes.length === 0) return null;
+  if (w.foes.some((f) => !f || typeof f !== "object" || typeof f.name !== "string")) return null;
+  if (
+    !w.guardian ||
+    typeof w.guardian !== "object" ||
+    typeof w.guardian.name !== "string" ||
+    !Array.isArray(w.guardian.skills)
+  )
+    return null;
+  if (!Array.isArray(w.routes) || w.routes.length !== EXPEDITION_ROUTE_LAYERS) return null;
+  for (const row of w.routes) {
+    if (!Array.isArray(row) || row.length < 2) return null;
+    for (const n of row) {
+      if (!n || typeof n !== "object" || !n.foe || typeof n.foe.name !== "string") return null;
+    }
+  }
+  return { ...w, starTied: w.starTied === true ? true : undefined };
+}
 
 export const useEndgameStore = defineStore(
   "endgame",
@@ -68,11 +165,21 @@ export const useEndgameStore = defineStore(
         trialRecords.value,
         (r) => !!r && typeof r === "object" && Number.isFinite((r as TrialRecord).clears),
       );
-      marks.value = asArray<DaoMark>(
-        marks.value,
-        [],
-        (m) => !!m && typeof (m as DaoMark).targetId === "string",
-      );
+      const cleanMarks: DaoMark[] = [];
+      for (const raw of asArray<unknown>(marks.value)) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+        const m = raw as DaoMark;
+        if (typeof m.targetId !== "string") continue;
+        const replay = sanitizeMarkReplay(m.replay);
+        cleanMarks.push(replay ? { ...m, replay } : { ...m, replay: undefined });
+      }
+      marks.value = cleanMarks;
+      /*
+       * 虚界要先修 —— 下面 worldRun 的「worldId==='void'」能不能成立取决于它。
+       * 虚界被写坏时，在途的虚界远征也一并作废：世界都没了，run 里的层与敌源
+       * 全是对着不存在的东西算的。
+       */
+      voidWorld.value = sanitizeVoidWorld(voidWorld.value);
       worldRun.value = asObjectOrNull<WorldRunState>(worldRun.value);
       /**
        * 远征进行时同样是活状态(每一场都读 layer/carriedHpPct/winStacks):
@@ -81,7 +188,8 @@ export const useEndgameStore = defineStore(
        */
       if (worldRun.value) {
         const run = worldRun.value;
-        const worldOk = !!celestialWorldDef(run.worldId) || run.worldId === "void";
+        const worldOk =
+          run.worldId === "void" ? voidWorld.value !== null : !!celestialWorldDef(run.worldId);
         if (!worldOk) {
           worldRun.value = null;
         } else {
@@ -113,7 +221,6 @@ export const useEndgameStore = defineStore(
           };
         }
       }
-      voidWorld.value = asObjectOrNull<CelestialWorldDef>(voidWorld.value);
       dailyDoneDay.value =
         typeof dailyDoneDay.value === "number" && Number.isFinite(dailyDoneDay.value)
           ? dailyDoneDay.value

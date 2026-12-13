@@ -18,7 +18,8 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 同源读数仍须成立。它们见「第十三批：反例搜猎缺陷属性化」。
 第十四批再补 3 个 fuzz spec（战斗技能效果 / 装备重铸与封存 / 称号成就），
 见「反例搜猎（第九组）」。第十五批再补 3 个 fuzz spec（转世道果逆旅契 / 闭关顿悟 /
-平台生命的暂停顺延），见「反例搜猎（第十组）」。
+平台生命的暂停顺延），见「反例搜猎（第十组）」。第十六批再补 3 个 fuzz spec
+（事件选项与后果 / 道途规则 / 神界规则与虚界），见「反例搜猎（第十一组）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 41 个。
 
 ## 结论
@@ -97,6 +98,14 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   另登记 2 条边界：B21 离线出关不掷顿悟（界面文案已限定「在线出关时」，结算未改）、
   B22 挂着确认框切后台会让「时间停止」而产出也停。故障注入与范围见
   「反例搜猎（第十组）」。
+- 第十六批在 `src/core/fuzz/` 再补 3 个 spec（事件选项与后果 / 道途规则 /
+  神界规则与虚界），搜出并修复 **5 条缺陷**：`ev_zaohualu_tou` 声明灵石门槛却无扣款、
+  且 hint 永不显示（神品灵兽白拿）；长生道卡面承诺「护盾效率 +50%」而 `healMult`
+  只乘治疗；程序化虚界把同一个 `maxRounds` 印成 30 与 32 两个值；坏档道痕 `replay`
+  形状不全让「忆战」抛错；坏档虚界 `voidWorld` 只判 object 让天界页渲染 / 预估抛错。
+  另登记 1 条边界（B23：两条乘算变数的原文各自为真，合并后的总倍率不在文案里）。
+  五条都先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见
+  「反例搜猎（第十一组）」。
 
 ```bash
 cd /workspace/xian
@@ -2383,6 +2392,254 @@ bunx vp fmt --check <本组 3 个 spec + 2 个产品文件>  All matched files u
 ?? src/core/fuzz/samsaraTrialFuzz.spec.ts
 ?? src/core/fuzz/retreatEnlightenmentFuzz.spec.ts
 ?? src/core/fuzz/platformPauseFuzz.spec.ts
+```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
+那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 反例搜猎（第十一组：事件选项 / 道途 / 神界规则）
+
+### 为什么是这三组
+
+候选池是「事件选项与后果 / 道途与神界规则 / 坊市买卖与寄卖 / 悬赏贡器 /
+闭关顿悟 / 宗门弟子」。后四项已被前几组占掉：坊市寄卖见第七组的
+`marketLedgerFuzz.spec`（价格符号与寄卖生命周期）、悬赏贡器见第八组的
+`bountyFuzz.spec`、闭关顿悟见第十组的 `retreatEnlightenmentFuzz.spec`、
+宗门弟子见第五组的 `apprenticeRosterFuzz.spec`（派活 / 归来 / 收徒 / 坏档编排）。
+故本组取三处仍空着的状态最密模块：事件（197 条 × 多选项 × 多后果）、
+道途（八条 × 规则合并）、神界规则（五天 + 128 条程序化虚界 × 天界两处持久化状态）。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 事件选项 / 后果 | `eventChoiceFuzz.spec.ts` | `event ∈ 197 条` × `choice/outcome` × `tier ∈ {0,6,18,30,32}` × `major ∈ 境界带全部` × `灵石 ∈ {0,门槛-1,门槛,富余}` × `灵根 ∈ {无,单系,全部}` × 坏档（`pendingEventId` / `eventChains` / `seenOnceEvents`） | `eventEngine.spec` 只守两条手写账目；`eventChoiceDistinct` 只比选项后果是否相同；`eventReachability` / `eventSupplyCurve` / `eventTier` 守内容供给；`dataTextAudit` 只核「文案里的数在数据里找得到」。没有人问过「选项声明的代价结算时真收了没有」与「自动结算会不会落到不可选项」 |
+| 道途 | `daoPathFuzz.spec.ts` | `dao ∈ 8 条` × `world ∈ 5 天` × `trial ∈ 10 门` × `pact ∈ 12 约` × `gate ∈ 8 门` × `节点` × `携带气血` × `逐胜层数 ∈ {0,1,5,12}` | `daoPathCoverage` 守「百分数 / 层数 / 『必』都能在该道途的数值里找到」，不问机制是否生效；`qimenGateFuzz` 只覆盖「门 × 道途」的 `perRounds`；`daoPerRoundsText` 只守长生印那一行 |
+| 神界规则（含虚界 / 道痕） | `celestialWorldFuzz.spec.ts` | `五天 + VOID_WORLD_SEEDS(128)` × `rules/ruleText/foes/routes/guardian` × `marks[*].replay` 坏形状 × `voidWorld` 坏形状 × `worldRun` | `celestialRuleTruth` / `celestialRuleParity` 只核五天；`voidWorldPool` 只核审计与结构契约，不核「规则列表与合并真值」；`storeResilience` 只保证 sanitize 不抛、不检查 replay / voidWorld 修成了什么 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F34 | 事件选项 | **真缺陷，已修复** | `ev_zaohualu_tou` 声明 `stone:200` 门槛却没有任何扣款 effect，神品灵兽白拿；它自己的 hint「它吃的是法宝:投三件」被 `choiceHintText` 的「有门槛无花费」分支整条吞掉，永不显示 |
+| F35 | 道途 | **真缺陷，已修复** | 长生道 `ruleText` 写「治疗与护盾效率 +50%」，而 `healMult` 只乘 `healSelf`；护盾量（开战盾 / 技能盾 / 长生印盾）一点没变 |
+| F36 | 神界规则 | **真缺陷，已修复** | 预计算虚界种子 28294588 的 `ruleText` 同时印「回合上限 30」与「回合上限 32」，合并真值是 30；快路径真会取到它 |
+| F37 | 神界 / 道痕 | **真缺陷，已修复（坏档）** | `endgame.marks[*].replay` 未修形：`replay:{}` 通过 `sanitize()`，点「忆战」在 `r.artifacts.map` 处抛 TypeError |
+| F38 | 神界 / 虚界 | **真缺陷，已修复（坏档）** | `endgame.voidWorld` 只判 object：`{id:"void",name:"残界"}` 通过修形，天界页 `voidWorld.foes.map` 与 `expeditionForecastFoes` 在渲染 / 预估时抛错 |
+| B23 | 神界规则 | 边界（不修） | 两条**乘算**变数写同一个字段时（治疗 / 敌攻），每一句原文各自为真，合并后的总倍率不写在任何一句里；玩家无法从列表推出合值。乘算叠层是既有口径，只登记 |
+
+### F34：造化炉「投之以废铁」—— 有门槛、无代价，hint 永不显示
+
+**最小输入。** `major=18`、`tier=30`（神魔渊的层级）、灵石补到门槛
+`stoneByTier(30, 200) = 291.1亿`，`resolveEventChoice(eventDef("ev_zaohualu_tou"), 0, 30)`。
+
+```text
+数据     effects = [{ type: "pet", id: "pet_zaohualu" }]   ← 神品灵兽，无任何扣款
+         cond = { type: "stone", tierAmount: 200 }
+界面     choiceHintText → 「需备灵石 291.1亿」；hint「它吃的是法宝:投三件」被吞掉
+结算     灵石：291.1亿 → 292.6亿（还因收集成就涨了 14.6亿）—— 一分未扣
+```
+
+**期望 / 实际。** 期望「选项声明了门槛，就有一条真实的价格；或者不要门槛」。
+实际是一个**有门槛无代价**的选项：玩家被要求备足 291.1 亿灵石，但付 0；
+而这条事件自己的 hint 承诺「投三件法宝」，产品里既没有扣法宝的 effect 类型，
+这条 hint 也被 `src/ui/eventText.ts` 的 `costs.length === 0` 分支替换掉、永不显示。
+291.1 亿在 tier 30 只相当于约 20 场战斗的灵石（`loot.ts:491` 每战
+`stoneByTier(tier, 10)`），不是天文数字。
+
+**可达性。** `once`，`minRealm 18 / maxRealm 20`，标签 `general + chaos`；
+神魔渊 / 混沌之滨等 chaos 地界 18 境起就能撞见。
+
+**影响。** 神品灵兽（+30% 灵石、+14% 炼丹、+16% 炼器经验）白拿。与同表其它
+「高界区域事件指名发放神品灵兽」的选项相比，这一条多了一个无意义的门槛和一条永不
+显示的假承诺；无套利、不崩，属内容 / 经济诚实性问题。
+
+**修复。** 删掉 `cond` 与那条误导 `hint`，保留叙事（「废铁进去，神通出来」），
+与 `ev_zhenyuezun_budong` / `ev_qilinbi_busha` 等其它指名发放神兽的选项同口径。回归
+`eventChoiceFuzz.spec.ts` 的 F34 一组与全事件「门槛 ↔ 扣款同源」一条。
+
+### F35：长生道卡面承诺的「护盾效率 +50%」没有实现
+
+**最小输入。** 同一玩家快照 / 同一种子（`mulberry32(42)`）跑两场 `resolveCombat`，
+规则只差 `healMult`：
+
+```text
+护盾探针   perRounds:{interval:5, playerHealPct:0, playerShieldPct:0.04}
+           healMult 1.5 → playerHpPct 0.9270921841417441
+           healMult 1   → playerHpPct 0.9270921841417441   ← 逐位相同
+阳性对照   perRounds:{playerHealPct:0.04, playerShieldPct:0}
+           healMult 1.5 → 0.9896672862214037
+           healMult 1   → 0.9567594703631479              ← 治疗确实被放大
+```
+
+**期望 / 实际。** `data/endgame.ts` 的 `ruleText[0]` 写「治疗与护盾效率 +50%」；
+实现里 `healMult` 全仓唯一消费点是 `core/combat.ts:191/318` 的 `healSelf`，
+`gainShield`（263-265）与开战盾（271）、技能盾（562）、长生印盾（707）都不乘。
+`docs/design.md:15239` 自己写的是「长生道的 `shieldCapRatio` 只放宽护盾上限，
+不打护盾这张牌」。`daoPathCoverage` 的数存在性判据只核到 `1.5` 在 `rules` 里，
+抓不到「哪一半没接」；第 169 轮那条「八条道途 rules 与 ruleText 全部对得上」
+核的是两边的数，不核「机制在不在」。
+
+**可达性。** 长生道是终局八选一、一世不可改，选的人必读这三行。
+
+**影响。** 以为「治疗与护盾都 +50%」去搭罡盾流的玩家，只拿到了治疗那一半。
+
+**修复。** 文案只承诺「治疗效率 +50%」（与 `gateRuleText.ts:33` 对 `healMult` 的
+叫法一致），不改 `gainShield` 公式（否则会同时改变世界 / 秘境规则对玩家护盾的作用，
+属平衡改动）。回归 `daoPathFuzz.spec.ts` 的 F35 两条（文案 + 行为反证 + 阳性对照）。
+
+### F36：虚界「雷狱天」—— 规则列表把同一个回合上限印成 30 与 32
+
+**最小输入。** `generateCandidate(28294588)`：
+
+```text
+ruleText = ["天时流尽:回合上限 30", "敌势如潮:敌人攻击 +18%", "天时紧迫:回合上限 32"]
+rules.maxRounds = 30   ← 生成器对 maxRounds 取 min
+```
+
+**期望 / 实际。** 期望「列表里的每个单值字段只有一个值，且等于合并真值」。
+实际两条变数原文都被印出来，而 32 那一句永远不成立；玩家按 32 回合排技能，
+第 30 回合被强判败。
+
+**可达性。** 该种子在预计算池 128 条里；`rerollVoidWorld` 用 `Date.now()%999983`
+作起点，`start = seed % 128`，999983 % 128 = 47、与 128 互素 —— 所有起点都会出现。
+实测 `generatePooledWorld(start=32, defaultHistory())` 就是它；再窥 10 道源一次，
+期望约 128 次可撞见（实时回退路径也会生成同类冲突）。
+
+**影响。** 一条玩家可直接读到、且用于决策的规则在撒谎；不崩、无资源套利，
+但会输掉本可赢的一趟远征。
+
+**修复。** `core/worldGen.ts` 新增 `ruleTextFor`：单值字段（`maxRounds` /
+`shieldCapRatio`）被两条变数写出不同值时，不再逐条印原文，只在该位置补一句按合并值
+写的行（`天时交叠:回合上限 30`）；乘算字段保留各自原文（B23）。回归
+`celestialWorldFuzz.spec.ts` 的三条：全池 128 条单值字段唯一、F36 最小复现、
+快路径可达性。
+
+### F37：坏档道痕 `replay` 未修形 —— 点「忆战」抛错
+
+**最小输入。** `endgame.marks = [{ targetId:"chiyan", life:1, at:1, replay:{} }]`，
+跑 `sanitize()` 后点「忆战」（`replayMark(mark)`）。
+
+```text
+修复前  sanitize 只筛 targetId → replay:{} 原样保留
+        replayMark → snapFromReplay → r.artifacts.map 抛
+        TypeError: Cannot read properties of undefined (reading 'map')
+修复后  replay 形状不全 → 丢 replay（保留道痕其余字段）
+        replayMark 返回 null 并提示「此痕年代久远，战况已不可考」
+```
+
+**可达性。** 导入存档是明示支持的半损坏档修复路径（与 F26–F31 / F33 同一条口径）；
+`storeResilience` 只保证 sanitize 不抛，不检查 replay 形状。
+
+**影响。** 不崩整页，但「忆战」按钮点一次抛一次；同一次坏档可重复触发。
+
+**修复。** `stores/endgame.ts` 抽 `sanitizeMarkReplay`：校验 `mods` / `attack` /
+`defense` / `maxHp` / `speed` / `skills` / `artifacts` 形状，不合法返回 undefined；
+`marks` 逐条重建，只丢 replay、不丢整痕。回归 `celestialWorldFuzz.spec.ts` 的 F37
+（4 种坏形状 + 合法不误伤 + 忆战不抛）。
+
+### F38：坏档 `voidWorld` 只判 object —— 天界页渲染 / 预估抛错
+
+**最小输入。** `endgame.voidWorld = { id:"void", name:"残界" }`，跑 `sanitize()`。
+
+```text
+修复前  asObjectOrNull 保留 → resolveWorld("void") 返回它
+        expeditionForecastFoes → world.foes[0] 抛 reading '0'
+        ExpeditionPanel.vue:283/286 的 voidWorld.ruleText / voidWorld.foes.map
+        在渲染期抛 reading 'map'（与既有注释里「反复弹异常 toast」同形态）
+修复后  形状不全 → voidWorld = null（界面回到「虚门待窥」）
+        世界中段在途的 worldRun（worldId==="void"）一并作废
+```
+
+**可达性。** 导入存档写入坏 `voidWorld`；虚界只可能由生成器产出，正常路径不会
+产生这种档。
+
+**影响。** 天界页渲染抛错，虚界相关读数为空；在途虚界远征会带着对不存在世界的
+层 / 敌源继续算。
+
+**修复。** `stores/endgame.ts` 抽 `sanitizeVoidWorld`：要求 `id==="void"`、
+`name/seal/desc/ruleText` 成形、`foes` 非空、`guardian` 成形、`routes` 恰 3×2、
+`rules` 对象、数值字段有限；`worldRun` 的 `worldOk` 改为「虚界必须真的存在」。
+回归 `celestialWorldFuzz.spec.ts` 的 F38 两条（6 种坏形状 + 合法保留 + 在途作废）。
+
+### 误报排除与边界（不另计缺陷）
+
+- **`resolveEventChoice` 不检查选项可用性**：直接调用它可以结算一条不可选的选项，
+  代价失败时被当成「付不起」跳过、收益照发。但产品里只有两个调用方：`EventDialog.choose`
+  先查 `choiceAvailable`；`autoResolveEvent` 走 `CHOICES.defaultIndex`（可用性感知）。
+  本组穷举了 197 条事件 × 各自境界带 × 0 灵石，**没有任何状态是所有选项都不可选**，
+  故这条路径不可达，不为它加判据。
+- **`ev_yaodan_auction` 的门槛 80 > 部分后果的花费 60**：门槛取的是该选项**最高**的
+  一种后果（竞拍可能被抬到 80），是「备足」而不是「花费」；`choiceHintText` 已把
+  「需备足」与「花费」分开写。不是两本账。
+- **事件效果里没有负的 material / exp / lifespan / pill**：成本统一走灵石
+  （`applyEffect` 的 stone 分支会拒绝入不敷出），其余效果都是正的奖励；
+  这不是漏了四种成本类型，而是当前数据的设计。
+- **`eventWudaoExpectation` 取 `choices.find(isDefault)` 而不看可用性**：它只服务
+  `economySim` 的悟道点建模，不是玩家面；与 `autoResolveEvent` 的
+  `defaultIndex` 口径不同位，不改。
+- **B23 乘算变数的展示口径**：虚界里两条乘算变数撞同一个字段时，原文各自为真而合值
+  不可推。全池 128 条实测两例：种子 45304600「治疗效率 -40%」+「-75%」而合
+  `healMult = 0.15`（-85%）；种子 84432379「敌我攻击皆 +25%」+「敌人攻击 +18%」
+  而合 `enemyAtkMult = 1.475`。乘算叠层是 `mergeRules` 的既有口径（qimen 组已守
+  `perRounds` 整份覆盖），改文案需要逐条变数写「与其他变数相乘」，属产品口径决定，
+  本组只登记。
+- **`DAOPATHS` / 试炼 / 变数里没有「第二个 maxRounds」**：全池只有
+  `time_tight`（32）与 `time_thinning`（30）两条写回合上限；`shieldCapRatio` 只有
+  `shield_thin` 一条。冲突类缺陷当前只此一例，但判据按字段泛化，未来加同类变数会直接红。
+- **虚界审计缓存与文案无关**：F36 改的是 `ruleText`，`auditVoidWorld` 只读 `rules` /
+  `foes`，故 128 条种子的审计摘要与平衡门不受影响；`voidWorldPool.spec` 全绿，无需
+  重生成种子池。
+
+### 故障注入验证（第十一组）
+
+五次注入都先备份产品文件，把该处改回「修复前」行为，跑本组点名的 spec 确认红，
+再 `cp` 恢复并用 `cmp` 逐字节核对：
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `core/worldGen.ts` 把 `ruleText: ruleTextFor(picked, rules)` 改回按变数原文逐行拼接（`picked.map(...)`） | `celestialWorldFuzz.spec.ts` | F36 两条红：`雷狱天(28294588): maxRounds 写了 30 / 32 两个值` / `同一条虚界写了两个不同的回合上限` |
+| `stores/endgame.ts` 把 `voidWorld.value = sanitizeVoidWorld(...)` 改回 `asObjectOrNull` | `celestialWorldFuzz.spec.ts` | F38 红：`坏虚界 {} 没被置 null: expected {} to be null` |
+| `stores/endgame.ts` 把 `const replay = sanitizeMarkReplay(m.replay)` 改回 `const replay = m.replay` | `celestialWorldFuzz.spec.ts` | F37 红：`坏 replay 没有被丢掉: expected {} to be undefined` |
+| `data/endgame.ts` 把「治疗效率 +50%」改回「治疗与护盾效率 +50%」 | `daoPathFuzz.spec.ts` | F35 红：`长生道卡面/章法又承诺了护盾效率` |
+| `data/events.ts` 给「投废铁入炉」加回 `cond:{type:"stone",tierAmount:200}` | `eventChoiceFuzz.spec.ts` | F34 两条红：`门槛 200 但没有任何扣款 effect` / `这条选项宣称要备灵石…` |
+
+恢复后四个产品文件 `cmp` 与备份一致；工作区里没有保留 `__probe*` / scratch spec。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                          Test Files 34 passed (34)
+事件相关既有 spec 13 个                                Test Files 13 passed (13)
+道途 / 神界相关既有 spec 9 个                          Test Files  9 passed (9)
+天界 store / 导入 / 生成器相关既有 spec 7 个            Test Files  7 passed (7)
+bun run type-check                                     exit=0
+bunx vp lint <7 个改动文件>                             0 warning / 0 error
+bunx vp fmt --check <7 个改动文件>                      All matched files use the correct format
+```
+
+相关既有 spec 的清单：`eventEngine`、`eventChoiceDistinct`、`eventReachability`、
+`eventSupplyCurve`、`eventTagSupply`、`eventTier`、`eventProse`、`eventTextReuse`、
+`eventTitleUnique`、`eventRealmBand`、`ui/eventText`、`dataTextAudit`、`dataIntegrity`；
+`daoPathCoverage`、`daoPerRoundsText`、`daoAffinity`、`daoStackBound`、`gauntlet`、
+`celestialRuleTruth`、`celestialRuleParity`、`ruleUniverse`、`phase21`、`gateRuleText`、
+`qimenGateFuzz`；`stores/endgame`、`importCorruption`、`storeResilience`、`badSaveFuzz`、
+`endgameService`、`expedition`、`voidWorldPool`、`worldGen`。
+
+未跑全量 test，也未跑真浏览器门。F38 的渲染期抛错用「模版里那两个表达式 + 核心预估
+函数」在 Node 里复现，不是真浏览器验证；F36 的「可达」用预计算池的起点穷举 + 生成器
+审计复算，不是真人点击。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/data/events.ts
+ M src/data/endgame.ts
+ M src/core/worldGen.ts
+ M src/stores/endgame.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/eventChoiceFuzz.spec.ts
+?? src/core/fuzz/daoPathFuzz.spec.ts
+?? src/core/fuzz/celestialWorldFuzz.spec.ts
 ```
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
