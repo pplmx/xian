@@ -35,6 +35,28 @@ function result(win: boolean, player: CombatSideStats, rounds = 20): CombatResul
   return { win, rounds, playerHpPct: win ? 0.6 : 0, log: [], stats: { player, enemy: stats({}) } };
 }
 
+/** 另一套默认值(器魂触发记 0),与上面的 `stats` 只差 artifactProcs */
+function mkStats(o: Partial<CombatSideStats> = {}): CombatSideStats {
+  return {
+    dealt: gn(1000),
+    taken: gn(2000),
+    pierceTaken: gnZero(),
+    biggestHitTaken: gn(100),
+    healed: gnZero(),
+    shieldAbsorbed: gnZero(),
+    dodges: 0,
+    missedHits: 0,
+    hitsLanded: 20,
+    counters: 0,
+    combos: 0,
+    crits: 2,
+    skillCasts: 3,
+    artifactProcs: 0,
+    stunnedTurns: 0,
+    ...o,
+  };
+}
+
 describe("战斗分析", () => {
   it("无遥测的旧战报返回 null(向后兼容)", () => {
     expect(analyzeBattle({ win: false, rounds: 10, playerHpPct: 0, log: [] }, null)).toBeNull();
@@ -417,36 +439,26 @@ describe("天界战报 · 此战之判要有战后归因", () => {
  * 三 天界的判定类归因要真的能产出方向(它就是上面第二条那个空的来源)。
  */
 describe("方向 · 要说清冲着哪条病因", () => {
-  const mkStats = (o: Partial<CombatSideStats> = {}): CombatSideStats => ({
-    dealt: gn(1000),
-    taken: gn(2000),
-    pierceTaken: gnZero(),
-    biggestHitTaken: gn(100),
-    healed: gnZero(),
-    shieldAbsorbed: gnZero(),
-    dodges: 0,
-    missedHits: 0,
-    hitsLanded: 20,
-    counters: 0,
-    combos: 0,
-    crits: 2,
-    skillCasts: 3,
-    artifactProcs: 0,
-    stunnedTurns: 0,
-    ...o,
-  });
-
-  it("每条方向都引用触发它的归因,不只报流派名与自述", () => {
-    const a = analyzeBattle(
+  /** 一场 12 回合的败局;遥测只改玩家一侧,个别用例再补战报字段 */
+  const loss = (
+    o: Partial<CombatSideStats>,
+    style: string,
+    extra: Partial<CombatResult> = {},
+  ): NonNullable<ReturnType<typeof analyzeBattle>> =>
+    analyzeBattle(
       {
         win: false,
         rounds: 12,
         playerHpPct: 0,
         log: [],
-        stats: { player: mkStats({ pierceTaken: gn(1500) }), enemy: mkStats() },
+        ...extra,
+        stats: { player: mkStats(o), enemy: mkStats() },
       },
-      "gangdun",
+      style,
     )!;
+
+  it("每条方向都引用触发它的归因,不只报流派名与自述", () => {
+    const a = loss({ pierceTaken: gn(1500) }, "gangdun");
     expect(a.directions.length, "这条败局该给方向").toBeGreaterThan(0);
     for (const d of a.directions) {
       expect(d.reason, `${d.styleName} 的方向没引用任何依据 —— 那是流派广告,不是处方`).toMatch(
@@ -460,30 +472,12 @@ describe("方向 · 要说清冲着哪条病因", () => {
      * 这条是缺陷本体:改前两类败局的方向 reason 完全相同(都只是流派 desc),
      * 玩家分不出建议是不是冲着同一个原因。改后证据必须不同。
      */
-    const pierce = analyzeBattle(
-      {
-        win: false,
-        rounds: 12,
-        playerHpPct: 0,
-        log: [],
-        stats: { player: mkStats({ pierceTaken: gn(1500) }), enemy: mkStats() },
-      },
-      "gangdun",
-    )!;
+    const pierce = loss({ pierceTaken: gn(1500) }, "gangdun");
     /*
      * 当前流派用 `beishui`:震慑那条告警只推罡盾流,而罡盾正是被「排除当前主流派」
      * 规则滤掉的那一个 —— 用 gangdun 会得到空方向,那是正确行为,不是缺陷。
      */
-    const stun = analyzeBattle(
-      {
-        win: false,
-        rounds: 12,
-        playerHpPct: 0,
-        log: [],
-        stats: { player: mkStats({ stunnedTurns: 5 }), enemy: mkStats() },
-      },
-      "beishui",
-    )!;
+    const stun = loss({ stunnedTurns: 5 }, "beishui");
     const ev = (x: typeof pierce): string[] =>
       x.directions.map((d) => /冲着「(.+)」去的/.exec(d.reason)?.[1] ?? "");
     const pierceEv = ev(pierce).filter(Boolean);
@@ -502,17 +496,9 @@ describe("方向 · 要说清冲着哪条病因", () => {
      * 于是「可借力的方向」那一栏在天界场景下永远是空的。
      */
     const heavy = { attackPct: 3, maxHpPct: 3, defensePct: 3 };
-    const a = analyzeBattle(
-      {
-        win: false,
-        rounds: 12,
-        playerHpPct: 0,
-        log: [],
-        foeOrigin: celestialFoeOrigin(celestialJudgement(heavy as never, 9, 25)),
-        stats: { player: mkStats(), enemy: mkStats() },
-      },
-      "gangdun",
-    )!;
+    const a = loss({}, "gangdun", {
+      foeOrigin: celestialFoeOrigin(celestialJudgement(heavy as never, 9, 25)),
+    });
     expect(
       a.directions.length,
       "天界判定类败局没有给出任何方向 —— 「下一次怎么办」那一栏又是空的",
@@ -538,50 +524,33 @@ describe("方向 · 要说清冲着哪条病因", () => {
  * 二 值要与遥测同源 —— 改一个数,文案跟着变。
  */
 describe("数据行 · 闪避与被震慑不许只活在阈值后面", () => {
-  const mkStats = (o: Partial<CombatSideStats> = {}): CombatSideStats => ({
-    dealt: gn(1000),
-    taken: gn(2000),
-    pierceTaken: gnZero(),
-    biggestHitTaken: gn(100),
-    healed: gnZero(),
-    shieldAbsorbed: gnZero(),
-    dodges: 0,
-    missedHits: 0,
-    hitsLanded: 20,
-    counters: 0,
-    combos: 0,
-    crits: 2,
-    skillCasts: 3,
-    artifactProcs: 0,
-    stunnedTurns: 0,
-    ...o,
-  });
+  /** 取这一场的数据行;回合与胜负只在用例需要时覆写 */
+  const rowsOf = (
+    o: Partial<CombatSideStats> = {},
+    over: Partial<CombatResult> = {},
+  ): ReturnType<typeof battleDataRows> =>
+    battleDataRows({
+      win: false,
+      rounds: 8,
+      playerHpPct: 0,
+      log: [],
+      ...over,
+      stats: { player: mkStats(o), enemy: mkStats() },
+    });
 
   it("1 次闪避、1 次被打断也要出现在数据行里", () => {
     /*
      * 这一条正是缺陷本体:改前 1~2 次两个阈值都够不着,
      * 于是这个读数在胜局与败局里都不出现。
      */
-    const rows = battleDataRows({
-      win: true,
-      rounds: 8,
-      playerHpPct: 0.6,
-      log: [],
-      stats: { player: mkStats({ dodges: 1, stunnedTurns: 1 }), enemy: mkStats() },
-    });
+    const rows = rowsOf({ dodges: 1, stunnedTurns: 1 }, { win: true, playerHpPct: 0.6 });
     const row = rows.find((r) => r.label === "闪过 / 被打断");
     expect(row, "数据行里没有闪避与被震慑的读数 —— 1~2 次时哪都看不见").toBeDefined();
     expect(row!.value).toContain("1");
   });
 
   it("两个数与遥测同源 —— 改一个数,文案跟着变", () => {
-    const rows = battleDataRows({
-      win: false,
-      rounds: 8,
-      playerHpPct: 0,
-      log: [],
-      stats: { player: mkStats({ dodges: 4, stunnedTurns: 7 }), enemy: mkStats() },
-    });
+    const rows = rowsOf({ dodges: 4, stunnedTurns: 7 });
     const row = rows.find((r) => r.label === "闪过 / 被打断")!;
     expect(row.value, "闪避数没跟遥测").toContain("4");
     expect(row.value, "被震慑数没跟遥测").toContain("7");
@@ -592,13 +561,7 @@ describe("数据行 · 闪避与被震慑不许只活在阈值后面", () => {
      * 震慑的旧归因只在 `defeatFindings` 里,胜局走的是 `victoryFindings` ——
      * 那条路完全不看 `stunnedTurns`。实测六成胜局被打断过,却一个字都没有。
      */
-    const win = battleDataRows({
-      win: true,
-      rounds: 9,
-      playerHpPct: 0.8,
-      log: [],
-      stats: { player: mkStats({ stunnedTurns: 5 }), enemy: mkStats() },
-    });
+    const win = rowsOf({ stunnedTurns: 5 }, { win: true, rounds: 9, playerHpPct: 0.8 });
     expect(
       win.some((r) => r.label === "闪过 / 被打断"),
       "胜局没有闪避/被打断这一行 —— 六成胜局里玩家看不到自己被打断了几次",
@@ -624,33 +587,21 @@ describe("数据行 · 闪避与被震慑不许只活在阈值后面", () => {
  * (别为了修这个把噪音也放回来)。
  */
 describe("数据行 · 没出过手时不许按行号硬切", () => {
-  const noAttempts = (o: Partial<CombatSideStats> = {}): CombatSideStats => ({
-    dealt: gn(1000),
-    taken: gn(2000),
-    pierceTaken: gnZero(),
-    biggestHitTaken: gn(100),
-    healed: gnZero(),
-    shieldAbsorbed: gnZero(),
-    dodges: 3,
-    missedHits: 0,
-    hitsLanded: 0,
-    counters: 0,
-    combos: 0,
-    crits: 0,
-    skillCasts: 0,
-    artifactProcs: 0,
-    stunnedTurns: 4,
-    ...o,
-  });
-
-  it("被活活打死那场也要报闪避与被震慑", () => {
-    const rows = battleDataRows({
+  /** 纯挨打的遥测:没出手、闪过 3 次、被打断 4 回合 */
+  const noAttempts = (o: Partial<CombatSideStats> = {}): CombatSideStats =>
+    mkStats({ dodges: 3, hitsLanded: 0, crits: 0, skillCasts: 0, stunnedTurns: 4, ...o });
+  const rowsOf = (o: Partial<CombatSideStats> = {}, over: Partial<CombatResult> = {}) =>
+    battleDataRows({
       win: false,
       rounds: 5,
       playerHpPct: 0,
       log: [],
-      stats: { player: noAttempts(), enemy: noAttempts() },
+      ...over,
+      stats: { player: noAttempts(o), enemy: noAttempts() },
     });
+
+  it("被活活打死那场也要报闪避与被震慑", () => {
+    const rows = rowsOf();
     const row = rows.find((r) => r.label === "闪过 / 被打断");
     expect(row, "纯挨打时闪避/被打断被切掉了 —— 那正是最该看见它的场合").toBeDefined();
     expect(row!.value).toContain("3");
@@ -658,13 +609,7 @@ describe("数据行 · 没出过手时不许按行号硬切", () => {
   });
 
   it("该省掉的 0/0/0 计数仍要省掉 —— 修上面那条不是把噪音放回来", () => {
-    const rows = battleDataRows({
-      win: false,
-      rounds: 5,
-      playerHpPct: 0,
-      log: [],
-      stats: { player: noAttempts(), enemy: noAttempts() },
-    });
+    const rows = rowsOf();
     for (const noisy of ["命中 / 落空", "暴击 / 连击 / 反击", "神通 / 法宝触发"]) {
       expect(
         rows.some((r) => r.label === noisy),
@@ -674,13 +619,7 @@ describe("数据行 · 没出过手时不许按行号硬切", () => {
   });
 
   it("有出手时三行计数照常都在", () => {
-    const rows = battleDataRows({
-      win: true,
-      rounds: 8,
-      playerHpPct: 0.5,
-      log: [],
-      stats: { player: noAttempts({ hitsLanded: 12 }), enemy: noAttempts() },
-    });
+    const rows = rowsOf({ hitsLanded: 12 }, { win: true, rounds: 8, playerHpPct: 0.5 });
     for (const label of ["命中 / 落空", "暴击 / 连击 / 反击", "神通 / 法宝触发"]) {
       expect(
         rows.some((r) => r.label === label),
@@ -723,24 +662,8 @@ describe("流派 id · 指向的必须是真存在的流派", () => {
       // styleHints 现在是可选的(胜局归因没有这一项)—— 这正是拆分类型后的形状
       for (const f of a?.findings ?? []) for (const h of f.styleHints ?? []) seen.add(h);
     };
-    const st = (o: Partial<CombatSideStats> = {}): CombatSideStats => ({
-      dealt: gn(1000),
-      taken: gn(2000),
-      pierceTaken: gnZero(),
-      biggestHitTaken: gn(100),
-      healed: gnZero(),
-      shieldAbsorbed: gnZero(),
-      dodges: 0,
-      missedHits: 0,
-      hitsLanded: 20,
-      counters: 0,
-      combos: 0,
-      crits: 0,
-      skillCasts: 3,
-      artifactProcs: 0,
-      stunnedTurns: 0,
-      ...o,
-    });
+    /** 这套遥测只要一条 hint 都不空转即可,故暴击记 0(不额外触发暴击归因) */
+    const st = (o: Partial<CombatSideStats> = {}): CombatSideStats => mkStats({ crits: 0, ...o });
     // 败局:真伤 / 落空 / 重击 / 长战 / 震慑
     collect({
       win: false,

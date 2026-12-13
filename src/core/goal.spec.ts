@@ -22,22 +22,39 @@ let adventure: ReturnType<typeof useAdventureStore>;
 const { setBuild } = vi.hoisted(() => ({ setBuild: { value: null as unknown } }));
 vi.mock("./buildDetect", () => ({ detectBuild: () => setBuild.value }));
 
+/** 九个装备槽 —— 取自 `goal.ts` 的 GEAR_SLOTS(私有,故按同一份清单写) */
+const GEAR_SLOTS = [
+  "weapon",
+  "head",
+  "body",
+  "wrist",
+  "belt",
+  "boots",
+  "necklace",
+  "ring",
+  "talisman",
+] as const;
+
+/** 九个槽全填上假装备:装备目标不再触发 */
+function fillGear(): void {
+  for (const slot of GEAR_SLOTS) useInventoryStore().equip(`u-${slot}`, slot);
+}
+
 describe("修行目标(Phase 29)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     setBuild.value = null;
     player = usePlayerStore();
     adventure = useAdventureStore();
+    player.initCharacter("目标", { roots: [] } as never);
   });
 
   it("死后无目标", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.markDead();
     expect(generateCurrentGoal(player)).toBeNull();
   });
 
   it("修为 85% 以上 → 突破目标,给 hint", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.9));
     const goal = generateCurrentGoal(player)!;
     expect(goal.type).toBe("breakthrough");
@@ -47,7 +64,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("修为 50%~85% → 突破目标,无 hint(未临近,不给多余建议)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.6));
     const goal = generateCurrentGoal(player)!;
     expect(goal.type).toBe("breakthrough");
@@ -56,7 +72,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("无临近突破且已有 Build → build 目标,进度按这一路的核心词条数算", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = {
       style: { name: "天龙" },
       coreValues: [{ key: "critChance" }, { key: "critDamage" }],
@@ -75,7 +90,6 @@ describe("修行目标(Phase 29)", () => {
    * 背水流凑齐两条也只报 2/4,进度条永远走不到头。分母必须来自 detectBuild。
    */
   it("核心词条少的流派也能走到 100%:分母取该流派自己的词条数", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = {
       style: { name: "背水流" },
       coreValues: [{ key: "lowHpDamage" }, { key: "lowHpReduction" }],
@@ -87,7 +101,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("近突破优先于 build(breakthrough 检查在最前)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     setBuild.value = { style: { name: "玄武" }, coreValues: [{ key: "x" }], coreTotal: 1 };
     player.exp = gn(Math.floor(toNum(player.expReq) * 0.95));
     const goal = generateCurrentGoal(player)!;
@@ -95,7 +108,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("无临近突破、无 build → explore 目标(未涉足且可入的地界)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     // 默认 unlocked=['qingyun']、cleared=[] → 还有可深入的地界
     const goal = generateCurrentGoal(player)!;
@@ -105,7 +117,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("复聚的旧地界不占「深入」的位置(它按表序排在前面,不许把前沿顶掉)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     adventure.unlocked = ["qingyun", "luoxia", "heifeng"];
     adventure.cleared = ["qingyun"];
@@ -118,30 +129,16 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("已遍历的图清净空、库存与装备皆足 → 真兜底返回 null(不硬塞建议)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     // 把所有已解锁地界都通关,历练目标消失
     useAdventureStore().cleared = [...useAdventureStore().unlocked];
     // 材料/装备也都不缺 → 没有可挤的建议就闭嘴
     useResourcesStore().grantHerbs(12);
-    for (const slot of [
-      "weapon",
-      "head",
-      "body",
-      "wrist",
-      "belt",
-      "boots",
-      "necklace",
-      "ring",
-      "talisman",
-    ] as const) {
-      useInventoryStore().equip(`u-${slot}`, slot);
-    }
+    fillGear();
     expect(generateCurrentGoal(player)).toBeNull();
   });
 
   it("通关过地界但灵草见底(herb<10) → material 目标,指向最高层级已通关地界", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     adventure.unlocked = ["qingyun", "luoxia"];
     adventure.cleared = ["qingyun", "luoxia"]; // 无未通关地界 → explore 不触发
@@ -156,29 +153,15 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("灵草充足(herb>=10) → material 不触发", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     adventure.unlocked = ["qingyun"];
     adventure.cleared = ["qingyun"];
-    for (const slot of [
-      "weapon",
-      "head",
-      "body",
-      "wrist",
-      "belt",
-      "boots",
-      "necklace",
-      "ring",
-      "talisman",
-    ] as const) {
-      useInventoryStore().equip(`u-${slot}`, slot);
-    }
+    fillGear();
     useResourcesStore().grantHerbs(12);
     expect(generateCurrentGoal(player)).toBeNull();
   });
 
   it("通关过地界、灵草足、装备槽有空位 → equipment 目标,指向第一个空槽且带进度", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     adventure.unlocked = ["qingyun"];
     adventure.cleared = ["qingyun"];
@@ -196,7 +179,6 @@ describe("修行目标(Phase 29)", () => {
   });
 
   it("从未通关过地界(cleared 为空) → 即便灵草与装备皆缺也不硬塞(宁缺毋滥)", () => {
-    player.initCharacter("目标", { roots: [] } as never);
     player.exp = gnZero();
     adventure.unlocked = [];
     adventure.cleared = [];
@@ -285,19 +267,7 @@ describe("终局目标 · 六支全空时仍有下一步", () => {
      * 故这里按同一份清单写）。若哪天槽位增减，这条会因「装备槽有空位」而红，
      * 提醒回来对一遍。
      */
-    for (const s of [
-      "weapon",
-      "head",
-      "body",
-      "wrist",
-      "belt",
-      "boots",
-      "necklace",
-      "ring",
-      "talisman",
-    ]) {
-      inv.equipped[s] = "fake-uid";
-    }
+    for (const s of GEAR_SLOTS) inv.equipped[s] = "fake-uid";
   }
 
   it("真仙以上、六支全空 → 不返回 null，且先指道途", () => {

@@ -41,6 +41,31 @@ function ascend(): void {
   for (let i = 0; i < 95; i += 1) player.advanceRealm();
 }
 
+/** 一份世界探险之痕(重打入口的输入):同界同契同变数 */
+function daoMark(): DaoMark {
+  return {
+    life: 1,
+    daoPathId: "sword",
+    targetId: "chiyan",
+    targetName: "赤炎天",
+    cleared: true,
+    rounds: 30,
+    buildName: "罡盾流",
+    powerText: "1万",
+    at: Date.now(),
+    replay: {
+      mods: {},
+      attack: gn(1000),
+      defense: gn(600),
+      maxHp: gn(20000),
+      speed: 2,
+      skills: [],
+      artifacts: [],
+      pactId: null,
+    },
+  };
+}
+
 describe("真仙终局服务", () => {
   beforeEach(() => {
     resetPinia();
@@ -115,27 +140,7 @@ describe("真仙终局服务", () => {
     chooseDaoPath("sword");
     endgame.addDaoSource(REWRITE_ENTRY_COST * 2);
     // 世界探险之痕:targetId 是世界(非试炼)→ markTarget 给 world、无 trial。
-    const mark: DaoMark = {
-      life: 1,
-      daoPathId: "sword",
-      targetId: "chiyan",
-      targetName: "赤炎天",
-      cleared: true,
-      rounds: 30,
-      buildName: "罡盾流",
-      powerText: "1万",
-      at: Date.now(),
-      replay: {
-        mods: {},
-        attack: gn(1000),
-        defense: gn(600),
-        maxHp: gn(20000),
-        speed: 2,
-        skills: [],
-        artifacts: [],
-        pactId: null,
-      },
-    };
+    const mark = daoMark();
     const before = endgame.daoSource;
     const result = rewriteMark(mark);
     // 旧代码在付完 10 道源、因 world 无 trial 提前 return null —— 又扣费又空手。
@@ -153,27 +158,7 @@ describe("真仙终局服务", () => {
   it("忆战重打是「同变数」:同痕连打两次,战报逐字相同", () => {
     chooseDaoPath("sword");
     endgame.addDaoSource(REWRITE_ENTRY_COST * 5);
-    const mark: DaoMark = {
-      life: 1,
-      daoPathId: "sword",
-      targetId: "chiyan",
-      targetName: "赤炎天",
-      cleared: true,
-      rounds: 30,
-      buildName: "罡盾流",
-      powerText: "1万",
-      at: Date.now(),
-      replay: {
-        mods: {},
-        attack: gn(1000),
-        defense: gn(600),
-        maxHp: gn(20000),
-        speed: 2,
-        skills: [],
-        artifacts: [],
-        pactId: null,
-      },
-    };
+    const mark = daoMark();
     const first = rewriteMark(mark);
     expect(first).not.toBeNull();
     const second = rewriteMark(mark);

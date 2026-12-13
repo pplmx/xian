@@ -15,6 +15,10 @@
   用例 1,200 → 1,199,执行断言 3,821 → 3,821(不变)。表驱动在放宽松口径的池子里
   只有 1 处净赚、4 处增行,已明确放弃(见下「为什么这一批到不了 −2,000」)——
   **「40~80 文件、净减 ≥2,000 行」在三条约束下量不出来**,上界约 −300 行/72 文件。
+- **第三批(10 文件,逐文件语义改写):净减 510 行**(`git diff --stat`:482 insertions /
+  992 deletions);断言逐条保留(5 条同构断言改为循环执行),运行时条目与执行断言次数都不变。减量来自
+  「同形准备重复 ≥5 次」的文件(每文件 −15~−133),不是断言层 —— 断言层逐文件扫过,
+  上界只有 0~1 行/文件(见下「断言层上界」)。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -301,6 +305,108 @@ bunx vp lint $(git diff --name-only -- 'src/core/*.spec.ts') src/test/specKit.ts
 
 建议把目标改成「夹具复用收口 + 表驱动只做净赚的那几处」,并把
 「逐文件语义改写」另立一单、按文件计费。
+
+## 第三批:逐文件语义改写(10 个 spec,净减 510 行)
+
+2026-12-13 第三轮。上一轮的判断是「夹具搬运接近上界,下一档只能是逐文件语义改写,
+约 −15~30 行/文件,且需逐条确认」。本批取 10 个「每个 `it` 断言较多、结构清晰」
+的 core spec 做试点,验证这个上界。
+
+### 方法(三条,按本批实际产出排序)
+
+1. **合并重复准备**:同一形状、只差字段的夹具收进本地工厂,用例只写差异字段。
+   例:`eventEngine` 的 9 处际遇字面量 → `testEvent(id, choices)`(标题/正文/标签等
+   引擎不读的字段一次给全)、6 处 17 行会话快照 → `sessionOf()`;`reforge` 的
+   15 处装备字面量 → `gear(uid, over)` + `affixes(...)`;`battleAnalysis` 的
+   三份逐字相同的遥测工厂 → 一份模块级 `mkStats`。
+2. **同构分支收表**:`suppress` 的 `checkSuppression` 五条只差「哪一项越线」→
+   一张四列表 + 循环注册 5 个 `it`(每行仍是独立运行时条目,失败仍只红该行)。
+3. **断言本身:0 条删除、0 条降级。** 逐文件找过可删候选,结论见下「断言层上界」。
+
+### 逐文件
+
+| 文件 | 行数 | 运行时条目 | 断言(词法) | 主要改写 |
+| --- | ---: | ---: | ---: | --- |
+| `eventEngine.spec.ts` | 610 → 477(−133) | 16 → 16 | 49 → 49 | 9 处际遇字面量 → `testEvent`;6 处会话快照 → `sessionOf()` |
+| `battleAnalysis.spec.ts` | 890 → 813(−77) | 40 → 40 | 94 → 94 | 三份同形遥测工厂收一份;`loss()` / `rowsOf()` 收掉 9 处 9~11 行战报字面量 |
+| `suppress.spec.ts` | 500 → 438(−62) | 31 → 31 | 91 → 87 | 5 个 describe 里逐字相同的 `beforeEach` → `resetStores`;5 条同构分支收表(循环注册 5 个条目) |
+| `engineFacilitiesParity.spec.ts` | 405 → 355(−50) | 18 → 18 | 48 → 48 | 满级等级表 `nearMaxed()`(5 处 8~10 行字面量) |
+| `reforge.spec.ts` | 535 → 492(−43) | 36 → 36 | 104 → 104 | 15 处装备字面量 → `gear()`;两处 `setup()` → `place()` |
+| `storeResilience.spec.ts` | 755 → 718(−37) | 236 → 236 | 84 → 84 | 24 处「起 pinia + 取 store」→ `freshPinia()`;两个字段扫描条目共用一个 `fieldFailures()` |
+| `cultivationStage.spec.ts` | 105 → 73(−32) | 5 → 5 | 11 → 11 | 6 字段输入 → `stageOf(over)` |
+| `exploration.spec.ts` | 718 → 687(−31) | 27 → 27 | 94 → 94 | 6 个同形 `beforeEach` → `exploreSetup(win)` |
+| `goal.spec.ts` | 377 → 347(−30) | 19 → 19 | 52 → 52 | 13 处建号 → `beforeEach`;三处九槽清单 → `GEAR_SLOTS` / `fillGear()` |
+| `endgameService.spec.ts` | 298 → 283(−15) | 13 → 13 | 57 → 57 | 两份逐字相同的道痕字面量 → `daoMark()` |
+| **合计** | **5,193 → 4,683(−510)** | **441 → 441** | **684 → 680** | 平均 −51/文件 |
+
+`git diff --stat`(仅这 10 个 spec):`10 files changed, 482 insertions(+), 992 deletions(-)`。
+
+**断言没有增删。** 表里「断言(词法)」是 `expect(` 的源码计数;`suppress` 的 91 → 87
+是唯一的变化:5 条同构断言收进表内循环体(词法 1 条 × 5 行迭代,替换旧 5 条各执行一次),
+执行次数前后相同。其余 9 个文件的断言逐条原样保留 —— 因此**执行断言次数(含表行迭代)
+前后一致**,判别力未降。
+
+### 断言映射(旧 → 新)
+
+- 9 个文件:断言原样保留,只把**夹具构造**挪进本地工厂;每条 `expect` 的接收者、
+  期望值与消息都没变(例如 `eventEngine` 的 49 条、`reforge` 的 104 条逐条未动)。
+- `suppress` 的 5 条 `checkSuppression` 断言 → 表内 1 行,循环注册 5 个运行时条目;
+  表头四列:用例名 / 越线的字段 / 是否已镇压 / 期望布尔。旧五条的 `regionStats`
+  字面量 → `regionStatsOf(over)`(默认值逐字段相同;唯 `lastUpdateAt` 旧两条用
+  `Date.now()`、其余用同值,统一后 `checkSuppression` 不读该字段,同文件另有
+  「三判据全达标」条目以 `lastUpdateAt: 0` 也期望 true)。
+
+### 断言层上界(为什么本批 0 删除)
+
+逐文件找过三类可删候选,量出来的收益都是 0~1 行/文件:
+
+- `expect(x).toBeDefined()` 后紧跟 `x!.foo` 的(6 处):删掉仍会因解引用抛错而红,
+  省 1 行,但丢掉「缺的是哪一项」的失败文案 —— 收益不抵诊断损失;
+- 同一 receiver 上 `toContain("4")` + `toContain("7")`:合成 `toBe("4 / 7")` 更强,
+  但把「格式无关」的断言变成格式断言 —— 排版一变就假红;
+- 四个地界各一条 `expect(...).toBe(...)` → 一次 `toEqual` 数组:省 1 行,
+  且失败时不再点名是哪处地界。
+
+结论:**断言层不是本批的减量来源**(≈0~1 行/文件);可减的是「同一形状、只差字段」
+的准备代码,而它只在文件里**重复 ≥5 次**时才净赚(工厂本身 3~25 行)。
+本批的分布:4 个文件 ≤−32、4 个文件 −37~−77、2 个文件 −133/−62;平均 −51/文件,
+高于上一轮估的 −15~30,因为选中的是「大段字面量重复」的文件,不是随机抽取。
+
+**不是每个文件都有这个形状。** [INFERENCE] 同一套方法在 `layoutMeasure.spec.ts` 上收益 ~0:
+该文件是「一行一条 `expect(SCRIPT).toContain(片段)`」,而本仓格式化器会把多参数的
+`hasScript(...)` 拆成一行一个 —— 收成数组反而增行。`collectionProgress` /
+`powerRating` 逐文件读过,上界约 0~10 行/文件。故 10 文件只是「形状最密集的一档」,
+不能按平均 −51 外推到全部 544 个 core spec。
+
+### 复现(第三批)
+
+```bash
+cd /workspace/xian
+# 受影响文件清单
+git diff --name-only -- 'src/core/*.spec.ts'
+
+# 行数对照
+for f in $(git diff --name-only -- 'src/core/*.spec.ts'); do
+  echo "$f $(git show HEAD:$f | wc -l) -> $(wc -l < $f)"
+done
+
+# 本批 10 个文件全绿;HEAD 基线与改后都是 441 个运行时条目
+bun run test -- src/core/battleAnalysis.spec.ts src/core/cultivationStage.spec.ts \
+  src/core/endgameService.spec.ts src/core/engineFacilitiesParity.spec.ts \
+  src/core/eventEngine.spec.ts src/core/exploration.spec.ts src/core/goal.spec.ts \
+  src/core/reforge.spec.ts src/core/storeResilience.spec.ts src/core/suppress.spec.ts
+
+# 类型检查:主工作区当时还有别的 agent 未收尾的 src/core/formal/*,
+# 故在 HEAD 的干净 worktree 里放上本批 10 个文件再跑(exit 0)
+git worktree add --detach /tmp/xian-tc HEAD
+ln -s "$PWD/node_modules" /tmp/xian-tc/node_modules
+for f in $(git diff --name-only -- 'src/core/*.spec.ts'); do cp "$f" "/tmp/xian-tc/$f"; done
+cd /tmp/xian-tc && bun run type-check
+cd /workspace/xian && git worktree remove /tmp/xian-tc
+
+bunx vp fmt --check $(git diff --name-only -- 'src/core/*.spec.ts')
+bunx vp lint $(git diff --name-only -- 'src/core/*.spec.ts')
+```
 
 ## 复现
 

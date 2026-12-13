@@ -105,15 +105,20 @@ function forgeSession(now: number, regionId = "qingyun"): void {
   });
 }
 
-describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
-  beforeEach(() => {
+/** 每个用例前起干净 pinia、复位行为开关,并重新取两个常用句柄 */
+function exploreSetup(win = false): () => void {
+  return () => {
     setActivePinia(createPinia());
     protect.value = false;
-    combatWin.value = false;
+    combatWin.value = win;
     artifactOnly.value = false;
     player = usePlayerStore();
     adventure = useAdventureStore();
-  });
+  };
+}
+
+describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
+  beforeEach(exploreSetup());
 
   it("谨慎灵兽败北时护住:不加重伤、不计败绩、历练继续", () => {
     player.initCharacter("护主", { roots: [] } as never);
@@ -161,13 +166,7 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
 });
 
 describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = false;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup());
 
   it("战场得胜让连胜 +1", () => {
     player.initCharacter("连胜测试", { roots: [] } as never);
@@ -264,13 +263,7 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
  * 若每次优势取胜都自动转成收益态,玩家就没法自由选择「这一世我要历练它」。
  */
 describe("镇压资格首次自动、此后自由", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = true;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup(true));
 
   it("首次达成条件 → 自动转收益并记下资格;停取后再胜,不再自动接管", () => {
     player.initCharacter("镇守", { roots: [] } as never);
@@ -302,13 +295,7 @@ describe("镇压资格首次自动、此后自由", () => {
 });
 
 describe("低境越级镇压 · 入口、战果与刷新同一账", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = true;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup(true));
 
   it("低境界可进已解锁高境地界；凭战力打满资格后标记镇压，刷新读档仍保留", () => {
     player.initCharacter("越境镇守", { roots: [] } as never);
@@ -341,13 +328,7 @@ describe("低境越级镇压 · 入口、战果与刷新同一账", () => {
 });
 
 describe("闭关禁令:闭关期间不得进入历练(Phase 28 接线后)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = false;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup());
 
   it("startExploration 在闭关中被拒,不产生会话(拒绝原因显式而非静默)", () => {
     player.initCharacter("闭关测试", { roots: [] } as never);
@@ -383,13 +364,7 @@ describe("闭关禁令:闭关期间不得进入历练(Phase 28 接线后)", () =
  * 于是「本次所得」和行囊里真正多出来的东西对不上 —— 这几个字段本来就是为了给玩家看。
  */
 describe("会话账目 · 与真实入账同源", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = true;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup(true));
 
   it("得胜后会话累计的灵石/修为,等于行囊与修为的真实增量", () => {
     const resources = useResourcesStore();
@@ -684,13 +659,7 @@ describe("引擎暂停 · 历练墙上的截止时刻", () => {
  * 这里锁的是「名号 + 实得清点」都给了通知(见 AGENTS.md「让看不见的机制可见」)。
  */
 describe("自动结算事件 · 超时与勿扰都给实得通报", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    protect.value = false;
-    combatWin.value = false;
-    player = usePlayerStore();
-    adventure = useAdventureStore();
-  });
+  beforeEach(exploreSetup());
 
   function captureToasts(now: number): string[] {
     const toasts: string[] = [];

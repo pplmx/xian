@@ -10,7 +10,7 @@
  */
 import { describe, expect, it, beforeEach } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import type { EquipmentInstance, EventDef } from "@/types";
+import type { AdventureSession, EquipmentInstance, EventDef } from "@/types";
 import { add, gn, gte, mulN, sub, toNum } from "@/utils/gnum";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
@@ -34,6 +34,31 @@ let resources: ReturnType<typeof useResourcesStore>;
 let adventure: ReturnType<typeof useAdventureStore>;
 let player: ReturnType<typeof usePlayerStore>;
 
+/** 一条际遇的模具:引擎只读 id 与 choices;标题正文是给玩家的外壳,判据不读 */
+function testEvent(id: string, choices: EventDef["choices"]): EventDef {
+  return { id, title: "测试", text: "", tags: ["general"], weight: 1, choices };
+}
+
+/** 一趟在跑的历练:各项所得归零,个别用例再覆写字段 */
+function sessionOf(over: Partial<AdventureSession> = {}): AdventureSession {
+  return {
+    regionId: "qingyun",
+    mode: "normal",
+    startedAt: 0,
+    endsAt: 1_000_000,
+    nextBattleAt: 0,
+    wins: 0,
+    losses: 0,
+    events: 0,
+    stoneGain: gn(0),
+    expGain: gn(0),
+    itemGain: 0,
+    wudaoGain: 0,
+    dustGain: 0,
+    ...over,
+  };
+}
+
 describe("事件结算 · 灵石代价守恒", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -44,19 +69,12 @@ describe("事件结算 · 灵石代价守恒", () => {
 
   it("入不敷出的灵石支出被拒绝,余额一分不动(不因一次越支而清零)", () => {
     resources.addStone(gn(50));
-    const def: EventDef = {
-      id: "ev_test_stone",
-      title: "测试",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "掏钱",
-          outcomes: [{ weight: 1, text: "花掉", effects: [{ type: "stone", tierAmount: -60 }] }],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_stone", [
+      {
+        label: "掏钱",
+        outcomes: [{ weight: 1, text: "花掉", effects: [{ type: "stone", tierAmount: -60 }] }],
+      },
+    ]);
     const res = resolveEventChoice(def, 0, 3);
     // 支出被拒:这条结算里没有任何扣灵石的字样(60 → 259.92 > 50,付不起)
     expect(res.lines.some((l) => l.includes("灵石 -"))).toBe(false);
@@ -93,23 +111,7 @@ describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => 
   });
 
   it("际遇给悟道时,计入正在跑的那趟会话(wudaoGain)", () => {
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
-      },
-    });
+    adventure.$patch({ session: sessionOf() });
     const def = eventDef("ev_formation")!;
     const before = resources.wudao;
     resolveEventChoice(def, 1, 1); // 「研究阵纹」→ 悟道 4
@@ -129,49 +131,26 @@ describe("事件收益入会话账(haul 与战斗面板要有数可报)", () => 
     player.initCharacter("际遇记账", { roots: [] } as never);
     // 先结清首次计数触发的日课/成就,基线只量这次际遇本身;别把别的奖励混进来。
     track("events");
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
-      },
-    });
+    adventure.$patch({ session: sessionOf() });
     const stoneBefore = { ...resources.spiritStone };
     const expBefore = { ...player.exp };
-    const def: EventDef = {
-      id: "ev_test_session_gain",
-      title: "山道遗落",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "全部收下",
-          outcomes: [
-            {
-              weight: 1,
-              text: "你收起散落的行囊。",
-              effects: [
-                { type: "stone", tierAmount: 60 },
-                { type: "exp", secs: 60 },
-                { type: "material", id: "page", amount: 8 },
-                { type: "pill", id: "p_jvqidan", count: 2 },
-              ],
-            },
-          ],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_session_gain", [
+      {
+        label: "全部收下",
+        outcomes: [
+          {
+            weight: 1,
+            text: "你收起散落的行囊。",
+            effects: [
+              { type: "stone", tierAmount: 60 },
+              { type: "exp", secs: 60 },
+              { type: "material", id: "page", amount: 8 },
+              { type: "pill", id: "p_jvqidan", count: 2 },
+            ],
+          },
+        ],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
     const session = adventure.session!;
@@ -208,25 +187,18 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
       keepPerfectRolls: false,
       keepSetPiece: false,
     };
-    const def: EventDef = {
-      id: "ev_test_equipment_receipt",
-      title: "古匣",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "打开",
-          outcomes: [
-            {
-              weight: 1,
-              text: "匣中是一件旧器。",
-              effects: [{ type: "equipment", minQualityRank: 1 }],
-            },
-          ],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_equipment_receipt", [
+      {
+        label: "打开",
+        outcomes: [
+          {
+            weight: 1,
+            text: "匣中是一件旧器。",
+            effects: [{ type: "equipment", minQualityRank: 1 }],
+          },
+        ],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
 
@@ -255,25 +227,18 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
       level: 0,
       affixes: [],
     })) satisfies EquipmentInstance[];
-    const def: EventDef = {
-      id: "ev_test_equipment_evict",
-      title: "神兵匣",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "打开",
-          outcomes: [
-            {
-              weight: 1,
-              text: "匣中神兵择主。",
-              effects: [{ type: "equipment", minQualityRank: 8 }],
-            },
-          ],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_equipment_evict", [
+      {
+        label: "打开",
+        outcomes: [
+          {
+            weight: 1,
+            text: "匣中神兵择主。",
+            effects: [{ type: "equipment", minQualityRank: 8 }],
+          },
+        ],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
 
@@ -284,29 +249,22 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
   });
 
   it("丹药等无法从总资源差额区分的所得,也要带回逐项回执", () => {
-    const def: EventDef = {
-      id: "ev_test_notable_receipt",
-      title: "药囊",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "打开",
-          isDefault: true,
-          outcomes: [
-            {
-              weight: 1,
-              text: "囊中有药,也有草。",
-              effects: [
-                { type: "material", id: "herb", amount: 10 },
-                { type: "pill", id: "p_huichun", count: 2 },
-              ],
-            },
-          ],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_notable_receipt", [
+      {
+        label: "打开",
+        isDefault: true,
+        outcomes: [
+          {
+            weight: 1,
+            text: "囊中有药,也有草。",
+            effects: [
+              { type: "material", id: "herb", amount: 10 },
+              { type: "pill", id: "p_huichun", count: 2 },
+            ],
+          },
+        ],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
 
@@ -317,43 +275,20 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
     useInventoryStore().addArtifact("af_muyu");
     // 先结清「首次际遇」可能触发的成就，避免无关悟道混进这段会话账。
     track("events");
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
-      },
-    });
+    adventure.$patch({ session: sessionOf() });
     const wudao = resources.wudao;
-    const def: EventDef = {
-      id: "ev_test_duplicate_artifact",
-      title: "旧藏",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "取出",
-          outcomes: [
-            {
-              weight: 1,
-              text: "匣中还是那枚熟悉的葫芦。",
-              effects: [{ type: "artifact", id: "af_muyu" }],
-            },
-          ],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_duplicate_artifact", [
+      {
+        label: "取出",
+        outcomes: [
+          {
+            weight: 1,
+            text: "匣中还是那枚熟悉的葫芦。",
+            effects: [{ type: "artifact", id: "af_muyu" }],
+          },
+        ],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
 
@@ -365,42 +300,19 @@ describe("事件装备回执 · 离线卷轴要能列出来", () => {
   });
 
   it("丹药件数先按实结取整,再同时写进背包、文案、回执与会话账", () => {
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
+    adventure.$patch({ session: sessionOf() });
+    const def = testEvent("ev_test_fractional_pill", [
+      {
+        label: "收下",
+        outcomes: [
+          {
+            weight: 1,
+            text: "药囊里还剩一枚半。",
+            effects: [{ type: "pill", id: "p_huichun", count: 1.9 }],
+          },
+        ],
       },
-    });
-    const def: EventDef = {
-      id: "ev_test_fractional_pill",
-      title: "零散丹丸",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "收下",
-          outcomes: [
-            {
-              weight: 1,
-              text: "药囊里还剩一枚半。",
-              effects: [{ type: "pill", id: "p_huichun", count: 1.9 }],
-            },
-          ],
-        },
-      ],
-    };
+    ]);
 
     const res = resolveEventChoice(def, 0, 3);
 
@@ -419,19 +331,13 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
     player = usePlayerStore();
   });
 
-  const recipeEvent = (): EventDef => ({
-    id: "ev_test_recipe",
-    title: "失传丹方",
-    text: "",
-    tags: ["general"],
-    weight: 1,
-    choices: [
+  const recipeEvent = (): EventDef =>
+    testEvent("ev_test_recipe", [
       {
         label: "记下丹方",
         outcomes: [{ weight: 1, text: "你记下了丹方。", effects: [{ type: "recipe" }] }],
       },
-    ],
-  });
+    ]);
 
   it("有未学方时给真方子、写进丹方录,并报出方名与掌握度", () => {
     const lore = useLoreStore();
@@ -462,23 +368,7 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
     // 免得那笔与授方无关的悟道混进要核对的 10 点。
     track("events");
     lore.recipeLore = Object.fromEntries(PILLS.filter((p) => p.recipe).map((p) => [p.id, 1]));
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
-      },
-    });
+    adventure.$patch({ session: sessionOf() });
     const wudao = resources.wudao;
     const page = resources.page;
 
@@ -498,37 +388,14 @@ describe("奇缘授方 · 文案承诺必须落成知识", () => {
     player.major = 2;
     track("events");
     cultivation.learned = Object.fromEntries(GONGFA.map((g) => [g.id, 1]));
-    adventure.$patch({
-      session: {
-        regionId: "qingyun",
-        mode: "normal",
-        startedAt: 0,
-        endsAt: 1_000_000,
-        nextBattleAt: 0,
-        wins: 0,
-        losses: 0,
-        events: 0,
-        stoneGain: gn(0),
-        expGain: gn(0),
-        itemGain: 0,
-        wudaoGain: 0,
-        dustGain: 0,
-      },
-    });
+    adventure.$patch({ session: sessionOf() });
     const page = resources.page;
-    const def: EventDef = {
-      id: "ev_test_gongfa_fallback",
-      title: "残卷",
-      text: "",
-      tags: ["general"],
-      weight: 1,
-      choices: [
-        {
-          label: "展开",
-          outcomes: [{ weight: 1, text: "卷中功法早已学过。", effects: [{ type: "gongfa" }] }],
-        },
-      ],
-    };
+    const def = testEvent("ev_test_gongfa_fallback", [
+      {
+        label: "展开",
+        outcomes: [{ weight: 1, text: "卷中功法早已学过。", effects: [{ type: "gongfa" }] }],
+      },
+    ]);
 
     const res = resolveEventChoice(def, 0, 4);
 

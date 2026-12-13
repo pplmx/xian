@@ -104,8 +104,8 @@
 
 同一台机器、同一天（2026-12-13）：
 
-- `bun run test`：966 个 spec 全绿，墙钟 41.1s（改动前基线 933 个 spec / 41.6s；
-  新增的 33 个 spec 里包含池子逐条复算与属性/形式化用例，总墙钟没有变慢）。
+- `bun run test`：975 个 spec 全绿，墙钟 40.6s（改动前基线 933 个 spec / 41.6s；
+  新增的 42 个 spec 里包含池子逐条复算与属性/形式化用例，总墙钟没有变慢）。
 - `bun scripts/build-timed.mjs`：第二次运行 15.9s（上限 90s；首次含全量类型检查会再慢数秒）。
 - `bun run test:report`：分类报告通过；新增的 formal / property / voidWorldPool / mortalWorldPool 已登记
   到 `scripts/test-report.mjs` 的 Audit / Decision 分类。

@@ -26,14 +26,27 @@ import { resetPinia } from "@/test/specKit";
 let player: ReturnType<typeof usePlayerStore>;
 let resources: ReturnType<typeof useResourcesStore>;
 
+/** 每个 describe 起一份干净的 pinia,并把两个常用句柄重新取一次 */
+function resetStores(): void {
+  resetPinia();
+  player = usePlayerStore();
+  resources = useResourcesStore();
+}
+
+/** 战斗统计模具:三判据各自越线时只改一项 */
+function regionStatsOf(over: Partial<RegionStats> = {}): RegionStats {
+  return {
+    totalFights: 0,
+    avgRounds: 0,
+    avgDamageTakenPct: 0,
+    consecutiveWins: 0,
+    lastUpdateAt: Date.now(),
+    ...over,
+  };
+}
+
 describe("区域镇压系统", () => {
-  beforeEach(() => {
-    resetPinia();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-  });
+  beforeEach(resetStores);
   /**
    * 镇压产出行文案(灵石/时 × 物产,乘兴衰):界面与「镇压达成」回执共用 suppressRateLine ——
    * 无手抄的证据:开头那段灵石用的就是速率表同源数字(同一组原语算出来的)。
@@ -70,8 +83,6 @@ describe("区域镇压系统", () => {
     });
 
     it("结算时物产真的进了库存,并记进产出清单", () => {
-      const player = usePlayerStore();
-      const resources = useResourcesStore();
       player.suppressedRegions = ["wanyao"];
       player.suppressedSince = { wanyao: Date.now() };
       const before = resources.herb;
@@ -91,7 +102,6 @@ describe("区域镇压系统", () => {
      * 应当恰是两小时的三倍。
      */
     it("时长线性:六小时产出恰是两小时的三倍(同一片地,不因取整走样)", () => {
-      const player = usePlayerStore();
       player.suppressedRegions = ["wanyao"];
       player.suppressedSince = { wanyao: Date.now() };
       const two = settleSuppressedRegions(2 * 3600)!;
@@ -116,7 +126,6 @@ describe("区域镇压系统", () => {
    */
   describe("镇压资格 · 收益自由开关", () => {
     it("停取收益不丢资格,可一键切回", () => {
-      const player = usePlayerStore();
       player.markSuppressQualified("qingyun");
       player.suppressRegion("qingyun");
       expect(player.suppressedRegions).toContain("qingyun");
@@ -130,7 +139,6 @@ describe("区域镇压系统", () => {
     });
 
     it("收益可多处同时收取,资格各自独立", () => {
-      const player = usePlayerStore();
       for (const id of ["qingyun", "luoxia", "heifeng"]) {
         player.markSuppressQualified(id);
         player.suppressRegion(id);
@@ -161,7 +169,6 @@ describe("区域镇压系统", () => {
       });
 
       it("结算:镇压两区一小时,修为红利 = 修速 × 16%", () => {
-        const player = usePlayerStore();
         player.suppressedRegions = ["qingyun", "wanyao"];
         player.suppressedSince = { qingyun: Date.now(), wanyao: Date.now() };
         const cult = player.cultPerSec;
@@ -175,14 +182,12 @@ describe("区域镇压系统", () => {
     });
 
     it("资格幂等:重复取得不会写重", () => {
-      const player = usePlayerStore();
       player.markSuppressQualified("qingyun");
       player.markSuppressQualified("qingyun");
       expect(player.suppressQualified.filter((id) => id === "qingyun")).toHaveLength(1);
     });
 
     it("旧存档修复:已有镇压区域自动视为已取得资格", () => {
-      const player = usePlayerStore();
       player.suppressedRegions = ["qingyun"];
       player.suppressQualified = [];
       player.sanitize();
@@ -191,76 +196,41 @@ describe("区域镇压系统", () => {
   });
 
   describe("checkSuppression", () => {
-    it("战斗次数不足时不触发镇压", () => {
-      const player = usePlayerStore();
-      player.regionStats.qingyun = {
-        totalFights: 10,
-        avgRounds: 2,
-        avgDamageTakenPct: 0.05,
-        consecutiveWins: 10,
-        lastUpdateAt: Date.now(),
-      };
-
-      expect(checkSuppression(player, "qingyun")).toBe(false);
-    });
-
-    it("平均回合数过高时不触发镇压", () => {
-      const player = usePlayerStore();
-      player.regionStats.qingyun = {
-        totalFights: 20,
-        avgRounds: 5, // 超过阈值 3
-        avgDamageTakenPct: 0.05,
-        consecutiveWins: 20,
-        lastUpdateAt: Date.now(),
-      };
-
-      expect(checkSuppression(player, "qingyun")).toBe(false);
-    });
-
-    it("平均受伤过高时不触发镇压", () => {
-      const player = usePlayerStore();
-      player.regionStats.qingyun = {
-        totalFights: 20,
-        avgRounds: 2,
-        avgDamageTakenPct: 0.15, // 超过阈值 10%
-        consecutiveWins: 20,
-        lastUpdateAt: Date.now(),
-      };
-
-      expect(checkSuppression(player, "qingyun")).toBe(false);
-    });
-
-    it("满足所有条件时触发镇压", () => {
-      const player = usePlayerStore();
-      player.regionStats.qingyun = {
-        totalFights: 20,
-        avgRounds: 2,
-        avgDamageTakenPct: 0.05,
-        consecutiveWins: 20,
-        lastUpdateAt: Date.now(),
-      };
-
-      expect(checkSuppression(player, "qingyun")).toBe(true);
-    });
-
-    it("已镇压的区域不重复触发", () => {
-      const player = usePlayerStore();
-      player.suppressedRegions = ["qingyun"];
-      player.regionStats.qingyun = {
-        totalFights: 20,
-        avgRounds: 2,
-        avgDamageTakenPct: 0.05,
-        consecutiveWins: 20,
-        lastUpdateAt: Date.now(),
-      };
-
-      expect(checkSuppression(player, "qingyun")).toBe(false);
-    });
+    /**
+     * 三判据:20 战 / 均 ≤3 回合 / 均受伤 ≤10%。
+     * 每行只让一项越线;末两行同数据,一行加了「已镇压」这个前置条件。
+     */
+    const CASES: ReadonlyArray<[string, Partial<RegionStats>, boolean, boolean?]> = [
+      ["战斗次数不足时不触发镇压", { totalFights: 10, consecutiveWins: 10 }, false],
+      ["平均回合数过高时不触发镇压", { totalFights: 20, avgRounds: 5, consecutiveWins: 20 }, false],
+      [
+        "平均受伤过高时不触发镇压",
+        { totalFights: 20, avgDamageTakenPct: 0.15, consecutiveWins: 20 },
+        false,
+      ],
+      [
+        "满足所有条件时触发镇压",
+        { totalFights: 20, avgRounds: 2, avgDamageTakenPct: 0.05, consecutiveWins: 20 },
+        true,
+      ],
+      [
+        "已镇压的区域不重复触发",
+        { totalFights: 20, avgRounds: 2, avgDamageTakenPct: 0.05, consecutiveWins: 20 },
+        false,
+        true,
+      ],
+    ];
+    for (const [label, over, expected, suppressed] of CASES) {
+      it(label, () => {
+        player.suppressedRegions = suppressed ? ["qingyun"] : [];
+        player.regionStats.qingyun = regionStatsOf(over);
+        expect(checkSuppression(player, "qingyun")).toBe(expected);
+      });
+    }
   });
 
   describe("settleSuppressedRegions", () => {
     it("无镇压区域时不产出", () => {
-      const resources = useResourcesStore();
       const initialStone = { ...resources.spiritStone };
 
       settleSuppressedRegions(60); // 1 分钟
@@ -269,10 +239,8 @@ describe("区域镇压系统", () => {
     });
 
     it("镇压区域每小时产出灵石", () => {
-      const player = usePlayerStore();
       player.major = 3; // 筑基境
       player.suppressedRegions = ["qingyun"];
-      const resources = useResourcesStore();
       const initialStone = { ...resources.spiritStone };
 
       // 模拟 1 小时
@@ -283,11 +251,9 @@ describe("区域镇压系统", () => {
     });
 
     it("镇压区域产出装备并按回收规则处置(入包或化尘)", () => {
-      const player = usePlayerStore();
       player.major = 3;
       player.suppressedRegions = ["qingyun"];
       const inventory = useInventoryStore();
-      const resources = useResourcesStore();
 
       const itemsBefore = inventory.items.length;
       const dustBefore = resources.dust;
@@ -314,7 +280,6 @@ describe("区域镇压系统", () => {
     });
 
     it("长时离线装备按次数期望产出,不再被压成每区仅 1 件", () => {
-      const player = usePlayerStore();
       player.major = 5;
       player.suppressedRegions = ["qingyun"];
 
@@ -328,10 +293,8 @@ describe("区域镇压系统", () => {
     });
 
     it("多个镇压区域同时产出", () => {
-      const player = usePlayerStore();
       player.major = 5;
       player.suppressedRegions = ["qingyun", "cangwu"];
-      const resources = useResourcesStore();
       const initialStone = { ...resources.spiritStone };
 
       settleSuppressedRegions(3600);
@@ -352,22 +315,7 @@ describe("区域镇压系统", () => {
 describe("镇压资格进度", () => {
   // 本文件顶层的 beforeEach 只覆盖上面那个 describe;新块必须自己起一份干净的 pinia,
   // 否则会接着上一个用例的 store 跑(镇压表/战绩都还留着),断言能过也能假过
-  beforeEach(() => {
-    resetPinia();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-  });
-  const stats = (over: Partial<RegionStats> = {}): RegionStats => ({
-    totalFights: 0,
-    avgRounds: 0,
-    avgDamageTakenPct: 0,
-    consecutiveWins: 0,
-    lastUpdateAt: 0,
-    ...over,
-  });
-
+  beforeEach(resetStores);
   it("毫无战绩:三判据全不达标,且不显示假的平均值", () => {
     const p = suppressionProgress(undefined);
     expect(p.wins).toBe(0);
@@ -378,7 +326,7 @@ describe("镇压资格进度", () => {
 
   it("场数够但打得久:只有回合项不合格,玩家能看出卡在哪", () => {
     const p = suppressionProgress(
-      stats({ totalFights: 25, avgRounds: 4, avgDamageTakenPct: 0.05 }),
+      regionStatsOf({ totalFights: 25, avgRounds: 4, avgDamageTakenPct: 0.05 }),
     );
     expect(p.winsOk).toBe(true);
     expect(p.roundsOk).toBe(false);
@@ -389,7 +337,9 @@ describe("镇压资格进度", () => {
   });
 
   it("场数够但挨打多:只有受伤项不合格", () => {
-    const p = suppressionProgress(stats({ totalFights: 40, avgRounds: 2, avgDamageTakenPct: 0.3 }));
+    const p = suppressionProgress(
+      regionStatsOf({ totalFights: 40, avgRounds: 2, avgDamageTakenPct: 0.3 }),
+    );
     expect(p.winsOk).toBe(true);
     expect(p.roundsOk).toBe(true);
     expect(p.damageOk).toBe(false);
@@ -397,7 +347,7 @@ describe("镇压资格进度", () => {
   });
 
   it("三判据全达标(阈值取闭区间):qualified 与 checkSuppression 同判", () => {
-    const boundary = stats({ totalFights: 20, avgRounds: 3, avgDamageTakenPct: 0.1 });
+    const boundary = regionStatsOf({ totalFights: 20, avgRounds: 3, avgDamageTakenPct: 0.1 });
     expect(suppressionProgress(boundary).qualified).toBe(true);
 
     player.regionStats.qingyun = { ...boundary };
@@ -412,13 +362,7 @@ describe("镇压资格进度", () => {
  * 只改 suppress.ts 的倍率时界面照旧显示旧值。此处锁死「界面速率 × 兴衰系数 = 一小时真实入账」。
  */
 describe("镇压速率:显示与结算同源", () => {
-  beforeEach(() => {
-    resetPinia();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-  });
+  beforeEach(resetStores);
   /** 照 AdventureView.rateText 的算法算出界面上的每小时灵石 */
   function uiStonePerHour(regionId: string): number {
     const rate = suppressRateFor(regionId)!;
@@ -458,13 +402,7 @@ describe("镇压速率:显示与结算同源", () => {
 });
 
 describe("区域统计 · 离线整段胜场与单场同式", () => {
-  beforeEach(() => {
-    resetPinia();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-    player = usePlayerStore();
-    resources = useResourcesStore();
-  });
+  beforeEach(resetStores);
   it("applyRegionWinBatch(n) 的 EMA / 场数 / 兴衰与连调 n 次 updateRegionStats 一致", () => {
     for (let i = 0; i < 5; i += 1) player.updateRegionStats("loop", true, 3, 0.08);
     player.applyRegionWinBatch("batch", 5, 3, 0.08);

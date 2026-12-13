@@ -96,6 +96,12 @@ function storeExportOf(mod: Record<string, unknown>): () => Store & { sanitize?:
 
 const PERSISTED = persistedStores();
 
+/** 起一份干净的 pinia 并立刻取 store —— 坏档用例每条都从零状态开始 */
+function freshPinia<T>(use: () => T): T {
+  setActivePinia(createPinia());
+  return use();
+}
+
 /** 有 sanitize 的那些 —— 韧性用例按这份清单跑 */
 const STORES = PERSISTED.filter((s) => {
   setActivePinia(createPinia());
@@ -156,8 +162,7 @@ describe("坏档韧性 · 清单从源码倒推", () => {
   it("遥测:events 被写坏后,sanitize 修形,record 仍能继续记", () => {
     // 这条是这轮补 sanitize 的动机:record() 直接对 events 调 slice,
     // 分片被写坏(null / 数组里塞 null)时,任何一次互动记录都会抛错
-    setActivePinia(createPinia());
-    const t = usePacingTelemetry();
+    const t = freshPinia(usePacingTelemetry);
     t.$patch({
       events: [
         { type: "x", kind: "modal", label: "好的那条", at: 1 },
@@ -178,8 +183,7 @@ describe("坏档韧性 · 清单从源码倒推", () => {
   });
 
   it("装备见闻:条目形状烂掉就整条丢掉,不冒充「见过一件凡品 · 0 阶」", () => {
-    setActivePinia(createPinia());
-    const lore = useLoreStore();
+    const lore = freshPinia(useLoreStore);
     lore.$patch({
       equipLore: {
         good: { q: 3, t: 9, u: 1 },
@@ -196,39 +200,44 @@ describe("坏档韧性 · 清单从源码倒推", () => {
   });
 });
 
+/** 把一个字段依次灌成若干坏值,跑一遍 sanitize 与全部属性读取,返回抛错清单 */
+function fieldFailures(
+  use: () => Store & { sanitize: () => void },
+  key: string,
+  values: readonly unknown[],
+): string[] {
+  const failures: string[] = [];
+  for (const value of values) {
+    setActivePinia(createPinia());
+    const store = use();
+    try {
+      store.$patch({ [key]: value } as never);
+      store.sanitize();
+      JSON.stringify(store.$state);
+      // 只跑 sanitize 不够:白屏发生在渲染期读 computed 时,故把非函数属性都读一遍
+      for (const prop of Object.keys(store)) {
+        const v = (store as unknown as Record<string, unknown>)[prop];
+        if (typeof v === "function") continue;
+        try {
+          JSON.stringify(v);
+        } catch {
+          // 循环引用(如 ref 自身)不是坏档问题;这里只为触发 computed 求值
+        }
+      }
+    } catch (e) {
+      failures.push(`${key} = ${JSON.stringify(value) ?? String(value)} → ${(e as Error).message}`);
+    }
+  }
+  return failures;
+}
+
 describe("坏档韧性 · 每个字段被抹掉后 sanitize 都要跑得完", () => {
   for (const { name, use } of STORES) {
     it(`${name}:逐个字段灌 undefined,不炸且仍可序列化`, () => {
       setActivePinia(createPinia());
       const keys = Object.keys(use().$state);
       expect(keys.length, `${name} 取不到持久化字段,断言形同虚设`).toBeGreaterThan(0);
-
-      const failures: string[] = [];
-      for (const key of keys) {
-        setActivePinia(createPinia());
-        const store = use();
-        try {
-          store.$patch({ [key]: undefined } as never);
-          store.sanitize();
-          JSON.stringify(store.$state);
-          /**
-           * 只跑 sanitize 不够:真正的白屏发生在**渲染期读 computed** 的时候
-           * (如 cultivation.gongfaMods 对 null 的 gongfaBranch 调 Object.entries)。
-           * 故这里把 store 上每个非函数属性都读一遍 —— 等价于把这个页面渲染一次。
-           */
-          for (const prop of Object.keys(store)) {
-            const v = (store as unknown as Record<string, unknown>)[prop];
-            if (typeof v === "function") continue;
-            try {
-              JSON.stringify(v);
-            } catch {
-              // 循环引用(如 ref 自身)不是坏档问题;这里只为触发 computed 求值
-            }
-          }
-        } catch (e) {
-          failures.push(`${key}: ${(e as Error).message}`);
-        }
-      }
+      const failures = keys.flatMap((key) => fieldFailures(use, key, [undefined]));
       expect(failures, `${name}.sanitize 在这些字段缺失时会抛错:\n${failures.join("\n")}`).toEqual(
         [],
       );
@@ -257,31 +266,7 @@ describe("坏档韧性 · 恶意值也不该炸", () => {
     it(`${name}:每个字段灌一遍恶意值,sanitize + 计算属性都不许抛`, () => {
       setActivePinia(createPinia());
       const keys = Object.keys(use().$state);
-
-      const failures: string[] = [];
-      for (const key of keys) {
-        for (const hostile of HOSTILE) {
-          setActivePinia(createPinia());
-          const store = use();
-          try {
-            store.$patch({ [key]: hostile } as never);
-            store.sanitize();
-            for (const prop of Object.keys(store)) {
-              const v = (store as unknown as Record<string, unknown>)[prop];
-              if (typeof v === "function") continue;
-              try {
-                JSON.stringify(v);
-              } catch {
-                // 循环引用不是坏档问题
-              }
-            }
-          } catch (e) {
-            failures.push(
-              `${key} = ${JSON.stringify(hostile) ?? String(hostile)} → ${(e as Error).message}`,
-            );
-          }
-        }
-      }
+      const failures = keys.flatMap((key) => fieldFailures(use, key, HOSTILE));
       expect(
         failures,
         `${name} 在这些恶意值下会抛错:\n${[...new Set(failures)].join("\n")}`,
@@ -292,8 +277,7 @@ describe("坏档韧性 · 恶意值也不该炸", () => {
 
 describe('坏档韧性 · 复杂状态的值也要修回来(不只是"不炸")', () => {
   it("道侣:三维夹回 0~100、坏 id 作废、坏意图整块丢掉", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     const bad = {
       daoluId: "dl_qingli",
       stage: "nope",
@@ -329,8 +313,7 @@ describe('坏档韧性 · 复杂状态的值也要修回来(不只是"不炸")',
     // lifespanMax = floor(base×(1+pct) + lifespanBonusYears);字段一旦是字符串/NaN,
     // 结果变 NaN,而引擎死亡判据是 `age < lifespanMax` 恒为 false → 下一拍即「油尽灯枯」。
     // sanitize 此前逐字段修形,唯独漏了这一栏(写坏/导入坏档的必死路径)。
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.$patch({ lifespanBonusYears: "abc" } as never);
     player.sanitize();
     expect(player.lifespanBonusYears).toBe(0);
@@ -351,8 +334,7 @@ describe('坏档韧性 · 复杂状态的值也要修回来(不只是"不炸")',
   it("境界越界夹回合法区:major/sub 从不上限兜,坏档会撑爆指数链", () => {
     // 手改档/旧 bug 把 major 推过 MAX_MAJOR → qiCap/expReq/power 按它 powN 指数化 → Infinity
     // → 战斗双方 hp 变 NaN、突破被「已至大道尽头」软锁。sanitize 只从下界兜,越界必须夹回。
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.$patch({ major: 1e9, sub: 999 } as never);
     player.sanitize();
     expect(player.major).toBeLessThanOrEqual(MAX_MAJOR);
@@ -365,8 +347,7 @@ describe('坏档韧性 · 复杂状态的值也要修回来(不只是"不炸")',
 
 describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
   it("历练会话:区域认不得或时间戳坏了就结束会话,不硬撑", () => {
-    setActivePinia(createPinia());
-    const adventure = useAdventureStore();
+    const adventure = freshPinia(useAdventureStore);
     adventure.$patch({
       session: {
         regionId: "nope",
@@ -405,8 +386,7 @@ describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
   });
 
   it("历练会话:stoneGain/expGain 损坏(null/裸数字)被 gn() 归一,不再让首胜崩", () => {
-    setActivePinia(createPinia());
-    const adventure = useAdventureStore();
+    const adventure = freshPinia(useAdventureStore);
     // null 形状:旧版 sanitize 经 ...s 原样保留,首胜 add(null,…) 读 .m 抛 TypeError、
     // 被 tickSafe 吞掉后历练永久卡死;现在必须归一为合法 GNum
     adventure.$patch({
@@ -451,8 +431,7 @@ describe("坏档韧性 · 活状态(引擎每 tick 都读的那些)", () => {
   });
 
   it("区域动态事件:endsAt 坏了就清掉(否则要么永不失效要么当场失效)", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.$patch({
       regionEvent: { regionId: "qingyun", eventId: "yaochao", endsAt: NaN },
     } as never);
@@ -495,8 +474,7 @@ describe("坏档韧性 · sanitize 必须接进开机链路", () => {
 
 describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   it("equippedArtifacts 指向不存在的法宝时,sanitize 必须清掉 —— 否则槽位被幽灵占满", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     // 坏档:artifacts 有一个真法宝,equippedArtifacts 却指着一个不存在的 'ghost'
     inv.$patch({
       artifacts: [{ defId: "af_lihuo", level: 0 }],
@@ -512,8 +490,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("equippedArtifacts 指向真实存在的法宝时,保留且顺序不变", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     inv.$patch({
       artifacts: [
         { defId: "af_lihuo", level: 0 },
@@ -526,8 +503,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("artifacts / pills 不在表里时,sanitize 清掉,避免行囊页对 def 取 quality 炸白屏", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     inv.$patch({
       artifacts: [
         { defId: "af_lihuo", level: 0 },
@@ -543,8 +519,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("equipped 指向不存在的装备 uid 时,sanitize 必须清掉", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     inv.$patch({
       items: [
         { uid: "real", templateId: "b_qingyun", quality: "mortal", tier: 1, level: 0, affixes: [] },
@@ -557,8 +532,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("装备坐错槽或键不是部位时,sanitize 卸下,避免身上有加成槽上看不见", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     inv.$patch({
       items: [
         { uid: "robe", templateId: "b_qingyun", quality: "mortal", tier: 1, level: 0, affixes: [] },
@@ -572,8 +546,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("templateId 不在装备表里时,sanitize 清掉并卸下,避免幽灵件占满行囊", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     inv.$patch({
       items: [
         { uid: "real", templateId: "b_qingyun", quality: "mortal", tier: 1, level: 0, affixes: [] },
@@ -594,8 +567,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("重复天赋只留一份 —— 同一条写两遍不再白送两份词条", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     const def = TALENTS[0]!;
     player.$patch({
       reincarnation: { ...player.reincarnation, talents: [def.id, def.id] },
@@ -608,8 +580,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("重复状态只留一条 —— 同一 defId 写两遍不再词条双算(引擎 apply 只改首个,余者静默挂着)", () => {
-    setActivePinia(createPinia());
-    const cultivation = useCultivationStore();
+    const cultivation = freshPinia(useCultivationStore);
     const now = Date.now();
     cultivation.$patch({
       buffs: [
@@ -624,8 +595,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
   });
 
   it("重复 uid 只留一件 —— 同一件装备写两遍不再算成两件(战力双算/包位双占)", () => {
-    setActivePinia(createPinia());
-    const inv = useInventoryStore();
+    const inv = freshPinia(useInventoryStore);
     const inst = {
       uid: "dup",
       templateId: "b_qingyun",
@@ -643,8 +613,7 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
 
 describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
   it("petId 不在灵兽表里时,sanitize 清成 null,避免静默丢加成", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.setPet("not-a-real-pet");
     expect(player.petId).toBe("not-a-real-pet");
     player.sanitize();
@@ -652,8 +621,7 @@ describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
   });
 
   it("titleId 不在称号表里时,sanitize 清成 null,避免佩戴幽灵称号", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.setTitle("not-a-real-title");
     expect(player.titleId).toBe("not-a-real-title");
     player.sanitize();
@@ -661,8 +629,7 @@ describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
   });
 
   it("佩戴未拥有的真实称号时,sanitize 清成 null(已拥有的则保留)", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     const quests = useQuestsStore();
     // 越权/坏档直写:身佩戴一顶未获得却真实存在的称号
     player.setTitle("ti_daozu");
@@ -677,8 +644,7 @@ describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
   });
 
   it("天赋 / 师承 id 不在表里时,sanitize 清掉,避免面板念出裸 id", () => {
-    setActivePinia(createPinia());
-    const player = usePlayerStore();
+    const player = freshPinia(usePlayerStore);
     player.$patch({
       reincarnation: { ...player.reincarnation, talents: ["t_jianxin", "not-a-talent"] },
       mentor: "not-a-mentor",
@@ -691,8 +657,7 @@ describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
 
 describe("坏档韧性 · 非法功法 id", () => {
   it("learned 里不在功法表的 id,sanitize 清掉,避免占着习得栏", () => {
-    setActivePinia(createPinia());
-    const cult = useCultivationStore();
+    const cult = freshPinia(useCultivationStore);
     cult.$patch({
       learned: { m_taixuan: 2, "not-a-gongfa": 9 },
       mainGongfa: "not-a-gongfa",
@@ -703,8 +668,7 @@ describe("坏档韧性 · 非法功法 id", () => {
   });
 
   it("gongfaBranch 指向不存在的分支或未习得功法时,sanitize 清掉", () => {
-    setActivePinia(createPinia());
-    const cult = useCultivationStore();
+    const cult = freshPinia(useCultivationStore);
     cult.$patch({
       learned: { m_taixuan: 9, m_lihuo: 3 },
       gongfaBranch: {
@@ -721,8 +685,7 @@ describe("坏档韧性 · 非法功法 id", () => {
 
 describe("坏档韧性 · 图鉴 / 名号幽灵 id", () => {
   it("titlesOwned 与 collections 不在表里时,sanitize 清掉,避免图鉴分子虚高", () => {
-    setActivePinia(createPinia());
-    const quests = useQuestsStore();
+    const quests = freshPinia(useQuestsStore);
     quests.$patch({
       titlesOwned: ["ti_churu", "ti_churu", "not-a-title"],
       achieved: ["a_r0", "a_r0", "not-an-achv"],

@@ -93,22 +93,23 @@ const zeroLevels = (): LevelMap => ({
   beast: 0,
 });
 
+/** 七座俱至品类上限的一张等级表;个别用例只改一座 */
+const nearMaxed = (over: Partial<LevelMap> = {}): LevelMap => ({
+  ...zeroLevels(),
+  mansion: 4,
+  array: 20,
+  alchemy: 10,
+  forge: 10,
+  field: 15,
+  library: 12,
+  beast: 8,
+  ...over,
+});
+
 const levelCases: [string, LevelMap][] = [
   ["全 0 级", zeroLevels()],
   ["洞府 1 级(其余上限 10)", { ...zeroLevels(), mansion: 1 }],
-  [
-    "满洞府 + 各建筑满级",
-    {
-      ...zeroLevels(),
-      mansion: 4,
-      array: 20,
-      alchemy: 10,
-      forge: 10,
-      field: 15,
-      library: 12,
-      beast: 8,
-    },
-  ],
+  ["满洞府 + 各建筑满级", nearMaxed()],
   ["洞府卡住其余建筑(洞府 1 级、灵兽园已 5 级)", { ...zeroLevels(), mansion: 1, beast: 5 }],
   ["超上限的坏档(洞府 0 级、灵兽园 8 级)", { ...zeroLevels(), beast: 8 }],
 ];
@@ -330,76 +331,25 @@ describe("设施对账 —— 整座洞府尽善", () => {
   });
 
   it("七座俱已至顶才算:洞府 4 + 其余各自品类上限", () => {
-    expect(
-      allDongfuMaxed({
-        ...zeroLevels(),
-        mansion: 4,
-        array: 20,
-        alchemy: 10,
-        forge: 10,
-        field: 15,
-        library: 12,
-        beast: 8,
-      }),
-    ).toBe(true);
+    expect(allDongfuMaxed(nearMaxed())).toBe(true);
   });
 
   it("还差一座就不尽善(藏经阁 11/12,其余全满)", () => {
-    expect(
-      allDongfuMaxed({
-        ...zeroLevels(),
-        mansion: 4,
-        array: 20,
-        alchemy: 10,
-        forge: 10,
-        field: 15,
-        library: 11,
-        beast: 8,
-      }),
-    ).toBe(false);
+    expect(allDongfuMaxed(nearMaxed({ library: 11 }))).toBe(false);
   });
 
   it("洞府(枢纽)自己也在顶档才算:其余全满、洞府 3 级,仍未尽善", () => {
-    expect(
-      allDongfuMaxed({
-        ...zeroLevels(),
-        mansion: 3,
-        array: 20,
-        alchemy: 10,
-        forge: 10,
-        field: 15,
-        library: 12,
-        beast: 8,
-      }),
-    ).toBe(false);
+    expect(allDongfuMaxed(nearMaxed({ mansion: 3 }))).toBe(false);
   });
 
   it('判的是"实际可达上限"而非"自身上限":坏档级超限数据照样判满', () => {
     // 洞府 0 级时其余实际止步 (0+1)×5=5;即便灵兽园坏档到 8、各座都 ≥5,洞府 0 仍不满足
     expect(
-      allDongfuMaxed({
-        ...zeroLevels(),
-        mansion: 0,
-        array: 5,
-        alchemy: 5,
-        forge: 5,
-        field: 5,
-        library: 5,
-        beast: 8,
-      }),
+      allDongfuMaxed(
+        nearMaxed({ mansion: 0, array: 5, alchemy: 5, forge: 5, field: 5, library: 5 }),
+      ),
     ).toBe(false);
     // 洞府 4 级后 (4+1)×5=25 覆盖全部品类上限,灵兽园超出自身 8 级也按 cap 判满
-    expect(
-      allDongfuMaxed({
-        ...zeroLevels(),
-        mansion: 4,
-        array: 20,
-        alchemy: 10,
-        forge: 10,
-        field: 15,
-        library: 12,
-        beast: 20,
-      }),
-    ).toBe(true);
+    expect(allDongfuMaxed(nearMaxed({ beast: 20 }))).toBe(true);
   });
 });

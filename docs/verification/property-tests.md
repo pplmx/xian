@@ -2,19 +2,23 @@
 
 本页记录 `src/core/property/` 的属性测试：从 `docs/development.md` 的轮次结论与
 git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「任意输入都该成立」的性质，
-而不是只复述某一条手写样例。当前包含两批：首批 11 个 spec，第二轮扩面 11 个 spec。
+而不是只复述某一条手写样例。当前包含三批：首批 11 个 spec，第二轮扩面 11 个 spec，
+第三批建立历史 Bug 登记表并补 7 个 spec。
 
 ## 结论
 
-- 本目录共 **22 个 spec + 1 个装置**；其中 **37 个历史缺陷在旧实现上会红**
-  （首批 22 + 第二轮 15），另 **8 条首批不变量守卫**（守边界/口径，不声称旧实现必红）。
-  第二轮各文件里的防空转前提（池子随境界单调、坏值夹取、空表读数、空转下限）
-  不单独计入 Bug 数。
-- 累计覆盖 **33 个提交**：首批 18 个，第二轮 15 个。除首批的掉落倍率、弟子取丹、
-  秘境定价、丹方/丹药、审计兜底、世界命名、天时与劫型、存档导入、离线结算、
-  坊市灵草、确定性种子、战斗取样越界、满级突破边界之外，第二轮补上了
-  **事件效果与灵兽池、装备共鸣、成就品质读数、称号拥有权、坊市换代、天道契约、
-  挑战书扣费、战斗组合技与闪避/先手边界**。
+- 本目录共 **29 个 spec + 1 个装置**；其中 **45 个历史缺陷在旧实现上会红**
+  （首批 22 + 第二轮 15 + 第三批 8）。另有 **4 条历史问题只能以守卫形式覆盖**
+  （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
+  以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
+  （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
+- **历史 Bug 登记表共 67 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+  （见下「第三批登记表」）。67 条里属性目录覆盖 49 条（45 条旧实现会红 + 4 条守卫），
+  未属性覆盖 18 条（已有其他判据 7、可转未做 5、不可转 6）。
+- 累计覆盖 **45 个提交**：首批 18 个，第二轮 15 个，第三批 12 个。第三批补上了
+  **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
+  离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
+  试炼预览同源**。
 - 全部固定种子，无新增依赖；`bun run type-check`、`vp lint`、`vp fmt --check`
   在本目录均 0 error；属性目录连续跑两次结果一致。
 
@@ -23,12 +27,11 @@ cd /workspace/xian
 bun run test -- src/core/property
 ```
 
-实测输出（两次均通过，时长随并行负载在 ~0.9s / ~2.1s 间浮动）：
+实测输出（两次均通过；此处只摘录文件级结果，时长随并行负载浮动）：
 
 ```text
-Test Files  22 passed (22)
-     Tests  48 passed (48)
-  Duration  ~0.9s
+Test Files  29 passed (29)
+  Duration  ~1.1s / ~3.8s   （同一目录连续两次；并行负载下浮动）
 ```
 
 类型与风格门槛：
@@ -139,10 +142,83 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 不变量守卫（8 条；不声称旧实现必红）
+## 第三批：历史 Bug 登记表（30 条新筛，合计 67 条）
+
+前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
+`docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
+已修、可追溯的历史问题，逐条标出当前的属性覆盖状态。
+
+```text
+登记总数        37（前两批，引用） + 30（本表） = 67
+属性目录覆盖    49 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫）
+未属性覆盖      18 = 7（已有非属性判据） + 5（可转未做） + 6（不可转）
+```
+
+### 本批新属性覆盖的 8 条（旧实现会红）
+
+| # | 历史 Bug 与证据 | 类别 | 属性用例 | 旧实现为什么红 |
+| --- | --- | --- | --- | --- |
+| 38 | `fe461c48`：境界 20 抽际遇丹药，37% 拿到灵品及以下；权重缺境界差衰减（`docs/development.md:4564`） | 际遇/丹药 | `economyResidual.spec.ts:70` | 固定种子抽 400 次，旧实现高品阶约 155、低品阶约 245；属性要求高 ≥ 低 |
+| 39 | `68d6a510`：掉落丹药 52% 是过时品阶；第 67 轮只改了际遇那条路 | 掉落/丹药 | `economyResidual.spec.ts:96` | 同一串随机数下旧实现高品阶约 177、低品阶约 223；`randomDropPill` 漏了衰减 |
+| 40 | `c5814fe4`：悬赏灵草用 `herbBuyPrice` 当价锚，750 石/株，而货架购入约 7 石/株；无限套利 | 悬赏/交货 | `marketResidual.spec.ts:36` | 随机境界 0 每株 750 ≥ 货架 7.20 —— 买草交悬赏净赚 |
+| 41 | `423619cc`：面壁破执只有一档报酬，任何剩余时长都是正收益，「按钮没有判断」（`docs/development.md:20061`） | 闭关/顿悟 | `cultivationResidual.spec.ts:37` | 剩余 12.5% 时旧实现仍给强档「道心通明」，而契约要求深执给「静心凝神」 |
+| 42 | `f830ee85`：试炼每次 clear 都发 45/52 道源，入场仅 15，复刷净赚；改为仅首通发赏 | 天界试炼 | `trialResidual.spec.ts:54` | 「绝境试炼」第二次通关旧实现仍报 47 道源赏，属性要求第二次净变化只有 `-entryCost` |
+| 43 | `f66fbc7f`：离线单次结算直接读 `finalStats`，已过期 buff 对整段离线全程生效 | 离线结算 | `offlineResidual.spec.ts:44` | 离府 122 秒、buff 已挂 91351 秒：旧实现有 buff 修为 +261.69，无 buff +182.39 |
+| 44 | `42ccdb86`：「此世功业」敌手/器谱/破界三条 `full` 写死 `false`，汇总永远到不了 8（`docs/development.md:9453`） | 历世/转世 | `samsaraResidual.spec.ts:28` | 玩家认得 ≥1 种敌手时旧实现 `full=false`，按来源应为 `true` |
+| 45 | `7edef765`：坏档里的道号原样印出；`sanitize()` 修了十几个字段，唯独没修 `name`（`docs/design.md:5397`） | 坏档/存档 | `badSaveResidual.spec.ts:39` | 数字/对象/超长串/控制字符进来后旧实现不裁不转，界面把残留物当真名印出去 |
+
+### 本批以守卫覆盖的 4 条（原缺陷在视图/死代码，属性守同一机制的核心不变量）
+
+| # | 历史问题与证据 | 类别 | 守卫用例 | 为什么只能守不能红 |
+| --- | --- | --- | --- | --- |
+| 46 | `b1e0a119`：悬赏贡器自动取行囊第一件够格兵刃；`claimEquip` 曾是死代码 | 悬赏/交货 | `marketResidual.spec.ts:77` | 原缺陷在视图没有接上点选面板；store 层 `claimEquip` 本来就正确。守卫「只交点选件、缺 uid/不够阶不许成交」 |
+| 47 | `c80e0048`：「道果没有任何消费出口」是假的（历世试炼、换世重掷两个出口），而判据只查手写清单（`docs/development.md:16188`） | 转世/道果 | `samsaraResidual.spec.ts:86` | 原问题是静态承诺与清单型判据，已在 `daoFruitOutlets.spec` 反向扫描；本属性守余额花费原子 |
+| 48 | `5f5a5a4c`：转世 `nextLinggen ?? rollLinggen(...)` 是二次 roll 的死兜底，正常路径不可达 | 转世/道果 | `samsaraResidual.spec.ts:121` | 死代码在正常路径不执行，行为判据挡不住；本属性守「确认后拿到的一定是预览那枚」 |
+| 49 | `2d3b908c`：顿悟冷却那一行把毫秒的 `gameNowSec` 又乘 1000，剩余被夹成 0，v-if 恒假 | 闭关/顿悟 | `cultivationResidual.spec.ts:171` | 原缺陷在 Vue 视图接线；本属性守核心 `enlightenmentCooldownMs` 在任意真实时刻落在 `[0,300000]` |
+
+### 本批筛出但未属性覆盖的 18 条
+
+| # | 历史 Bug 与证据 | 类别 | 未覆盖原因 |
+| --- | --- | --- | --- |
+| 50 | `7419b209`：到顶玩家主线停在 28/32，末四条赏格未发（`docs/development.md:9398`） | 进度/终局 | **已有非属性判据**：`mainChainApex.spec` 已量「一次结算推到 length」 |
+| 51 | `ef26fbf6`：秘境「禁疗」把层间 20% 回血一起否掉（`docs/development.md:21738`） | 秘境/文案 | **已有非属性判据**：`secretRealmHealScope.spec` 守语义 |
+| 52 | `609f6cdc`：同行帖一个 `v-else` 装四种处境，历尽后仍承诺「新的相遇会自己找上来」（`docs/development.md:21021`） | 道侣/文案 | **已有非属性判据**：`bondQuiet.spec` 十档分支 |
+| 53 | `7a66ee18`：六个流派预估共用一条随机流，列表位置影响运气（`docs/development.md:2388`） | 远征/预估 | **已有非属性判据**：`expedition.spec` 源码层（必须 `rngFor`）+ 行为层；公开输出只有聚合 `viableStyles`，单流派判定不可观察 |
+| 54 | `9fc6ac39`：天时兜底把「池名写错/条 id 认不出」伪装成清和（`docs/development.md:21673`） | 天时 | **已有非属性判据**：`weatherPoolCoverage.spec`；运行期数据合法，属性无法触发配置错误 |
+| 55 | `36fef368`：十道试炼九道奖励同一个数，难度与回报不同向（`docs/development.md:4362`） | 试炼/平衡 | **已有非属性判据**：`celestialCaliber.spec` 已按难度排序验奖励不回落 |
+| 56 | `76e178d2`：越难的天界给得越少，奖励未随层级递增（`docs/development.md:5950`） | 天界/平衡 | **已有非属性判据**：`celestialReward.spec` |
+| 57 | `4ddd95d3`：先扣悟道点、再摇卦，那条 throw 一旦真抛，钱白扣（`docs/development.md:14308`） | 卦象/原子性 | **可转未做**：需要构造 `rollHexagram` 抛错的路径，当前公开输入不可达 |
+| 58 | `06e11663`：离线残页/装备掉落漏乘模式倍率，与在线 `afterWin` 不同源 | 离线/掉落 | **可转未做**：需要离线掉落钩子与同一随机流对照，成本高于本批 |
+| 59 | `67168cd3`：区域资源偏向只对离线首领生效，普通战没进 | 离线/世界偏向 | **可转未做**：需构造区域偏向 + 离线普通战夹具 |
+| 60 | `84f9fdf5`：终局五天规则两个方向都对不上（`docs/development.md:23650`） | 天界/规则 | **可转未做**：需把五条规则与预览/实算的语义对照抽成可判定口径 |
+| 61 | `a4c2ef3c`：引擎掷槽位会掷到「一件模板都没有」的空槽位 | 引擎/掉落 | **可转未做**：缺陷在 `packages/engine`，需造空模板表夹具；本目录此前未跨包 |
+| 62 | `bda28fe1`：`LifeRecord.bond` 注释写着「本世关系结局」，实际既没写过也没读过（`docs/development.md:22895`） | 转世/死字段 | **不可转**：删除死字段，没有可观察行为；已有 `typeFieldCoverage.spec` |
+| 63 | `1852aa9e`：「不可逆的人生选择」标着尚无宿主，而逆旅契早就做了（`docs/development.md:16388`） | 数据/元数据 | **不可转**：登记位与实现的元数据，无外部行为 |
+| 64 | `f76c8dcb`：轮回台账三档相加 40，而副题写「36 项」（`docs/design.md:4923`） | 显示/文案 | **不可转**：视图取数文案；已有浏览器门量渲染后的数 |
+| 65 | `9f535970`：建筑卡的「现 / 将」来自两个不同的集合（`docs/development.md:9074`） | 显示/洞府 | **不可转**：视图拼装错误，核心侧两组数各自正确 |
+| 66 | `dcd91c8f`：只读页仍跑「归来结算」，加的钱永远进不了档 | 视图/生命周期 | **不可转**：`saveReader` 的页面级短路，属于视图生命周期 |
+| 67 | `1ffcddfd`：「去服药」点进去是装备页，链接只送到书的封面（`docs/development.md:10284`） | 路由/接线 | **不可转**：路由落点接线，核心无出口 |
+
+### 故障注入验证（第三批）
+
+每条新属性都临时改回旧实现跑一次、确认属性点名反例，随后 `git checkout -- <产品文件>`
+恢复；下表是注入点与属性当场报出的反例。恢复后产品源码 `git diff` 为空。
+
+| 注入的旧行为 | 属性当场报出 |
+| --- | --- |
+| `faceWallRewardFor` 改回恒定强档 | 剩余 355.1/2851.1 秒（12.5%）该给 `enlighten_cult`，实际给了 `enlighten_cult_strong` |
+| `challengeTrial` 的 `firstClear` 恒 `true` | 「绝境试炼」已破过，第二次通关仍报 47 道源赏 |
+| `randomEventPill` 去掉境界差衰减 | 境界 20 抽 400 次：高品阶 155、低品阶 245 |
+| `randomDropPill` 去掉境界差衰减 | 境界 20 掉 400 次：高品阶 177、低品阶 223 |
+| 悬赏灵草改回 `herbBuyPrice` 基准（750 石/株） | 境界 0：每株 750.00 ≥ 货架购入 7.20 |
+| `settleOffline` 去掉 `pruneBuffs(nowMs)` | 离府 122 秒、buff 已挂 91351 秒：有 buff +261.69、无 buff +182.39 |
+| 功业三条改回 `full: false` | 功业「敌手」`full=false`，按来源应为 `true` |
+| `sanitize()` 去掉道号规整 | 控制字符（`"\t\n "`）进来后，道号仍是空白而不是默认道号 |
+
+## 不变量守卫（前两批 8 条；不声称旧实现必红）
 
 这些用例守的是「修复之后仍然必须成立」的口径，或者旧实现本来就没坏、只是没有判据钉住。
-它们同样贡献随机/枚举覆盖，但不计入上面的 22 条。
+它们同样贡献随机/枚举覆盖，但不计入上面的 37 条。第三批的守卫单列在下面。
 
 | 属性 | 用例 | 守什么 |
 | --- | --- | --- |
@@ -155,10 +231,24 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `seedOf` 确定性 | `determinism.spec.ts:40` | 同一 (目标 id, 世号) 恒同、uint32、不同输入不撞；`ad9d3569` 的地基 |
 | 到顶判定与合法边界一致 | `realmCombatBoundary.spec.ts:120` | `atMaxRealm` 只在末境圆满为真，不许 NaN/越界绕过 |
 
+### 第三批新增守卫
+
+这些用例对应登记表 #46–#49 与面壁读数；它们不声称旧实现必红，守的是修复之后
+仍必须成立的口径，或原缺陷不在本目录可执行的视图层、只能守同一机制的核心不变量。
+
+| 属性 | 用例 | 守什么 |
+| --- | --- | --- |
+| 面壁读数三件事同源 | `cultivationResidual.spec.ts:133` | `canFace` / `shortfall` / `reason` 必须由同一个 `cost` 推出；无执念或付不起时不许给可点 |
+| 顿悟冷却剩余在物理区间内 | `cultivationResidual.spec.ts:171` | 任意真实 `now` 上剩余落在 `[0,300000]`；`2d3b908c` 的视图单位错误若回到核心算式会破 |
+| 试炼预览与真打同源 | `trialResidual.spec.ts:116` | 同一份玩家快照/规则/种子下，预览的 `cleared` / `fightsWon` / `totalRounds` 与真打逐位相同 |
+| 悬赏贡器只交点选件 | `marketResidual.spec.ts:77` | 缺 uid 返回 `missing`、不够阶返回 `insufficient`、成交只移除点选的那件；另一件够格兵刃必须留守 |
+| 道果花费原子 | `samsaraResidual.spec.ts:86` | 够则精确扣 `spend`，不够则余额一分不动；成功与失败两条路都必须被随机输入走到 |
+| 转世所见即所得 | `samsaraResidual.spec.ts:121` | 确认后 `player.linggen` 必须与第二程预览逐字段相同；`5f5a5a4c` 的二次 roll 兜底若真执行会破 |
+
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **22 个 spec**（2757 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **29 个 spec**（3711 行）
 与 1 个 145 行的装置。
 
 | 文件 | 批次 | 行数 |
@@ -186,44 +276,41 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/marketExpiry.spec.ts` | 第二轮 | 80 |
 | `src/core/property/titleOwnership.spec.ts` | 第二轮 | 72 |
 | `src/core/property/challengeFeeOrder.spec.ts` | 第二轮 | 68 |
-| **spec 合计** | | **2757** |
+| `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
+| `src/core/property/trialResidual.spec.ts` | 第三批 | 168 |
+| `src/core/property/economyResidual.spec.ts` | 第三批 | 121 |
+| `src/core/property/marketResidual.spec.ts` | 第三批 | 157 |
+| `src/core/property/samsaraResidual.spec.ts` | 第三批 | 156 |
+| `src/core/property/offlineResidual.spec.ts` | 第三批 | 74 |
+| `src/core/property/badSaveResidual.spec.ts` | 第三批 | 75 |
+| **spec 合计** | | **3711** |
+
+> 本批新增 7 个 spec 后，仓库其他文档里的「全量 N 个 spec / 本作自己那部分 N 个」
+> 会暂时对不上（README、`docs/development.md` 的规模数由 `docs-check` 核对）。
+> 本任务范围只到本页与 `src/core/property/`，这些计数由 Lead 统一收口时更新。
 
 ## 没覆盖的 Bug 与原因
 
-- `2d3b908c`「gameNowSec 其实返回毫秒」：缺陷在 Vue 视图把毫秒又乘 1000，核心侧的
-  `enlightenCooldownMs` 本身是纯的；要抓它得跑视图/源码接线，已有
-  `enlightenCooldown.spec` 的「同一把尺量两次」守着，本目录不重复。
-- `99ed4129`「渡劫结算的天时按错境界取」：它没有可观察的纯函数出口 —— 结算是随机的，
-  预览与实算的一致性只能靠静态接线判据（已有 `tribulationWeatherParity.spec`）。
-  属性测试若自己复算算式，测的是「我以为的调用关系」，不是产品。
-- `7a66ee18`「六个流派共用一条随机流」：每个流派的推演结果没有导出，公开 API 只能看到
-  `viableStyles` 聚合值；本属性守的是「同一场可复现」，无法从外部观察「列表位置影响运气」。
-- `68d6a510`「掉落丹药 52% 是过时品阶」：`randomDropPill` 用全局 `rng`，不能在测试里
-  注入随机源；统计抽样会变成 flaky 判据。已有 `dropPillLadder.spec` 守品阶阶梯。
-- `5cd83675`「坏档重复条目四族收口」：需要构造 store 级重复分片并重新水合；
-  已有 `importCorruption.spec` / `storeResilience.spec` 覆盖，本目录只守导入的原子性。
-- `0accc601`「破境增益板计入 luck」：读数在 `breakthroughInfo` 的 store 组装里；
-  本目录守了到顶边界，luck 折算已有 `breakthroughRateCap` 一族判据。
-- `09351516`「缺席只记一本账」：缺陷在 `engine.tick` 的盖章基准，纯属性需要驱动引擎
-  tick；已有 `absenceLedger.spec` 的静态+行为两层判据。
-- `85a9507b`「满级归来账说可尝试突破」：是文案分支；本目录的到顶边界属性覆盖了
-  `targetLabel=null` 的数据侧，文案仍归 `apexCultivation.spec`。
+第三批未属性覆盖的 18 条已逐条登记在 #50–#67：7 条已有非属性判据、5 条可转未做、
+6 条不可转。这里只订正上一版报告里几条「曾判不可转」的现状，避免两本账：
 
-第二轮仍未覆盖的：
-
-- `fe461c48`「际遇丹药按境界差衰减」：`randomEventPill` 用全局 `rng`，不能在测试里
-  注入随机源；统计抽样会随种子与执行顺序漂，已有 `eventEngine.spec` 的固定抽样判据。
-- `f830ee85`「试炼首通才发道源」的另一半：`challengeTrial` 要走真实 gauntlet 与
-  store 编排，确定性 clear 依赖玩家状态；本批只收同提交的「先校验后扣费」，
-  首通发赏已有 `trialForecast.spec` 的预览/真打同源判据。
-- `63858bce` 的悬赏交货分支：同一 bug 的 `bounty.claim` 侧需要另一套 store 夹具；
-  本批守了货架购买这一侧，悬赏侧已有 `bounty.spec` 的换单注入。
-- `36fef368`（试炼回报单调）、`e667b243`（道途净亏）、`5aff974a`（道途章法数字）、
-  `84f9fdf5` / `df1a622b`（天界规则文案）：这些提交的回归判据本身已是对全表/全组合的
-  穷举，再造一份属性只是同一断言的副本，故未收进本目录。
-- 转世/道果两条「字段看起来实现了、其实没有」：`5f5a5a4c` 的 `nextLinggen` 兜底与
-  `bda28fe1` 的 `LifeRecord.bond` 都是**正常路径不执行 / 无行为**的死代码；属性只能量
-  「行为等价」，抓不到死代码，已由 `game.spec` 与 `typeFieldCoverage.spec` 的源码层判据守。
+- `2d3b908c`「gameNowSec 其实返回毫秒」：缺陷仍在 Vue 视图，本目录执行不到；
+  第三批以 `cultivationResidual.spec.ts:171` 守卫核心算式的物理区间（#49），
+  源码层「同一把尺量两次」仍由 `enlightenCooldown.spec` 守。
+- `7a66ee18`「六个流派共用一条随机流」：仍不可转（#53）—— 公开输出只有
+  `viableStyles` 聚合值，单流派判定没有出口；已有 `expedition.spec` 的源码 + 行为判据。
+- `68d6a510` / `fe461c48`「丹药不给境界差」：上一版判「全局 rng 不可注入」只对了一半。
+  单例在构造时抓走了 `Math.random`，但它的底层 `rand` 仍是可替换属性；第三批在
+  `try/finally` 里临时换成固定种子，再调真函数抽样（#38/#39），失败信息仍带种子。
+- `f830ee85`「试炼首通」：第三批直接调用 `challengeTrial` 连打两次（#42）——
+  道祖裸装下实测有六门可稳定首破，夹具不再依赖真实 RNG 的偶然性。
+- `5f5a5a4c` 的 `nextLinggen` 死兜底与 `bda28fe1` 的 `LifeRecord.bond` 仍是
+  **正常路径不执行 / 无行为**：前者以「确认后拿到预览那枚」的守卫覆盖（#48），
+  后者不可转（#62），仍由 `game.spec` / `typeFieldCoverage.spec` 的源码层判据守。
+- `99ed4129`（渡劫天时按错境界）、`5cd83675`（坏档重复条目）、`0accc601`（破境 luck）、
+  `09351516`（缺席只记一本账）、`85a9507b`（满级归来文案）等上一版列过的项：
+  分别属于视图接线 / store 水合 / 引擎 tick / 文案分支，均已有专门判据，
+  未列入本批 30 条 —— 不把「已有判据」重复计成缺口。
 
 ## 发现的疑点（未修，供后续判断）
 

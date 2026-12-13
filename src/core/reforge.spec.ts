@@ -59,6 +59,25 @@ const base: EquipmentInstance = {
   reforgeCount: 0,
 };
 
+/** 一件装备的模具:默认就是 base,用例只改 uid / 品质 / 词条 */
+const gear = (uid: string, over: Partial<EquipmentInstance> = {}): EquipmentInstance => ({
+  ...base,
+  uid,
+  ...over,
+});
+
+/** 若干条掷点相同的词条 */
+const affixes = (...ids: string[]): EquipmentInstance["affixes"] =>
+  ids.map((id) => ({ id, roll: 0.5 }));
+
+/** 摆一件装备与足够的资源(重铸要真扣账) */
+function place(inst: EquipmentInstance, dust = 0): void {
+  useInventoryStore().items = [inst];
+  const res = useResourcesStore();
+  res.addStone(gn(1e30));
+  if (dust) res.addSmall("dust", dust);
+}
+
 describe("重铸成本 · 只看阶数与封存数", () => {
   it("不限次数:洗到第两百次仍可重铸,且价格与第一次相同", () => {
     const first = reforgeCost({ ...base, reforgeCount: 0 })!;
@@ -115,22 +134,10 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   beforeEach(() => setActivePinia(createPinia()));
   afterEach(() => vi.restoreAllMocks());
 
-  /** 摆一件装备与足够的资源(重铸要真扣账) */
-  function setup(inst: EquipmentInstance): void {
-    useInventoryStore().items = [inst];
-    const res = useResourcesStore();
-    res.addStone(gn(1e30));
-    res.addSmall("dust", 100_000);
-  }
-
   it("条数按品质区间重掷:上限拉满时,词条数真的变多", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "count-up",
-      quality: "profound", // 玄品:3~4 条
-      affixes: [{ id: "atk1", roll: 0.5 }],
-    };
-    setup(inst);
+    // 玄品:3~4 条
+    const inst = gear("count-up", { quality: "profound", affixes: [{ id: "atk1", roll: 0.5 }] });
+    place(inst, 100_000);
     // 让条数掷到上限、且新词条挑得出
     vi.spyOn(rng, "int").mockReturnValue(qualityDef("profound").affixes[1]);
     expect(reforgeEquipment("count-up")).toBe(true);
@@ -141,9 +148,7 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("封存的原样保留,其余词条全部重掷(掷点重来)", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "sealed-keep",
+    const inst = gear("sealed-keep", {
       quality: "profound",
       affixes: [
         { id: "atk1", roll: 0.1 },
@@ -151,8 +156,8 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
         { id: "hp1", roll: 0.3 },
       ],
       sealedAffixIds: ["atk1"],
-    };
-    setup(inst);
+    });
+    place(inst, 100_000);
     // 把新掷点钉成一个一眼可辨的值:未封存的那几条若还带着从前的 0.2/0.3,就说明没重掷
     vi.spyOn(rng, "weighted").mockImplementation(
       ((items: readonly unknown[]) => items[0]) as never,
@@ -175,17 +180,13 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("每次重铸至少给一条新的:封存到只剩一个位时也不会空转", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "one-slot",
-      quality: "excellent", // 精品 2~3 条
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-      ],
+    // 精品 2~3 条
+    const inst = gear("one-slot", {
+      quality: "excellent",
+      affixes: affixes("atk1", "def1"),
       sealedAffixIds: ["atk1"],
-    };
-    setup(inst);
+    });
+    place(inst, 100_000);
     expect(reforgeEquipment("one-slot")).toBe(true);
     const after = useInventoryStore().findItem("one-slot")!;
     const [min, max] = qualityDef("excellent").affixes;
@@ -200,18 +201,12 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("不止一条可洗:一掷定一份词条构成,而不是只换一条", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "multi",
-      quality: "heaven", // 4~5 条
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-        { id: "hp1", roll: 0.5 },
-        { id: "crit1", roll: 0.5 },
-      ],
-    };
-    setup(inst);
+    // 神品 4~5 条
+    const inst = gear("multi", {
+      quality: "heaven",
+      affixes: affixes("atk1", "def1", "hp1", "crit1"),
+    });
+    place(inst, 100_000);
     vi.spyOn(rng, "int").mockReturnValue(qualityDef("heaven").affixes[1]);
     reforgeEquipment("multi");
     const after = useInventoryStore().findItem("multi")!;
@@ -222,16 +217,14 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("铭纹抬高新词条掷点下限,封存词条原样不动", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "inscribed",
+    const inst = gear("inscribed", {
       affixes: [
         { id: "atk1", roll: 0.1 },
         { id: "def1", roll: 0.2 },
       ],
       sealedAffixIds: ["atk1"],
-    };
-    setup(inst);
+    });
+    place(inst, 100_000);
     const lore = useLoreStore();
     lore.skillExp = { ...lore.skillExp, inscribe: 6000 };
     const floor = inscribeRollFloor(lore.skillLevel("inscribe"));
@@ -247,8 +240,8 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("成功重铸精进当前模板器谱,不串到别的装备", () => {
-    const inst: EquipmentInstance = { ...base, uid: "blueprint-gain" };
-    setup(inst);
+    const inst = gear("blueprint-gain");
+    place(inst, 100_000);
     const lore = useLoreStore();
     expect(reforgeEquipment("blueprint-gain")).toBe(true);
     expect(lore.blueprintMastery("w_zhuqing")).toBeCloseTo(BLUEPRINT_MASTERY_PER_REFORGE, 10);
@@ -256,8 +249,8 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("读通器谱的当次重铸报清宿慧收益,并升为稀有提示", () => {
-    const inst: EquipmentInstance = { ...base, uid: "blueprint-read" };
-    setup(inst);
+    const inst = gear("blueprint-read");
+    place(inst, 100_000);
     useLoreStore().blueprintLore = { [inst.templateId]: 0.98 };
     const ui = useUiStore();
 
@@ -269,8 +262,8 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("器谱读通后,这件的新词条立刻吃到额外掷点保底", () => {
-    const inst: EquipmentInstance = { ...base, uid: "blueprint-floor" };
-    setup(inst);
+    const inst = gear("blueprint-floor");
+    place(inst, 100_000);
     useLoreStore().blueprintLore = { [inst.templateId]: 1 };
     vi.spyOn(rng, "next").mockReturnValue(0);
     expect(reforgeEquipment("blueprint-floor")).toBe(true);
@@ -283,14 +276,14 @@ describe("重铸动作 · 条数与数值一起重掷", () => {
   });
 
   it("资源不足时不动装备、不记账", () => {
-    const inst: EquipmentInstance = { ...base, uid: "poor" };
+    const inst = gear("poor");
     useInventoryStore().items = [inst];
     expect(reforgeEquipment("poor")).toBe(false);
     expect(useInventoryStore().findItem("poor")!.reforgeCount).toBe(0);
   });
 
   it("封存要付费,且封满之后不再可封", () => {
-    const inst: EquipmentInstance = { ...base, uid: "seal" };
+    const inst = gear("seal");
     useInventoryStore().items = [inst];
     const res = useResourcesStore();
     res.addStone(gn(1e30));
@@ -340,23 +333,9 @@ describe("解除封存(解锁)· 免费即时,与封存共用同一份 sealedAff
   beforeEach(() => setActivePinia(createPinia()));
   afterEach(() => vi.restoreAllMocks());
 
-  /** 摆一件装备与足够的资源(封存要真扣账;解锁不扣,但账目要能对比) */
-  function setup(inst: EquipmentInstance): void {
-    useInventoryStore().items = [inst];
-    useResourcesStore().addStone(gn(1e30));
-  }
-
   it("封存后可解锁:sealedAffixIds 去掉该条,词条重回可重掷位", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "u-unseal",
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-        { id: "hp1", roll: 0.5 },
-      ],
-    };
-    setup(inst);
+    const inst = gear("u-unseal", { affixes: affixes("atk1", "def1", "hp1") });
+    place(inst);
     expect(sealAffix("u-unseal", "atk1")).toBe(true);
     let cur = useInventoryStore().findItem("u-unseal")!;
     expect(cur.sealedAffixIds).toEqual(["atk1"]);
@@ -369,16 +348,8 @@ describe("解除封存(解锁)· 免费即时,与封存共用同一份 sealedAff
   });
 
   it("reforgeCost 随封存数升、随解锁降:解锁后成本回落", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "u-cost",
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-        { id: "hp1", roll: 0.5 },
-      ],
-    };
-    setup(inst);
+    const inst = gear("u-cost", { affixes: affixes("atk1", "def1", "hp1") });
+    place(inst);
     sealAffix("u-cost", "atk1");
     const sealedCost = reforgeCost(useInventoryStore().findItem("u-cost")!)!;
     unsealAffix("u-cost", "atk1");
@@ -388,22 +359,15 @@ describe("解除封存(解锁)· 免费即时,与封存共用同一份 sealedAff
   });
 
   it("解锁 no-op 安全:本就未封存的条解封返回 false 且不动实例", () => {
-    const inst: EquipmentInstance = { ...base, uid: "u-nop" };
-    setup(inst);
+    const inst = gear("u-nop");
+    place(inst);
     expect(unsealAffix("u-nop", "def1")).toBe(false);
     expect(useInventoryStore().findItem("u-nop")!.sealedAffixIds ?? []).toEqual([]);
   });
 
   it("解锁免费、不退款:灵石一分不动,只是放弃槽位保护", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "u-free",
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-      ],
-    };
-    setup(inst);
+    const inst = gear("u-free", { affixes: affixes("atk1", "def1") });
+    place(inst);
     const res = useResourcesStore();
     expect(sealAffix("u-free", "atk1")).toBe(true); // 封存会真扣一笔
     const before = stoneOf(res.spiritStone);
@@ -412,15 +376,8 @@ describe("解除封存(解锁)· 免费即时,与封存共用同一份 sealedAff
   });
 
   it("解锁减少封存,天然不违反「至少留一可重掷位」:解锁后重铸恢复", () => {
-    const inst: EquipmentInstance = {
-      ...base,
-      uid: "u-cap",
-      affixes: [
-        { id: "atk1", roll: 0.5 },
-        { id: "def1", roll: 0.5 },
-      ],
-    };
-    setup(inst);
+    const inst = gear("u-cap", { affixes: affixes("atk1", "def1") });
+    place(inst);
     expect(sealAffix("u-cap", "atk1")).toBe(true); // 已是上限 1/1
     expect(sealCost(useInventoryStore().findItem("u-cap")!), "封满不可再封").toBeNull();
     expect(unsealAffix("u-cap", "atk1")).toBe(true);
