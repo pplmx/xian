@@ -67,7 +67,7 @@ describe("mergeRules · 三档合并语义", () => {
     expect(m.enemyExtraMods!.damageBonus).toBeCloseTo(1.5, 10);
   });
 
-  it("startHpPct 取小(残血进复合场更严),perRounds 取先声明的", () => {
+  it("startHpPct 取小(残血进复合场更严),perRounds 由后合并者整份覆盖", () => {
     const a: CombatRules = {
       playerStartHpPct: 0.9,
       perRounds: { interval: 3, playerHealPct: 0.1, playerShieldPct: 0.1, enemyAtkGrowth: 0.05 },
@@ -78,7 +78,15 @@ describe("mergeRules · 三档合并语义", () => {
     };
     const m = mergeRules(a, b)!;
     expect(m.playerStartHpPct).toBe(0.5);
-    expect(m.perRounds).toEqual(a.perRounds);
+    /*
+     * perRounds 是整份节奏,不像词条可叠加:链序 currentDao → world → pact →
+     * gate → node 表达优先级,后者覆盖前者。旧实现写 `a.perRounds ?? b.perRounds`,
+     * 长生道玩家选休门时把「门」整份吞掉(见 qimenGateFuzz 的 F24)。
+     */
+    expect(m.perRounds).toEqual(b.perRounds);
+    // 单边声明时不许丢
+    expect(mergeRules({ perRounds: a.perRounds }, {})!.perRounds).toEqual(a.perRounds);
+    expect(mergeRules({}, { perRounds: b.perRounds })!.perRounds).toEqual(b.perRounds);
   });
 });
 

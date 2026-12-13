@@ -135,6 +135,9 @@ const EXEMPT_SUBJECTS = [
   // ⑧ 反例搜猎的收徒/试炼夹具:转世业力与场间恢复都是「可以为 0、不许为负」
   "a.rebirthKarma", // 弟子转世业力不得为负
   "trial.healBetweenPct", // 试炼场间恢复比例在 [0,1]
+  // ⑨ 洞府连升夹具:石/铁余额与折扣都是「可以为 0、不许为负」
+  "state.ore()",
+  "discount",
 ] as const;
 
 /**

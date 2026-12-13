@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import type { CelestialWorldDef, DaoMark, DaoPathId, StatMods, WorldRunState } from "@/types";
 import { persistConfig } from "@/utils/storage";
 import { mergeMods } from "@/core/statsCalc";
+import { STAR_FAVOR_REWARD_MULT } from "@/core/astronomy";
 import { EXPEDITION_GUARDIAN_LAYER, celestialWorldDef, daoPathDef } from "@/data/endgame";
 import { SOUL_SLOTS, soulMods as soulModsOf, type SoulInstance } from "@/data/souls";
 import {
@@ -101,6 +102,14 @@ export const useEndgameStore = defineStore(
             carriedHpPct: Math.min(1, asFiniteNumber(run.carriedHpPct, 1, 0.05)),
             totalRounds: Math.floor(asFiniteNumber(run.totalRounds, 0, 0)),
             winStacks: Math.floor(asFiniteNumber(run.winStacks, 0, 0)),
+            /*
+             * 星象相合乘数是**会乘进破界道源**的持久化字段（见 expedition 的 settle）。
+             * 它正常只可能是 1 或 STAR_FAVOR_REWARD_MULT；坏档能写进任意数
+             * （1e6 则 一次破界 6000 万道源，0/负值则把底赏乘没）。这里只修形状，
+             * 「非 starTied 世界恒 1」由结算侧按世界再夹一次 —— 单靠修形不够，
+             * 因为 worldRun 的 worldId 与 starTied 的对应关系属于结算侧的判断。
+             */
+            starFavor: Math.min(STAR_FAVOR_REWARD_MULT, asFiniteNumber(run.starFavor, 1, 1)),
           };
         }
       }

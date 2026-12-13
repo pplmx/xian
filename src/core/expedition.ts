@@ -192,8 +192,18 @@ function settle(
     const pact = run.pactId ? pactDef(run.pactId) : undefined;
     const speedBonus =
       endgame.daoPath === "slaughter" ? slaughterSpeedBonus(run.totalRounds, RUN_FIGHTS) : 0;
-    // starTied 世界:启动时由 UI 算好的今日星象相合乘数(run.starFavor,默认 1)——只此世界、不给全局
-    const starFavor = run.starFavor ?? 1;
+    /*
+     * starTied 世界:启动时由 UI 算好的今日星象相合乘数(run.starFavor,默认 1)——
+     * 只此世界、不给全局。这个字段来自持久化的 run,坏档/手改可以写进任意值,
+     * 故结算侧必须再按世界夹一次:非 starTied 恒 1,starTied 落在 [1, 1.25]。
+     * 只信 `run.starFavor` 会让非 starTied 世界也吃乘数(实测 1e6 则 6000 万道源);
+     * 修形(stores/endgame.sanitize)只保证形状,世界与钩子的对应只有这里知道。
+     */
+    const persistedFavor =
+      typeof run.starFavor === "number" && Number.isFinite(run.starFavor) ? run.starFavor : 1;
+    const starFavor = world.starTied
+      ? Math.min(STAR_FAVOR_REWARD_MULT, Math.max(1, persistedFavor))
+      : 1;
     reward = Math.floor(
       (world.rewardDaoSource + run.bonus) *
         (pact?.sourceMult ?? NO_PACT_MULT) *

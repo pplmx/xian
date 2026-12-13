@@ -40,7 +40,9 @@
   反例**，已修复并在该目录留了回归；第四组（成就日课 / 渡劫天时 / 转世道果）再搜出
   6 条真实可达反例，也已按「旧实现红 → 修根因 → 新实现绿」修复并留下回归；第五组
   （道侣关系后续 / 试炼门数同源 / 收徒门庭编排）再搜出 3 条（两条读数/状态、
-  一条是同一内容事实在界面上的三份副本），收徒那一组无新反例、交付守卫。它们不属于
+  一条是同一内容事实在界面上的三份副本），收徒那一组无新反例、交付守卫；第六组
+  （奇门八门 / 星象值日 / 洞府连升与灵脉）再搜出 3 条（预演与真扣不同账、
+  `perRounds` 被先合并者整份吞掉、坏档星象乘数无限放大道源）。它们不属于
   上面 77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
@@ -747,10 +749,10 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至六组）
 
 > 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至四组的十二条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至六组搜出的十八条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -814,6 +816,19 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 与 `apprenticeDispatchPlan` 同源」「任意坏 JSON 过 `sanitize` 不抛错且值合法」。
 故障注入（忽略 `task.rewardMajor`）会点名红，证明不是恒真句。
 
+### 第六组（F23–F25）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-16 | 只读预演与真扣同一条账：预演报出的级数 / 总价必须是玩家真付得起的 | 聚灵阵 0 级、150 石、10 万铁：`buildingUpgradeBatchCost("array",5)` 报 2 级 / 198 石 / 12 铁（每级单看都 ≤150），`buildingUpgradeN` 只升 1 级 / 60 石 / 0 铁（第二级 138 石 > 余 90） | 反例（真实可达）。`core/buildingService.ts` 的预演循环只对当前余额判付不付得起，不递减已模拟花掉的石/铁；既有「预演 = 真花」用例的 200 石恰好只够一级，碰巧相等。回归 `dongfuBuildFuzz.spec.ts`；已改模拟余额递减 |
+| FX-17 | 一门八门的规则与另一份同字段规则相遇时，门必须至少改变一项；结算 / 预估 / 道痕重打三处同源 | `daoPath="longevity"` + `gateId="xiu"`：`expeditionRules(...).perRounds` 是长生道 `{5,.04,.04,.06}`，休门 `{3,.06,0,.05}` 整份不在；`forecastExpedition(...,"xiu")` 与不择门逐字段相同；`markRules` 同样 | 反例（真实可达）。`core/gauntlet.ts` 的 `perRounds: a.perRounds ?? b.perRounds` 先合并者赢，而 `chainRules` 把道途放在门前；全仓仅长生道与休门两处产出 `perRounds`。回归 `qimenGateFuzz.spec.ts` 的 F24 与 1080 格全组合守卫；已改为「后合并整份覆盖」，`gauntlet.spec` 同步改契约 |
+| FX-18 | 会乘进结算的持久化字段在修形后必须落在定义域；结算不得只信持久化 | 手改 `worldRun.starFavor=1e6`（赤炎天，非 starTied）：`sanitize()` 后仍 1e6，`challengeGuardian()` 胜利发 60,000,000 道源（正常 60）；星陨天 `starFavor=0` 则底赏乘成 0 | 反例（坏档，真实可达）。`stores/endgame.ts` 修形重建 `worldRun` 时漏了 `starFavor`；`core/expedition.ts` 的 `settle` 写 `run.starFavor ?? 1`，不看 `world.starTied`。回归 `astronomyStarFuzz.spec.ts`；修形夹到 [1,1.25]，结算再按 `world.starTied` 夹一次 |
+
+判定边界（不另计反例）：灵脉点数修形只把非有限/负数归零，不取整也不封顶（坏档
+`insight:3.7` 的折扣按 3.7 算而点数/效果按 3 点算；`gather:1e6` 效果原样放大），
+只影响手改 / 半损坏档；离线结算整段用结算那一刻的游戏日算星象之利是既有口径
+（缺席时段不进 `totalPlaySec`，游戏日不在离线中途推进），不是少算一天。
+
 复现：
 
 ```text
@@ -822,8 +837,8 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第五组修复后）：`src/core/fuzz` 为 `Test Files 16 passed (16)`；
-`bun run test -- <本组相关既有 spec 19 个>` 为 `Test Files 19 passed (19)`；
+实测（第六组修复后）：`src/core/fuzz` 为 `Test Files 19 passed (19)`；
+`bun run test -- <本组相关既有 spec 39 个>` 为 `Test Files 39 passed (39)`；
 `bun run type-check` 退出码 0；`vp lint` / `vp fmt --check` 对改动文件均 0 问题。
 第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
@@ -834,4 +849,6 @@ bun run type-check
 `src/core/daoluService.ts`、`src/components/celestial/TrialPanel.vue`、
 `src/core/apex.ts`、`src/styles/pages/celestial.css`（另把
 `src/core/bondEventGap.spec.ts` 三处按字符数截函数体的写法改成切到下一个 `export`），
-未提交 git。
+第六组修复涉及 `src/core/buildingService.ts`、`src/core/gauntlet.ts`、
+`src/core/expedition.ts`、`src/stores/endgame.ts`（另把 `src/core/gauntlet.spec.ts`
+里「`perRounds` 取先声明」的旧断言改成新契约）。均未提交 git。

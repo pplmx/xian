@@ -281,7 +281,17 @@ export function mergeRules(a?: CombatRules, b?: CombatRules): CombatRules | unde
     playerExtraMods: mods(a.playerExtraMods, b.playerExtraMods),
     enemyExtraMods: mods(a.enemyExtraMods, b.enemyExtraMods),
     playerStartHpPct: Math.min(a.playerStartHpPct ?? 1, b.playerStartHpPct ?? 1),
-    perRounds: a.perRounds ?? b.perRounds,
+    /*
+     * perRounds 是**整份节奏**（interval 与回血/护盾/敌势三个百分比一起说事），
+     * 不像词条那样可叠加：后合并的一份整份覆盖先前的一份。
+     *
+     * 合并在本文件之外由链顺序表达优先级：
+     * `currentDao → world → pact → gate → node`。玩家对本趟的显式临时选择
+     * （所择之门 / 路线节点）因此压过道途的常驻节奏 —— 长生道的长生印在择了
+     * 休门的这一趟里被门规则替代，而不是把休门整份吞掉（旧实现是
+     * `a.perRounds ?? b.perRounds`，先合并的长生道赢，休门只剩文案）。
+     */
+    perRounds: b.perRounds ?? a.perRounds,
   };
 }
 

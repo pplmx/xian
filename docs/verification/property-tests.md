@@ -10,6 +10,7 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 道侣待决事件指针 / 炼丹保料边界），见「反例搜猎（第三组）」；第八批再补 3 个
 （日课与成就计数 / 渡劫天时 / 转世预告与坏档 vow），见「反例搜猎（第四组）」；
 第九批再补 3 个（道侣关系后续 / 试炼门数同源 / 收徒门庭编排），见「反例搜猎（第五组）」。
+第十批再补 3 个（奇门八门 / 星象值日 / 洞府连升与灵脉），见「反例搜猎（第六组）」。
 它们不并入本目录的 33 个。
 
 ## 结论
@@ -46,6 +47,12 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   试炼从八门补到十门后 `aria-label` / 终局印记文案 / 桌面门印谱分隔线三处仍按八门写。
   收徒那一组**没有新反例**，交付的是跨会话编排守卫。三条都按「旧实现红 → 修根因 →
   新实现绿」处理；最小复现与注入记录见下「反例搜猎（第五组）」。
+- 第十批在 `src/core/fuzz/` 再补 3 个 spec（奇门八门 / 星象值日 / 洞府连升与灵脉），
+  搜出并修复 **3 条真实可达的缺陷**：连升成本预演不递减模拟余额（报出付不起的级数与
+  总价）、长生道 + 休门时 `perRounds` 被先合并者整份吞掉（择门等于没择）、坏档
+  `worldRun.starFavor` 未修形且结算无条件信任（非 starTied 世界也能放大/抹掉道源）。
+  另登记 1 条灵脉修形边界与 1 条离线星象口径。三条都按「旧实现红 → 修根因 → 新实现绿」
+  处理；最小复现与注入记录见下「反例搜猎（第六组）」。
 
 ```bash
 cd /workspace/xian
@@ -1376,6 +1383,202 @@ bunx vp fmt --check <本轮 8 个产品/测试/样式文件>   All matched files
 ?? src/core/fuzz/trialFirstClearFuzz.spec.ts
 ?? src/core/fuzz/apprenticeRosterFuzz.spec.ts
 ```
+
+## 反例搜猎（第六组：奇门 / 星象 / 洞府灵脉）
+
+### 为什么是这三组
+
+候选池是「奇门 / 阵法、紫微 / 星象、灵脉 / 洞府建筑、炼丹丹方、灵兽性格」。
+炼丹在第二、三批已覆盖（保料、溢出、丹方台账），灵兽性格已有 `petPersonality` /
+`petTraitBreadth` 等判据，本组取剩下三处**状态最密**的：八门 × 道途 × 世界 ×
+契约的规则归并、二十八宿 × 四界 × 44 处地界的全周期、洞府连升与灵脉批量投资的账。
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 奇门 / 八门 | `qimenGateFuzz.spec.ts` | `(门 ∈ GATES × 道途 ∈ {null} ∪ DAO_PATHS × 世界 × 契约)`；另用真 `startWorldExpedition` / `forecastExpedition` 截结算与推演实际收到的规则 | `qimen.spec` 守形状、常道不变与一条门的叠乘；`gateRuleText.spec` 守每门字段都有文案；`phase21.spec` / `decisionAudit` 守**契约**合并后不许与不动相等 —— 没有人问过「门与另一份同字段规则（道途）相遇时还剩多少」 |
+| 星象 / 值日 | `astronomyStarFuzz.spec.ts` | 28 个游戏日 × 日内秒偏移 × 四界 × 44 处地界；另用坏档 `starFavor` 真走 `challengeGuardian()` 的 `settle()` | `astronomy.spec` 守数据/轮值/所利一方/在线离线同源；`celestialStarAblation.spec` 的 ×1.25 用的是**测试内局部算式**，没真结算过一次；`stores/endgame.spec` / `badSaveFuzz` 没碰过 `WorldRunState.starFavor` |
+| 灵脉 / 洞府建筑 | `dongfuBuildFuzz.spec.ts` | 建筑 `(id × 等级 × 灵石/玄铁余额 × 批量步数)`，余额围绕「下一级成本 × 0.4~3.0」；灵脉 `(主脉 × 各脉点数 × 余额 × 目标脉 × 连投点数)` 同初态跑批量与逐点两条路 | `buildingService.spec` 的「预演 = 真花」只用了一组 `spiritStone = 200`（恰好只够一级，碰巧相等）；`veinService.spec` 从合法状态出发，没有把批量与逐点在同一随机输入上对账 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F23 | 洞府建筑 | **真缺陷，已修复** | 连升预演每级只对**当前余额**判付不付得起，不递减已模拟花掉的石/铁：0 级聚灵阵持 150 石时印「连升×2 · 共 198 石」，真按只升 1 级、花 60 石 |
+| F24 | 奇门 / 八门 | **真缺陷，已修复** | `mergeRules` 的 `perRounds` 旧写法是「先合并者赢」；长生道玩家选休门时，休门**唯一**的规则被整份吞掉（择门等于没择），而界面仍印「每 3 回合 · 回 6% 气血 · 敌方攻势 +5%」 |
+| F25 | 星象 / 值日 | **真缺陷，已修复（坏档）** | `worldRun.starFavor` 是持久化字段，修形漏了它、结算又无条件信任：非 starTied 的赤炎天塞 `1e6` 后破界从 60 道源变成 60,000,000，塞 `0` 则把星陨天底赏乘成 0 |
+| B13 | 灵脉 | 边界（坏档，未修） | 灵脉点数修形只把非有限/负数归零，不取整也不封顶：`insight: 3.7` 时折扣按 3.7 算（1.48%），而点数读数与效果按 `floor` 的 3 点算；`gather: 1e6` 的每点效果原样放大。正常投点只写整数且总容量 ≤100 |
+| B14 | 星象 | 边界（设计口径，不改） | 离线结算整段只用结算那一刻的游戏日算星象之利（`offline.ts:381` 的注释与 `astronomy.spec` 的在线/离线同源判据都按此口径）；缺席时段不进 `totalPlaySec`，游戏日不在离线中途推进，故不是「少算了一天」 |
+
+### F23：连升预演不递减模拟余额
+
+**最小输入。** `player.major = 0`、`dongfu.levels.array = 0`、
+`resources.spiritStone = gn(150)`、`resources.ore = 100000`；面板「连升×5」。
+
+```text
+buildingUpgradeBatchCost("array", 5)
+  修复前 → { levels: 2, stone: 198, ore: 12, capped: true }
+  修复后 → { levels: 1, stone: 60,  ore: 0,  capped: true }
+buildingUpgradeN("array", 5)
+  两条实现下都 → { levelsGained: 1, stone: 60, ore: 0 }（第二级 138 石 > 余 90 石）
+```
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 预演级数 | 2（第二级单看 138 石 ≤ 150 石） | 1（扣掉第一级后只剩 90 石） |
+| 预演总价 | 198 石 · 12 铁 | 60 石 · 0 铁 |
+| 卡片按钮（`BuildingLedgerRow.vue` 读同一份 `batch`） | 「连升×2 · 共 198 石 12 铁」——玩家手里只有 150 石 | 「连升×1 · 共 60 石」 |
+| 批次预览（`buildingUpgradePreview(..., batch.levels)`） | 「升至 2 级累积净得」 | 「升至 1 级」或整段收起（`lines` 为空） |
+| 另一条通道（玄铁） | 聚灵阵 1 级、20 铁：预演报 2 级 / 30 铁，真按只升 1 级 / 12 铁 | 两边均为 1 级 / 12 铁 |
+
+**证据链。** `core/buildingService.ts` 的 `buildingUpgradeBatchCost` 每级只调
+`resources.hasStone / hasSmall("ore")` 对**当前余额**判，`stone`/`ore` 只是累加，
+从不递减；而 `buildingUpgradeN` 逐级 `spendStone / spendSmall` 真扣，中途见底就停。
+`buildingCost` 的增长率是 `BUILDING_COST_GROWTH = 2.3`，故「每一级单看都付得起、
+加起来付不起」的窗口很宽（第二级成本落在持有量的 `[1, 3.3)` 倍之间）。既有判据选
+`200 石 / 1 级` 时，下一级 138 石之后没有第二级可算，刚好绕过这段。
+
+**可达性。** 开局把聚灵阵从 0 升到 1 要 60 石（首级免玄铁），余 90 石时人人都处在
+这个窗口；玄铁 12/18/24 的递增在 1 境后同样常见。只影响读数/承诺，不吞资源
+（按下去只升 1 级、只扣 60 石）。
+
+**修复。** `buildingUpgradeBatchCost` 增加模拟余额 `stoneLeft / oreLeft`，每算一级
+先按 `gte` / `>=` 判、再 `subClamp` / 递减；与 `buildingUpgradeN` 的逐级真扣同一条账。
+
+### F24：长生道 + 休门时 `perRounds` 被先合并者整份吞掉
+
+**最小输入。** `endgame.daoPath = "longevity"`、`player.major = 9`、赤炎天、`gateId = "xiu"`。
+
+```text
+expeditionRules(world, run{gateId:"xiu"}) 的 perRounds
+  修复前 → { interval: 5, playerHealPct: 0.04, playerShieldPct: 0.04, enemyAtkGrowth: 0.06 }  ← 长生道
+  修复后 → { interval: 3, playerHealPct: 0.06, playerShieldPct: 0,    enemyAtkGrowth: 0.05 }  ← 休门
+不择门（gateId:null）时两边都 → 长生道那份
+```
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `forecastExpedition("chiyan", null, "xiu")`（长生道） | 与不择门逐字段相同（`difficulty` / `stars` / `viableStyles` 全同） | 推演收到的规则带休门那份（截 `runGauntlet` 入参） |
+| `startWorldExpedition("chiyan", null, "xiu")` 的实战 | `resolveCombat` 收到长生道那份 | 收到休门那份（截 `resolveCombat` 入参） |
+| `markRules(道痕{ daoPathId:"longevity", context:{gateId:"xiu"} })` | 长生道那份（忆战改了当年） | 休门那份 |
+| `ExpeditionPanel.vue:453` / 界域志的「行军一指」 | 仍印「每 3 回合 · 回 6% 气血 · 敌方攻势 +5%」——与结算对不上 | 同一句，现在与结算一致 |
+
+**证据链。** `core/gauntlet.ts:284` 旧写法 `perRounds: a.perRounds ?? b.perRounds`：
+`perRounds` 是整份对象，先合并者赢。`core/expedition.ts` 的 `chainRules` 顺序是
+`currentDaoRules() → world.rules → pactRules → gateRulesOf → node.rules`，长生道在前，
+于是休门整份被丢。全仓只有两处产出 `perRounds`：长生道（`data/endgame.ts:120`）与
+休门（`data/qimen.ts:57`）—— 正是这个组合。修法由 Lead 定口径：**后合并的整份覆盖
+先前的**，与链顺序表达的优先级一致 —— 玩家对本趟的显式临时选择（门 / 节点）压过
+道途的常驻节奏。`gauntlet.spec.ts` 里原先断言「取先声明的」的那条用例改成新契约
+（并补单边声明不丢）。
+
+**可达性。** 六条道途之一 × 八门之一，门免费、可选常道；只要选长生道再选休门，
+每一趟远征都走这条路。无资源损失，但「八门择一」的取舍与界面承诺同时失效。
+
+**修复。** `mergeRules` 的 `perRounds` 改为 `b.perRounds ?? a.perRounds`，注释写明
+「整份节奏、后者覆盖」。道途卡上的长生印在本趟被门规则替代（不择门时仍是长生印），
+这是设计口径而不是道途失效。
+
+### F25：坏档 `starFavor` 未修形，结算无条件信任
+
+**最小输入。** 一份合法 `WorldRunState`（`worldId:"chiyan"`、`layer:3`、其余字段齐全）
+把 `starFavor` 改成 `1e6`，走导入/手改档（导入门槛只要求 `data.player` 与 `data.game`
+是对象，与本页 F2/F8/F12/F19 同一口径）。
+
+```text
+endgame.sanitize() 之后
+  修复前 → starFavor 仍是 1000000（其余 5 个数值字段都修了）
+  修复后 → 1.25（有限、落在 [1, 1.25]）
+challengeGuardian() 胜利后
+  赤炎天（starTied 为假）· 修复前 → 60,000,000 道源；修复后 → 60
+  星陨天（starTied）  · 修复前 → 65,000,000；修复后 → 81（= floor(65 × 1.25)）
+  星陨天 + starFavor 0 · 修复前 → 0；修复后 → 65
+```
+
+**修复前 / 修复后。**
+
+| 读法 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `sanitize()` 后的 `starFavor`（输入 1e6 / 0 / −5 / NaN / ∞） | 原样（1e6 / 0 / −5 / NaN / ∞） | 1.25 / 1 / 1 / 1 / 1 |
+| 非 starTied 世界破界 | 乘数照乘（1e6 ⇒ 6000 万） | 恒 1 |
+| starTied 世界破界 | 任意值照乘（0 ⇒ 底赏 0） | `clamp(1, 1.25, starFavor ?? 1)` |
+| 正常启程写入的值 | 1 / 1.25 | 不变（`world.starTied && starBoon` 才有 1.25） |
+
+**证据链。** `stores/endgame.ts` 的 `sanitize` 重建 `worldRun` 时修了 `layer` /
+`bonus` / `carriedHpPct` / `totalRounds` / `winStacks` 五个数，`...run` 把
+`starFavor` 原样留下；`core/expedition.ts` 的 `settle` 旧写法
+`const starFavor = run.starFavor ?? 1` 不看 `world.starTied`。星象的 ×1.25 是唯一
+乘进破界道源的持久化数值（`STAR_FAVOR_REWARD_MULT`）。
+
+**可达性。** 手改/半损坏档（本仓明确接受并靠 sanitize 修形）；正常路径只可能 1 或
+1.25。影响是道源账（可白拿任意道源，或把星陨天底赏乘成 0），不改其他资源。
+
+**修复。** 两处都改：`stores/endgame.ts` 把 `starFavor` 夹成有限且 ∈[1, 1.25]；
+`core/expedition.ts` 的 `settle` 按 `world.starTied ? clamp(1, 1.25, starFavor ?? 1) : 1`
+再取一次 —— 世界与钩子的对应只有结算侧知道，修形只能保证形状。
+
+### 误报排除（不按缺陷计）
+
+- `todayMansion(NaN)` 会取到 `MANSIONS[NaN] === undefined` 并在读 `.image` 时抛错，
+  看着像坏档缺口；但 `totalPlaySec` 只住在 game.store，`sanitize()` 用
+  `asFiniteNumber` 把任意非有限值收敛为 0，导入/启动链先修形再渲染，故不可达。
+  本组只留一条守卫钉住这一跳，不把它写成产品缺陷。
+- `buildingUpgradeBatchCost` 在「一级都升不起」时 `capped=false`（定义是
+  `levels > 0 && levels < totalCount`），不是漏报；随机对账里按同一定义断言。
+- F24 的全组合矩阵在修复后 1080 格全过；全仓只有长生道与休门两处产出 `perRounds`，
+  故不把「多份 `perRounds` 的通用合并语义」写成契约 —— 只钉「后合并者整份覆盖」。
+- 星象的相合日判定由 UI 用总游戏秒算好、以 `starBoon` 布尔传进
+  `startWorldExpedition`，core 不读 game store。这是 `astronomy.ts` 文件头写明的
+  分层约定（core 保持纯函数），不是接线缺失；本组守的是「传进来的值在世界语义上
+  被正确夹取与入账」。
+
+### 故障注入验证（第六组）
+
+每条都把对应产品文件临时改回修复前行为，跑本组 spec、确认点名红，再用补丁恢复；
+恢复后逐字节核对回修复版。四次注入全部当场点名：
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `buildingUpgradeBatchCost` 改回 `resources.hasStone / hasSmall` 只判当前余额 | `dongfuBuildFuzz.spec.ts` | F23 的 150 石 / 20 铁 / 随机对账全部点名红：`expected 2 to be 1`（石与铁各一处），随机对账列出「预演级数/总价与真按不符」 |
+| `mergeRules` 改回 `a.perRounds ?? b.perRounds` | `qimenGateFuzz.spec.ts` | F24 的归并语义、规则归并、实战、预估、道痕重打与全组合守卫全部点名红：`expected { interval: 5, … } to deeply equal { interval: 3, … }`；1080 格里有 15 格「休门 × longevity × 世界 × 契约」择门没有改变任何规则 |
+| `stores/endgame.ts` 的 `starFavor` 改回原样透传 | `astronomyStarFuzz.spec.ts` | F25 的修形用例点名红：`starFavor=1000000 修形后越界: expected 1000000 to be less than or equal to 1.25` |
+| `settle` 改回 `run.starFavor ?? 1` | `astronomyStarFuzz.spec.ts` | F25 的非 starTied 与 starTied 两组都点名红：赤炎天 `expected 60000000 to be 60`；星陨天 1e6 `expected 65000000 to be 81` |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                  Test Files  19 passed (19)
+bun run test -- <本组相关既有 spec 39 个>                        Test Files  39 passed (39)
+bun run type-check                                             exit=0
+bunx vp lint <8 个改动文件>                                      0 warning / 0 error
+bunx vp fmt --check <8 个改动文件>                               All matched files use the correct format
+```
+
+未跑全量 test，也未跑真浏览器门；F23 的按钮/预览文案按 `BuildingLedgerRow.vue` 的
+取数（`batch.levels` / `batch.stone` / `batch.ore` 与 `batchPreview`）核对，F24 的
+界面同源按 `ExpeditionPanel.vue` / `RealmCodexView.vue` 读 `gateRuleSummary(g.rules)`
+核对，均未做浏览器渲染断言。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/core/buildingService.ts
+ M src/core/gauntlet.ts
+ M src/core/expedition.ts
+ M src/stores/endgame.ts
+ M src/core/gauntlet.spec.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/qimenGateFuzz.spec.ts
+?? src/core/fuzz/astronomyStarFuzz.spec.ts
+?? src/core/fuzz/dongfuBuildFuzz.spec.ts
+```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；那两处（README /
+`docs/development.md`）按既有约定由 Lead 统一收口，不在本组改动范围内。
 
 ## 没覆盖的 Bug 与原因
 

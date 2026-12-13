@@ -253,15 +253,26 @@ export function buildingUpgradeBatchCost(id: BuildingId, count: number): Buildin
   let stone = gnZero();
   let ore = 0;
   const snapshot: Record<string, number> = { ...dongfu.levels };
+  /*
+   * 模拟余额：每算一级就把它从账上扣掉，下一级按扣完的余额判 —— 与
+   * `buildingUpgradeN` 逐级真扣同一条账。只对当前余额判 `hasStone/hasSmall`
+   * 会把「每一级单看都付得起、加起来付不起」的级数也报进来：聚灵阵 0 级
+   * 持 150 石时预演报 2 级 / 198 石，真按只升 1 级 / 60 石（第二级要 138 石，
+   * 而扣完第一级只剩 90）。
+   */
+  let stoneLeft = resources.spiritStone;
+  let oreLeft = resources.ore;
   const totalCount = Math.max(0, count);
   while (levels < totalCount) {
     const info = buildingUpgradeInfoOf(id, snapshot, player.major);
     if (!info.can) break; // 到顶 / 境界门槛 / 洞府辖限:与 buildingUpgradeN 同闸
     const infoStone = (info.costs.find((c) => c.key === "stone")?.amount ?? gnZero()) as GNum;
     const infoOre = (info.costs.find((c) => c.key === "ore")?.amount ?? 0) as number;
-    if (!resources.hasStone(infoStone) || !resources.hasSmall("ore", infoOre)) break; // 料尽
+    if (!gte(stoneLeft, infoStone) || oreLeft < infoOre) break; // 料尽(按模拟余额)
     stone = add(stone, infoStone);
     ore += infoOre;
+    stoneLeft = subClamp(stoneLeft, infoStone);
+    oreLeft -= infoOre;
     levels += 1;
     snapshot[id] = info.nextLevel; // 费用随级递增,下一级按新 level 算
   }
