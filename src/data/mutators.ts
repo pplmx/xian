@@ -52,112 +52,48 @@ export const THEME_IDENTITY: Record<MutatorTheme, string> = {
   endurance: "磐石难移",
 };
 
+function mu(id: string, name: string, text: string, rules: MutatorDef["rules"]): MutatorDef {
+  return { id, name, text, rules };
+}
+
 export const MUTATORS: MutatorDef[] = [
-  { id: "heal_down", name: "生机凋敝", text: "治疗效率 -75%", rules: { healMult: 0.25 } },
-  { id: "shield_thin", name: "盾薄如纸", text: "护盾上限 25%", rules: { shieldCapRatio: 0.25 } },
-  {
-    id: "foe_dodge",
-    name: "敌影幢幢",
-    text: "敌人闪避 +25%",
-    rules: { enemyExtraMods: { dodgeRate: 0.25 } },
-  },
-  { id: "time_tight", name: "天时紧迫", text: "回合上限 32", rules: { maxRounds: 32 } },
-  {
-    id: "blood_surge",
-    name: "血气翻涌",
-    text: "敌我暴击伤害皆 +60%",
-    rules: { playerExtraMods: { critDamage: 0.6 }, enemyExtraMods: { critDamage: 0.6 } },
-  },
-  { id: "foe_bulk", name: "敌体魁伟", text: "敌人生命 +28%", rules: { enemyHpMult: 1.28 } },
-  {
-    id: "killing_air",
-    name: "杀气盈天",
-    text: "敌我攻击皆 +25%",
-    rules: { playerAtkMult: 1.25, enemyAtkMult: 1.25 },
-  },
-  {
-    id: "heaven_wrath",
-    name: "天罚加身",
-    text: "敌人暴击率 +15%",
-    rules: { enemyExtraMods: { critRate: 0.15 } },
-  },
-  {
-    id: "foe_onslaught",
-    name: "敌势如潮",
-    text: "敌人攻击 +18%",
-    rules: { enemyAtkMult: 1.18 },
-  },
-  {
-    id: "time_thinning",
-    name: "天时流尽",
-    text: "回合上限 30",
-    rules: { maxRounds: 30 },
-  },
-  {
-    id: "foe_rear",
-    name: "垂死反扑",
-    text: "敌人气血垂危时攻势 +50%",
-    rules: { enemyExtraMods: { lowHpDamage: 0.5 } },
-  },
-  {
-    id: "foe_swift",
-    name: "逐影之势",
-    text: "敌人速度 +25%",
-    rules: { enemyExtraMods: { speed: 0.25 } },
-  },
-  {
-    id: "foe_wrath",
-    name: "煞气冲天",
-    text: "敌人会心 +12%",
-    rules: { enemyExtraMods: { critRate: 0.12 } },
-  },
-  {
-    id: "foe_leech",
-    name: "饥渴之爪",
-    text: "敌人吸血 +15%",
-    rules: { enemyExtraMods: { lifesteal: 0.15 } },
-  },
-  {
-    id: "foe_iron",
-    name: "铜皮铁骨",
-    text: "敌人防御 +25%",
-    rules: { enemyExtraMods: { defensePct: 0.25 } },
-  },
-  {
-    id: "foe_combo",
-    name: "连击如潮",
-    text: "敌人连击率 +18%",
-    rules: { enemyExtraMods: { comboRate: 0.18 } },
-  },
-  {
-    id: "foe_penetrate",
-    name: "破甲难防",
-    text: "敌人破防 +30%",
-    rules: { enemyExtraMods: { armorPen: 0.3 } },
-  },
+  mu("heal_down", "生机凋敝", "治疗效率 -75%", { healMult: 0.25 }),
+  mu("shield_thin", "盾薄如纸", "护盾上限 25%", { shieldCapRatio: 0.25 }),
+  mu("foe_dodge", "敌影幢幢", "敌人闪避 +25%", { enemyExtraMods: { dodgeRate: 0.25 } }),
+  mu("time_tight", "天时紧迫", "回合上限 32", { maxRounds: 32 }),
+  mu("blood_surge", "血气翻涌", "敌我暴击伤害皆 +60%", {
+    playerExtraMods: { critDamage: 0.6 },
+    enemyExtraMods: { critDamage: 0.6 },
+  }),
+  mu("foe_bulk", "敌体魁伟", "敌人生命 +28%", { enemyHpMult: 1.28 }),
+  mu("killing_air", "杀气盈天", "敌我攻击皆 +25%", { playerAtkMult: 1.25, enemyAtkMult: 1.25 }),
+  mu("heaven_wrath", "天罚加身", "敌人暴击率 +15%", { enemyExtraMods: { critRate: 0.15 } }),
+  mu("foe_onslaught", "敌势如潮", "敌人攻击 +18%", { enemyAtkMult: 1.18 }),
+  mu("time_thinning", "天时流尽", "回合上限 30", { maxRounds: 30 }),
+  mu("foe_rear", "垂死反扑", "敌人气血垂危时攻势 +50%", { enemyExtraMods: { lowHpDamage: 0.5 } }),
+  mu("foe_swift", "逐影之势", "敌人速度 +25%", { enemyExtraMods: { speed: 0.25 } }),
+  mu("foe_wrath", "煞气冲天", "敌人会心 +12%", { enemyExtraMods: { critRate: 0.12 } }),
+  mu("foe_leech", "饥渴之爪", "敌人吸血 +15%", { enemyExtraMods: { lifesteal: 0.15 } }),
+  mu("foe_iron", "铜皮铁骨", "敌人防御 +25%", { enemyExtraMods: { defensePct: 0.25 } }),
+  mu("foe_combo", "连击如潮", "敌人连击率 +18%", { enemyExtraMods: { comboRate: 0.18 } }),
+  mu("foe_penetrate", "破甲难防", "敌人破防 +30%", { enemyExtraMods: { armorPen: 0.3 } }),
   /*
    * 主题分布此前很不均:lethality 7 条、tempo 4、survival 3、endurance 2,
    * 而 **evasion 只有 1 条**(`foe_dodge`)。补三条把最薄的两个轴填厚一点 ——
    * 主题轴决定凡界世界名的意象,一个轴只有一条时,抽到那一条的世界翻来覆去都叫同一个名字。
    */
-  {
-    id: "foe_evade_plus",
-    name: "虚影重重",
-    text: "敌人闪避 +12%,我方闪避 -6%",
-    rules: { enemyExtraMods: { dodgeRate: 0.12 }, playerExtraMods: { dodgeRate: -0.06 } },
-  },
-  {
-    id: "mirror_image",
-    name: "镜花水月",
-    text: "敌我闪避皆 +12%",
-    rules: { playerExtraMods: { dodgeRate: 0.12 }, enemyExtraMods: { dodgeRate: 0.12 } },
-  },
-  {
-    id: "heal_scarce",
-    name: "药石无灵",
-    text: "治疗效率 -40%,我方气血上限 -12%",
-    rules: { healMult: 0.6, playerExtraMods: { maxHpPct: -0.12 } },
-  },
+  mu("foe_evade_plus", "虚影重重", "敌人闪避 +12%,我方闪避 -6%", {
+    enemyExtraMods: { dodgeRate: 0.12 },
+    playerExtraMods: { dodgeRate: -0.06 },
+  }),
+  mu("mirror_image", "镜花水月", "敌我闪避皆 +12%", {
+    playerExtraMods: { dodgeRate: 0.12 },
+    enemyExtraMods: { dodgeRate: 0.12 },
+  }),
+  mu("heal_scarce", "药石无灵", "治疗效率 -40%,我方气血上限 -12%", {
+    healMult: 0.6,
+    playerExtraMods: { maxHpPct: -0.12 },
+  }),
 ];
 
 export function mutatorDef(id: string): MutatorDef | undefined {

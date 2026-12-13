@@ -8,7 +8,7 @@ import { gn } from "@/utils/gnum";
 import { rng } from "@/utils/random";
 import { pillDef } from "@/data/pills";
 import { buffDef } from "@/data/buffs";
-import { INSTANT_EXP_LAYER_CAP } from "@/data/constants";
+import { INSTANT_EXP_LAYER_CAP, QI_BANK_MULT } from "@/data/constants";
 import { formatDuration, formatGN, formatNum } from "@/utils/format";
 import { recipeCraft, type SkillId } from "@/data/crafting";
 import { expFromSecs } from "./formulas";
@@ -34,6 +34,30 @@ import { notify } from "./notify";
 
 /** 一键连服 / 连炼的批量粒度:按钮上写几颗、真吃几颗(单源,改一处即改承诺) */
 export const PILL_BATCH = 5;
+
+/**
+ * 一枚回气丹此刻**实际**能加多少灵气。
+ *
+ * 灵气可积余到标称容量的 `QI_BANK_MULT` 倍（见 `core/engineResources` 的 clampQi），
+ * 而「+上限的 N%」是名义量：顶到积余上限时这一颗一点也加不上去，近满时只加余量。
+ * 回执与快捷栏的「已顶 / 续时」都读这一份数，不许另算一遍。
+ */
+export function qiPillGain(currentQi: number, cap: number, pct: number): number {
+  if (!Number.isFinite(currentQi) || !Number.isFinite(cap) || !Number.isFinite(pct)) return 0;
+  const promised = Math.max(0, cap * pct);
+  const room = Math.max(0, cap * QI_BANK_MULT - Math.max(0, currentQi));
+  return Math.min(promised, room);
+}
+
+/** 同样的口径给界面用：none = 足额，partial = 只到积余上限，full = 这一颗白费 */
+export type QiPillOverflow = "none" | "partial" | "full";
+
+export function qiPillOverflow(currentQi: number, cap: number, pct: number): QiPillOverflow {
+  if (!Number.isFinite(cap) || !Number.isFinite(pct) || !(cap * pct > 0)) return "none";
+  const gain = qiPillGain(currentQi, cap, pct);
+  if (gain <= 0) return "full";
+  return gain < cap * pct - 1e-9 ? "partial" : "none";
+}
 
 /**
  * 服用一枚丹药。
@@ -91,8 +115,21 @@ export function usePill(id: string, quiet = false): boolean {
       lines.push(`修为 +${formatNum(def.instant.expFixed)} 点`);
     }
     if (def.instant.qiPct) {
-      resources.setQi(resources.qi + player.qiCapValue * def.instant.qiPct, player.qiCapValue);
-      lines.push(`灵气 +上限的 ${Math.round(def.instant.qiPct * 100)}%`);
+      const cap = player.qiCapValue;
+      const promised = cap * def.instant.qiPct;
+      const gain = qiPillGain(resources.qi, cap, def.instant.qiPct);
+      resources.setQi(resources.qi + promised, cap);
+      /*
+       * 报**实际**入账，不报名义比例：积余上限是玩家的真实处境（久挂必到），
+       * 顶满时这一颗白费、近满时只加余量 —— 与 buff 的「药力已至上限」同一套口径。
+       */
+      lines.push(
+        gain <= 0
+          ? "灵气已至积余上限,这一颗白费了"
+          : gain < promised - 1e-9
+            ? `灵气 +${formatNum(gain)}(积余将满,只余这么多)`
+            : `灵气 +上限的 ${Math.round(def.instant.qiPct * 100)}%`,
+      );
     }
     if (def.instant.lifespanYears) {
       player.addLifespan(def.instant.lifespanYears);

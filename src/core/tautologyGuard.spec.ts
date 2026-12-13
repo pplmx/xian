@@ -126,6 +126,12 @@ const EXEMPT_SUBJECTS = [
   "effect.minQualityRank", // 事件效果的品质门槛从 0 起算
   "measured", // 逆 CDF 区间测度不得为负
   "luck[rank]!", // 气运加权后的每档份额不得为负
+  // ⑦ 反例搜猎的坏档夹具:修形后的 roll/level/花费/分解产出都是「可以为 0、不许为负」
+  "a.roll", // 词条滚点夹在 [0,1]
+  "item.level", // 强化等级被夹回非负
+  "toNum(out.stone)", // 连强花费不得为负(负即倒赚)
+  "sal.dust", // 分解返还的器灵尘不得为负
+  "stone", // 分解返还的灵石不得为负
 ] as const;
 
 /**

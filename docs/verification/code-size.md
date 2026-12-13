@@ -1,7 +1,8 @@
 # 代码量审计与表驱动减量试点
 
 > 目标:量清全仓可删 / 可合并的代码,用可验证的试点测出「表驱动 + 夹具复用」到底能减多少,
-> 并给出「砍掉 50%(约 15.4 万行)」的可行性结论。本轮**不改产品源码、不删测试文件**。
+> 并给出「砍掉 50%(约 15.4 万行)」的可行性结论。前五批只改 spec;第六批首次改产品数据
+> (`src/data`,行为等价、内容一条未删),同样**不删测试文件、不降断言**。
 
 ## 结论先行
 
@@ -23,6 +24,10 @@
   被并掉的 31 个文件平均只省约 1 行(重复的 `import` 与空行),而文件名是本仓判据的检索面
   (docs、产品注释、`test:report` 分类都以它为准)。**本仓不建议继续按文件合并**;
   审计、实测与回退理由见下「第五批:结构性合并 —— 量过,不保留」。
+- **第六批(产品数据工厂化:8 个 data 文件):净减 541 行(−16.5%)** —— 只压字段名与花括号,
+  条目/字段值/数组长度一条未动;66 个 data 模块的运行时值严格对照零差异。产品数据并非
+  「可减 0」,但其余候选多因长中文 prose(工厂调用每实参一行)或源码文本判据而不赚,
+  逐项见下「第六批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -113,11 +118,11 @@ core spec 顶层函数 / 箭头函数里,**跨文件逐字相同**的夹具 11 �
 | spec 夹具重复(逐字相同) | 176(重复量) | **约 100** | 11 组跨文件重复,收进共用模块后净减(试点 13 文件 −179、模块 +122) |
 | spec 注释 / 空行 | 38,763 | **0(不建议)** | 注释是判据的「为什么」,删了判据会退化成猜;空行是同仓排版约定 |
 | spec 断言本体 | 20,934 个 `expect` | **0** | 判据本身不可删;表驱动只换写法,不降断言 |
-| 内容数据 `src/data/**` | 25,386 | **0** | 事件 / 丹药 / 区域 / 灵兽等内容本体,删行=删内容 |
+| 内容数据 `src/data/**` | 25,076(64 文件) | **541(已实测)** | 工厂/表驱动压的是每条重复的字段名与花括号,内容条目未删;长中文 prose 表与带源码判据的文件不赚,见「第六批」 |
 | `.vue` 模板 + 样式 | 约 32,100 | **≤2,000** | CSS 重复是增量覆盖(既有结论);模板是界面本体,压缩需真浏览器回归 |
 | 产品逻辑(core/engine/ui/stores) | 72,705 | **≤1,000** | 零死导出、零无用 props、8 行窗口仅 1 处真逻辑重复(既有结论) |
 | 其余(入口 / 脚本 / 配置) | 5,818 | **约 0** | 每行都有运行或发布用途 |
-| **合计** | — | **约 6,000~8,000** | 约全仓 **2~2.6%** |
+| **合计** | — | **约 6,500~8,500** | 含已实测的 541;约全仓 **2.1~2.8%** |
 
 ## 试点:17 个 core spec,两种写法
 
@@ -663,6 +668,137 @@ cd /workspace/xian && git worktree remove --force /tmp/xian-merge
 `src/core/fuzz/`,与本批无关),`git status` 里没有任何 `D`(删除)条目。
 本批**没有提交 git**;`bun run type-check` 在 `HEAD` 的干净 worktree 里 exit 0。
 
+## 第六批:产品数据工厂化 —— 8 个文件净减 541 行
+
+2026-12-13 第六轮(`git HEAD` = b2daceba)。前五批都在 `*.spec.ts` 侧;这一批转向
+产品数据 `src/data/**`(64 个非 spec 文件 / 25,076 行)与 core 的重复常量表。
+结论:**数据层还能减,但只剩「字段短、整表没有工厂」的一档**;长中文 prose 表与被
+spec 按源码文本解析的文件不赚,core 的重复常量表也接近为 0。
+
+### 先量:重复形状与可减上界
+
+用 TypeScript 编译器 API 逐文件取对象字面量(字段名集合 + 跨行跨度),再按
+「本地工厂 + 100 列版心(中文按 2 列)」模拟改写后的行数:
+
+| 指标 | 数值 |
+| --- | ---: |
+| `src/data/*.ts`(非 spec) | 64 文件 / 25,076 行 |
+| 对象字面量 | 4,440 个,其中跨行 1,424 个(跨行部分共 12,263 行) |
+| 已由本地工厂承压的大表 | `events` 963(`ev()`)· `equipment` 842(`t()`)· `enemies` 368(`e()`)· `gongfa` 260(`g()`)· `pills` 245(`p()`)· `gongfaBranches` 199(`b()`) |
+| 模拟后仍净减的整表 | 8 个文件,模拟净减约 490(实测 541) |
+| 模拟后不赚的整表 | 长 prose / 嵌套字段表,≤0(见下放弃清单) |
+
+规则是 `oxfmt` 的版心 **100 列**(中文按 2 列):**工厂调用一旦超宽,会把每个实参各占一
+行** —— 7 个字段就是 9 行,比对象字面量(字段行 + 两个花括号)还多;所以只有「字段短、
+整条调用能压成 1~2 行」或「最后一个实参是对象、可走末实参展开」的表才净赚。这也解释了
+为什么前几批在 spec 侧的表驱动多数增行 —— 是同一个版心约束。
+
+core 侧:跨文件逐字相同的 `const` 初始化只有 2 组(九槽清单 `SLOT_COURIER` 与
+`GEAR_SLOTS`;`endgameService` 与 `secretRealm` 的 `ref`),同值正则 2 对
+(`/\.0$/`、`/^realm_(\d+)_(\d+)$/`);同内容的九槽清单共 4 处(另有
+`inflationAudit` 的 `WEAR_SLOTS` 与 `engineWorld` 的 `DROP_SLOTS`)。共享这些常量的
+净减上限约 24 行,收益低于改动面(见放弃清单)。
+
+### 逐文件
+
+| 文件 | 前 → 后 | Δ | 改写条目 | 写法 |
+| --- | ---: | ---: | ---: | --- |
+| `pets.ts` | 522 → 331 | −191 | 44 | `PETS` → `pet()`;`icon` 由 `beastIcon(family)` 派生 |
+| `ziwei.ts` | 176 → 102 | −74 | 14 | `STARS` → `star()`;`PALACES` 未动 |
+| `mutators.ts` | 177 → 113 | −64 | 20 | `MUTATORS` → `mu()` |
+| `titles.ts` | 181 → 121 | −60 | 29 | `TITLES` → `ti()` |
+| `pills.ts` | 889 → 831 | −58 | 13 | 带 `icon` 的 13 味:`icon` 由第 7 实参移入 `body`(其余 86 味一行未动) |
+| `quests.ts` | 364 → 323 | −41 | 40 | `MAIN_QUESTS` → `q()`、`DAILY_TASKS` → `daily()` |
+| `veins.ts` | 92 → 54 | −38 | 7 | `VEINS` → `vein()` |
+| `chains.ts` | 880 → 865 | −15 | 9 | `CHAINS` → `chain()`(9 条链只占表头一段) |
+| **合计** | **3,281 → 2,740** | **−541(−16.5%)** | **176** | — |
+
+`git diff --stat`(仅 `src/data`):`8 files changed, 782 insertions(+), 1323 deletions(-)`。
+表体条目数、字段值、数组长度一条未变;减的是每条重复写的字段名、`true/false` 的键与花括号。
+
+### 等价证据
+
+1. **运行时值逐字段对照(66 个 data 模块,零差异)**:在 `HEAD` 的干净 worktree 与工作区
+   各跑一次深序列化快照,比较**键序、值、`undefined` 键、数组长度**;`pets.ts` 的 `icon`、
+   `pills.ts` 的默认 `icon: "flask"`、所有 `mods`/`skills`/`phases` 嵌套对象都比对到字段。
+   函数记作占位符:实测 Bun 会把模块级 `const` 字面量内联进函数体,同一份源码两次
+   `toString()` 可能不同(如 `veins.ts` 的 `insightDiscountOf`),故不比函数源码;
+   8 个文件里的导出函数(`veinDef`/`mutatorDef`/`pillDef`/`chainOfEvent` 等)**一行未改**
+   (`git diff` 可核)。
+2. **类型**:`bun run type-check` 在工作区会因并行任务留下的未跟踪 fuzz spec
+   (临时探针已删除,正式判据见 `src/core/fuzz`)报 TS6133(与本批无关);在 HEAD 干净 worktree 放入
+   这 8 个改后文件后 **exit 0**。
+3. **字段级证明**:
+   - `pets.ts`:改写前先量 44/44 `icon === beastIcon(family)`(其中 10 只 `icon !== family`,
+     但都等于族类表给出的形),再让工厂派生;返回对象的字段顺序保持
+     `id, name, desc, icon, family, quality, mods, personality`。
+   - `pills.ts`:13 味带 icon 的丹,效果对象与 `alchemyLevel` 原样;`icon` 的默认值仍是
+     `"flask"`,未带 icon 的 86 味实参一个没动。
+   - 其余 6 个文件是逐字段位置搬运,工厂返回的对象字段顺序与原地字面量相同。
+4. **头注计数**:`dataHeaderAudit.spec` 全绿 —— 数据文件头注释里的「N 条 / N 件 / N 味」
+   与真实数组长度仍一致(`pets` 44、`pills` 99、`chains` 9 等数字未动)。
+5. **相关 spec**:按 import 反查(8 个数据模块 + 传递依赖)全绿;`vp fmt --check` 与
+   `vp lint` 对 8 个文件 0 warnings / 0 errors。
+
+### 放弃清单(量过,不改)
+
+| 候选 | 现状 | 估算 | 不做的原因 |
+| --- | ---: | ---: | --- |
+| `qualities.ts` `QUALITIES` | 9 条 / 99 行 | −80 | 改后 `docs/verification/invariants.md:191` 的 `data/qualities.ts:143-174` 行号失效,而该文档不在本任务可编辑范围 |
+| `realms.ts` `REALMS` | 21 条 / 189 行 | 0~增行 | 7 个字段(含长 `lore`)必被拆成每实参一行 = 9 行/条,与现状持平再扣工厂即增行 |
+| `endgame.ts` `TRIALS` / `DAO_PATHS` | 10 条 / 170 行;8 条 / 274 行 | 增行 | 13 字段 + 嵌套 `ruleText`/`rules`;且条目内含位置相关的「为什么」注释(镇岳成本、剑意 vs 蓄势),搬出即失去位置 |
+| `secretRealms.ts` | 18 条 / 210 行 | −4(扣工厂后) | 长 `desc` 撑爆 100 列;模拟收益不足以抵工厂 |
+| `linggenAffinity.ts` / `heritage.ts` / `souls.ts` | 11 / 8 / 6 条 | ≤0 | 同上:长中文说明 + 嵌套字段,工厂调用逐实参一行 |
+| `earlyGame.ts` / `qimen.ts` / `bondEvents.ts` / `daolu.ts` / `buildings.ts` / `equipSets.ts` | — | — | spec **按源码文本**解析这些文件(`EARLY_EVENT_DECAY` 键、`desc:` 字段、qimen/bondEvents/daolu 的 DATA 文本、buildingCardSource、uiLayering 的 equipSets);改字段标签会让判据空转或误红 |
+| `pills.ts` 头注释 | — | 0 | `pillValue.spec` 读头注释的法则编号、`docs/development.md` 引用 `pills.ts:36`;本轮只改表体,头注释与行号段未动 |
+| 已工厂化的表:`events` / `equipment` / `enemies` / `gongfa` / `gongfaBranches` / `artifacts` / `affixes` / `achievements` | — | 0 | 这些表的跨行已是「末实参展开 + 嵌套对象」的最小形状,没有可搬的字段名 |
+| core 九槽清单 ×4 | 4 处逐字相同 | 约 −24 | 要动 4 个 core 文件,并把 `GEAR_SLOTS`/`SLOT_COURIER` 从可变数组改成共享只读元组;用法全是 `find`/`filter`/`for`/`indexOf`,类型可行,但单位收益约 5 行/文件,低于本批门槛 |
+| core 逐字常量 2 组 / 同值正则 2 对 | 各 1~3 行 | 0 | 共享需新增 import 与导出面,净收益 0 |
+
+### 风险与边界
+
+- **这不是「删数据」**:事件、丹药、灵兽、称号等条目一条未删,字段值一个未改;减掉的是
+  每条重复写的字段名与花括号。`dataHeaderAudit` 的头注计数仍由真实数组长度守着。
+- **工厂签名成为新契约**:加一个字段要同时改工厂与整张表;复审时字段含义靠工厂签名,
+  不再每条自带字段名 —— 这是减量的来源,也是本批唯一的可读性代价。
+- **派生的两处**:`pets.icon` 现在随族类表走(与敌人同一入口;`inkIcons`/`petFamily*` 判据
+  全绿),`pills.icon` 默认值仍在工厂里写一次。两处都由快照对照确认运行时相等。
+- **未提交 git**;范围只含 `src/data/*.ts` 与本文件,没有改 `src/core`、spec、
+  `package.json`、`vite.config.ts`;工作区里 `src/core/fuzz` 下的 spec 属并行任务,
+  与本批无关(那批临时探针已删除)。
+
+### 复现(第六批)
+
+```bash
+cd /workspace/xian
+git diff --stat -- src/data
+for f in chains mutators pets pills quests titles veins ziwei; do
+  echo "$f $(git show HEAD:src/data/$f.ts | wc -l) -> $(wc -l < src/data/$f.ts)"
+done
+
+# 等价对照:HEAD 干净 worktree 与工作区各 import 66 个 data 模块后深序列化
+git worktree add --detach /tmp/xian-data-base HEAD
+ln -s "$PWD/node_modules" /tmp/xian-data-base/node_modules
+# 快照脚本:保留键序与 undefined 键,函数记 "<fn>";两边各跑一次后 diff
+#   cd /tmp/xian-data-base && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts src/data > /tmp/base.json
+#   cd /workspace/xian   && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts src/data > /tmp/now.json
+#   diff -q /tmp/base.json /tmp/now.json
+
+# 相关 spec(文件清单由 import 反查生成,不在文档里手抄)
+bun run test -- $(grep -rlE '@/(data/(pets|titles|quests|ziwei|mutators|veins|pills|chains))' \
+  --include=*.spec.ts src packages | tr '\n' ' ')
+bunx vp fmt --check src/data/{chains,mutators,pets,pills,quests,titles,veins,ziwei}.ts
+bunx vp lint src/data/{chains,mutators,pets,pills,quests,titles,veins,ziwei}.ts
+
+# 类型检查(主工作区并行任务的未跟踪 fuzz spec 会报 TS6133,故隔离)
+git worktree add --detach /tmp/xian-tc HEAD
+ln -s "$PWD/node_modules" /tmp/xian-tc/node_modules
+for f in chains mutators pets pills quests titles veins ziwei; do
+  cp "src/data/$f.ts" "/tmp/xian-tc/src/data/$f.ts"
+done
+cd /tmp/xian-tc && bun run type-check
+```
+
 ## 复现
 
 ```bash
@@ -702,14 +838,16 @@ bunx vp lint <同上>
    不可能守住现有判据,「不降判别力」当场失效。
 
 因此「砍掉 50%」只有一种算术上成立的方式:**删掉 98% 的判据**,而这正是本仓明确列为不可删的边界。
-安全上界(表格合计)约 6,000~8,000 行,是 50% 目标的 **4%~5%**;即使激进压缩注释、空行、
+安全上界(表格合计)约 6,500~8,500 行,是 50% 目标的 **4.2%~5.5%**;即使激进压缩注释、空行、
 CSS 与模板,也到不了 10~13%。
 
 ### 明确不可删的边界
 
 - **行为代码**(`src/core` / `packages/engine` / `src/stores` / `src/ui`):判据与玩家可见行为的实现;
   既有审计已证零死导出、零无用 props、8 行窗口仅 1 处真逻辑重复,没有可安全删除的「僵尸」。
-- **内容数据**(`src/data/**`,25,386 行):事件、丹药、区域、灵兽、功法等就是游戏内容本身。
+- **内容数据**(`src/data/**`,25,076 行):事件、丹药、区域、灵兽、功法等就是游戏内容本身。
+  第六批证明其中**重复写的字段名与花括号**可压(8 文件 −541,内容一条未删),而长 prose
+  条目与带源码文本判据的文件不赚 —— 减的是排版,不是内容。
 - **判据本身**(20,934 个 `expect`、7,046 个 `it`):删一条就少守一件事;表驱动只能改写法,不能减断言。
 - **判据的来路**(27,025 行注释):记录「为什么这样判」,删掉后判据退化成难以复审的魔法值。
 - **视图模板 / 样式**(约 32,100 行):界面本体;CSS「重复」是增量覆盖,不是可去重的拷贝。

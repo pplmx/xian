@@ -4,8 +4,9 @@
 git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「任意输入都该成立」的性质，
 而不是只复述某一条手写样例。当前包含四批：首批 11 个 spec，第二轮扩面 11 个 spec，
 第三批建立历史 Bug 登记表并补 7 个 spec，第四批把登记表里「可转未做」的项落成属性，
-补 4 个 spec。第五批另起 `src/core/fuzz/`（4 个 spec）做「先选输入空间、再对抗搜索」的
-反例搜猎，见下「反例搜猎」一节；它不并入本目录的 33 个。
+补 4 个 spec。第五批另起 `src/core/fuzz/`（首批 4 个 spec）做「先选输入空间、再对抗搜索」的
+反例搜猎；第六批在同一目录再补 3 个 spec（装备坏档 / 灵气丹药 / 秘境预览），
+见下「反例搜猎」与「反例搜猎（第二组）」两节；它们不并入本目录的 33 个。
 
 ## 结论
 
@@ -26,7 +27,10 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   在本目录均 0 error；属性目录连续跑两次结果一致。
 - 第五批 `src/core/fuzz/` 搜出 **2 个真缺陷并已修复**（货架修形丢 `seedShift`、
   `player.sanitize` 漏 9 个字段），另登记 1 条坏档边界、2 条误报排除、2 组「无新反例」
-  的复合状态守卫；`docs-check` 与 `test:report` 均已把该目录纳入。
+  的复合状态守卫；第六批再搜出 **3 个真缺陷并已修复**（装备实例字段未修形、
+  灵气满时回气丹虚报、秘境预览消费全局随机流），另登记 4 条边界、1 条观察与
+  3 条误报排除；
+  `docs-check` 与 `test:report` 均已把该目录纳入。
 
 ```bash
 cd /workspace/xian
@@ -339,9 +343,8 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/offlineRewardFactors.spec.ts` | 第四批 | 314 |
 | **spec 合计** | | **4519** |
 
-> 第四批与第五批的规模数已收口：仓库当前（含 `src/core/fuzz/`）全量 **983 个 spec**
-> （宿主 903 + 引擎 80），由 `scripts/docs-check.mjs` 核对；本页只统计
-> `src/core/property/` 的 33 个。
+> 第六批之后全量 **986 个** spec（宿主 906 + 引擎 80），由
+> `scripts/docs-check.mjs` 核对；本页只统计 `src/core/property/` 的 33 个。
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -541,7 +544,7 @@ bun run test -- src/core/fuzz                       Test Files  4 passed (4)
 bun run type-check                                  0 error
 bunx vp lint src/core/fuzz src/stores/market.ts src/stores/player.ts   0 warning / 0 error
 bunx vp fmt --check <改动文件>                      All matched files use the correct format
-bun scripts/docs-check.mjs                          通过（983 = 宿主 903 + 引擎 80）
+bun scripts/docs-check.mjs                          通过（986 = 宿主 906 + 引擎 80）
 VERIFY_SHARED_VITEST_JSON=1 bun run test:report      core/fuzz 归入 Audit（10 过、未分类 0）
 ```
 
@@ -567,7 +570,160 @@ VERIFY_SHARED_VITEST_JSON=1 bun run test:report      core/fuzz 归入 Audit（10
 
 `core/fuzz/` 已登记进 `scripts/test-report.mjs` 的 Audit 分类；`test:report` 不再把
 本目录算作未分类。README / `docs/development.md` 的规模数按最终实际值更新为
-983（宿主 903 + 引擎 80）。全部小写 `spec` 文件均由 `docs-check` 静态核对。
+986（宿主 906 + 引擎 80）。全部小写 `spec` 文件均由 `docs-check` 静态核对。
+
+## 反例搜猎（第二组：装备 / 炼丹 / 秘境）
+
+### 为什么是这三组
+
+从「装备强化/洗练、炼丹/丹方、道侣/关系、秘境、成就/称号」里挑**状态最密**的三组；
+道侣与成就的既有判据已按十档/逐来源铺满（`bondQuiet`、`bondCausality`、`titleProgress`、
+`achievementProgress`），本轮不重复。三组的输入空间与既有判据的分工如下：
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 装备强化 / 洗练 / 词条转移 | `inventorySanitizeFuzz.spec.ts` | 导入信封里 `inventory.items[*]` 的**任意 JSON 形状**：affixes / sealedAffixIds / level / tier / invested / reforgeCount | `badSaveFuzz` 只守 `player` 字段；`importCorruption` 只到**分片级**（`items: "x"`）；`reforge` / `affixTransfer` / `loot` / `salvage` 的判据都在**合法实例**上 |
+| 炼丹 / 丹药 | `pillOverflowFuzz.spec.ts` | `(major, qiCapValue, resources.qi, instant.qiPct)` 的满 / 近满 / 见底；批量与逐枚 | `pillService` / `pillBatch` 都从标称容量以下起步；`realmBanking` 只守积余上限；buff 溢出有「已顶」口径，**灵气这条没有** |
+| 秘境 | `secretPreviewFuzz.spec.ts` | `(major, 九槽高品高 tier, 秘境, 已落档 foe, 全局种子)`；另用必胜/必败 foe 走状态机 | `secretRealm.spec` 只守「预览与实战读同一份敌人快照」；**没问预览自己读了哪条随机流** |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F8 | 装备 | **真缺陷，已修复** | `inventory.sanitize()` 不修装备实例字段：坏 `affixes`/`sealedAffixIds` 让行囊页与重铸面板抛错；负 `level` 能把连强变成倒赚灵石；`level:1e9` 让分解按 level 逐级循环；`invested:NaN` 让分解读数变 NaN |
+| F9 | 丹药 | **真缺陷，已修复（低危）** | 灵气积到 `QI_BANK_MULT` 上限时服回气丹：丹照扣、实际 +0，回执仍报「灵气 +上限的 50%」；近满时同样超报 |
+| F10 | 秘境 | **真缺陷，已修复** | `secretLayerPreview` 用全局 `rng` 跑 3 场采样：同一状态两次预览可能给两个胜算档，且渲染一次预览会改写同一场实战的战报 |
+| B1 | 装备 | 边界（不另计） | 老档没有 `invested` 时按标价补算，带 `forgeDiscount` 的旧档分解会多退一点 —— `core/salvage.ts` 文件头明写这是老档口径，不是本轮缺口 |
+| B2 | 装备 | 边界（不另计） | 未知 `quality` 回落凡品、未知词条 id 被丢弃 —— 前者是 `data/qualities.ts` 的全局兜底，后者本就无法结算；同一处修形已由 F8 覆盖，不另计缺陷 |
+| B3 | 装备 | 误报排除 | 核心 `decomposeEquipment(uid)` 不检查「佩戴中」，但三个界面入口都先过滤 / 置灰（`EquipDecomposePanel`、`DismantleDialog`、`decomposeByRanks` 的 `bagItems`），坏档 uid 没有可点的界面入口，判定不可达 |
+| B4 | 秘境 | 边界（不另计） | 坏档的 `rules` 里可重复写入同一条已知规则文本，`secretFightRules` 会把同一倍率叠两遍；正常进境掷规则不重复，只影响手改档，资源账不因此崩 |
+| B5 | 秘境 | 观察（非缺陷） | `SecretRealmState.finished` 只被写成 `false`、只被 `sanitize` 读回，是持久化死字段；无行为分支读它，不影响结算 |
+| — | 丹药 | 误报排除 | 「满时该不该拒服」是产品选择；本批只钉**回执 = 实扣**。修复选择「照扣 + 如实说白费」，与 buff 满时「照吃 + 明说白费」同口径 |
+| — | 装备 | 误报排除 | 「导入接受 `player: null`」是第一批 F5 已登记的**有意**口径（由 sanitize 修形），不重复计 |
+
+### F8：装备实例字段的修形缺口
+
+**最小输入。** 一份合法信封，`inventory.items` 里放一件字段烂掉的装备：
+
+```text
+{uid:"bad-affixes", templateId:"w_zhuqing", quality:"excellent", tier:3, level:0, affixes:null}
+{uid:"seal-num",    ..., sealedAffixIds:5}
+{uid:"neg",         ..., level:-20}
+{uid:"huge",        ..., level:1e9}
+{uid:"inv-nan",     ..., invested:{dust:NaN, stone:{m:NaN,e:0}}}
+{uid:"tier-nan",    ..., tier:NaN}
+```
+
+**修复前 / 修复后。**
+
+| 输入 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `affixes:null` | `resolveEquipStats` 抛 `instance.affixes is not iterable`；`reforgeCost` / `sealCost` / `sealCapacity` 抛 `reading 'length'` | affixes 修成数组；行囊页 / 器评帖 / 重铸面板全部可读 |
+| `sealedAffixIds:5` | `reforgeCost` / `reforgeAffixPool` 抛 `number 5 is not iterable` | 修成数组、去重、且 ⊆ affixes.id |
+| `level:-20` + 一次连强 | 等级 -20 → 10，`out.stone = -3.411e3`（负花费），灵石 0 → 3435.45 | 等级修成 0；灵石账非负，不许凭空变多 |
+| `level:1e9` | 留在档里；`enhanceInvested` 按 level 逐级循环（1e5≈64ms、1e6≈458ms，1e9 实测 >60s 未返回） | 夹到 `EQUIP_MAX_LEVEL_BASE + forgeCapBonus`，分解有界 |
+| `invested:NaN` | `salvageOf().dust = NaN`，分解预告 / 回执印 NaN | 坏账整笔记丢，退回「按标价补算」的老档口径，读数是有限非负数 |
+| `tier:NaN` | 重铸 / 封存 / 强化的灵石价全为 0（免费） | 阶数修成正整数，重铸价 > 0 |
+
+**可达性。** `importSaveText` 的门槛（`utils/storage.ts:736`）只要求 `data.player` 与
+`data.game` 是对象；导入后 `engine.start()` → `sanitizeOfflineInputs()` →
+`useInventoryStore().sanitize()`（`core/offline.ts:911`）。`InventoryView.vue:865` 的
+`upgradeRows = computed(() => equipUpgrades(inventory))` 在**行囊页渲染时**逐件
+`equippablePower → resolveEquipStats`，所以 `affixes:null` 一件就能白屏；重铸面板另走
+`reforgeCost / reforgeAffixPool`。本仓明示接受半损坏档并靠 sanitize 修形（第一批 F2 同口径）。
+
+**修复。** `stores/inventory.ts` 的 `sanitize()` 现在逐件过 `normalizeEquipment()`：
+affixes 只留 `{id ∈ AFFIXES, roll ∈ [0,1]}` 且按 id 去重；sealedAffixIds 只留字符串、
+去重、且 ⊆ affixes.id；level 夹到 `EQUIP_MAX_LEVEL_BASE + forgeCapBonus`；tier 至少 1；
+invested 两笔都合法才保留（否则整笔记丢）；reforgeCount 取非负整数。经济公式一行未改。
+
+### F9：灵气满时回气丹的虚报
+
+**最小输入。** `major=3`（`qiCapValue=100`、积余上限 1000）、
+`resources.setQi(1000, 100)`、背包里一枚 `p_huichun`（回灵丹，`instant.qiPct=0.5`）。
+
+**修复前 / 修复后。**
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 灵气 1000 / 1000 | 丹扣 1 枚，灵气 +0，回执「灵气 +上限的 50%」 | 回执「灵气已至积余上限,这一颗白费了」 |
+| 灵气 990 / 1000 | 丹扣 1 枚，灵气 +10，回执仍「+上限的 50%」 | 回执报实际 +10 |
+| 灵气 0 / 1000 | +50，回执「+上限的 50%」 | 不变（足额时仍可写名义比例） |
+
+**可达性。** 灵气由心跳与离线结算按 `setQi` 夹到 `qiCapValue × QI_BANK_MULT`
+（`core/engine.ts:277`、`core/offline.ts:255`），久挂不破境必到上限；快捷栏
+「以药辅道」把回气丹列出来，顶满时按钮此前仍可点（`overflow` 只算 buff）。
+
+**修复。** `core/pillService.ts` 增加 `qiPillGain` / `qiPillOverflow`（按
+`min(承诺量, 积余上限 − 当前)` 算实际增量），`usePill` 的 qiPct 分支按实际数写回执；
+`CultivationView.vue` 的 `overflow` 对回气丹改读同一份 `qiPillOverflow`，顶满时与
+buff 丹一样显示「已顶」并置灰。与 buff 溢出文案同一套口径。
+
+### F10：秘境预览消费全局随机流
+
+**最小输入。** `major=5`、九槽 `tier=32` 天品（固定种子生成）、进入枯荣古境
+（`sr_kurong`，种子 41 掷规则与首层敌人），然后固定全局种子 2：
+
+```text
+secretLayerPreview(st)  第一次 → 凶多吉少
+secretLayerPreview(st)  第二次 → 五五之数,凶险参半
+
+直接 fightSecretLayer()            → ["不敌 妖庭卫士 · 气血余 0%"]
+先 secretLayerPreview(st) 再 fight → ["胜 妖庭卫士 · 灵石 +17.37万 · 灵草 +3"]
+```
+
+**证据链。** `secretLayerPreview` 用全局 `rng` 调 `sampleWinRate(..., 3)`
+（修复前 `core/secretRealm.ts:326`），而 `fightSecretLayer` 用同一条流；
+「预览不推进全局流」用例实测：无预览的下一颗随机数 `0.1287079993635416`，
+预览一次后 `0.2882807299029082`。这与 `ad9d3569`（共用全局流导致同一场重打会漂）、
+`7a66ee18`（六流派预估共用一条流）同族。
+
+**修复。** `secretRealm.ts` 增加 `previewRngFor(state)`：对
+`realmId / layer / wins / losses / carriedHpPct / enteredAt / foe 三维` 做 FNV-1a
+派生一条局部 `RandomService(mulberry32(hash))`，预览只吃这条流。同一状态多次预览
+逐位一致；预览不再推进实战的骰子。敌人快照与预览的 `reward / lossesLeft /
+isFinalLayer` 口径未动。
+
+### 故障注入验证（第六批）
+
+每条都单独把对应产品文件回退到修复前、跑本组 spec、确认点名反例，随后
+`git apply` 恢复；三份文件均已回到修复后版本（`git diff --stat` 非空且与修复内容一致）。
+
+| 注入的旧行为 | 跑哪条 | 当场结果 |
+| --- | --- | --- |
+| 撤掉 `stores/inventory.ts` 的逐件规范化 | `inventorySanitizeFuzz.spec.ts` | 除「合法件过修形不变」守卫外全红（首条即 `affixes:null` 的渲染路径抛错，负等级倒赚灵石也点名） |
+| 撤掉 `core/pillService.ts` 的 `qiPillGain/qiPillOverflow` 与实报 | `pillOverflowFuzz.spec.ts` | 满 / 近满两条回执用例红（虚报、超报），见底与批量守卫绿 |
+| 撤掉 `core/secretRealm.ts` 的 `previewRngFor`（预览吃回全局 `rng`） | `secretPreviewFuzz.spec.ts` | 同状态两档 / 推进全局流 / 战报改写三条红，状态机与纯函数守卫绿 |
+| 三份一起回退 | 三份 | F8/F9/F10 的判据全红，守卫仍绿（修复前实测） |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                      Test Files  7 passed (7)
+bun run test -- <装备/丹药/秘境 33 个既有 spec>                    Test Files 33 passed (33)
+bun run test -- <读 CultivationView 的 6 个既有 spec>              Test Files  6 passed (6)
+bun run type-check                                                 exit=0
+bunx vp lint <本轮 7 个改动文件>                                   0 warning / 0 error
+bunx vp fmt --check <本轮 7 个改动文件>                            All matched files use the correct format
+```
+
+未跑全量 test。`bun scripts/docs-check.mjs` 的计数已由 Lead 收口：
+README / `docs/development.md` 为全量 986 / 本作 906；
+并行任务曾写入的临时探针已在合并进三份正式 spec 时删除。
+
+本批（发现 + 修复）涉及以下路径，未提交 git：
+
+```text
+ M src/core/pillService.ts
+ M src/core/secretRealm.ts
+ M src/stores/inventory.ts
+ M src/views/CultivationView.vue
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/inventorySanitizeFuzz.spec.ts
+?? src/core/fuzz/pillOverflowFuzz.spec.ts
+?? src/core/fuzz/secretPreviewFuzz.spec.ts
+```
 
 ## 没覆盖的 Bug 与原因
 

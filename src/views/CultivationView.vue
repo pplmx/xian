@@ -566,7 +566,7 @@ import { cultivationStageOf } from "@/core/cultivationStage";
 import { subClamp, toNum } from "@/utils/gnum";
 import { baseCultPerSec } from "@/core/formulas";
 import { modOf } from "@/core/statsCalc";
-import { usePill } from "@/core/pillService";
+import { qiPillOverflow, usePill } from "@/core/pillService";
 import { qiRepairView, repairWithQi } from "@/core/qiRepair";
 import {
   faceWallView,
@@ -926,11 +926,13 @@ const quickPillRows = computed(() =>
     )
     .map((x) => ({
       ...x,
-      // 状态丹顶满再吃 = 白费(usePill 在 full 也照吃):卡面先把「已顶/续时」标出,别等 toast 才明白
+      // 状态丹/回气丹顶满再吃 = 白费(usePill 在 full 也照吃):卡面先把「已顶/续时」标出,别等 toast 才明白
       overflow:
         x.def!.kind === "buff" && x.def!.buffId
           ? buffOverflowOf(cultivation.buffs, x.def!.buffId, now.value)
-          : "none",
+          : x.def!.instant?.qiPct
+            ? qiPillOverflow(resources.qi, player.qiCapValue, x.def!.instant.qiPct)
+            : "none",
     }))
     .sort((a, b) => qualityDef(b.def!.quality).rank - qualityDef(a.def!.quality).rank),
 );

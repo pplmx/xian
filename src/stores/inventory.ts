@@ -12,7 +12,87 @@ import { artifactDef, artifactValue } from "@/data/artifacts";
 import { planArtifactPlacement } from "@/core/artifactDesk";
 import { EQUIP_SLOT_NAMES, equipmentTemplate } from "@/data/equipment";
 import { pillDef } from "@/data/pills";
-import { asArray, asNumberRecord, asRecord, asStringArray } from "@/utils/saveShape";
+import { AFFIXES } from "@/data/affixes";
+import { EQUIP_MAX_LEVEL_BASE } from "@/data/constants";
+import {
+  asArray,
+  asFiniteNumber,
+  asNonNegInt,
+  asNumberRecord,
+  asPrice,
+  asRecord,
+  asStringArray,
+} from "@/utils/saveShape";
+import { useDongfuStore } from "@/stores/dongfu";
+
+const AFFIX_IDS = new Set(AFFIXES.map((a) => a.id));
+
+/**
+ * 一件装备的坏档修形 —— 逐字段，不认识的丢掉。
+ *
+ * 这一层以前只管 uid/templateId；而 `EquipmentInstance` 的其余字段全来自存档，
+ * 手改或写坏的档能把 `affixes:null`（行囊页渲染时 `resolveEquipStats` 直接抛）、
+ * `level:-20`（`upgradeCost` 的 `(1 + level*0.5)` 变负，连强倒赚灵石）、
+ * `level:1e9`（无 invested 时 `enhanceInvested` 按 level 逐级循环，分解卡死）
+ * 带进来。修形目标：**每一件要么修成可用形状，要么按已有规则丢掉**。
+ */
+function fixInvested(raw: unknown): EquipmentInstance["invested"] | undefined {
+  /*
+   * 坏一笔就整笔记丢，而不是把坏的那笔补 0：invested 缺失时 `enhanceInvested`
+   * 会按标价逐级重算（`core/salvage.ts` 的既有老档口径）；补 0 会让那件装备
+   * 的强化投入凭空消失、分解一分不退。丢弃则退回老档口径，两边都不吃亏。
+   */
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const src = raw as { dust?: unknown; stone?: unknown };
+  const dust = src.dust;
+  if (typeof dust !== "number" || !Number.isFinite(dust) || dust < 0) return undefined;
+  const stone = src.stone;
+  if (!stone || typeof stone !== "object" || Array.isArray(stone)) return undefined;
+  const shaped = stone as { m?: unknown; e?: unknown };
+  if (typeof shaped.m !== "number" || !Number.isFinite(shaped.m) || shaped.m < 0) return undefined;
+  if (typeof shaped.e !== "number" || !Number.isFinite(shaped.e)) return undefined;
+  return { dust: Math.floor(dust), stone: asPrice(stone) };
+}
+
+function normalizeEquipment(raw: EquipmentInstance): EquipmentInstance {
+  const affixes: EquipmentInstance["affixes"] = [];
+  const seenAffix = new Set<string>();
+  for (const rolled of asArray<{ id?: unknown; roll?: unknown }>(raw.affixes, [])) {
+    if (!rolled || typeof rolled.id !== "string") continue;
+    if (!AFFIX_IDS.has(rolled.id) || seenAffix.has(rolled.id)) continue;
+    seenAffix.add(rolled.id);
+    const roll = Math.min(1, Math.max(0, asFiniteNumber(rolled.roll, 0)));
+    affixes.push({ id: rolled.id, roll });
+  }
+  // 封存表是 affixes 的子集：不在身/不认识的 id 不参与成本与「至少留一个可重掷位」
+  const sealedAffixIds = [...new Set(asStringArray(raw.sealedAffixIds))].filter((id) =>
+    seenAffix.has(id),
+  );
+  /*
+   * 强化上限取「基础 + 炼器台」；洞府在 sanitizeOfflineInputs 里先于背包修形，
+   * 单独调 inventory.sanitize() 时 forgeCapBonus 也只会是默认 0，不会读坏值。
+   * 上限被下调时也把超出的等级夹回 —— 否则那件的下一次分解仍按超大 level 循环。
+   */
+  const bonus = useDongfuStore().forgeCapBonus;
+  const cap = Number.isFinite(bonus)
+    ? EQUIP_MAX_LEVEL_BASE + Math.max(0, Math.floor(bonus))
+    : EQUIP_MAX_LEVEL_BASE;
+  const tier = Math.max(1, asNonNegInt(raw.tier, 1));
+  const level = Math.min(cap, asNonNegInt(raw.level, 0));
+  const invested = fixInvested(raw.invested);
+  const reforgeCount = asNonNegInt(raw.reforgeCount, 0);
+  const next: EquipmentInstance = {
+    ...raw,
+    affixes,
+    sealedAffixIds,
+    tier,
+    level,
+    reforgeCount,
+  };
+  if (invested === undefined) delete next.invested;
+  else next.invested = invested;
+  return next;
+}
 
 export const useInventoryStore = defineStore(
   "inventory",
@@ -43,7 +123,7 @@ export const useInventoryStore = defineStore(
         if (!equipmentTemplate(item.templateId)) return false;
         seen.add(item.uid);
         return true;
-      });
+      }).map(normalizeEquipment);
       equipped.value = asRecord<string>(equipped.value);
       // Dangling uid, unknown slot key, or a piece sitting in the wrong slot:
       // the UI only walks real EquipSlots, but equippedUids is Object.values —

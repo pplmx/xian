@@ -11,7 +11,7 @@ import type { CombatantSnap, CombatRules, GNum } from "@/types";
 import type { WorldFoeShape } from "@/types";
 import { cnNumber, formatGN } from "@/utils/format";
 import { toNum } from "@/utils/gnum";
-import { rng } from "@/utils/random";
+import { mulberry32, RandomService, rng } from "@/utils/random";
 import { ENEMIES, enemyDef } from "@/data/enemies";
 import { maxTierForMajor } from "@/data/regions";
 import {
@@ -294,6 +294,35 @@ export interface SecretLayerPreview {
 }
 
 /**
+ * 预览专用的局部随机流 —— 按「这一份状态」派生，**不读也不推进全局 rng**。
+ *
+ * 战前预览要跑 3 场 `sampleWinRate` 采样；从前它吃的是全局 `rng`，而实战
+ * `fightSecretLayer` 用的是同一条流。于是同一状态读两次可能得到两个胜算档，
+ * 且「玩家有没有渲染过这张卡」会改写同一场战斗的战报 —— 与 `ad9d3569` /
+ * `7a66ee18` 同族的确定性漏洞。这里把「估算」与「实战」的随机源分开：
+ * 状态相同则估算相同；反复预览也不消耗实战的骰子。
+ */
+function previewRngFor(state: SecretRealmState): RandomService {
+  let hash = 2166136261;
+  const mix = (text: string): void => {
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+  };
+  mix(state.realmId);
+  mix(`|${state.layer}|${state.wins}|${state.losses}|${state.carriedHpPct}|${state.enteredAt}`);
+  const foe = state.foe;
+  if (foe) {
+    mix(
+      `|${foe.name}|${foe.attack.m}e${foe.attack.e}|${foe.defense.m}e${foe.defense.e}` +
+        `|${foe.maxHp.m}e${foe.maxHp.e}|${foe.speed}`,
+    );
+  }
+  return new RandomService(mulberry32(hash >>> 0));
+}
+
+/**
  * 战前预览(「再入一层」所见即所打):敌人、战利、胜算都来自本层将用的那一份。
  * 胜算与实战同口径 —— buildPlayerSnap × 已落档的 state.foe × 同一套 secretFightRules
  * (含携带气血),与 fightSecretLayer 里 resolveCombat 的判定同源。
@@ -319,7 +348,7 @@ export function secretLayerPreview(state: SecretRealmState): SecretLayerPreview 
     };
   const playerSnap = buildPlayerSnap();
   const rules = { ...secretFightRules(state), playerStartHpPct: state.carriedHpPct };
-  const rate = sampleWinRate(playerSnap, state.foe, rng, 3, rules);
+  const rate = sampleWinRate(playerSnap, state.foe, previewRngFor(state), 3, rules);
   return {
     foe: state.foe,
     rate,

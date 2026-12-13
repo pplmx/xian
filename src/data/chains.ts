@@ -50,60 +50,50 @@ export interface ChainDef {
   stages: string[];
 }
 
+function chain(id: string, name: string, hint: string, stages: string[]): ChainDef {
+  return { id, name, hint, stages };
+}
+
 /**
  * 9 条奇缘 —— 四个界域各有其缘:人间五条起于寻常处,仙界自云海接续,
  * 神界是代天的那一行与自察的那一簿,混沌海是一滴未凝的本源。
  * 每条的起点门槛写在第一程事件的 minRealm 上,链条自身不另存一份。
  */
 export const CHAINS: ChainDef[] = [
-  {
-    id: "old_man_stone",
-    name: "青石问路",
-    hint: "青石上的老者,问的从来不是答案",
-    stages: ["old_man_stone_1", "old_man_stone_2", "old_man_stone_3"],
-  },
-  {
-    id: "sword_in_lake",
-    name: "湖中剑影",
-    hint: "湖心的影子,比岸边的人先动",
-    stages: ["sword_in_lake_1", "sword_in_lake_2"],
-  },
-  {
-    id: "wounded_fox",
-    name: "灵狐衔恩",
-    hint: "你救过的那只灵狐,记得你的气味",
-    stages: ["wounded_fox_1", "wounded_fox_2", "wounded_fox_3"],
-  },
-  {
-    id: "ancient_tree",
-    name: "古树藏卷",
-    hint: "树心里,前人替你留了一页",
-    stages: ["ancient_tree_1", "ancient_tree_2"],
-  },
-  {
-    id: "night_lantern",
-    name: "夜灯照路",
-    hint: "灯往哪走,路就往哪开",
-    stages: ["night_lantern_1", "night_lantern_2"],
-  },
-  {
-    id: "yunzhong",
-    name: "云海故碑",
-    hint: "碑上那两个字,是你自己当年刻的",
-    stages: ["yunzhong_1", "yunzhong_2", "yunzhong_3"],
-  },
-  {
-    id: "daitian",
-    name: "代天一行",
-    hint: "名册递到你手里,上面写着你认得的人",
-    stages: ["daitian_1", "daitian_2", "daitian_3"],
-  },
-  {
-    id: "benyuan",
-    name: "本源一滴",
-    hint: "那滴未凝的本源,先认出了你",
-    stages: ["benyuan_1", "benyuan_2", "benyuan_3"],
-  },
+  chain("old_man_stone", "青石问路", "青石上的老者,问的从来不是答案", [
+    "old_man_stone_1",
+    "old_man_stone_2",
+    "old_man_stone_3",
+  ]),
+  chain("sword_in_lake", "湖中剑影", "湖心的影子,比岸边的人先动", [
+    "sword_in_lake_1",
+    "sword_in_lake_2",
+  ]),
+  chain("wounded_fox", "灵狐衔恩", "你救过的那只灵狐,记得你的气味", [
+    "wounded_fox_1",
+    "wounded_fox_2",
+    "wounded_fox_3",
+  ]),
+  chain("ancient_tree", "古树藏卷", "树心里,前人替你留了一页", [
+    "ancient_tree_1",
+    "ancient_tree_2",
+  ]),
+  chain("night_lantern", "夜灯照路", "灯往哪走,路就往哪开", ["night_lantern_1", "night_lantern_2"]),
+  chain("yunzhong", "云海故碑", "碑上那两个字,是你自己当年刻的", [
+    "yunzhong_1",
+    "yunzhong_2",
+    "yunzhong_3",
+  ]),
+  chain("daitian", "代天一行", "名册递到你手里,上面写着你认得的人", [
+    "daitian_1",
+    "daitian_2",
+    "daitian_3",
+  ]),
+  chain("benyuan", "本源一滴", "那滴未凝的本源,先认出了你", [
+    "benyuan_1",
+    "benyuan_2",
+    "benyuan_3",
+  ]),
   /*
    * 第九条（第 517 轮补）。
    *
@@ -118,12 +108,7 @@ export const CHAINS: ChainDef[] = [
    *
    * 判据见 core/chainRealmSpread.spec（它要求每界至少一条，并把分布记在注释里）。
    */
-  {
-    id: "zicha",
-    name: "自察一簿",
-    hint: "那本簿子上只有你自己的名字",
-    stages: ["zicha_1", "zicha_2", "zicha_3"],
-  },
+  chain("zicha", "自察一簿", "那本簿子上只有你自己的名字", ["zicha_1", "zicha_2", "zicha_3"]),
 ];
 
 /** 24 个阶段事件 —— 前一程结了,后一程才可能出现 */

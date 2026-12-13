@@ -57,8 +57,7 @@ function p(
   quality: QualityId,
   minRealm: number,
   desc: string,
-  body: Partial<Pick<PillDef, "kind" | "instant" | "buffId" | "recipe" | "alchemyLevel">>,
-  icon = "flask",
+  body: Partial<Pick<PillDef, "kind" | "instant" | "buffId" | "recipe" | "alchemyLevel" | "icon">>,
 ): PillDef {
   return {
     id,
@@ -66,7 +65,7 @@ function p(
     quality,
     minRealm,
     desc,
-    icon,
+    icon: body.icon ?? "flask",
     kind: body.kind ?? "instant",
     instant: body.instant,
     buffId: body.buffId,
@@ -92,15 +91,13 @@ export const PILLS: PillDef[] = [
     recipe: { herb: 6, stoneBase: 10 },
     alchemyLevel: 1,
   }),
-  p(
-    "p_wudaocha",
-    "悟道茶",
-    "fine",
-    0,
-    "以灵茶入道,战斗中所悟更多",
-    { kind: "buff", buffId: "buff_wudao", recipe: { herb: 8, stoneBase: 12 }, alchemyLevel: 2 },
-    "leaf",
-  ),
+  p("p_wudaocha", "悟道茶", "fine", 0, "以灵茶入道,战斗中所悟更多", {
+    kind: "buff",
+    buffId: "buff_wudao",
+    recipe: { herb: 8, stoneBase: 12 },
+    alchemyLevel: 2,
+    icon: "leaf",
+  }),
   p("p_ningshen", "凝神丹", "fine", 0, "突破前服用,心神凝定", {
     kind: "buff",
     buffId: "buff_ningshen",
@@ -200,15 +197,12 @@ export const PILLS: PillDef[] = [
    * 的差别不在便宜多少,而在**一枚顶两枚**:同为四转灵品的规格、十三倍于回灵丹的
    * 灵石开销(按境界层级折算),换一次干净利落的满额重置。
    */
-  p(
-    "p_lingru",
-    "灵乳",
-    "spirit",
-    2,
-    "万年钟乳凝成的灵液,一口涤尽枯竭 —— 灵材难得,火候更难",
-    { instant: { qiPct: 1 }, recipe: { herb: 16, stoneBase: 32 }, alchemyLevel: 4 },
-    "droplets",
-  ),
+  p("p_lingru", "灵乳", "spirit", 2, "万年钟乳凝成的灵液,一口涤尽枯竭 —— 灵材难得,火候更难", {
+    instant: { qiPct: 1 },
+    recipe: { herb: 16, stoneBase: 32 },
+    alchemyLevel: 4,
+    icon: "droplets",
+  }),
   /*
    * 回气线的断档补齐（第 500 轮）。
    *
@@ -426,15 +420,10 @@ export const PILLS: PillDef[] = [
    * 这一味走悟道线:0~2 境本无任何悟道来源(悟道丹锁 3 境可炼,仙尘散 6 境才掉),
    * 白捡的一撮灵辉定在悟道丹的六成之内(法则 A:6/20 = 0.3),也稳压仙尘散之下(法则 B 品质序)。
    */
-  p(
-    "p_lingxi",
-    "灵犀丹",
-    "spirit",
-    0,
-    "散修于秘境偶得的灵辉,服之灵光一现",
-    { instant: { wudao: 6 } },
-    "sparkles",
-  ),
+  p("p_lingxi", "灵犀丹", "spirit", 0, "散修于秘境偶得的灵辉,服之灵光一现", {
+    instant: { wudao: 6 },
+    icon: "sparkles",
+  }),
   /**
    * 雷灵丹(Phase 32.6 由增益改为即时修为)。
    *
@@ -442,24 +431,14 @@ export const PILLS: PillDef[] = [
    * 灵品丹方的全部产出,违反法则 C。现改走修为线,定在玄元丹的六成上(法则 A),
    * 战意重归战灵丹独有。
    */
-  p(
-    "p_leiling",
-    "雷灵丹",
-    "spirit",
-    3,
-    "雷灵之力灌顶淬体,痛楚过后如闭关",
-    { instant: { expSecs: 540 } },
-    "zap",
-  ),
-  p(
-    "p_fengsui",
-    "凤髓膏",
-    "profound",
-    4,
-    "凤髓所炼,续命之膏",
-    { instant: { lifespanYears: 100 } },
-    "flame",
-  ),
+  p("p_leiling", "雷灵丹", "spirit", 3, "雷灵之力灌顶淬体,痛楚过后如闭关", {
+    instant: { expSecs: 540 },
+    icon: "zap",
+  }),
+  p("p_fengsui", "凤髓膏", "profound", 4, "凤髓所炼,续命之膏", {
+    instant: { lifespanYears: 100 },
+    icon: "flame",
+  }),
   /** 龙气丹:照法则 A 定在同为玄品的大还丹的五成(0.2 → 0.1) */
   p("p_longqi", "龙气丹", "profound", 4, "一缕真龙之气,服之如闭关", {
     instant: { expSecs: 1080 },
@@ -469,33 +448,19 @@ export const PILLS: PillDef[] = [
    *
    * 照法则 H:白捡的一撮尘,不该胜过四十五味灵草炼足六转的悟道丹。
    */
-  p(
-    "p_xianchen",
-    "仙尘散",
-    "earth",
-    6,
-    "仙人遗蜕所化之尘,拈起一撮,灵光满室",
-    { instant: { wudao: 18 } },
-    "star",
-  ),
-  p(
-    "p_pantao",
-    "蟠桃",
-    "earth",
-    5,
-    "瑶池灵桃,食之寿数绵长",
-    { instant: { lifespanYears: 500 } },
-    "leaf",
-  ),
-  p(
-    "p_zaohua",
-    "造化丹",
-    "heaven",
-    5,
-    "道韵落在肩上,轻得像一层灰,却推不散",
-    { kind: "buff", buffId: "bless_daoyun" },
-    "star",
-  ),
+  p("p_xianchen", "仙尘散", "earth", 6, "仙人遗蜕所化之尘,拈起一撮,灵光满室", {
+    instant: { wudao: 18 },
+    icon: "star",
+  }),
+  p("p_pantao", "蟠桃", "earth", 5, "瑶池灵桃,食之寿数绵长", {
+    instant: { lifespanYears: 500 },
+    icon: "leaf",
+  }),
+  p("p_zaohua", "造化丹", "heaven", 5, "道韵落在肩上,轻得像一层灰,却推不散", {
+    kind: "buff",
+    buffId: "bless_daoyun",
+    icon: "star",
+  }),
   /**
    * 混沌丹(境 8)—— 照法则 H 退到九转还魂丹之下(0.35 → 0.15),全表最强的修为丹
    * 不该是白捡的。
@@ -674,15 +639,12 @@ export const PILLS: PillDef[] = [
     alchemyLevel: 10,
   }),
   /** 灵气线:玉液一口涤尽枯竭,照法则 F 仍是可炼品(一口回满必须付制备代价) */
-  p(
-    "p_xiantianquan",
-    "仙泉玉液",
-    "immortal",
-    11,
-    "仙泉入口,灵气涤尽复满 —— 泉眼难寻,火候更难",
-    { instant: { qiPct: 1 }, recipe: { herb: 90, stoneBase: 260 }, alchemyLevel: 10 },
-    "droplets",
-  ),
+  p("p_xiantianquan", "仙泉玉液", "immortal", 11, "仙泉入口,灵气涤尽复满 —— 泉眼难寻,火候更难", {
+    instant: { qiPct: 1 },
+    recipe: { herb: 90, stoneBase: 260 },
+    alchemyLevel: 10,
+    icon: "droplets",
+  }),
   // ---- 金仙(11)唯一的增益丹(第 487 轮) ----
   /*
    * 金仙(境 11)补一味寿元丹（第 504 轮）。
@@ -841,45 +803,25 @@ export const PILLS: PillDef[] = [
    * 只是让低境界也掉得出「回气」这件事。准入境界取 0:炼气期就该掉得出来,
    * 否则「每个境界都有回气丹」这条判据在池子最窄的第 0 境仍然不成立。
    */
-  p(
-    "p_hantanlu",
-    "寒潭露",
-    "spirit",
-    0,
-    "寒潭石壁凝出的清露,饮之灵气回涌 —— 山野可得,不值几个钱",
-    { instant: { qiPct: 0.2 } },
-    "droplets",
-  ),
-  p(
-    "p_quanlu",
-    "泉露",
-    "spirit",
-    6,
-    "灵泉石壁凝出的露水,饮之灵气回涌",
-    { instant: { qiPct: 0.3 } },
-    "droplets",
-  ),
-  p(
-    "p_xianquanlu",
-    "仙泉露",
-    "immortal",
-    10,
-    "仙泉一滴,涤尽枯竭",
-    { instant: { qiPct: 0.5 } },
-    "droplets",
-  ),
+  p("p_hantanlu", "寒潭露", "spirit", 0, "寒潭石壁凝出的清露,饮之灵气回涌 —— 山野可得,不值几个钱", {
+    instant: { qiPct: 0.2 },
+    icon: "droplets",
+  }),
+  p("p_quanlu", "泉露", "spirit", 6, "灵泉石壁凝出的露水,饮之灵气回涌", {
+    instant: { qiPct: 0.3 },
+    icon: "droplets",
+  }),
+  p("p_xianquanlu", "仙泉露", "immortal", 10, "仙泉一滴,涤尽枯竭", {
+    instant: { qiPct: 0.5 },
+    icon: "droplets",
+  }),
   p("p_yudao", "玉道丹", "immortal", 11, "玉质道纹凝成的丹,拈之如聆道音", {
     instant: { wudao: 32 },
   }),
-  p(
-    "p_xianshou",
-    "仙寿丹",
-    "heaven",
-    12,
-    "仙家野生的延寿灵果炼成,食之寿数绵长",
-    { instant: { lifespanYears: 800 } },
-    "leaf",
-  ),
+  p("p_xianshou", "仙寿丹", "heaven", 12, "仙家野生的延寿灵果炼成,食之寿数绵长", {
+    instant: { lifespanYears: 800 },
+    icon: "leaf",
+  }),
 ];
 
 const BY_ID = new Map(PILLS.map((x) => [x.id, x]));

@@ -73,104 +73,30 @@ export interface StarDef {
   mods: StatMods;
 }
 
+function star(id: string, name: string, nature: string, gist: string, mods: StatMods): StarDef {
+  return { id, name, nature, gist, mods };
+}
+
 /** 十四主星 —— 依紫微斗数所传十四正曜 */
 export const STARS: StarDef[] = [
-  {
-    id: "ziwei",
-    name: "紫微",
-    nature: "帝座",
-    gist: "帝星居中而驭众,主尊贵与统摄。",
-    mods: { breakthroughRate: 0.02, cultivationSpeed: 0.02 },
-  },
-  {
-    id: "tianji",
-    name: "天机",
-    nature: "智谋",
-    gist: "机变善谋,主思虑与巧思。",
-    mods: { cultivationSpeed: 0.03 },
-  },
-  {
-    id: "taiyang",
-    name: "太阳",
-    nature: "光明",
-    gist: "普照无私,主名声与外显。",
-    mods: { damageBonus: 0.02, luck: 0.02 },
-  },
-  {
-    id: "wuqu",
-    name: "武曲",
-    nature: "刚毅",
-    gist: "财帛之曜,主刚决与实利。",
-    mods: { attackPct: 0.02, dropRate: 0.02 },
-  },
-  {
-    id: "tiantong",
-    name: "天同",
-    nature: "和乐",
-    gist: "福星柔和,主安泰与滋养。",
-    mods: { maxHpPct: 0.03 },
-  },
-  {
-    id: "lianzhen",
-    name: "廉贞",
-    nature: "严明",
-    gist: "化为囚气,主约束与规矩。",
-    mods: { damageReduction: 0.02, defensePct: 0.02 },
-  },
-  {
-    id: "tianfu",
-    name: "天府",
-    nature: "库藏",
-    gist: "南斗令星,主蓄积与安稳。",
-    mods: { dropRate: 0.02, maxHpPct: 0.02 },
-  },
-  {
-    id: "taiyin",
-    name: "太阴",
-    nature: "柔润",
-    gist: "月之精,主内敛与灵气之养。",
-    mods: { qiRegen: 0.03 },
-  },
-  {
-    id: "tanlang",
-    name: "贪狼",
-    nature: "多欲",
-    gist: "欲望之星,主进取与所求之广。",
-    mods: { luck: 0.03 },
-  },
-  {
-    id: "jumen",
-    name: "巨门",
-    nature: "口舌",
-    gist: "主言语与辨析,亦主争议。",
-    mods: { critRate: 0.02, luck: 0.01 },
-  },
-  {
-    id: "tianxiang",
-    name: "天相",
-    nature: "辅弼",
-    gist: "印星辅佐,主协和与成事。",
-    mods: { defensePct: 0.03 },
-  },
-  {
-    id: "tianliang",
-    name: "天梁",
-    nature: "荫庇",
-    gist: "荫星,主救护与逢凶化吉。",
-    mods: { tribulationResist: 0.03 },
-  },
-  {
-    id: "qisha",
-    name: "七杀",
-    nature: "肃杀",
-    gist: "将星肃杀,主威权与决断。",
-    mods: { attackPct: 0.03 },
-  },
-  {
-    id: "pojun",
-    name: "破军",
-    nature: "破旧",
-    gist: "破而后立,主开路与开创。",
-    mods: { speed: 0.02, damageBonus: 0.02 },
-  },
+  star("ziwei", "紫微", "帝座", "帝星居中而驭众,主尊贵与统摄。", {
+    breakthroughRate: 0.02,
+    cultivationSpeed: 0.02,
+  }),
+  star("tianji", "天机", "智谋", "机变善谋,主思虑与巧思。", { cultivationSpeed: 0.03 }),
+  star("taiyang", "太阳", "光明", "普照无私,主名声与外显。", { damageBonus: 0.02, luck: 0.02 }),
+  star("wuqu", "武曲", "刚毅", "财帛之曜,主刚决与实利。", { attackPct: 0.02, dropRate: 0.02 }),
+  star("tiantong", "天同", "和乐", "福星柔和,主安泰与滋养。", { maxHpPct: 0.03 }),
+  star("lianzhen", "廉贞", "严明", "化为囚气,主约束与规矩。", {
+    damageReduction: 0.02,
+    defensePct: 0.02,
+  }),
+  star("tianfu", "天府", "库藏", "南斗令星,主蓄积与安稳。", { dropRate: 0.02, maxHpPct: 0.02 }),
+  star("taiyin", "太阴", "柔润", "月之精,主内敛与灵气之养。", { qiRegen: 0.03 }),
+  star("tanlang", "贪狼", "多欲", "欲望之星,主进取与所求之广。", { luck: 0.03 }),
+  star("jumen", "巨门", "口舌", "主言语与辨析,亦主争议。", { critRate: 0.02, luck: 0.01 }),
+  star("tianxiang", "天相", "辅弼", "印星辅佐,主协和与成事。", { defensePct: 0.03 }),
+  star("tianliang", "天梁", "荫庇", "荫星,主救护与逢凶化吉。", { tribulationResist: 0.03 }),
+  star("qisha", "七杀", "肃杀", "将星肃杀,主威权与决断。", { attackPct: 0.03 }),
+  star("pojun", "破军", "破旧", "破而后立,主开路与开创。", { speed: 0.02, damageBonus: 0.02 }),
 ];

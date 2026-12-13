@@ -35,6 +35,9 @@
 - **PW-2 是否证而非缺陷**：`powN` 的误差没有与量级无关的常数界（§6.9）；同一批底数上
   小量级 ≤8u、`|T|≥200` 时 >100u，单个反例 `19^403.5` 相对误差 1.87e-13。产品可达域被
   指数上界压住，最大 4.56e-15（`19^20`，§5.11）。
+- **§9 另计**：`src/core/fuzz/` 的反例搜猎第二组（装备坏档 / 灵气丹药 / 秘境预览）
+  又搜出 3 条**真实可达的产品反例**，已修复并在该目录留了回归；它们不属于上面
+  77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
 ## 2. 方法与边界
 
@@ -719,8 +722,8 @@ $ git status --short src/core/formal docs/verification/invariants.md
 
 全量 `git status --short` 里另有其他协作任务的改动，不属于本轮；本轮未修改任何既有产品
 源码、既有 spec、`package.json`、`vite.config.ts` 或 `src/core/formal/` 下上一轮的 9 个
-spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文件（`_probeU2.spec.ts`、
-`_probeU3.ts`），结论落进正式 spec 后已删除。
+spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文件，结论落进正式 spec
+后已删除，仓库里没有残留。
 
 另：`bun scripts/docs-check.mjs` 的 spec 计数文案（README / `docs/development.md`）会随
 全仓新增判据文件漂移，属 Lead 维护范围；本轮按写作范围未改既有文档。
@@ -739,3 +742,33 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
+
+## 9. 反例搜猎（`src/core/fuzz/`，第二组）
+
+> 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
+> `src/core/formal/` 的有限域证明。三条都**真实可达且已修复**；完整最小复现、
+> 输入空间与故障注入记录在 `docs/verification/property-tests.md` 的
+> 「反例搜猎（第二组）」一节，本节只登记不变量编号与判定，避免两本账。
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-1 | 持久化 store 修形后，消费侧的只读函数对任意字段形状不抛错、不出负花费或 NaN | 导入 `inventory.items=[{…, affixes: null}]`；`level:-20` 一次连强；`level:1e9` 分解；`invested:NaN` | 反例（真实可达）。`stores/inventory.ts` 的 `sanitize()` 逐件规范化；回归 `src/core/fuzz/inventorySanitizeFuzz.spec.ts` |
+| FX-2 | 资源回执所报的增量 = 账本实际入账 | `qi = qiCapValue × QI_BANK_MULT` 时服回灵丹：丹扣 1 枚、实际 +0，回执仍写「灵气 +上限的 50%」 | 反例（真实可达）。`core/pillService.ts` 的 `qiPillGain / qiPillOverflow` 按实际余量记账；回归 `pillOverflowFuzz.spec.ts` |
+| FX-3 | 只读预览不消费战斗随机流，同一状态多次预览结果一致 | `major=5`、九槽天品、枯荣古境、固定种子：连读两次预览得到两个胜算档；先预览再打与直接打的战报不同 | 反例（真实可达）。`core/secretRealm.ts` 的 `previewRngFor` 按状态派生局部流；回归 `secretPreviewFuzz.spec.ts` |
+
+判定边界（不另计反例）：老档无 `invested` 时按标价补算（`core/salvage.ts` 文件头明写的
+既有口径）；未知品质回落凡品、未知词条 id 丢弃（数据层兜底与不可结算形状）；核心
+`decomposeEquipment` 不检查佩戴，但三个界面入口都先过滤或置灰（不可达）；坏档里重复的
+规则文本会让同一倍率叠两遍（只影响手改档）。
+
+复现：
+
+```text
+cd /workspace/xian
+bun run test -- src/core/fuzz
+bun run type-check
+```
+
+实测：`src/core/fuzz` 为 `Test Files 7 passed (7)`；`bun run type-check` 退出码 0。
+修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、`src/core/secretRealm.ts`、
+`src/views/CultivationView.vue`，未提交 git。

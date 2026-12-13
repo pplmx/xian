@@ -15,56 +15,18 @@ export interface VeinDef {
   perPoint: StatMods;
 }
 
+function vein(id: VeinId, name: string, seal: string, desc: string, perPoint: StatMods): VeinDef {
+  return { id, name, seal, desc, perPoint };
+}
+
 export const VEINS: VeinDef[] = [
-  {
-    id: "gather",
-    name: "青木灵脉",
-    seal: "聚",
-    desc: "灵气汇流,修行事半功倍",
-    perPoint: { cultivationSpeed: 0.004 },
-  },
-  {
-    id: "craft",
-    name: "赤炎灵脉",
-    seal: "炼",
-    desc: "地火淬器,强化耗材更省",
-    perPoint: { forgeDiscount: 0.003 },
-  },
-  {
-    id: "alchemy",
-    name: "玉髓灵脉",
-    seal: "丹",
-    desc: "药气氤氲,炉中常出双丹",
-    perPoint: { alchemyYield: 0.005 },
-  },
-  {
-    id: "insight",
-    name: "寒冥灵脉",
-    seal: "悟",
-    desc: "静水映月,功法进修所费更少",
-    perPoint: {},
-  },
-  {
-    id: "guard",
-    name: "庚金灵脉",
-    seal: "守",
-    desc: "庚金固本,气血绵长",
-    perPoint: { maxHpPct: 0.002 },
-  },
-  {
-    id: "xuanhuang",
-    name: "玄黄灵脉",
-    seal: "坚",
-    desc: "玄黄之气,卸力三分",
-    perPoint: { damageReduction: 0.002 },
-  },
-  {
-    id: "yize",
-    name: "云泽灵脉",
-    seal: "泽",
-    desc: "云蒸霞蔚,灵气回涌不息",
-    perPoint: { qiRegen: 0.003 },
-  },
+  vein("gather", "青木灵脉", "聚", "灵气汇流,修行事半功倍", { cultivationSpeed: 0.004 }),
+  vein("craft", "赤炎灵脉", "炼", "地火淬器,强化耗材更省", { forgeDiscount: 0.003 }),
+  vein("alchemy", "玉髓灵脉", "丹", "药气氤氲,炉中常出双丹", { alchemyYield: 0.005 }),
+  vein("insight", "寒冥灵脉", "悟", "静水映月,功法进修所费更少", {}),
+  vein("guard", "庚金灵脉", "守", "庚金固本,气血绵长", { maxHpPct: 0.002 }),
+  vein("xuanhuang", "玄黄灵脉", "坚", "玄黄之气,卸力三分", { damageReduction: 0.002 }),
+  vein("yize", "云泽灵脉", "泽", "云蒸霞蔚,灵气回涌不息", { qiRegen: 0.003 }),
 ];
 
 /** 悟道脉每点参悟折扣 */
