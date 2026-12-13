@@ -5,7 +5,7 @@ import type { BuildingId, SmallResourceId, StatMods } from "@/types";
 import type { VeinId } from "@/data/veins";
 import { persistConfig } from "@/utils/storage";
 import { BUILDINGS, librarySubGongfaSlots } from "@/data/buildings";
-import { insightDiscountOf } from "@/data/veins";
+import { VEINS, insightDiscountOf } from "@/data/veins";
 import {
   ARRAY_QI_CAP_PER_LEVEL,
   BEAST_MULT_PER_LEVEL,
@@ -112,9 +112,36 @@ export const useDongfuStore = defineStore(
         else nextLevels[def.id] = Math.min(Math.floor(cur), capOfBuilding(def.id, nextLevels));
       }
       levels.value = nextLevels;
+      /*
+       * 主脉方向：认不得的 id 一律置回 null（「尚未立主脉」）。
+       *
+       * 消费侧 `DongfuView.vue` 的 `veinFact` 直接 `veinDef(dongfu.veinMain).name`，
+       * 而 `veinDef` 是 `VEINS.find(...)!` —— 未知 id 在运行时得到 undefined，
+       * 洞府页（境界 ≥ 灵脉门槛那段）渲染期当场抛 TypeError。导入门槛只要求
+       * player/game 是对象，`dongfu.veinMain:"ghost"` 能进档，而修形此前只遍历
+       * levels / frac / veinPoints，从不碰主脉 —— 与 F30（灵根未知五行）、
+       * F31（titlesOwned 坏形状）同一族：读档修形的域漏了一项。
+       *
+       * 不补造方向：置 null 只是回到「还没立主脉」，已投点数一条不动（引擎的
+       * `createPointPool` 明写换/失主脉不作废已投点数）；玩家下次投点成功即认主。
+       */
+      if (veinMain.value !== null && !VEINS.some((v) => v.id === veinMain.value)) {
+        veinMain.value = null;
+      }
       const nextFrac = { ...frac.value };
+      /*
+       * 产出零头的合法值域是 `[0, 1)`：库的 `accrue` 只把 `floor(total)` 入账，
+       * 余数必然落在这一段。负余数会被一直背着 —— `frac.herb = -1e9` 时灵田
+       * 要再产出十亿点才轮到第一次入账，玩家看到"建筑在、等级在、产出永远为 0"。
+       * 非有限值同理（NaN 会让整条产出链失效）。
+       *
+       * 修形口径与其余字段一致（坏值回安全默认、不删玩家的东西）：
+       * 非有限或负值 → 0；≥1 的坏值取小数部分（整数部分本来早该入账，
+       * 留在零头里等于下次产出多给一笔）。正常存档的 [0,1) 原样保留。
+       */
       for (const key of Object.keys(nextFrac) as (keyof typeof frac.value)[]) {
-        if (!Number.isFinite(nextFrac[key])) nextFrac[key] = 0;
+        const raw = nextFrac[key];
+        nextFrac[key] = Number.isFinite(raw) && raw > 0 ? raw % 1 : 0;
       }
       frac.value = nextFrac;
       const nextVein = { ...veinPoints.value };

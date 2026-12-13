@@ -62,7 +62,11 @@ describe("dongfu store · sanitize", () => {
     dongfu.sanitize();
     expect(dongfu.frac.herb).toBe(0);
     expect(dongfu.frac.ore).toBe(0);
-    expect(dongfu.frac.wudao).toBe(3);
+    /*
+     * `frac` 是**余数**累积器（`accrue` 只把 floor(total) 入账，余数必然落在 [0,1)）：
+     * 3 不是合法零头 —— 留着它，下一次产出会白送 3 点。修形取小数部分 → 3 % 1 = 0。
+     */
+    expect(dongfu.frac.wudao).toBe(0);
     expect(dongfu.veinPoints.gather).toBe(0);
     expect(dongfu.veinPoints.craft).toBe(0);
     expect(dongfu.veinPoints.alchemy).toBe(5);

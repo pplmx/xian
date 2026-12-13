@@ -170,6 +170,9 @@ const EXEMPT_SUBJECTS = [
   "cond.min",
   "settings.musicVol",
   "settings.sfxVol",
+  // ⑮ 弟子境界与洞府零头:均下界 0
+  "firstTask().rewardMajor",
+  "dongfu.frac.herb",
 ] as const;
 
 /**

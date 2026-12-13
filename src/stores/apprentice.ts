@@ -22,6 +22,7 @@ import {
   apprenticeSlots,
   type ApprenticeSpec,
 } from "@/data/apprentices";
+import { MAX_MAJOR } from "@/data/realms";
 import {
   apprenticeRecruitCost,
   apprenticeSpoils,
@@ -114,7 +115,22 @@ export const useApprenticeStore = defineStore(
               spec: t.spec,
               startAt: Math.max(0, Math.floor(t.startAt as number)),
               finishAt: Math.max(0, Math.floor(t.finishAt as number)),
-              rewardMajor: typeof rm === "number" && Number.isFinite(rm) ? rm : undefined,
+              /*
+               * 出发境界是**收割时的结算境界**（`apprenticeSpoils` 的
+               * `stoneByTier(major, 3 + level)` 按它指数放大），合法值域就是
+               * `[0, MAX_MAJOR]` —— 正常写入口 `dispatch` 记的是
+               * `usePlayerStore().major`，本来就落在里面。
+               *
+               * 此前只判有限：导入档（门槛只要求 player/game 是对象）写
+               * `rewardMajor: 1e9`，修形后原样保留，一趟冒险归来把灵石抬到
+               * `e≈2.8e8`、`toNum()` 直接 Infinity。负值则被 `stoneByTier` 静默
+               * 夹成第一档，同一枚字段两种账。与 F8（负等级倒赚）、F29（负价买货
+               * 进账）同族：坏档不许凭空造资源，修形要把它夹回境界域。
+               */
+              rewardMajor:
+                typeof rm === "number" && Number.isFinite(rm)
+                  ? Math.max(0, Math.min(MAX_MAJOR, Math.floor(rm)))
+                  : undefined,
             };
           }
         }

@@ -24,6 +24,9 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 见「反例搜猎（第十二组）」。
 第十八批再把反例搜猎已修的 F31 / F33 / F34 / F37–F41 共 8 条从固定样例转成
 种子化属性，见「第十八批：反例搜猎缺陷属性化」。
+第十九批再补 3 个 fuzz spec（启动归来结算顺序 / 弟子出发境界 / 灵脉与洞府读形），
+见「反例搜猎（第十三组）」。这一批与前几批不同：其中一条是**启动顺序**缺陷
+（不是某个字段的值），修复落在 `App.vue` 的调用次序上。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 49 个。
 
 ## 结论
@@ -122,6 +125,18 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   （B24：首领口径的 `isBoss` 参数未被读；B25：当场折尘的装备仍计「拾获」；
   B26：批量入口把 `count ≤ 1` 当 1 次）与 4 条误报排除。三条都先按旧实现复现红、
   再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十二组）」。
+- 第十九批在 `src/core/fuzz/` 再补 3 个 spec（启动归来结算顺序 / 弟子出发境界 /
+  灵脉与洞府读形），搜出并修复 **4 条坏档可达的缺陷**：`App.vue` 的「归来一拍」
+  （`settleReturn`）排在 `engine.start()` 之前 —— 损坏但可解析的存档
+  （导入门槛只查 player/game 是 object）在 `market.consign` / `bounty.orders` /
+  `apprentice.apprentices` 为 null 时让结算抛错，打断 onMounted 使引擎永不启动
+  （修形、离线结算与心跳全部停摆）；弟子任务的 `rewardMajor` 未夹回境界域
+  （`1e9` → 一趟冒险灵石 `{m:2.49,e:278753601}`、`toNum()` 为 Infinity）；
+  灵脉 `veinMain` 从不修形（未知 id 让洞府页 `veinDef(...).name` 渲染期抛错）；
+  `frac` 负零头未修形（灵田全天零产出）。另把 `frac` 的合法域收成 `[0,1)`
+  （`accrue` 的余数域）：旧判据里 `wudao:3` 被当作合法零头保留，会让下一次产出
+  白送 3 点，已按小数部分修形并同步那条旧断言。四条都按「旧实现红 → 修根因 →
+  新实现绿」处理；故障注入与范围见「反例搜猎（第十三组）」。
 
 ```bash
 cd /workspace/xian
@@ -2863,6 +2878,156 @@ bunx vp fmt --check <6 个改动文件>                All matched files use the
 工作区里其余 `M` 是并行任务（文案 vs 结算审计、结构减量）的改动，不属于本组交付。
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
 那两处按既有约定由 Lead 统一收口。
+
+## 反例搜猎（第十三组：启动归来结算 / 弟子出发境界 / 灵脉与洞府读形）
+
+本组换了三对「被比对象」，都不是「某个函数算得对不对」：
+
+```text
+启动顺序       vs  修形入口（谁先跑）
+持久化字段     vs  业务值域（境界 / 主脉 id / 余数域）
+页面读数       vs  未修字段（DongfuView 的 veinFact）
+```
+
+### 模块与输入空间
+
+```text
+模块 A  启动链：App.vue 的 onMounted × engine.start() × settleReturn()
+        输入空间 = 导入门槛（player/game 是 object）接受的任意 JSON 形状；
+        重点分片：market.consign / market.stock / bounty.orders /
+        apprentice.apprentices（null、对象、元素为 null）
+模块 B  弟子任务：apprentice 分片 × task.rewardMajor × 五门差事 × 出发档
+        rewardMajor ∈ {0..MAX_MAJOR, 负值, 1e9, NaN（只在内存里，JSON 无 NaN）, 缺失}
+模块 C  灵脉 / 洞府：dongfu 分片 × veinMain × frac × levels
+        veinMain ∈ {7 个真实 id, null, "ghost", 非字符串}
+        frac ∈ {[0,1), 负值, 非有限, ≥1}；levels 越界（离线封顶回归）
+```
+
+### 发现列表
+
+| # | 分类 | 最小输入 | 期望 / 实际（旧实现） | 可达性 | 修法与回归 |
+| --- | --- | --- | --- | --- | --- |
+| F42 | **真缺陷**（启动顺序 / 坏档白屏停摆） | 导入明文档 `data.market={stock:[],stockedAt:0,consign:null}`（导入返回 null，水合出 `consign===null`） | 期望：先 `sanitizeOfflineInputs()` 再结算，`engine.start()` 正常启动；实际：`App.vue:367` 先 `settleReturn`，抛 `TypeError: consign.value is not iterable`，同一 onMounted 回调中断、`engine.start()` 不再执行 —— 修形 / 离线结算 / 心跳全停，刷新重演 | 导入路径（支持明文 JSON）→ 重载 → 首拍；同类：`market.stock:null`、`bounty.orders:null`、`apprentice.apprentices:null`、`[null]` | `App.vue`：`settleReturn` 整块挪到 `engine.start()` 之后（引擎第一步就是修形）；回归 `startupOrderFuzz.spec.ts`（源码顺序 + 坏切片 + 反空转 + 只读页） |
+| F43 | **真缺陷**（坏档造资源） | 导入档 `apprentice.apprentices=[{…,task:{spec:"adventure",rewardMajor:1e9}}]` | 期望：`rewardMajor` 夹回 `[0,MAX_MAJOR]`，一趟灵石与最高合法境界同量级；实际：修形后仍是 1e9，`collectFinished` 入账 `{m:2.49,e:278753601}`，`toNum()` = Infinity；`-3` 也被静默夹成第一档 | 导入 / 手改档；与 F8（负等级倒赚）、F29（负价买货进账）同族 | `stores/apprentice.ts` sanitize 夹 `Math.max(0, Math.min(MAX_MAJOR, Math.floor(rm)))`（非有限仍回 undefined）；回归 `apprenticeCrossSaveFuzz.spec.ts` |
+| F44 | **真缺陷**（坏档渲染抛错） | 导入档 `dongfu.veinMain="ghost"`（其余默认） | 期望：修形置 null（「尚未立主脉」），洞府页可读；实际：`veinMain` 仍是 "ghost"，`DongfuView.vue:479` 的 `veinDef(main).name` 抛 `Cannot read properties of undefined (reading 'name')` | 导入 / 手改档；境界 ≥ 灵脉门槛时洞府页才渲染那一段 | `stores/dongfu.ts` sanitize：`veinMain` 不在 `VEINS` 里则置 null（不补造方向、点数一条不动）；回归 `dongfuVeinOfflineFuzz.spec.ts` |
+| F45 | **真缺陷**（坏档静默停摆） | `dongfu.frac={herb:-1e9,ore:-1e9,wudao:0}` + 灵田 / 聚灵阵各 1 级 | 期望：修形把负零头夹进 `[0,1)`，一天产出为正；实际：负值原样留下，`produce(86400) = {}`（建筑与等级都在，产出永远 0） | 导入 / 手改档；`frac` 的唯一合法写入口是 `accrue`，其输出恒在 `[0,1)` | `stores/dongfu.ts` sanitize：非有限或负 →0；≥1 取小数部分（整数部分早该入账，留在零头里等于下次白送）；回归 `dongfuVeinOfflineFuzz.spec.ts` |
+
+本组**没有新边界**。两条容易被误当成新发现的，已在动手前排除（见下「误报排除」）。
+
+### 最小复现
+
+三条都用「导入形态的分片直接落进 storage → 真 Pinia + 真 persistedstate 水合」复现，
+不依赖手改浏览器存储（导入路径本就支持明文 JSON，`core/save.ts` 文件头写明兼容旧版明文）：
+
+```ts
+localStorage.setItem(persistConfig("market").key,
+  JSON.stringify({ stock: [], stockedAt: 0, consign: null }));
+useMarketStore();                     // 水合出 consign === null
+settleReturn(Date.now());             // 旧实现抛 TypeError（F42）
+
+sanitizeOfflineInputs();
+settleReturn(Date.now());             // 修形后同一份坏档不抛
+```
+
+F43 的真实流水（旧实现）：
+
+```text
+rewardMajor=1e9 → apprenticeSpoils("ap_lingtong","adventure",1e9,1)
+  = { stone: { m: 2.4929250867115234, e: 278753601 } }
+toNum(stone) = Infinity
+```
+
+F44 的读法（旧实现，`DongfuView.vue:476-480` 的 `veinFact` 逐字同形）：
+
+```text
+veinMain="ghost" → veinDef("ghost").name
+  TypeError: Cannot read properties of undefined (reading 'name')
+```
+
+### 故障注入（旧实现复现）
+
+三条都先把修复 stash 掉、确认对应用例当场红，再 `git stash pop` 恢复；
+恢复后 3 个新 spec 全绿、相关既有 spec 全绿：
+
+```text
+git stash push -- src/App.vue               → startupOrderFuzz 的顺序判据红
+git stash push -- src/stores/apprentice.ts  → apprenticeCrossSaveFuzz 的 1e9 / -3 / 真实流水三处红
+git stash push -- src/stores/dongfu.ts      → dongfuVeinOfflineFuzz 的主脉与零头两类红
+```
+
+### 误报排除（本组明确不重复 / 不翻案）
+
+- **灵脉点数超容量 / 超单脉上限**：上一组（第六组）已作为**边界**登记 ——
+  `createPointPool` 的文件头明写「换主脉不作废已投点数」，读的时候按上限截断
+  等于没收玩家投入，那个口径是对的。本组只修「主脉 id 认不得（渲染抛错）」
+  与「余数负值」，不重复、不翻案。
+- **成就 / 任务计数跨读档幂等与发赏差量**：`achievementDailyFuzz.spec.ts` 已守
+  日课结算幂等 / 目标边界、`mainQuestCounterFuzz.spec.ts` 已守一次 track 推进
+  j−i 节的面值守恒 / 完成态读档不重发终章赏 / 修形不发赏、
+  `titleSaveOrderFuzz.spec.ts` 已守 `titlesOwned` 的跨 store 修形顺序。本组不重开。
+- **天时 / 渡劫劫型与宿慧**：`tribulationWeatherFuzz.spec.ts` 已守跨界的「等一天」
+  与结算同源（F16）、`linggenElementFuzz.spec.ts` 已守 2^11 灵根子集 × 5 劫型的
+  减免三通道同源、`reincarnationPreviewFuzz.spec.ts` 已守宿慧预告 = 确认后总额。
+  `heavenInsight` 门槛与到顶守卫在 `docs/development.md` 第 443 轮有结论。
+  本组不重开。
+- **`frac` 的旧断言 `wudao:3`**：`stores/dongfu.spec.ts` 原把 3 当合法零头保留。
+  `accrue` 的输出恒在 `[0,1)`，留着 3 等于下一次产出白送 3 点，故按新值域
+  改为断言 0（更严，不是放宽）。
+
+### 运行结果
+
+```bash
+bun run test -- src/core/fuzz
+```
+
+```text
+Test Files  40 passed (40)        （37 个既有 + 本批 3 个；连续两次一致）
+```
+
+相关既有 spec（15 个；含 `stores/dongfu.spec.ts` 那条按新值域收紧的断言）：
+
+```text
+useReturnSettle / apprenticeDispatch / apprenticeSeekPill / apprenticeService /
+buildingCardSource / buildingPairing / buildingService / veinChannelCoverage /
+veinEconomyAudit / veinService / veinVisibility / apprentice / bounty / dongfu / market
+Test Files  15 passed (15)
+```
+
+离线 / 存档相关（13 个文件）：
+
+```text
+offlineClockSkew / offlineFuzz / offlineLedger / offlineModeReward / offlineParity /
+offlineScope / offlineWinnableLoot / engineFacilitiesParity / offlineCap /
+storeResilience / importCorruption / saveFailureNotice / saveRoundTrip
+Test Files  13 passed (13)
+```
+
+```text
+bun run type-check                         exit=0
+bunx vp lint <本批 7 个文件>                0 warning / 0 error
+bunx vp fmt <本批 7 个文件>                 Finished（改动后复跑 3 个新 spec 仍全绿）
+```
+
+### 范围证据
+
+本批改动（`git status --short` 里属于本任务的路径）：
+
+```text
+ M src/App.vue                              ← F42：settleReturn 整块挪到 engine.start() 之后
+ M src/stores/apprentice.ts                 ← F43：rewardMajor 夹回境界域
+ M src/stores/dongfu.ts                     ← F44/F45：veinMain 校验 + frac 值域
+ M src/stores/dongfu.spec.ts                ← frac.wudao 3→0（旧断言按新值域收紧）
+ M docs/verification/property-tests.md      ← 本节 + 结论 / 前言
+ M docs/verification/invariants.md          ← §9 第十三组
+?? src/core/fuzz/startupOrderFuzz.spec.ts
+?? src/core/fuzz/apprenticeCrossSaveFuzz.spec.ts
+?? src/core/fuzz/dongfuVeinOfflineFuzz.spec.ts
+```
+
+未改其他产品源码 / 既有 spec（`stores/dongfu.spec.ts` 那一行除外，理由见上）；
+未改 `package.json` / `vite.config.ts`；未提交 git。工作区里
+`M src/core/formal/*.spec.ts`、`M src/core/property/*.spec.ts`、
+`M docs/verification/code-size.md` 是并行任务（task-32）的改动，不属于本批。
 
 ## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
 

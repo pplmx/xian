@@ -362,14 +362,6 @@ onMounted(() => {
   unsubscribeBlockedWrite = onBlockedSaveWrite(() => {
     ui.toast("本页只读 —— 这一步没有保存,换到另一处继续吧", "warn");
   });
-  // 归来一拍即收:寄卖自售、货架与悬赏换新、弟子归来 —— 全在 settleReturn 里,
-  // 只读页整段跳过(见该模块注释:存储层的闸挡不住内存结算)
-  const settled = settleReturn(Date.now());
-  if (settled.sold.length) notify(`「${settled.sold.join("、")}」已自售,灵石到账`, "success");
-  // 归来即报一声 —— 玩家回来不该只知道数变了。与收徒页同一条通报格式化。
-  for (const r of settled.reaped) {
-    notify(`「${r.name}」归来,带回 ${apprenticeReapText(r.spoils)}`, "success");
-  }
   // PWA 版本更新:有新版就绪再亮「刷新」(注册在 main.ts;这里取回 registration 接管监听)
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
@@ -389,6 +381,24 @@ onMounted(() => {
    */
   // 只读页不启引擎;「为什么不动」交给顶部那条常驻横幅(模板里),它不会像 toast 一样消失
   if (!saveReader.value) engine.start();
+  /*
+   * 归来一拍即收:寄卖自售、货架与悬赏换新、弟子归来 —— 全在 settleReturn 里,
+   * 只读页整段跳过(见该模块注释:存储层的闸挡不住内存结算)。
+   *
+   * **必须排在 engine.start() 之后**:引擎启动的第一步是 `sanitizeOfflineInputs()`
+   * (`core/engine.ts:62`),而这里直接读 market / bounty / apprentice 的持久化状态
+   * (`consign` / `orders` / `apprentices`)。导入只校验 player / game 是对象,
+   * 结构坏但可解析的分片(null / 非数组)照样能进档 —— 先跑这一句,`consign:null`
+   * 就会抛 `TypeError`,把**同一个 onMounted 回调**打断,engine.start() 不再执行:
+   * 修形、离线结算与心跳全部停摆,页面在而游戏冻结,刷新也重演。
+   * 先让引擎把档修成可用形状,这一拍才读得到能收割的状态。
+   */
+  const settled = settleReturn(Date.now());
+  if (settled.sold.length) notify(`「${settled.sold.join("、")}」已自售,灵石到账`, "success");
+  // 归来即报一声 —— 玩家回来不该只知道数变了。与收徒页同一条通报格式化。
+  for (const r of settled.reaped) {
+    notify(`「${r.name}」归来,带回 ${apprenticeReapText(r.spoils)}`, "success");
+  }
   /*
    * 只读页要能看到「现在可以回来了」:另一处关掉之后,锁会自动释放,但这一页的心跳
    * 早就不跑了 —— 不主动探一下,横幅会一辈子写着「已在另一处打开」,玩家只能猜。
