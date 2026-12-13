@@ -44,7 +44,10 @@
   （奇门八门 / 星象值日 / 洞府连升与灵脉）再搜出 3 条（预演与真扣不同账、
   `perRounds` 被先合并者整份吞掉、坏档星象乘数无限放大道源）；第七组（坊市价格与
   寄卖 / 历世归档与传承 / 藏珍九柜）再搜出 4 条（历世归档与历世同行的元素形状、
-  灵兽道历从未修形、坊市价格的负号），藏珍九柜那一组无新反例、交付九册装配守卫。
+  灵兽道历从未修形、坊市价格的负号），藏珍九柜那一组无新反例、交付九册装配守卫；
+  第八组（悬赏贡器 / 灵根五行 / 主线计数）再搜出 1 条（坏档灵根元素不是 ElementId，
+  修形后原样留下让人物页/渡劫预览抛错），另登记 3 条边界（一键交换版竞态、
+  坏单 pill 位、满级换板当天多领一条日课）。
   它们不属于
   上面 77 条不变量清单（那 77 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 
@@ -752,10 +755,10 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至七组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至八组）
 
 > 本节不属于上面 77 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至七组搜出的二十二条都**真实可达且已修复**。完整
+> `src/core/formal/` 的有限域证明。第二至八组搜出的二十三条都**真实可达且已修复**。完整
 > 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
 > 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
 
@@ -849,6 +852,22 @@ spec。U-2 的探测起初在 `src/core/formal/` 下建过两个临时探针文�
 藏珍的灵材谱 / 悟道录不写 `collectedAt`，故不挂「新得」、不进「最近收录」是口径
 （`ui/codex.ts` 文件头），不是漏记。
 
+### 第八组（F30）
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| FX-23 | 持久化灵根的每个元素都必须是登记的 `ElementId`；修形只丢认不得的那一枚，消费侧不得因死 id 抛错 | 导入 `player.linggen={roots:[{element:"bogus",aptitude:50},{element:"fire",aptitude:70}],gradeName:"真灵根",growthMult:1.8}`：`sanitize()` 后 roots 仍含 `bogus`；`tendencyLines` 抛 `reading 'tendency'`，`currentTribulationRelief` / `tribulationRelief` 抛 `reading 'kind'`，人物页灵根牌的 `ELEMENTS[root.element].char` 同类 | 反例（坏档，真实可达）。`stores/player.ts` 的 linggen 分支只判 `element` 是 string；已补 `Object.prototype.hasOwnProperty.call(ELEMENTS, element)`（与 `ui/lifeLinggen.ts`「认不得的五行 id 只丢那一枚」同口径）。回归 `src/core/fuzz/linggenElementFuzz.spec.ts` 的 F30 |
+
+判定边界（不另计反例）：B16 一键交的换版竞态 —— `MarketView.claimAllAuto` 先快照
+`autoClaimable` 再逐单 `claim`，换版只被第一单的 `expired` 挡下，后续单在新板上成交
+（实测 `claim(0)=expired`、`claim(1)=ok` 并扣 30 玄铁）；门店层没有批次概念，修复应在
+视图侧记板引用，本组只登记。B17 坏档 pill 单的 `kindId` 认不得时修形仍保留，
+界面显示「需 3 nope，缺 3」直到换版（对照坊市货架会丢弃认不得的 `pillId`），不崩、
+不能成交。B18 满级换板当天先领常规 8 条、再突破到 20 境圆满，满级新增的 `d_soul`
+仍可结算 —— 当天共 9 条，一次性、值 6 悟道。悬赏 `bountyAt` 落在未来、`kind` 与
+`kindId` 交叉、贡器跨档换本钱、`claim` 的自动取件、`daily.done` 未知 id、计数器未知键
+均逐条核过：前四条不可达或为时钟 / 坏档类边界，后两条无害。
+
 复现：
 
 ```text
@@ -857,9 +876,10 @@ bun run test -- src/core/fuzz
 bun run type-check
 ```
 
-实测（第七组修复后）：`src/core/fuzz` 为 `Test Files 22 passed (22)`；
-`bun run test -- <本组相关既有 spec 24 个>` 为 `Test Files 24 passed (24)`；
-`bun run type-check` 退出码 0；`vp lint` / `vp fmt --check` 对改动文件均 0 问题。
+实测（第八组修复后）：`src/core/fuzz` 为 `Test Files 25 passed (25)`；
+`bun run test -- <本组相关既有 spec 17 个>` 为 `Test Files 17 passed (17)`；
+`bun run type-check` 退出码 0；
+`vp lint` / `vp fmt --check` 对改动文件均 0 问题。
 第二、三组修复涉及 `src/stores/inventory.ts`、`src/core/pillService.ts`、
 `src/core/secretRealm.ts`、`src/views/CultivationView.vue`、`src/stores/player.ts`、
 `src/core/engineCraft.ts`、`src/composables/useBrewing.ts`；第四组修复涉及
@@ -874,5 +894,6 @@ bun run type-check
 里「`perRounds` 取先声明」的旧断言改成新契约）；第七组修复涉及
 `src/stores/player.ts`（`sanitizeLives` / `sanitizeBonds`）、`src/stores/quests.ts`
 （`petMoments`）、`src/utils/saveShape.ts`（`asPrice` 负价归零，另把
-`src/utils/saveShape.spec.ts` 里「负价也算合法形状」的旧断言改成新契约）。
+`src/utils/saveShape.spec.ts` 里「负价也算合法形状」的旧断言改成新契约）；
+第八组修复涉及 `src/stores/player.ts`（linggen 分支按 `ELEMENTS` 自有键过滤）。
 均未提交 git。

@@ -14,6 +14,7 @@ import { gn, gnZero, add, gte, mulN, progress, subClamp } from "@/utils/gnum";
 import { persistConfig } from "@/utils/storage";
 import { codexMomentOfPlayer } from "@/ui/codexMoment";
 import { realmDef, realmLabel, worldOf, SUB_NAMES, MAX_MAJOR } from "@/data/realms";
+import { ELEMENTS } from "@/data/linggen";
 import { themeLegacyMods } from "@/core/themeMods";
 import { clampPeakMajor, notePeakMajor } from "@/core/peakRealm";
 import { SUB_LEVELS, START_AGE } from "@/data/constants";
@@ -1053,13 +1054,24 @@ export const usePlayerStore = defineStore(
           linggen.value = null;
         } else {
           linggen.value = {
-            roots: rawRoots.filter(
-              (r): r is SpiritRoot =>
-                !!r &&
-                typeof r === "object" &&
-                typeof (r as SpiritRoot).element === "string" &&
-                Number.isFinite((r as SpiritRoot).aptitude),
-            ),
+            roots: rawRoots.filter((r): r is SpiritRoot => {
+              if (!r || typeof r !== "object") return false;
+              const root = r as Partial<SpiritRoot>;
+              /*
+               * 元素必须是 `data/linggen` 登记过的 id —— 只判 string 不够:
+               * 一份手改/导入档把 "bogus" 带进来后,人物页的 `ELEMENTS[root.element]`
+               * 与渡劫预览的 `ELEMENT_AFFINITY[el]` 都取到 undefined,
+               * 渲染/结算当场抛 TypeError。口径与 `ui/lifeLinggen.ts` 的
+               * 「认不得的五行 id 只丢那一枚」、以及 `ui/elementGains.ts`
+               * 的跳过一致:只清坏值,不改认得的那些。
+               */
+              return (
+                typeof root.element === "string" &&
+                Object.prototype.hasOwnProperty.call(ELEMENTS, root.element) &&
+                typeof root.aptitude === "number" &&
+                Number.isFinite(root.aptitude)
+              );
+            }),
             gradeName: typeof rawLinggen.gradeName === "string" ? rawLinggen.gradeName : "凡灵根",
             growthMult: Number.isFinite(rawLinggen.growthMult) ? rawLinggen.growthMult : 1,
           };

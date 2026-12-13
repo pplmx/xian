@@ -12,6 +12,7 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 第九批再补 3 个（道侣关系后续 / 试炼门数同源 / 收徒门庭编排），见「反例搜猎（第五组）」。
 第十批再补 3 个（奇门八门 / 星象值日 / 洞府连升与灵脉），见「反例搜猎（第六组）」。
 第十一批再补 3 个（坊市价格与寄卖 / 历世归档与传承 / 藏珍九柜），见「反例搜猎（第七组）」。
+第十二批再补 3 个（悬赏贡器 / 灵根五行 / 主线计数），见「反例搜猎（第八组）」。
 它们不并入本目录的 33 个。
 
 ## 结论
@@ -62,6 +63,12 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   另登记 1 条寄卖格号边界、1 条跨档材料「名义套利」误报与此前几组的复述。四条都按
   「旧实现红 → 修根因 → 新实现绿」处理；藏珍九柜那一组**没有新反例**，交付的是坏档态下
   九册装配与全部派生读数的守卫。最小复现与注入记录见下「反例搜猎（第七组）」。
+- 第十二批在 `src/core/fuzz/` 再补 3 个 spec（悬赏贡器 / 灵根五行 / 主线计数），
+  搜出并修复 **1 条坏档可达的缺陷**：`player.sanitize()` 对 `linggen.roots[*].element`
+  只判 string，未登记的五行 id 原样留下，人物页倾向与渡劫预览在渲染/结算时抛错。
+  另登记 3 条边界（一键交的换版竞态、坏单 pill 位、满级换板当天多领一条日课），
+  以及悬赏定义域、交货原子性、32 节主线逐节可达/发赏守恒/完成态读档幂等等守卫。
+  按「旧实现红 → 修根因 → 新实现绿」处理，最小复现与注入记录见下「反例搜猎（第八组）」。
 
 ```bash
 cd /workspace/xian
@@ -1773,6 +1780,190 @@ bunx vp fmt --check <改动文件>                                    All matche
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；那两处（README /
 `docs/development.md`）按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 反例搜猎（第八组：悬赏贡器 / 灵根五行 / 主线计数）
+
+### 为什么是这三组
+
+候选池是「悬赏 / 贡器、主线与日常任务计数器、灵根 / 五行相性、宗门 / 弟子、称号 / 成就」。
+宗门 / 弟子已由第五组的 `apprenticeRosterFuzz` 覆盖，日常任务与成就计数已由第四组的
+F14/F15 覆盖，称号 / 成就另有 `titleLadder`、`titleProgress`、`titleReunlock`、
+`property/titleOwnership` 四份判据，故本组取剩下状态最密的三处：
+
+| 模块 | 本轮文件 | 输入空间 | 既有判据为什么没覆盖 |
+| --- | --- | --- | --- |
+| 悬赏 / 贡器 | `bountyFuzz.spec.ts` | `(major ∈ 0..20) × (now ∈ 换版窗口内 / 到点 / 跨窗) × (herb/ore/pill 存量 ∈ {0, target−1, target, 富余}) × (bag 里够格 / 不够格 / 空) × (坏单字段 ∈ {负, NaN, 非整数, 非布尔, 空串})`；真 store 走 `sync / claim / claimEquip / sanitize`，并读 `marketOverview.bountyStatus` 的短差口径 | `bountyEconomics.spec` 只量「售出价 < 悬赏 < 购入价」；`stores/bounty.spec` 从合法板出发、各单只走一步；`marketLedgerFuzz` 守 `asPrice` 的符号。没有把「21 境生成定义域」「修形恒等 / 幂等」「交不起的原子性」「一键交跨窗」放在同一份输入空间上量 |
+| 灵根 / 五行 | `linggenElementFuzz.spec.ts` | `linggen.roots ∈ {[], 单枚, 多枚, 合法+认不得混排, 只有认不得} × element ∈ {ElementId, 未登记串, 非串}`；再跑人物页倾向、`elementGains`、`currentTribulationRelief`、`ELEMENTS[root.element]` 四条真实消费侧；另有 2^11 子集 × 5 劫型的通道同源 | `linggenAffinity.spec` / `linggenGen.spec` / `linggenRole.spec` 都从**类型合法**的 roots 出发；`elementGains.spec` 只守「认不得的 id 跳过」那一张表；`badSaveFuzz` 的 F2 只修了 `linggen` 的**顶层形状**（非空串），没有问过数组里的 `element` 是不是 `ElementId` |
+| 主线 / 计数 | `mainQuestCounterFuzz.spec.ts` | `(major ∈ 0..20, sub ∈ 0..9) × 计数向量（0 / 阈值−1 / 阈值 / 大量）× mainIdx ∈ {NaN, −3, 1.9, 31, 32, 99} × 成就表 ∈ {空, 全达成}`；120 组随机状态对账「发赏差量 = 链上各节面值之和」 | `engineChainParity` 用两个手写状态对账迁移前后；`engineChain.spec` 守守卫与顺序；`achievementDailyFuzz` 只问满级替代日课与两个计数器；`achievementStartupSelfHeal` 只守境界成就 / 称号。没有问过「32 节是否逐节可达」「一次推进的赏是否恰等于面值和」「完成态下标经修形后是否仍是 length」 |
+
+### 发现清单
+
+| # | 模块 | 结论 | 一句话 |
+| --- | --- | --- | --- |
+| F30 | 灵根 / 五行 | **真缺陷，已修复（坏档）** | `player.sanitize()` 对 `linggen.roots[*].element` 只判 string，不判是不是 `ElementId`；`bogus` 修形后原样留下，人物页的 `ELEMENTS[root.element]` 与渡劫预览的 `ELEMENT_AFFINITY[el]` 取到 undefined 当场抛错 |
+| B16 | 悬赏 / 贡器 | 边界（未修） | `MarketView.claimAllAuto` 在换版瞬间只被第一单的 `expired` 挡下；后续单看到的是新板，会替玩家交掉他没看过的单（实测第二单扣了 30 玄铁并成交） |
+| B17 | 悬赏 / 贡器 | 边界（未修） | 坏档 pill 单的 `kindId` 认不得时 `sanitize()` 仍保留：「需 3 nope，缺 3」一直挂到换版；对照坊市货架修形会丢弃认不得的 `pillId` |
+| B18 | 主线 / 日课 | 边界（未修） | 满级换板当天，先以非满级领完常规 8 条、再突破到 20 境圆满，满级新增的 `d_soul` 仍可结算 —— 那一天实际领到 9 条 |
+
+### F30：坏档五行 id 不是 `ElementId`
+
+**最小输入。** 导入信封 `data.player = {major:3, linggen:{roots:[{element:"bogus",aptitude:50},
+{element:"fire",aptitude:70}], gradeName:"真灵根", growthMult:1.8}}`（`data.game = {started:true}`）。
+
+```text
+importSaveText → bootStores → player.sanitize()（engine.start 的 sanitizeOfflineInputs 同路径）
+  修复前 → roots 仍是 [bogus, fire]
+           CharacterView 的 tendencyLines → TypeError: … (reading 'tendency')
+           currentTribulationRelief / tribulationRelief → TypeError: … (reading 'kind')
+           CharacterSigil / 灵根牌模板的 ELEMENTS[root.element].char → 同类
+  修复后 → roots 只剩 [fire]；四条消费侧都正常，火系那一条不受牵连
+```
+
+**期望 / 实际。** 期望「修形只清坏值、不改认得的那一枚」——这条口径在本仓已经写过两次：
+`ui/lifeLinggen.ts:60` 的「认不得的五行 id 只丢那一枚」与 `ui/elementGains.ts` 的
+「认不得的元素 id 被剔掉」。实际 `player.sanitize()` 的 linggen 分支只判
+`typeof element === "string"`，把 `"bogus"` 当成合法灵根留了下来。
+
+**可达性。** 存档导入是明示支持的半损坏档修复路径（与 F2、F26–F28 同一条口径；
+导入门槛只要求 `player` 是对象）。导入后刷新一次页面，`engine.start()` 就会走
+`sanitizeOfflineInputs()`；之后打开人物页（`CharacterView` 的 `tendencies` /
+灵根牌）或渡劫页（`TribulationPanel` 的 `reliefElements`、破境卡的
+`currentTribulationRelief`）都会撞上。正常建号路径不会产生这种档，故是坏档可达。
+
+**影响。** 人物页 / 渡劫页在渲染或结算时抛错（白屏 / 该页不渲染）；存档本身不丢、
+资源账不动。不是「数值错误」，是「一条死 id 让整页读不下去」——与 F2 的
+`linggen:"x"` 是同一族，只是坏得更深一层（数组元素上的值域）。
+
+**修复。** `src/stores/player.ts` 的 linggen 分支 filter 补一条
+`Object.prototype.hasOwnProperty.call(ELEMENTS, root.element)`（新增 `ELEMENTS` import；
+用自有键而不是 `in`，避免 `"toString"` 这类原型键漏网）。只过滤认不得的元素，
+合法根、顺序、`gradeName`、`growthMult` 一律原样；`roots` 全坏时清成 `[]`
+（无灵根是合法中性态）。回归见 `linggenElementFuzz.spec.ts` 的 F30。
+
+### B16：一键交的换版竞态
+
+**最小输入。** 悬赏板已是旧版（玩家正看着它）；把 `bountyAt` 拨到窗口外，行囊
+100 灵草 + 100 玄铁；依次 `bounty.claim(0)`、`bounty.claim(1)`。
+
+```text
+claim(0) → "expired"（sync 整版换新；这一单挡对了）
+claim(1) → "ok"      （before === orders.value，换版保护不再触发）
+玄铁 100 → 70，成交的是新板上玩家没看过的那张单
+```
+
+**为什么门店层修不了。** `stores/bounty.ts` 的 `before.length > 0 && orders.value !== before`
+只能识别「这一次调用发生在换版当刻」；调用方是一批时，第一单已经把板换掉，第二单看到
+的就是「新板 = before」，没有落差可判。修复应在 `MarketView.claimAllAuto` 里先记一次
+`bounty.orders` 引用，循环里板一变就停（并把已成交的赏按**实际**单面值重算，而不是
+沿用旧对象）。本轮登记、不改视图（Lead 决定只登记）。
+
+**影响。** 换版每 4 小时一次；只有玩家恰好在这一秒点「一键交」且后面还有可交的单才会
+触发。后果是替玩家交掉新板上没看过的货（灵草 / 玄铁 / 丹药类型可能已换）、总账提示
+沿用旧单的赏格。不白拿资源（多数情况下仍是同一门类、同一境界价），属竞态边界。
+
+### B17：坏单的 pill 位
+
+**最小输入。** 导入 `data.bounty = {bountyAt: now, orders:[{idx:0, kind:"pill",
+kindId:"nope", target:3, tier:0, reward:{m:1,e:2}, extra:0, claimed:false}]}`，
+`player.major = 3`。
+
+```text
+修复前 / 现状 → sanitize 保留 kindId:"nope"（只修 target/tier/reward/extra/claimed）
+               bountyStatus 的 label = pillDef("nope")?.name ?? "nope"
+               界面：「需 3 nope，缺 3」；按钮永久置灰
+               claim(0) → "insufficient"（pills["nope"] 永远不存在）
+```
+
+**为什么只登记。** 不崩、不能成交、不会白扣；四小时后的换版把整版重置。对照
+`stores/market.ts` 的货架修形会整格丢弃认不得的 `pillId`，所以这是一处口径差，
+但影响仅限「坏档 + 未换版」的显示文本。若将来把「内容删除后的前向兼容」当正式要求，
+修法是把 `kind==="pill" && !pillDef(kindId)` 的纸整张丢掉（与坊市货架同一句）。
+
+### B18：满级换板当天多领一条日课
+
+**最小输入。** 当日计数器给足 8 条常规日课的量（含 `soulsRefined ≥ 1`），先在
+`atMaxRealm=false` 下 `settleDailies` 领完；随后玩家突破到 20 境圆满，再以
+`atMaxRealm=true` 结算同一份 `period/base/done`。
+
+```text
+常规板 settled = 8 条（d_kill … d_equip，含 d_break）
+满级板 settled = ["d_soul"]   ← 同一天里又多领一条
+当天合计 9 条；额外面值 = 悟道 6
+```
+
+**判定。** 一次性（每个存档只跨一次满级门槛），不影响正常日课换期，也不改任何已有
+奖励口径；按「边界」登记不修。若将来要收口，换板结算时应把「当日已在旧板上领过的
+替换位」一并写进新板的 `claimed`（即按 `d_break` 的已领状态映射到 `d_soul`）。
+
+### 误报排除与边界（不另计缺陷）
+
+- **`bountyAt` 落在未来**（系统时钟前拨后回拨 / 坏档）会让悬赏板一直不换版。这与
+  `stores/market.ts` 的 `stockedAt` 同一条口径（只夹非负、不封顶），且产品自身只写
+  `Date.now()`；属时钟 / 坏档类边界，不是本组缺陷。
+- **`kind` 与 `kindId` 交叉**（e.g. `kind:"herb", kindId:"ore"`）会让短差按灵草算、
+  交货按玄铁扣。实测不可达：界面按钮先过 `bountyStatus.ready`，一键交也只收 ready 单；
+  交叉档里能造出的只有「置灰后仍可编程调用」的不可达路径。未按缺陷计。
+- **贡器跨档换本钱** 是误报：赏格按实交之品的 `tier` 现算，但玩家买不到高于本境的
+  装备；与第七组「跨档材料名义套利」同一条折算理由。
+- **`claim` 的自动取件**（不传 uid、顺取行囊第一件够格兵刃）不可达：`MarketView`
+  对贡器单一律走 `claimEquip` 的点选路径，「一键交」显式排除 `kind === "equip"`；
+  `claim` 的自动分支只被 `stores/bounty.spec` 直接调用。
+- **`daily.done` 里的未知 id** 不会被当成任务、也不会挡住结算（库只按任务 id 比对）；
+  坏档保留它们只多一点无害字段，未按缺陷计。
+- **计数器里的未知键**（`counters.bogus`）同样无害：成就 / 日课 / 主线都按键取，
+  未知键不参与任何判定；`asNumberRecord(..., 0)` 已把负值与 NaN 夹回 0。
+- **满级换板之外的日课 `daily.date` 异常**不会软锁：`rolloverDailyIfNeeded` 判的是
+  「日期不等」，未来日期在下一次时钟回到正常值时只会触发一次换期，不会像数值型
+  截止时间那样把板卡住。
+
+### 故障注入验证（第八组）
+
+两次注入都把产品文件临时改回「修复前 / 错误」行为，跑本组 spec 确认点名红，再恢复：
+`quests.ts` 用备份覆盖后 `git diff --stat src/stores/quests.ts` 为空；`player.ts` 恢复后
+`git diff` 只剩 F30 的修复本身，与注入前的备份逐字节一致。
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| `stores/player.ts` 去掉 `Object.prototype.hasOwnProperty.call(ELEMENTS, root.element)` 这条守卫 | `linggenElementFuzz.spec.ts` | F30 与「只剩认不得的 id」点名红：`认不得的五行 id 修形后还留在灵根里 — expected [ 'bogus', 'fire' ] to deeply equal [ 'fire' ]`；`认不得的根应被清成空表 … expected [ { element: 'nope', … } ] to deeply equal []` |
+| `stores/quests.ts` 的 `maxIdx` 从 `MAIN_QUESTS.length` 改回 `MAIN_QUESTS.length - 1`（历史上「完成后钳回末节、每次读档重发终章赏」的形状） | `mainQuestCounterFuzz.spec.ts` | 「完成态读档」与「坏档 mainIdx」点名红：`完成态在修形里被钳回末节 —— 下一次补扫会重发终章赏: expected 31 to be 32`；`mainIdx=32 的修形落点不是 32: expected 31 to be 32` |
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                                    Test Files  25 passed (25)
+bun run test -- <本组相关既有 spec 17 个>                         Test Files  17 passed (17)
+bun run type-check                                               exit=0
+bunx vp lint <4 个改动文件>                                       0 warning / 0 error
+bunx vp fmt --check <4 个改动文件>                                All matched files use the correct format
+```
+
+相关既有 spec 的清单：`stores/bounty.spec.ts`、`core/bountyEconomics.spec.ts`、
+`core/marketOverview.spec.ts`、`stores/market.spec.ts`、`core/linggenAffinity.spec.ts`、
+`core/linggenGen.spec.ts`、`core/linggenRole.spec.ts`、`ui/elementGains.spec.ts`、
+`core/elementNeutral.spec.ts`、`stores/player.rebirth.spec.ts`、`core/engineChain.spec.ts`、
+`core/engineChainParity.spec.ts`、`core/engineDailyParity.spec.ts`、
+`core/dailySettleOrder.spec.ts`、`core/achievementStartupSelfHeal.spec.ts`、
+`core/questProgress.spec.ts`、`core/fuzz/badSaveFuzz.spec.ts`。
+
+未跑全量 test，也未跑真浏览器门；F30 的消费侧按 `CharacterView.vue:866`（`tendencies`）、
+`CharacterView.vue:134`（`ELEMENTS[root.element].char`）、`TribulationPanel.vue:269`
+（`reliefElements`）与 `tribulationDecision.ts:628`（`currentTribulationRelief`）核对，
+B16 的视图路径按 `MarketView.vue:422` 的 `claimAllAuto` 核对，均用产品函数 + 真实导入
+链路验证，未做组件渲染断言。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/stores/player.ts
+ M docs/verification/property-tests.md
+ M docs/verification/invariants.md
+?? src/core/fuzz/bountyFuzz.spec.ts
+?? src/core/fuzz/linggenElementFuzz.spec.ts
+?? src/core/fuzz/mainQuestCounterFuzz.spec.ts
+```
+
+新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
+那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
 
 ## 没覆盖的 Bug 与原因
 
