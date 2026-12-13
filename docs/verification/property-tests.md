@@ -27,6 +27,10 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 第十九批再补 3 个 fuzz spec（启动归来结算顺序 / 弟子出发境界 / 灵脉与洞府读形），
 见「反例搜猎（第十三组）」。这一批与前几批不同：其中一条是**启动顺序**缺陷
 （不是某个字段的值），修复落在 `App.vue` 的调用次序上。
+第二十批再补 1 个 fuzz spec（启动修形链 / 秘境仇敌快照 / 逐站兜底），
+见「反例搜猎（第十四组）」。这一批接着第十三组的启动链往下挖一层：
+F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本身跑不跑得完**没有判据 ——
+本批搜出的一处坏快照就能让整条链在第一站抛错，顺序修法被绕开。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 49 个。
 
 ## 结论
@@ -137,6 +141,19 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   （`accrue` 的余数域）：旧判据里 `wudao:3` 被当作合法零头保留，会让下一次产出
   白送 3 点，已按小数部分修形并同步那条旧断言。四条都按「旧实现红 → 修根因 →
   新实现绿」处理；故障注入与范围见「反例搜猎（第十三组）」。
+- 第二十批在 `src/core/fuzz/` 再补 1 个 spec（启动修形链 / 秘境仇敌快照 / 逐站兜底），
+  搜出并修复 **1 条坏档可达的缺陷（两个消费面）**：`player.secretRealm.foe` 的修形
+  只判 `foe !== undefined` 与 `"maxHp" in foe` —— `foe: null` / 数字 / 字符串在 `in`
+  运算符上直接抛 TypeError，而 player 是 `sanitizeOfflineInputs()` 的第一站，一处抛错
+  让后面 16 个 store 全部不修形、同一 try 里的 `settleOffline()` 一并跳过（实测离线
+  2h 修为 +0，且 `lastActiveAt` 已被推平，这段收益永久丢失）；F42 的坏形状
+  （`market.consign:null`）随之仍能让 `settleReturn` 抛错、再次打断 onMounted。
+  同一条守卫的另两个形状过检被留下：`attack/maxHp/defense` 为 null 的 foe 让历练页
+  秘境卡预览渲染期抛错，空 GNum（`{}`）的 foe 让预览与实战都白判胜。修法两处：
+  `stores/player.ts` 的 `foeShapeOk`（name / attack / defense / maxHp / speed /
+  skills / mods 全成形才留，否则 `undefined` —— 秘境预览已有「莫测」占位、实战会现掷），
+  以及 `core/offline.ts` 把 17 站修形改成**逐站 try/catch**、链尾经诊断通道统一报一次。
+  按「旧实现红 → 修根因 → 新实现绿」处理；故障注入与范围见「反例搜猎（第十四组）」。
 
 ```bash
 cd /workspace/xian
@@ -3028,6 +3045,165 @@ bunx vp fmt <本批 7 个文件>                 Finished（改动后复跑 3 �
 未改 `package.json` / `vite.config.ts`；未提交 git。工作区里
 `M src/core/formal/*.spec.ts`、`M src/core/property/*.spec.ts`、
 `M docs/verification/code-size.md` 是并行任务（task-32）的改动，不属于本批。
+
+## 反例搜猎（第十四组：启动修形链 / 秘境仇敌快照 / 逐站兜底）
+
+本组接着第十三组的启动链往下挖一层。F42 的修法把 `settleReturn` 挪到
+`engine.start()` 之后，理由写在 `App.vue` 的注释里：「先让引擎把档修成可用形状，
+这一拍才结算」。这是一句**依赖**，而依赖的另一端没有判据 —— `sanitizeOfflineInputs()`
+是 17 个 store 的直调链，没有逐站兜底。于是本组换的两对「被比对象」是：
+
+```text
+修形链的前提   vs  修形链的内部   （settleReturn 依赖 sanitize 跑完；sanitize 无隔离）
+持久化快照     vs  消费侧字段     （secretRealm.foe：修形校验的字段 ⊂ 消费侧读的字段）
+```
+
+### 模块与输入空间
+
+```text
+模块 A  启动链：App.vue 的 onMounted × engine.start() × settleOffline × settleReturn
+        输入空间 = 导入门槛（player/game 是 object）接受的任意 JSON 形状；
+        重点：player.secretRealm.foe（修形读它）× market.consign（settleReturn 读它）
+模块 B  秘境仇敌快照：foe ∈ {null, 数字, 字符串, 布尔, 缺 skills,
+        attack/defense/maxHp 为 null, attack/defense/maxHp 为空对象}
+        × 合法 foe（反空转：修形不许把好敌人也丢掉）
+模块 C  修形链隔离：任一站 sanitize 抛错 × 后续 16 站是否照跑 × 离线收益是否仍入账
+```
+
+### 发现列表
+
+| # | 分类 | 最小输入 | 期望 / 实际（旧实现） | 可达性 | 修法与回归 |
+| --- | --- | --- | --- | --- | --- |
+| F46 | **真缺陷**（坏档 / 修形链中断 / 离线收益被存掉） | 导入档 `data.player={major:3,secretRealm:{realmId:"sr_kurong",layer:1,foe:null}}`（`game` 分片照常给 started:true、lastActiveAt 为 2h 前） | 期望：`sanitizeOfflineInputs()` 不抛，读不下去的 foe 整栏作废，离线归来照常结算；实际：`player.ts:908` 的 `"maxHp" in foe` 抛 `TypeError: Cannot use 'in' operator to search for 'maxHp' in null`，player 是链上第一站 → 其余 16 个 store 不修形、同一 try 的 `settleOffline()` 一并跳过（实测 2h 离线修为 **+0**，合法档 +1,513,505），而 `game.stampActive(now)` 已把 `lastActiveAt` 推平 —— 这段收益永久丢失，每次重开重演 | 导入 / 手改档；`foe` 非对象的形状同理（数字 / 字符串 / 布尔） | `stores/player.ts`：新增 `foeShapeOk`，name / attack / defense / maxHp（GNum 的 m、e 有限）/ speed / skills / mods 全成形才留，否则 `foe: undefined`（与 `sanitizeMarkReplay` / `sanitizeVoidWorld` 同一口径）；回归 `startupRepairFuzz.spec.ts` |
+| F46-b | **真缺陷**（同一守卫的另一面：过检后消费侧坏） | `foe:{name:"影",attack:null,defense:null,maxHp:null,speed:1,skills:[],mods:{}}`；另一形 `attack/defense/maxHp: {}` | 期望：读不下去的快照整栏作废；实际：`typeof null === "object"` 且 `"maxHp" in foe` 为真 → 原样保留。`SecretRealmCard` 的 `preview` → `secretLayerPreview` → `previewRngFor` 读 `foe.attack.m`，历练页渲染期抛 `Cannot read properties of null (reading 'm')`；空 GNum 那一形连抛都不抛：预览报「胜算在握」（0.93）、`fightSecretLayer()` 直接判胜（实测 `{"win":true,…}`）—— 坏档白拿秘境战利 | 导入 / 手改档；玩家正在秘境中时历练页才渲染那一张卡 | 同一处 `foeShapeOk`；回归 `startupRepairFuzz.spec.ts`（预览不抛 + 作废后 `rate === 0`「莫测」+ 实战现掷不抛） |
+| — | **修法（非独立缺陷）**：F42 的排序修法依赖「修形链跑完」，本批把它变成真前提 | 旧实现：任一 store 的 sanitize 抛错都会让 `engine.start()` 吞掉异常后继续，`settleReturn` 在半修形档上执行 | 期望：一站失败，其余照修，链尾统一报一次；实际：一处抛错全链停摆 | 任意未来新增的 sanitize 抛错（F46 只是一个触发器） | `core/offline.ts`：17 站改为 `sanitize(store, () => useXStore().sanitize())`，逐站 try/catch 记 `{store,error}`，链尾 `console.warn` + `recordRuntimeDiagnostic({info:"sanitize.store"})` 统一报一次（不静默吞），后续站的调用形态不变（`storeResilience` 的静态扫描仍能对上） |
+
+### 最小复现
+
+与导入路径等价的落盘（导入只校验 player / game 是 object，`foe` 不设门槛）：
+
+```ts
+localStorage.setItem(persistConfig("game").key, JSON.stringify({
+  started: true, lastActiveAt: Date.now() - 2 * 3_600_000,
+}));
+localStorage.setItem(persistConfig("player").key, JSON.stringify({
+  major: 3,
+  secretRealm: { realmId: "sr_kurong", layer: 1, enteredAt: 1, foe: null },
+}));
+bootStores();
+engine.start();          // 旧实现：抛出后被吞，settleOffline 未执行
+settleReturn(Date.now());
+```
+
+旧实现实测流水（`bun run test -- src/core/fuzz/startupRepairFuzz.spec.ts`）：
+
+```text
+[引擎] 离线结算异常 TypeError: Cannot use 'in' operator to search for 'maxHp' in null
+    at Proxy.sanitize (src/stores/player.ts:908)
+    at sanitizeOfflineInputs (src/core/offline.ts:906)
+离线 2h：合法档 exp 1000 → 1,514,505；foe:null 档 exp 1000 → 1000（+0）
+补上 market.consign:null 后：settleReturn 抛 TypeError: consign.value is not iterable
+```
+
+### 故障注入（旧实现复现）
+
+先把两处修法撤回（`git checkout HEAD -- src/stores/player.ts src/core/offline.ts`），
+对应用例当场红，再恢复（`cmp` 逐字确认恢复成功）。红的正好是缺陷面：
+
+```text
+六个坏 foe 形状（null / 数字 / 字符串 / 布尔 / null 三维 / 空 GNum）   红
+坏 foe 过检后秘境预览抛错                                             红
+坏 foe 作废后实战现掷                                                 红
+ foe 坏掉时 2h 离线修为仍入账                                         红
+ F42 组合坏档（foe:null + consign:null）启动链不中断                    红
+ 单站抛错不打断整条链（player 抛一次，market/quests 仍被修形）          红
+反空转：合法 foe 修形后原样保留、预览可用                               绿（修复前后都绿）
+只把 foe 抹成 undefined 后同一条链路恢复（根因就是那一处守卫）          绿（修复前后都绿）
+```
+
+### 边界登记（不修，记下取舍）
+
+- **B31 超时 fail-open 之后改判只读：心跳仍在跑。** `acquireSaveWriterRole` 的
+  500ms 探测超时先按写者答 `true`（fail-open，不让启动挂在锁上）；若稍后锁回调
+  才回「没拿到」，`core/singleWriter` 会把本页翻成 `saveReader` 并 `blockSaveWrites()`。
+  但此时 `App.vue` 已按「我是写者」跑过 `engine.start()`，而 `saveReader` 只在
+  onMounted 读一次、没有 watcher，`blockSaveWrites()` 只管写盘不碰引擎 ——
+  这一页会带着**仍在推进的心跳**做只读页，正是 `App.vue` 注释要避免的「假读数」。
+  可达性：锁服务慢 / 主线程被长任务占住，回调晚于 500ms。横幅已说明「进度不会保存」，
+  不会误导存档，故只登记不改（属 fail-open 取舍）。
+- **B32 `App.vue` 注释与实现不同口径。** 注释写「只读页整段跳过」，
+  而 `settleReturn` 实际被无条件调用，跳过靠 `market` / `bounty` / `apprentice`
+  四道 store 闸（`useReturnSettle.ts` 文件头明写「只读页由各 store 自己拦下,
+  这里照调不误」）。两处话不一致，后来者可能据此在 App 侧加冗余 if，或反过来
+  删掉 store 闸。建议把 App 那句改成「只读页由各 store 闸拦下」。
+- **B33 前缀键域收进了两个非存档偏好键。** `isSaveOwnedKey` 把任何 `xuanshu.`
+  前缀键都算作本作键域，于是 `applyImportPayload` 成功导入与 `clearAllSave()`
+  都会删掉 `xuanshu.boot-theme`（首帧主题）与 `xuanshu.swSeenVersion`
+  （「稍后」更新的版本记账）—— 实测清档后只剩 `other.app.key`，导入成功后只剩
+  `xuanshu.game` / `xuanshu.player`。影响：导入后同一版本的更新提示可能再现、
+  首帧主题退回系统偏好（下次启动由 settings 重写）；均非进度数据，登记不修。
+
+### 误报排除（不重开）
+
+- `player: null` / `game: null` 被导入门槛接受：`importCorruption.spec` 明写这是
+  「接受半损坏档、由 sanitize 修成形」的设计口径（`typeof null === "object"`），
+  本组不翻案 —— F46 修的是**修形自己抛错**，不是「接受坏形状」。
+- F42 的既有五种坏切片（`market.consign` / `market.stock` / `bounty.orders` /
+  `apprentice.apprentices` 为 null 或含 null 元素）已由 `startupOrderFuzz.spec.ts`
+  覆盖，本组只补「修形链本身被打断」这一层，不重复。
+- 修形失败的那一站保持原状（不补造、不回滚）：坏档本来就有一片没修，
+  「少修一片」远好过「一片都不修」—— 这是取舍，不是遗漏。
+
+### 运行结果
+
+```bash
+bun run test -- src/core/fuzz
+```
+
+```text
+Test Files  41 passed (41)
+```
+
+相关既有 spec（启动 / 存档 / 离线 / 秘境，17 个）：
+
+```text
+storeResilience / startupOrder / singleWriter / useReturnSettle / importCorruption /
+saveRoundTrip / saveFailureNotice / storeRoundTripLaws / secretRealm /
+secretRealmCostScaling / secretRealmCoverage / secretRealmHealScope /
+secretRealmValue / startupOrderFuzz / secretLayerStateFuzz / secretPreviewFuzz /
+player.rebirth → Test Files 17 passed (17)
+```
+
+离线 / 引擎相关（12 个）：
+
+```text
+offlineCap / offlineClockSkew / offlineFuzz / offlineLedger / offlineModeReward /
+offlineParity / offlineScope / offlineWinnableLoot / engineTick / enginePause /
+unlockChainSelfHeal / titleOwnershipOrderResidual → Test Files 12 passed (12)
+```
+
+```text
+bun run type-check                         exit=0
+bunx vp lint <本批 3 个文件>                0 warning / 0 error
+bunx vp fmt --check <本批 3 个文件>         All matched files use the correct format
+```
+
+### 范围证据
+
+本批改动（`git status --short` 里属于本任务的路径）：
+
+```text
+ M src/stores/player.ts                     ← F46：secretRealm.foe 的 foeShapeOk 校验
+ M src/core/offline.ts                      ← sanitizeOfflineInputs 逐站兜底 + 链尾统一报一次
+ M docs/verification/property-tests.md      ← 本节 + 结论 / 前言
+ M docs/verification/invariants.md          ← §9 第十四组
+ M README.md / docs/development.md          ← 新增一个 fuzz spec 后的 spec 计数同步（docs-check 核对）
+?? src/core/fuzz/startupRepairFuzz.spec.ts
+```
+
+未改 `App.vue`、其他 store 与其他 spec；未改 `package.json` / `vite.config.ts` /
+`scripts/test-report.mjs`（`core/fuzz/` 已在分类映射里，新 spec 自动归入 Audit 册）；
+未提交 git。B31–B33 三条边界只登记，未改产品源码。
 
 ## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
 

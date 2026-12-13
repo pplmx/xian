@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { NAME_MAX } from "@/utils/nameLimit";
 import { computed, ref } from "vue";
 import type {
+  CombatantSnap,
   FinalStats,
   GNum,
   LinggenProfile,
@@ -833,6 +834,51 @@ export const usePlayerStore = defineStore(
       suppressQualified.value = [];
     }
 
+    /**
+     * 秘境仇敌快照的读档校验 —— 与 `sanitizeMarkReplay` / `sanitizeVoidWorld` 同一口径:
+     * 消费侧读得下去才留,读不下去的整栏作废。
+     *
+     * 消费侧是 `secretLayerPreview` → `previewRngFor`(读 `attack.m` / `defense.m` /
+     * `maxHp.m`)与 `fightSecretLayer` → `resolveCombat`(读 `skills` / `speed` /
+     * `mods`)。作废是**已有的合法态**:`foe` 是可选字段,预览给「莫测」占位、
+     * 实战用 `state.foe ?? secretLayerFoe(...)` 现掷。
+     *
+     * 此前只判 `foe !== undefined` 与 `"maxHp" in foe`:
+     * - `foe: null` / 数字 / 字符串在 `in` 运算符上直接抛 TypeError,而 `player`
+     *   是 `sanitizeOfflineInputs()` 的第一站 —— 一处抛错,后面 16 个 store 全部
+     *   不修形,同一 try 里的 `settleOffline()` 也一并跳过(整段离线收益被存掉,F46);
+     * - `typeof null === "object"`,所以 `attack: null` 之类的快照能过检被留下,
+     *   历练页的秘境卡渲染期读 `foe.attack.m` 抛错;空 GNum(`{}`)过检后则被
+     *   当成「无血无攻」的敌人,预览与实战都白判胜。
+     */
+    function foeShapeOk(raw: unknown): raw is CombatantSnap {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+      const foe = raw as Partial<CombatantSnap>;
+      const gnumOk = (v: unknown): boolean => {
+        if (!v || typeof v !== "object") return false;
+        const shaped = v as { m?: unknown; e?: unknown };
+        return (
+          typeof shaped.m === "number" &&
+          Number.isFinite(shaped.m) &&
+          typeof shaped.e === "number" &&
+          Number.isFinite(shaped.e)
+        );
+      };
+      return (
+        typeof foe.name === "string" &&
+        gnumOk(foe.attack) &&
+        gnumOk(foe.defense) &&
+        gnumOk(foe.maxHp) &&
+        typeof foe.speed === "number" &&
+        Number.isFinite(foe.speed) &&
+        !!foe.mods &&
+        typeof foe.mods === "object" &&
+        !Array.isArray(foe.mods) &&
+        Array.isArray(foe.skills) &&
+        foe.skills.every((skill) => !!skill && typeof skill === "object")
+      );
+    }
+
     /** 存档修复 */
     function sanitize(): void {
       /*
@@ -901,15 +947,9 @@ export const usePlayerStore = defineStore(
           secretRealm.value = null;
         } else {
           // 已掷定敌人原样保留(预览==实战须同源,往返不裂);缺/坏则不补——
-          // 战时兜底现掷,这里不留死值。
+          // 战时兜底现掷,这里不留死值(校验见 foeShapeOk)。
           const { foe } = sr;
-          const foeOk =
-            foe !== undefined &&
-            "maxHp" in foe &&
-            "attack" in foe &&
-            typeof foe.name === "string" &&
-            typeof foe.maxHp === "object" &&
-            typeof foe.attack === "object";
+          const foeOk = foeShapeOk(foe);
           secretRealm.value = {
             realmId: sr.realmId,
             enteredAt: asFiniteNumber(sr.enteredAt, Date.now(), 0),

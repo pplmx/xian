@@ -93,6 +93,7 @@ import { usePacingTelemetry } from "@/stores/pacingTelemetry";
 import { useMarketStore } from "@/stores/market";
 import { useBountyStore } from "@/stores/bounty";
 import { useApprenticeStore } from "@/stores/apprentice";
+import { recordRuntimeDiagnostic, summarizeError } from "./diagnostics";
 import { SECS_PER_HOUR, MS_PER_SEC } from "@/data/constants";
 
 /**
@@ -901,23 +902,58 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
  * 从前只有 player/resources/lore/dongfu 四处 —— 其余八个分片若被写坏,
  * 会在**渲染期**抛出(如 cultivation.gongfaBranch 为 null 时的 Object.entries),
  * 玩家看到的是白屏。见 storeResilience.spec:逐个字段灌 undefined 的红线。
+ *
+ * ## 逐站兜底(不是逐站自治)
+ *
+ * 这十七站是**同一条链**:market / bounty / apprentice 的修形是 `settleReturn`
+ * 的前置(`App.vue` 的启动顺序判据就建立在这句话上)。而任何一站的 sanitize 都可能
+ * 因为一个没料到的形状抛错 —— player 曾因 `secretRealm.foe: null` 在 `in` 运算符上
+ * 抛 TypeError(F46)。抛错若直接冒出去,`engine.start()` 只会把它吞进诊断,后面
+ * 十六站全部不修形,`settleReturn` 又在半修形的档上抛错、再次打断 onMounted。
+ *
+ * 故每一站独立 try/catch:失败的那一站跳过,其余照跑;链尾统一报一次(诊断通道 +
+ * console.warn),不静默吞。修形失败的 store 保持原状 —— 它本来就是坏档,
+ * 「少修一片」远好过「一片都不修」。
  */
 export function sanitizeOfflineInputs(): void {
-  usePlayerStore().sanitize();
-  useResourcesStore().sanitize();
-  useLoreStore().sanitize();
-  useDongfuStore().sanitize(); // 洞府等级非法会把离线封顶小时算成 NaN,收益全线 NaN
-  useCultivationStore().sanitize();
-  useInventoryStore().sanitize();
-  useQuestsStore().sanitize();
-  useAdventureStore().sanitize();
-  useEndgameStore().sanitize();
-  useLoadoutsStore().sanitize();
-  useSettingsStore().sanitize();
-  useGameStore().sanitize();
-  useDiagStore().sanitize();
-  usePacingTelemetry().sanitize();
-  useMarketStore().sanitize();
-  useBountyStore().sanitize();
-  useApprenticeStore().sanitize();
+  const failures: Array<{ store: string; error: unknown }> = [];
+  const sanitize = (store: string, run: () => void): void => {
+    try {
+      run();
+    } catch (error) {
+      failures.push({ store, error });
+    }
+  };
+  sanitize("player", () => usePlayerStore().sanitize());
+  sanitize("resources", () => useResourcesStore().sanitize());
+  sanitize("lore", () => useLoreStore().sanitize());
+  // 洞府等级非法会把离线封顶小时算成 NaN,收益全线 NaN
+  sanitize("dongfu", () => useDongfuStore().sanitize());
+  sanitize("cultivation", () => useCultivationStore().sanitize());
+  sanitize("inventory", () => useInventoryStore().sanitize());
+  sanitize("quests", () => useQuestsStore().sanitize());
+  sanitize("adventure", () => useAdventureStore().sanitize());
+  sanitize("endgame", () => useEndgameStore().sanitize());
+  sanitize("loadouts", () => useLoadoutsStore().sanitize());
+  sanitize("settings", () => useSettingsStore().sanitize());
+  sanitize("game", () => useGameStore().sanitize());
+  sanitize("diag", () => useDiagStore().sanitize());
+  sanitize("pacing", () => usePacingTelemetry().sanitize());
+  sanitize("market", () => useMarketStore().sanitize());
+  sanitize("bounty", () => useBountyStore().sanitize());
+  sanitize("apprentice", () => useApprenticeStore().sanitize());
+  if (failures.length === 0) return;
+  /*
+   * 链尾只报一次:逐站弹 toast 会在一次启动里刷屏。进的是**现有诊断通道**
+   * (设置页可查、随导出存档一起走),再补一行 console.warn 给开发面。
+   */
+  const detail = failures
+    .map(({ store, error }) => `${store}: ${summarizeError(error)}`)
+    .join("; ");
+  console.warn(`[读档修形] ${failures.length} 个分片修形失败,其余照常修形:`, detail);
+  recordRuntimeDiagnostic({
+    info: "sanitize.store",
+    message: detail,
+    route: typeof location === "undefined" ? "" : location.hash,
+  });
 }
