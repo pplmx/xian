@@ -14,42 +14,33 @@
 import { describe, expect, it } from "vite-plus/test";
 import { breakRefundOf } from "./breakthrough";
 
-describe("退返比例 · 取值", () => {
-  it("没有退返来源时是 0 —— 失败照常掉全额", () => {
-    expect(breakRefundOf({})).toBe(0);
-  });
-
-  it("照实取词条/天赋给的值", () => {
-    expect(breakRefundOf({ breakRefund: 0.1 }), "天赋「圆融」档").toBeCloseTo(0.1, 6);
-    expect(breakRefundOf({ breakRefund: 0.2 }), "词条「道心」满档").toBeCloseTo(0.2, 6);
-  });
-});
-
 /**
- * 上限 —— 这一节正是变异漏网的那一处。
+ * 一行一例:`undefined` 表示没有退返来源,其余照实取词条/天赋给的值。
  *
  * 上限存在的理由:退返越高失败代价越小;叠到 100% 失败就成了零代价,
  * 「揣着修为赌一把 vs 稳妥攒材料」这个取舍随之消失。当前数据离 0.8 很远,
  * 故它是**防御性上限**,防的是以后有人把 breakRefund 的数据往上调。
  */
-describe("退返比例 · 封顶 80%", () => {
-  it("恰好 0.8 时仍是 0.8", () => {
-    expect(breakRefundOf({ breakRefund: 0.8 })).toBeCloseTo(0.8, 6);
-  });
+const CASES: ReadonlyArray<[raw: number | undefined, want: number]> = [
+  [undefined, 0], // 没有退返来源 —— 失败照常掉全额
+  [0.05, 0.05],
+  [0.1, 0.1], // 天赋「圆融」档
+  [0.2, 0.2], // 词条「道心」满档
+  [0.8, 0.8], // 恰好在上限:仍是 0.8
+  [0.9, 0.8], // 超过一律压回 —— 不许把失败代价抹平
+  [1, 0.8],
+  [1.5, 0.8],
+  [2, 0.8],
+  [10, 0.8],
+  [100, 0.8],
+];
 
-  it("超过 0.8 一律压回 0.8 —— 不许把失败代价抹平", () => {
-    for (const raw of [0.9, 1, 1.5, 2, 10, 100]) {
-      expect(breakRefundOf({ breakRefund: raw }), `breakRefund=${raw} 没有封顶`).toBeCloseTo(
-        0.8,
-        6,
-      );
+describe("退返比例 · 取值与封顶 80%", () => {
+  it("照实取来源值,超过 0.8 一律压回", () => {
+    for (const [raw, want] of CASES) {
+      const mods = raw === undefined ? {} : { breakRefund: raw };
+      expect(breakRefundOf(mods), `breakRefund=${raw}`).toBeCloseTo(want, 6);
     }
-  });
-
-  it("下限不受影响 —— 封的是上限,不是把 0 抬到 0.8", () => {
-    // 这正是 Math.max 那个变异的样子:它会让任何输入都 ≥ 0.8
-    expect(breakRefundOf({})).toBe(0);
-    expect(breakRefundOf({ breakRefund: 0.05 })).toBeCloseTo(0.05, 6);
   });
 
   it("封顶后的失败代价算得出来 —— 18% × (1 − 0.8) = 3.6%", () => {

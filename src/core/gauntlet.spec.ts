@@ -20,20 +20,7 @@ import {
   CELESTIAL_BASE_DEPTH,
   type ReferenceStats,
 } from "./gauntlet";
-
-function playerSnap(power: number): CombatantSnap {
-  return {
-    name: "测试道人",
-    icon: "user",
-    isPlayer: true,
-    attack: gn(30 * power),
-    defense: gn(15 * power),
-    maxHp: gn(400 * power),
-    speed: 1,
-    mods: {},
-    skills: [{ name: "试剑", mult: 1.6, rate: 0.25 }],
-  };
-}
+import { playerSnap } from "@/test/specKit";
 
 const REF: ReferenceStats = { attack: gn(1000), defense: gn(600), maxHp: gn(5000) };
 const foe = (name: string, atkR: number, hpR: number): CombatantSnap =>

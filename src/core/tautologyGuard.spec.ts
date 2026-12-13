@@ -105,6 +105,18 @@ const EXEMPT_SUBJECTS = [
   "qingheDay",
   "stormDay",
   "unfocused",
+  // ⑤ 形式化验证里「值可以为 0、但不许为负」的下界断言
+  //   —— 它们不是恒真:计算路径一旦漏符号就会变红(见 formal/*.spec.ts)。
+  "cmp(a, c)", // 传递性:cmp 的结果可以是 0,负值才是失败
+  "addMonotone", // 规范形域内加正数不许让被加数变小;0 是合法等号
+  "cmp(cur, prev)", // 灵石产出不随层级回落;相等合法
+  "cur.m", // stoneByTier 尾数为负即符号错误
+  "out.m", // expFromSecs 结果尾数为负即符号错误
+  "c.m", // subClamp 结果尾数为负即符号错误
+  "q.affixes[0]", // 品质词条下限是 0 起的整数;负值即越界
+  "stoneByTier(tier, amount).m", // 掉落表的产出尾数
+  "sanitized", // asNonNegInt 的返回值,负值即清洗失败
+  "clippedValue", // asNumberRecord 裁剪后的每个值,负值即裁剪失败
 ] as const;
 
 /**

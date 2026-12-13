@@ -30,9 +30,10 @@
  * 所以它不会因为调数值而红 —— 只会在有人新加一个灰按钮而不写理由时红。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "@/test/readSource";
+import { collectVue } from "@/test/specKit";
 
 /**
  * 已知不需要报差额的按钮 —— 它们灰掉的原因是**结构性**的,不是资源不足。
@@ -43,16 +44,6 @@ const STRUCTURAL_DISABLE = new Set([
   "currentChallengeStepIndex === 0",
   "currentChallengeStepIndex === CHALLENGE_STEPS.length - 1",
 ]);
-
-function collectVue(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === "tp") continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) collectVue(full, out);
-    else if (entry.name.endsWith(".vue")) out.push(full);
-  }
-  return out;
-}
 
 describe("付不起的按钮 · 必须报出还差多少", () => {
   it("带资源判定的 :disabled 按钮都有差额说明", () => {

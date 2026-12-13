@@ -100,9 +100,12 @@
             <button
               v-if="row.equipped"
               class="slot-candidate-row__action btn-ghost min-h-[28px] whitespace-nowrap !px-2.5 !py-1 !text-body"
+              :disabled="inventory.bagFull"
+              :title="inventory.bagFull ? '行囊已满 · 尚差 1 格才能卸下' : undefined"
+              :aria-label="inventory.bagFull ? '行囊已满,尚差 1 格才能卸下' : '卸下'"
               @click="unequipSlot()"
             >
-              卸下
+              {{ inventory.bagFull ? "行囊满" : "卸下" }}
             </button>
             <button
               v-else
@@ -302,7 +305,10 @@ function equipItem(uid: string): void {
 
 function unequipSlot(): void {
   if (!props.slotName) return;
-  inventory.unequip(props.slotName);
+  if (!inventory.unequip(props.slotName)) {
+    ui.toast("行囊已满,先腾出一格再卸下这身装备", "warn");
+    return;
+  }
   candidateLimit.value = SLOT_CANDIDATE_RENDER_BATCH;
   focusCandidate();
 }

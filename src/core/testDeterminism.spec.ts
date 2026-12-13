@@ -24,24 +24,12 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { stripComments } from "@/test/stripComments";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { specFiles } from "@/test/specKit";
 
 const ROOT = resolve(__dirname, "../..");
 const SRC = join(ROOT, "src");
-
-function specFiles(): string[] {
-  const out: string[] = [];
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".spec.ts")) out.push(full);
-    }
-  };
-  walk(SRC);
-  return out.sort();
-}
 
 describe("测试确定性 · 不许对真实时钟做相等断言", () => {
   const files = specFiles();

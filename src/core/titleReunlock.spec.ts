@@ -9,35 +9,14 @@
  * 本档用真·持久化回路跑一遍 解锁 → 落盘 → 清档 → 从磁盘重建 → 重解锁,
  * 任一环(成就没落盘 / 清档漏删 quests 分片 / 重建还带出旧成就)都逃不过。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import { createApp, nextTick } from "vue";
-import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
+import { nextTick } from "vue";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { trackRealm } from "./progress";
 import { clearAllSave, flushSaveWrites, storageKey, PERSISTED_STORES } from "@/utils/storage";
-
-/** 一份能进存档的内存 localStorage */
-function installStorage(): void {
-  const disk = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => disk.get(k) ?? null,
-    setItem: (k: string, v: string) => void disk.set(k, v),
-    removeItem: (k: string) => void disk.delete(k),
-    clear: () => disk.clear(),
-    key: () => null,
-    length: 0,
-  });
-}
-
-/** 真 pinia + 真持久化插件:让 store 与存档之间那条路完整跑起来 */
-function bootStores(): void {
-  const pinia = createPinia();
-  pinia.use(piniaPluginPersistedstate);
-  createApp({ render: () => null }).use(pinia);
-  setActivePinia(pinia);
-}
+import { installStorage, bootStores } from "@/test/specKit";
 
 function reachHuashen(major = 4): void {
   const player = usePlayerStore();

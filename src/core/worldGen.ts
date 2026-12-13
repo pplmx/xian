@@ -48,6 +48,9 @@ export interface VoidWorldAudit {
   second: number;
 }
 
+/** 虚界审计的固定局数:实时路径与预计算池必须用同一个值,否则池子摘要会漂。 */
+export const VOID_AUDIT_RUNS = 7;
+
 /** 裁判:一次生成是否配得上成为世界 */
 export function auditVoidWorld(world: CelestialWorldDef, runs = 10): VoidWorldAudit {
   const rates = BUILD_PROFILES.map((p, i) => ({
@@ -62,7 +65,8 @@ export function auditVoidWorld(world: CelestialWorldDef, runs = 10): VoidWorldAu
   };
 }
 
-function passes(a: VoidWorldAudit): boolean {
+/** 平衡裁判的过审条件;生成器与预计算种子池共用同一把尺子。 */
+export function auditPasses(a: VoidWorldAudit): boolean {
   // ≥3 可行 · 无近必胜 · 能被打穿 · 分布不塌缩(P22 门)
   return a.viable >= 3 && a.best <= 0.97 && a.best >= 0.5 && a.second >= a.best * 0.5;
 }
@@ -142,23 +146,30 @@ export function noveltyScore(
   return nearest;
 }
 
-/** 手工四天的审计缓存(最优两流派),首次使用时计算 */
-let manualHistory: HistoryEntry[] | null = null;
+/**
+ * 手工四天的最优两流派 —— 由 `auditVoidWorld(world)` 实测得到。
+ *
+ * 这组值原来是在首次掷界时现算的,一次 `defaultHistory()` 要 170ms,而它只是
+ * 新颖度比较用的两个名字。常数化之后首次虚界重掷不再先等这一拍;
+ * `worldGen.spec` 会逐条复算,平衡改动使常数过期时当场变红。
+ */
+export const MANUAL_TOP_STYLES: readonly (readonly [string, string])[] = [
+  ["反震流", "沐泽流"],
+  ["背水流", "罡盾流"],
+  ["背水流", "罡盾流"],
+  ["罡盾流", "反震流"],
+  ["背水流", "罡盾流"],
+];
 
 export function defaultHistory(): HistoryEntry[] {
-  if (!manualHistory) {
-    manualHistory = CELESTIAL_WORLDS.map((w) => ({
-      world: w,
-      topStyles: auditVoidWorld(w)
-        .rates.slice(0, 2)
-        .map((r) => r.name),
-    }));
-  }
-  return manualHistory;
+  return CELESTIAL_WORLDS.map((world, i) => ({
+    world,
+    topStyles: [...MANUAL_TOP_STYLES[i]!],
+  }));
 }
 
 /** 生成一个候选世界;语义涣散(主题 >2 轴)或规则超预算者直接流产 */
-function generateCandidate(seed: number): CelestialWorldDef | null {
+export function generateCandidate(seed: number): CelestialWorldDef | null {
   const rng = new RandomService(mulberry32(seed));
   const name = `${pick(rng, NAME_HEADS)}${pick(rng, NAME_TAILS)}`;
   // 规则:变数池抽 2~3 条(规则来源与天道变数同宗)
@@ -274,6 +285,18 @@ export interface GeneratedWorld {
   rejected: number;
 }
 
+/** 把过审候选整理成最终世界:奖励按实测难度定价,说明句带上新颖度。 */
+export function finalizeGeneratedWorld(
+  world: CelestialWorldDef,
+  audit: VoidWorldAudit,
+  novelty: number,
+  rejected: number,
+): GeneratedWorld {
+  const reward = Math.round(Math.min(100, Math.max(55, 60 * (1.85 - audit.best))));
+  const desc = `${world.desc}与诸天相似不足${Math.round((1 - novelty) * 10)}成,规则无常,过审方存。`;
+  return { world: { ...world, desc, rewardDaoSource: reward }, audit, novelty, rejected };
+}
+
 /**
  * 生成一个过审虚界:候选 → 平衡裁判 → 新颖度门 → 不合格换种子重来。
  * 奖励按实测难度定价:最优流派通率越低,道源越高
@@ -287,13 +310,11 @@ export function generateApprovedWorld(
   for (let t = 0; t < maxTries; t += 1) {
     const world = generateCandidate(baseSeed + t * 7919);
     if (!world) continue;
-    const audit = auditVoidWorld(world, 7);
-    if (!passes(audit)) continue;
+    const audit = auditVoidWorld(world, VOID_AUDIT_RUNS);
+    if (!auditPasses(audit)) continue;
     const novelty = noveltyScore(world, audit, hist);
     if (novelty < NOVELTY_MIN) continue;
-    const reward = Math.round(Math.min(100, Math.max(55, 60 * (1.85 - audit.best))));
-    const desc = `${world.desc}与诸天相似不足${Math.round((1 - novelty) * 10)}成,规则无常,过审方存。`;
-    return { world: { ...world, desc, rewardDaoSource: reward }, audit, novelty, rejected: t };
+    return finalizeGeneratedWorld(world, audit, novelty, t);
   }
   return null;
 }

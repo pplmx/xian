@@ -45,6 +45,7 @@ import { SLAUGHTER_PER_WIN, SWORD_PER_WIN, slaughterSpeedBonus, stackedMods } fr
 import { currentDaoRules, endgameUnlocked, recordMark } from "./endgameService";
 import { recordMilestone, trackClearRecords } from "./identity";
 import { defaultHistory, generateApprovedWorld, type HistoryEntry } from "./worldGen";
+import { generatePooledWorld } from "./voidWorldFast";
 import { BUILD_PROFILES, buildSnap } from "./buildSim";
 import { SIM_REFERENCE } from "./celestialSim";
 import { usePlayerStore } from "@/stores/player";
@@ -612,7 +613,13 @@ export function rerollVoidWorld(): boolean {
     notify(`道源不足,尚差 ${VOID_REROLL_COST - endgame.daoSource} 道源`, "warn");
     return false;
   }
-  const generated = generateApprovedWorld(Date.now() % 999983, 40, voidHistory());
+  /*
+   * 先走预计算池(毫秒级),池子被新颖度门筛空时才回退到逐候选实时审计。
+   * 两条路径共用 `auditPasses` 与 `noveltyScore`,验收门槛没有第二份。
+   */
+  const seed = Date.now() % 999983;
+  const history = voidHistory();
+  const generated = generatePooledWorld(seed, history) ?? generateApprovedWorld(seed, 40, history);
   if (!generated) {
     // 极端情形兜底:裁判连续否决,退款
     endgame.addDaoSource(VOID_REROLL_COST);

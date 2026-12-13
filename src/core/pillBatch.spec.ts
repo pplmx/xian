@@ -24,8 +24,6 @@ import { buffDef } from "@/data/buffs";
 import * as audio from "./audio";
 import { pillDef } from "@/data/pills";
 import { recipeCraft } from "@/data/crafting";
-import { ACHIEVEMENTS } from "@/data/achievements";
-import { MAIN_QUESTS } from "@/data/quests";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
 import { useLoreStore } from "@/stores/lore";
@@ -33,6 +31,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useUiStore } from "@/stores/ui";
 import { toNum } from "@/utils/gnum";
+import { giveMaterials, settleRewards } from "@/test/specKit";
 
 const SRC = resolve(__dirname, "..");
 
@@ -52,21 +51,10 @@ const XP = "p_jvqidan";
 /** 增益丹:连服禁止,必须退化为单服 */
 const BUF = "p_ningshen";
 
-function settleRewards(): void {
-  const quests = useQuestsStore();
-  quests.$patch({ achieved: ACHIEVEMENTS.map((a) => a.id), mainIdx: MAIN_QUESTS.length - 1 });
-}
-
 function knowRecipe(id: string): void {
   const lore = useLoreStore();
   lore.addRecipeMastery(id, 0.8);
   for (const mid of recipeCraft(pillDef(id)!)!.materials) lore.advanceLore(mid, 3);
-}
-
-function giveMaterials(): void {
-  const resources = useResourcesStore();
-  resources.addSmall("herb", 400);
-  resources.addStone({ m: 1, e: 9 });
 }
 
 describe("批量服丹", () => {

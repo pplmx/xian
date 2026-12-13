@@ -14,22 +14,9 @@ import {
   clearRateText,
   clearRateRank,
 } from "./combat";
+import { playerSnap } from "@/test/specKit";
 
 const seeded = (seed = 1): RandomService => new RandomService(mulberry32(seed));
-
-function playerSnap(power: number): CombatantSnap {
-  return {
-    name: "测试道人",
-    icon: "user",
-    isPlayer: true,
-    attack: gn(30 * power),
-    defense: gn(15 * power),
-    maxHp: gn(400 * power),
-    speed: 1,
-    mods: {},
-    skills: [{ name: "试剑", mult: 1.6, rate: 0.25 }],
-  };
-}
 
 describe("自动战斗", () => {
   const wolf = enemyDef("e_wolf")!;

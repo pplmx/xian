@@ -26,6 +26,8 @@
     "test:engine": "vp test run packages/engine",
     "test:report": "bun scripts/test-report.mjs",
     "build:engine": "tsc -p packages/engine/tsconfig.build.json",
+    "build:void-pool": "bun --tsconfig-override=tsconfig.app.json scripts/build-void-world-pool.mjs",
+    "bench:void-world": "bun --tsconfig-override=tsconfig.app.json scripts/bench-void-world.mjs",
     "check:engine": "bun scripts/engine-dist.mjs && bun scripts/engine-sync.mjs",
     "check:engine:standalone": "bun scripts/engine-standalone.mjs",
     "check:shuffle": "bun scripts/shuffle-check.mjs",

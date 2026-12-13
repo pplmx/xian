@@ -42,24 +42,12 @@
  * 写一句注释说明比加一个恒为真的断言更诚实 —— 判据接受这种说明。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { specFiles } from "@/test/specKit";
 
 const ROOT = resolve(__dirname, "../..");
 const SRC = join(ROOT, "src");
-
-function specFiles(): string[] {
-  const out: string[] = [];
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".spec.ts")) out.push(full);
-    }
-  };
-  walk(SRC);
-  return out.sort();
-}
 
 /**
  * 数量下限的**可执行**形态。

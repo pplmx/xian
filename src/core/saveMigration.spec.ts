@@ -14,9 +14,6 @@
  * 让 migrateLocalSchema 只迁移不加密(去掉 encryptSave),密文那条红。
  */
 import { describe, expect, it, beforeEach, vi } from "vite-plus/test";
-import { createApp } from "vue";
-import { createPinia, setActivePinia } from "pinia";
-import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import {
   LEGACY_SAVE_PREFIX,
   clearAllSave,
@@ -33,6 +30,7 @@ import { importSaveText } from "./save";
 import { useInventoryStore } from "@/stores/inventory";
 import { useGameStore } from "@/stores/game";
 import { usePlayerStore } from "@/stores/player";
+import { bootStores } from "@/test/specKit";
 
 function installStorage(): Map<string, string> {
   const disk = new Map<string, string>();
@@ -73,13 +71,6 @@ function installDroppingStorage(): {
       dropping = !ok;
     },
   };
-}
-
-function bootStores(): void {
-  const pinia = createPinia();
-  pinia.use(piniaPluginPersistedstate);
-  createApp({ render: () => null }).use(pinia);
-  setActivePinia(pinia);
 }
 
 const LEGACY_V1 = {

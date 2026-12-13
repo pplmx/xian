@@ -40,23 +40,10 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { useQuestsStore } from "@/stores/quests";
 import { useUiStore } from "@/stores/ui";
 import { toNum } from "@/utils/gnum";
-import { ACHIEVEMENTS } from "@/data/achievements";
-import { MAIN_QUESTS } from "@/data/quests";
+import { giveMaterials, settleRewards } from "@/test/specKit";
 
 /** 一炉回灵丹:最低阶、有方、材料便宜 —— 端到端要跑的就是这种最普通的路径 */
 const ID = "p_huichun";
-
-/**
- * 把成就与主线的一次性赏钱结清。
- *
- * 不结清的话,新档的第一次 track() 会顺手发掉「初窥仙途」那 24 灵石 ——
- * 混进差额里就分不清「开炉扣了多少」与「成就赏了多少」。赏钱本身有别的判据管,
- * 这里只要一条干净的账。
- */
-function settleRewards(): void {
-  const quests = useQuestsStore();
-  quests.$patch({ achieved: ACHIEVEMENTS.map((a) => a.id), mainIdx: MAIN_QUESTS.length - 1 });
-}
 
 /** 把玩家的阅历拉到「知道这张方子、方中灵材也认得」的一档 */
 function knowRecipe(mastery = 0.8): void {
@@ -65,12 +52,6 @@ function knowRecipe(mastery = 0.8): void {
   for (const mid of recipeCraft(pillDef(ID)!)!.materials) {
     lore.advanceLore(mid, 3);
   }
-}
-
-function giveMaterials(): void {
-  const resources = useResourcesStore();
-  resources.addSmall("herb", 400);
-  resources.addStone({ m: 1, e: 9 });
 }
 
 describe("炼丹 · 开炉前的两道门", () => {

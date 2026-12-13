@@ -53,34 +53,27 @@ describe("第一步(新手起点)", () => {
     expect(currentFirstStep()!.to).toBe("/adventure");
   });
 
-  it("已经历练过一次 → 收卡(第一步走过了)", () => {
+  /**
+   * 一行一例:走过了第一步 / 没有资格再提第一步的处境 → 收卡。
+   *
+   * 每行的 setup 取不同的一路(历练计数 / 主线下标 / 境界 / 陨落 / 闭关),
+   * 把某一路当成另一路会当场红。
+   */
+  const CLOSED: ReadonlyArray<[why: string, setup: () => void]> = [
+    ["已经历练过一次 → 收卡(第一步走过了)", () => useQuestsStore().inc("explores", 1)],
+    ["第一条主线达成 → 收卡(出师)", () => void (useQuestsStore().mainIdx = 1)],
+    ["已突破到筑基以上 → 收卡(老档兜底,不再当新玩家)", () => void (usePlayerStore().major = 1)],
+    ["陨落 → 不给第一步(首页那时该说的是生死大事)", () => usePlayerStore().markDead()],
+    [
+      '闭关中 → 不给"去历练"(那条路会被当场拦下)',
+      () => useCultivationStore().addBuff("retreat", Date.now()),
+    ],
+  ];
+
+  it.each(CLOSED)("%s", (why, setup) => {
     newPlayer();
-    useQuestsStore().inc("explores", 1);
-    expect(currentFirstStep()).toBeNull();
-  });
-
-  it("第一条主线达成 → 收卡(出师)", () => {
-    newPlayer();
-    useQuestsStore().mainIdx = 1;
-    expect(currentFirstStep()).toBeNull();
-  });
-
-  it("已突破到筑基以上 → 收卡(老档兜底:没有计数也没有主线下标时不再当新玩家)", () => {
-    const player = newPlayer();
-    player.major = 1;
-    expect(currentFirstStep()).toBeNull();
-  });
-
-  it("陨落 → 不给第一步(首页那时该说的是生死大事)", () => {
-    const player = newPlayer();
-    player.markDead();
-    expect(currentFirstStep()).toBeNull();
-  });
-
-  it('闭关中 → 不给"去历练":那条路会被当场拦下,指过去等于白点一次', () => {
-    newPlayer();
-    useCultivationStore().addBuff("retreat", Date.now());
-    expect(currentFirstStep()).toBeNull();
+    setup();
+    expect(currentFirstStep(), why).toBeNull();
   });
 });
 
@@ -96,64 +89,38 @@ describe("首页状态一行", () => {
     expFull: false,
   };
 
-  it("没事做时说修炼中,不把闲坐说成闭关", () => {
-    expect(homeStatusText(idle)).toBe("修炼中");
-  });
-
-  it("只有 retreat buff 才说闭关中", () => {
-    expect(homeStatusText({ ...idle, retreating: true })).toBe("闭关中");
-  });
-
-  it("修为已满分两种：灵气够是「一步之遥」，灵气不够是「卡住了」（第 419 轮）", () => {
-    /*
-     * 缺口：`homeStatusText` 此前只有 `expFull` 一档，于是「修为已满」被当成一个
-     * 终态。而它其实是两种处境：
-     *
-     *   修为已满 + 灵气够      一步之遥，去突破
-     *   修为已满 + 灵气不够    卡住了，要等灵气
-     *
-     * 前者点进去就能破；后者点进去才发现「还差多少缕、回够要多久」。
-     * 而后者恰恰是后期最常见的那种：灵气上限随境界涨、破境消耗按比例算。
-     */
-    expect(homeStatusText({ ...idle, expFull: true, qiShort: false }), "灵气够时不该提灵气").toBe(
-      "修为已满",
-    );
-    expect(
-      homeStatusText({ ...idle, expFull: true, qiShort: true }),
-      "灵气不够、且算不出还要等多久时，只说「有麻烦」",
-    ).toBe("修为已满 · 灵气不足");
-    /*
-     * 而算得出来时要**说等多久**（第 420 轮补）。只说「卡住了」而不说「卡多久」，
-     * 玩家没法决定是等三分钟还是先去做别的 —— 而这两个决定完全不同。
-     */
-    expect(
-      homeStatusText({ ...idle, expFull: true, qiShort: true, qiEtaText: "3分20秒" }),
-      "算得出 ETA 时要报出来 —— 卡三分钟与卡二十分钟是两种决定",
-    ).toBe("修为已满 · 灵气不足,约 3分20秒");
-    /*
-     * 反差：`qiShort` 只在修为已满时才有意义。
-     * 修为没满时它是噪音（那时该说的是「修炼中」），不该冒出「灵气不足」。
-     */
-    expect(
-      homeStatusText({ ...idle, expFull: false, qiShort: true }),
-      "修为没满时说「灵气不足」是错的 —— 那时该做的是继续修炼",
-    ).toBe("修炼中");
-  });
-
-  it("历练 / 探秘 / 远征 / 疗伤 / 修为满 / 陨落各说各的", () => {
-    expect(homeStatusText({ ...idle, sessionActive: true, regionName: "青云山麓" })).toBe(
-      "历练中 · 青云山麓",
-    );
-    expect(homeStatusText({ ...idle, exploringSecret: true })).toBe("探秘中");
-    expect(homeStatusText({ ...idle, expedition: true })).toBe("远征中");
-    expect(homeStatusText({ ...idle, injured: true })).toBe("疗伤中");
-    expect(homeStatusText({ ...idle, expFull: true })).toBe("修为已满");
-    expect(homeStatusText({ ...idle, dead: true })).toBe("陨落");
-  });
-
-  it("修为满的提示不压过闭关:正在挂机闭关时,不必喊人去突破", () => {
+  /**
+   * 一行一例:处境 → 那一行状态文案。
+   *
+   * 每行只改一个处境(或修为满的两档组合),故"把哪一档判成另一档"会当场红。
+   */
+  const STATUS: ReadonlyArray<
+    [why: string, patch: Partial<Parameters<typeof homeStatusText>[0]>, want: string]
+  > = [
+    ["没事做时说修炼中,不把闲坐说成闭关", {}, "修炼中"],
+    ["只有 retreat buff 才说闭关中", { retreating: true }, "闭关中"],
+    // 修为已满分两种：灵气够是「一步之遥」，灵气不够是「卡住了」（第 419 轮）
+    ["修为已满 + 灵气够", { expFull: true, qiShort: false }, "修为已满"],
+    ["修为已满 + 灵气不够(算不出 ETA)", { expFull: true, qiShort: true }, "修为已满 · 灵气不足"],
+    [
+      "修为已满 + 灵气不够 + 算得出 ETA:要报等多久",
+      { expFull: true, qiShort: true, qiEtaText: "3分20秒" },
+      "修为已满 · 灵气不足,约 3分20秒",
+    ],
+    // 反差:qiShort 只在修为已满时才有意义;没满时它是噪音
+    ["修为没满时 qiShort 是噪音", { expFull: false, qiShort: true }, "修炼中"],
+    ["历练中报地名", { sessionActive: true, regionName: "青云山麓" }, "历练中 · 青云山麓"],
+    ["探秘中", { exploringSecret: true }, "探秘中"],
+    ["远征中", { expedition: true }, "远征中"],
+    ["疗伤中", { injured: true }, "疗伤中"],
+    ["修为已满(未传 qiShort)", { expFull: true }, "修为已满"],
+    ["陨落", { dead: true }, "陨落"],
     // 「修为已满」是在闲坐时的引导;人已闭关(有时限、禁历练的 buff)则闭关优先
-    expect(homeStatusText({ ...idle, retreating: true, expFull: true })).toBe("闭关中");
+    ["闭关优先于修为已满", { retreating: true, expFull: true }, "闭关中"],
+  ];
+
+  it.each(STATUS)("%s", (why, patch, want) => {
+    expect(homeStatusText({ ...idle, ...patch }), why).toBe(want);
   });
 });
 

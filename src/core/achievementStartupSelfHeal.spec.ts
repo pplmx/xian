@@ -12,21 +12,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useUiStore } from "@/stores/ui";
 import { engine } from "./engine";
-
-function stubBrowserApis(): void {
-  const noop = (): void => undefined;
-  vi.stubGlobal("document", {
-    visibilityState: "visible",
-    addEventListener: noop,
-    removeEventListener: noop,
-  });
-  vi.stubGlobal("window", {
-    setInterval: () => 1,
-    clearInterval: noop,
-    addEventListener: noop,
-    removeEventListener: noop,
-  });
-}
+import { stubBrowserApis } from "@/test/specKit";
 
 describe("启动自愈 · 成就与称号", () => {
   beforeEach(() => {

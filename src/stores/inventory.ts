@@ -187,8 +187,18 @@ export const useInventoryStore = defineStore(
       if (inst) useLoreStore().noteEquipUsed(inst.templateId);
     }
 
-    function unequip(slot: EquipSlot): void {
+    /**
+     * 卸下一件。
+     *
+     * 已装配件不占行囊位,所以卸下会让占位计数 +1:行囊已有 120 件时卸下会得到
+     * 121/120、余位 -1。容量是「任何时刻占位件数 ≤ BAG_CAPACITY」的硬不变量,
+     * 故这里先拒一次;返回 false 让界面把原因说出来,而不是静默越界。
+     */
+    function unequip(slot: EquipSlot): boolean {
+      if (!equipped.value[slot]) return false;
+      if (bagFull.value) return false;
       equipped.value = asEquipSlots(bag.unassignSlot(asSlotMap(equipped.value), slot));
+      return true;
     }
 
     function addPill(id: string, n: number): void {

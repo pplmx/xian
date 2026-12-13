@@ -17,9 +17,6 @@
 import { describe, expect, it, vi, beforeEach } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createApp } from "vue";
-import { createPinia, setActivePinia } from "pinia";
-import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import {
   PERSISTED_STORES,
   clearAllSave,
@@ -37,26 +34,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useInventoryStore } from "@/stores/inventory";
 import { useCultivationStore } from "@/stores/cultivation";
 import { MAX_MAJOR } from "@/data/realms";
-
-function installStorage(): void {
-  const disk = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => disk.get(k) ?? null,
-    setItem: (k: string, v: string) => void disk.set(k, v),
-    removeItem: (k: string) => void disk.delete(k),
-    clear: () => disk.clear(),
-    key: () => null,
-    length: 0,
-  });
-}
-
-/** 真 pinia + 真持久化插件:让「落盘 → 水合」这条路完整跑起来 */
-function bootStores(): void {
-  const pinia = createPinia();
-  pinia.use(piniaPluginPersistedstate);
-  createApp({ render: () => null }).use(pinia);
-  setActivePinia(pinia);
-}
+import { installStorage, bootStores } from "@/test/specKit";
 
 /** 一份包着坏数据的合法信封 */
 function envelope(data: Record<string, unknown>): string {

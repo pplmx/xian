@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { CELESTIAL_WORLDS } from "@/data/endgame";
-import { auditVoidWorld, generateApprovedWorld, noveltyScore, NOVELTY_MIN } from "./worldGen";
+import {
+  auditVoidWorld,
+  generateApprovedWorld,
+  noveltyScore,
+  NOVELTY_MIN,
+  MANUAL_TOP_STYLES,
+} from "./worldGen";
 import { budgetOfRules, WORLD_BUDGET_CAP } from "./ruleBudget";
 
 describe("虚界生成器", () => {
@@ -49,6 +55,15 @@ describe("虚界生成器", () => {
     const audit = auditVoidWorld(CELESTIAL_WORLDS[0]!);
     expect(audit.viable).toBeGreaterThanOrEqual(3);
     expect(audit.best).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it("手写世界的最优两流派常数没有随平衡改动过期", () => {
+    CELESTIAL_WORLDS.forEach((world, i) => {
+      const actual = auditVoidWorld(world)
+        .rates.slice(0, 2)
+        .map((r) => r.name);
+      expect(MANUAL_TOP_STYLES[i], `${world.name} 的风格缓存过期`).toEqual(actual);
+    });
   });
 
   it("新颖度门:世界与自身的差异为零,克隆世界必被否决", () => {

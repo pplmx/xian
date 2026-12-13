@@ -37,6 +37,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "@/test/readSource";
+import { collectVue } from "@/test/specKit";
 
 /** 五项「该露的机制」各自的锚点 */
 const VISIBLE: readonly {
@@ -75,16 +76,6 @@ const VISIBLE: readonly {
     anchor: /天时/,
   },
 ];
-
-function collectVue(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === "tp") continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) collectVue(full, out);
-    else if (entry.name.endsWith(".vue")) out.push(full);
-  }
-  return out;
-}
 
 /** 全仓 .vue 的正文拼起来 —— 「现效合计」这类锚点可能搬了家,不该因为搬家就红 */
 const ALL_VUE = collectVue(join(ROOT, "src"))

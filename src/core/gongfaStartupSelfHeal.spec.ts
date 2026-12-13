@@ -8,21 +8,7 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { useGameStore } from "@/stores/game";
 import { useQuestsStore } from "@/stores/quests";
 import { engine } from "./engine";
-
-function stubBrowserApis(): void {
-  const noop = (): void => undefined;
-  vi.stubGlobal("document", {
-    visibilityState: "visible",
-    addEventListener: noop,
-    removeEventListener: noop,
-  });
-  vi.stubGlobal("window", {
-    setInterval: () => 1,
-    clearInterval: noop,
-    addEventListener: noop,
-    removeEventListener: noop,
-  });
-}
+import { stubBrowserApis } from "@/test/specKit";
 
 describe("启动自愈 · 旧档功法图鉴", () => {
   beforeEach(() => {

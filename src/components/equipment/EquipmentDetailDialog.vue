@@ -318,8 +318,16 @@
             >
           </span>
         </p>
+        <p v-if="unequipBlocked" class="text-body text-ink-faint" data-equipment-unequip-block>
+          {{ unequipShortText }}
+        </p>
         <div class="flex gap-2 tinylens:flex-col">
-          <button class="btn-seal flex-1" @click="toggleEquip">
+          <button
+            class="btn-seal flex-1"
+            :disabled="unequipBlocked"
+            :title="unequipBlocked ? unequipShortText : undefined"
+            @click="toggleEquip"
+          >
             {{ isEquipped ? "卸 下" : "装 备" }}
           </button>
           <button
@@ -343,6 +351,7 @@ import { computed } from "vue";
 import { useUiStore } from "@/stores/ui";
 import { useInventoryStore } from "@/stores/inventory";
 import { EQUIPMENT_TEMPLATES, equipmentTemplate, EQUIP_SLOT_NAMES } from "@/data/equipment";
+import { BAG_CAPACITY } from "@/data/constants";
 import { equipSetDef, setCounts, ASTRAL_SET_SHIELD } from "@/core/equipSet";
 import { resonanceGap, templatesOfSet } from "@/ui/resonanceGap";
 import { temperGradeText } from "@/ui/temperGrade";
@@ -436,6 +445,11 @@ const inscription = computed(() => (inst.value ? inscriptionFor(inst.value) : nu
 const historyText = computed(() => equipHistoryText(inst.value));
 const isEquipped = computed(() =>
   inst.value && template.value ? inventory.equipped[template.value.slot] === inst.value.uid : false,
+);
+/** 行囊满时卸下会越界;按钮置灰并把「还差几格」摊开,不靠 tooltip 才说清 */
+const unequipBlocked = computed(() => isEquipped.value === true && inventory.bagFull);
+const unequipShortText = computed(
+  () => `行囊已满 · 尚差 ${inventory.bagItems.length - BAG_CAPACITY + 1} 格才能卸下`,
 );
 
 /** 对比对象:同部位当前佩戴件。已穿着本件或空槽时不造对照。 */
@@ -626,7 +640,9 @@ function close(): void {
 function toggleEquip(): void {
   if (!inst.value || !template.value) return;
   if (isEquipped.value) {
-    inventory.unequip(template.value.slot);
+    if (!inventory.unequip(template.value.slot)) {
+      ui.toast("行囊已满,先腾出一格再卸下这身装备", "warn");
+    }
   } else {
     inventory.equip(inst.value.uid, template.value.slot);
   }
