@@ -145,6 +145,20 @@ const EXEMPT_SUBJECTS = [
   "lv",
   "bond.shared",
   "p.finishAt",
+  // ⑪ 坊市/悬赏/装备形式化:价格、添头、时刻、档位、封存/折算下界都可为 0
+  "order.extra",
+  "order.reward.m",
+  "order.tier",
+  "bounty.bountyAt",
+  "floor",
+  "slot.minQualityRank",
+  "slot.tier",
+  "market.stockedAt",
+  "post.slot",
+  "post.finishAt",
+  "post.tier",
+  "post.qualityRank",
+  "discountValue",
 ] as const;
 
 /**

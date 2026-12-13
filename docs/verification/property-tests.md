@@ -13,19 +13,24 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
 第十批再补 3 个（奇门八门 / 星象值日 / 洞府连升与灵脉），见「反例搜猎（第六组）」。
 第十一批再补 3 个（坊市价格与寄卖 / 历世归档与传承 / 藏珍九柜），见「反例搜猎（第七组）」。
 第十二批再补 3 个（悬赏贡器 / 灵根五行 / 主线计数），见「反例搜猎（第八组）」。
-它们不并入本目录的 33 个。
+第十三批不再搜新反例，而是把反例搜猎已修的 F17–F21 / F23–F30 从固定样例
+转成种子化属性：换任意境界 / 宿慧 / 认知 / 传承 / 关系状态 / 坏档形状，修形与
+同源读数仍须成立。它们见「第十三批：反例搜猎缺陷属性化」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 41 个。
 
 ## 结论
 
-- 本目录共 **33 个 spec + 1 个装置**；其中 **50 个历史缺陷在旧实现上会红**
-  （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5）。另有 **4 条历史问题只能以守卫形式覆盖**
+- 本目录共 **41 个 spec + 1 个装置**；其中 **63 个历史缺陷在旧实现上会红**
+  （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13）。另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 67 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
-  （见下「第三批登记表」）。67 条里属性目录覆盖 54 条（50 条旧实现会红 + 4 条守卫），
+- **历史 Bug 登记表共 80 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+  （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30）。
+  80 条里属性目录覆盖 67 条（63 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **50 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个。第三批补上了
+- 累计覆盖 **55 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+  第十三批 5 个。第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
   试炼预览同源**；第四批补上了 **问卦先摇后扣的原子性、离线残页/装备的模式倍率、
@@ -69,6 +74,11 @@ git 历史里挑出**真实修过的缺陷**，把它们的修复条件写成「
   另登记 3 条边界（一键交的换版竞态、坏单 pill 位、满级换板当天多领一条日课），
   以及悬赏定义域、交货原子性、32 节主线逐节可达/发赏守恒/完成态读档幂等等守卫。
   按「旧实现红 → 修根因 → 新实现绿」处理，最小复现与注入记录见下「反例搜猎（第八组）」。
+- 第十三批把 F17–F21 / F23–F30 共 **13 条已修缺陷**从固定样例转成种子化属性，
+  新增 8 个 spec。fuzz 负责「找得到反例」，这批负责「换随机输入仍成立」：
+  每条属性都固定种子、带原始/最小反例与复现命令，旧实现的红点按对应修复提交的
+  父版本源码逐条核对（`git show <commit>^`）。F14–F16 / F22 未转，原因见
+  「没覆盖的 Bug 与原因」。
 
 ```bash
 cd /workspace/xian
@@ -78,8 +88,8 @@ bun run test -- src/core/property
 实测输出（两次均通过；此处只摘录文件级结果，时长随并行负载浮动）：
 
 ```text
-Test Files  33 passed (33)
-  Duration  ~1.8s / ~1.5s   （同一目录连续两次；并行负载下浮动）
+Test Files  41 passed (41)
+  Duration  ~4.3s / ~1.6s   （同一目录连续两次；首跑含 41 个 worker 启动）
 ```
 
 类型与风格门槛：
@@ -190,15 +200,16 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛，合计 67 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
 已修、可追溯的历史问题，逐条标出当前的属性覆盖状态。
 
 ```text
-登记总数        37（前两批，引用） + 30（本表） = 67
-属性目录覆盖    54 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+登记总数        37（前两批，引用） + 30（本表） + 13（第十三批 F17–F21 / F23–F30） = 80
+属性目录覆盖    67 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+                   + 13（第十三批）
 未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
@@ -1964,6 +1975,69 @@ B16 的视图路径按 `MarketView.vue:422` 的 `claimAllAuto` 核对，均用�
 
 新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变；README / `docs/development.md`
 那两处按既有约定由 Lead 统一收口，不在本组改动范围内。
+
+## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
+
+反例搜猎先选输入空间、再对抗搜索；反例固定下来之后，用例本身仍是「一组手写样例」。
+本批把其中 13 条已修缺陷改写成**固定种子的属性**：生成器按缺陷所在机制划分输入空间，
+`check` 只断言修形后的不变量与消费侧同源，不重复样例本身。失败信息统一由
+`src/test/propertyHarness.ts` 给出种子、原始反例、最小反例与复现命令。
+这 13 条并入历史 Bug 登记表（#68–#80）：登记总数 67 → 80，属性目录覆盖
+54 → 67（其中 63 条旧实现会红 + 4 条守卫），未属性覆盖仍是 13 条。
+
+| # | F | 缺陷 | 属性文件 | 随机输入空间 | 旧实现为什么红 |
+| --- | --- | --- | --- | --- | --- |
+| 68 | F17 | 转世预告「来世认得 N 味灵材」没读真仙道痕 | `reincarnationPreviewResidual.spec.ts` | `major × 存量宿慧 × 已认灵材表 × 传承子集（含 daoben）` | 旧 `knownMaterials: carryLorePreview(stageAfter)` 只数阶位上限；持 `daoben` 时确认后认得全部灵材，预告仍报阶位上限 |
+| 69 | F18 | 转世预告的宿慧 / 下一阶差额 / 阶名漏掉「睁眼补认」 | 同上 | 同上 | 旧 `insightAfter = totalInsight() + review.insightGained`，没加 `carryLoreInsight`；阶名与差额都按这个偏小的数算 |
+| 70 | F19 | 坏档 `reincarnation.vow` 未修形，`vowProgress` 抛错 | 同上 | 缺题 id / 缺 base / base 非对象 / 快照非有限 / broken 非布尔 / 整块非对象 | 旧 `sanitize()` 把 `vow` 原样透传；缺 `base` 时 `vowProgress` 读 `undefined` 当对象 |
+| 71 | F20 | 共同事件全历尽后 `bondEventGap` 仍在许诺「下一次际遇」 | `bondGapIntentResidual.spec.ts` | 已历事件子集 × 机会点门槛 × 殒落/离开/待决三面旗 | 旧函数只挡 `fallen / departed / pendingEventId`，没有「`BOND_EVENTS` 全部历尽」那一支 |
+| 72 | F21 | 殒落或离开之后 `speakIntent` 仍开口并写 `intentPending` | 同上 | 殒落 / 离开 / 同行 × 酝酿度 × 既有 pending | 旧函数只挡 `intentPending`，没有 `fallen / departed` 门；写下的待决状态没有界面能回应 |
+| 73 | F23 | 洞府连升预演不递减已模拟花掉的石/铁 | `dongfuBatchResidual.spec.ts` | 建筑 × 当前等级 × 连升步数 × 落在「两级单看都付得起、合计付不起」区间的余额 | 旧预演每级都拿**当前余额**判 `hasStone / hasSmall`，不扣前几级；报 2 级而真按只升 1 级 |
+| 74 | F24 | 长生道 + 休门时 `perRounds` 被先合并者整份吞掉 | `qimenRuleMergeResidual.spec.ts` | 规则链长度/顺序 × 每份节奏的 interval/heal/shield/growth；另随机世界 × 契约走真 `expeditionRules` | 旧 `mergeRules` 写 `a.perRounds ?? b.perRounds`，链首长生道赢；休门唯一规则被丢掉 |
+| 75 | F25 | 坏档 `worldRun.starFavor` 未修形，结算无条件信任 | `starFavorResidual.spec.ts` | 有限极值 / NaN / ±Infinity / 非数字 × 世界（非 starTied / starTied） | 旧 `endgame.sanitize` 不碰 `starFavor`，旧 `settle` 直接 `run.starFavor ?? 1`：非 starTied 世界也吃乘数，0/负值抹掉底赏 |
+| 76 | F26 | 历世归档 `lives` 的元素未修形 | `legacyShapeResidual.spec.ts` | 空表 / 数字 / 字符串 / 数组 / 缺 index / index 0/小数/NaN/∞ / 合法记录混排 | 旧 `lives` 只判 `Array.isArray`，元素原样透传；`null` 让倒序排序与 `lifeEpitaph` 抛错 |
+| 77 | F27 | 历世同行 `bonds` 的元素未修形 | 同上 | 同上 + 未知 `stage` / 未知 `ending` / 非字符串 `daoluId` | 旧 `bonds` 原样透传；`stageIndex(r.stage)` 与 BondDialog 的历世同行行读坏值抛错 |
+| 78 | F28 | 灵兽道历 `petMoments` 从未修形 | 同上 | null / 数字 / 字符串 / 数组 / 非对象值 / life 0/NaN/字符串 / 未知灵兽 id | 旧 `quests.sanitize()` 不碰它；写成 `null` 后名号页下标与修仙录 `Object.entries` 抛错 |
+| 79 | F29 | 坊市 `asPrice` 只修形状不修符号 | `marketPriceResidual.spec.ts` | 负尾数 / 正价 / 零价 / NaN / ∞ / 非数字 / 缺字段 | 旧 `asPrice` 保留 `m < 0`；`buy` 的 `spendStone(负额)` 被引擎当加账，买货反而进账 |
+| 80 | F30 | 灵根 `roots[*].element` 不判 `ElementId` | `linggenRootsResidual.spec.ts` | 合法 id / 未登记串 / 非字符串 / 缺 aptitude / 坏 aptitude / roots 非数组 / linggen 非对象 | 旧修形只判 `typeof element === "string"`；`ELEMENTS["bogus"]` 与 `ELEMENT_AFFINITY["bogus"]` 取到 undefined，人物页/渡劫预览抛 TypeError |
+
+### 不变量的写法
+
+- **同源类**（F17/F18/F20/F21/F23/F24/F25）：预告 = 交割、预演 = 逐级真扣、
+  门规则 = `expeditionRules`、同屏两处读数说同一句话。期望值从产品数据或同一公开
+  口径现算，不在测试里另抄一份算法。
+- **坏档类**（F19/F25/F26/F27/F28/F29/F30）：只要求「修形跑得完、留下的值可消费、
+  合法值不丢、坏值不补造」，不把某个具体坏值该被改成什么写成契约；期望值按修形函数
+  的公开口径从输入现算。
+- **随机输入 + 固定种子**：每条属性显式给 `seed`；`shrink` 只做「删元素 / 缩小数字」
+  这类确定性的收缩，失败信息里同时有原始与最小反例。
+- **反空转**：F17 的 `daoben`、F20 的「全部历尽」、F21 的殒落、F30 的未登记 id
+  都要求随机输入真的走到过；否则该分支只是正例复述。
+
+### 运行结果与范围（第十三批）
+
+```text
+bun run test -- src/core/property          Test Files  41 passed (41)   （连续两次）
+bun run type-check                         exit=0
+bunx vp lint src/core/property             0 warning / 0 error
+bunx vp fmt --check src/core/property      All matched files use the correct format
+```
+
+本批只新增 `src/core/property/` 下 8 个 spec、修改本页；未改产品源码、既有 spec、
+`src/test/propertyHarness.ts`、`package.json`。旧实现的红点没有靠临时改产品源码做
+故障注入（共享工作区里还有并行任务），而是按对应修复提交的父版本源码逐条核对：
+`git show 3ac67d4e^`（F17–F19）、`git show f2f20024^`（F20/F21）、
+`git show 08a1021a^`（F23–F25）、`git show bf05e823^`（F26–F29）、
+`git show 7e12b8b6^`（F30）。
+
+### 未转换的 4 条
+
+| F | 未转原因 | 现有覆盖 |
+| --- | --- | --- |
+| F14 | 修复是 `data/quests.ts` 的替代日课内容（`d_soul`）与 `dailyTasksFor` 的选择；随机化计数器只会重复量任务板语义 | `achievementDailyFuzz.spec` 已按真凝魂入口与真日课板验证 |
+| F15 | 修复是同日课描述的措辞与计数器同源；文案不是可随机化的函数输入 | 同上 |
+| F16 | 修复在 `BreakthroughCard.vue` 的 `waitPayoff` computed（视图取天时）；core 侧 `currentTribulationPlan` 本来就按目标境 | `tribulationWeatherFuzz.spec` 的源码块判据 + 行为对照 |
+| F22 | 修复是 `aria-label`、终局印记 hint 与桌面 CSS 分隔线；无接受随机输入的核心函数 | `trialFirstClearFuzz.spec` 已按「门数 × 断点」枚举 |
 
 ## 没覆盖的 Bug 与原因
 
