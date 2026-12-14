@@ -32,7 +32,12 @@ function winRate(snap: CombatantSnap, foe: CombatantSnap, runs: number, seed: nu
   const rng = new RandomService(mulberry32(seed));
   let wins = 0;
   for (let i = 0; i < runs; i += 1) {
-    if (resolveCombat(snap, foe, rng).win) wins += 1;
+    /*
+     * 每场浅克隆一份快照 —— `resolveCombat` 会消耗 `ironwallBrace` 这类一次性
+     * 战斗内状态；60 场共用同一份会让铁壁只保第一场，读数比逐场重置偏低。
+     * 与同页 playerMatchup 的逐场克隆口径一致（B79）。
+     */
+    if (resolveCombat({ ...snap }, { ...foe }, rng).win) wins += 1;
   }
   return wins / runs;
 }

@@ -725,7 +725,7 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
     ).toBe(false);
   });
 
-  it("B79 measureResilience 的 60 次采样只给铁壁一次机会（可达，可见度极低）", () => {
+  it("B79 measureResilience 的 60 次采样逐场复位铁壁（已修）", () => {
     /** 主修技能倍率压到 0.35 只为让铁壁的影响在 60 场里放大；可达锚点是调用方与采样口径 */
     const snap: CombatantSnap = {
       name: "铁壁桩",
@@ -741,9 +741,8 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
     };
     const report = measureResilience(snap, 60);
     expect(report, "构筑没被识别（detectBuild 返回 null）").not.toBeNull();
-    // 60 场里至少有一场把铁壁用掉 —— 之后 59 场都没有它
-    expect(snap.ironwallBrace, "调用方快照没有被改写 —— 与 B79 记录不符").toBe(false);
-    // 与「每场浅克隆」的对照：当前报告严格更低（可达构筑下 normal 通常为 1，这条只在弱构筑可见）
+    // 每场浅克隆：调用方快照不被消耗，60 场都有铁壁
+    expect(snap.ironwallBrace, "调用方快照被改写了 —— B79 回归").toBe(true);
     const foe = worldFoeSnap(
       TRIAL_FOES[0]!,
       { attack: snap.attack, defense: snap.defense, maxHp: snap.maxHp },
@@ -754,6 +753,6 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
     for (let i = 0; i < 60; i += 1) {
       if (resolveCombat({ ...snap, ironwallBrace: true }, foe, rng).win) wins += 1;
     }
-    expect(report!.normal, "报告与逐场重置的口径已经一致 —— 请把 B79 归档").toBeLessThan(wins / 60);
+    expect(report!.normal, "报告与逐场重置的口径不一致 —— B79 回归").toBe(wins / 60);
   });
 });

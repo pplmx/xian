@@ -3500,7 +3500,7 @@ bun scripts/docs-check.mjs                       exit=1：README / docs/developm
 - **B78（敌人侧不可达）**：不传 `rules` 时 `core/combat.ts:175-189` 把入参快照当工作副本
   （铁壁被消耗、Boss 相位词条/技能写回调用方）。产品里无 rules 且复用快照的调用点只有
   `core/resilience.ts:31-40`（玩家铁壁侧），相位敌人侧没有调用点。
-- **B79（可达、可见度极低）**：`measureResilience` 的 60 次采样共用一份快照，铁壁只保第一场；
+- **B79（已达、已修）**：`measureResilience` 的 60 次采样曾共用一份快照，铁壁只保第一场；`winRate` 已改为每场浅克隆，`resilience.spec` 守入参不被改写；
   与同页 `core/playerMatchup.ts:31-35` 的「每场浅克隆」口径不一致。固定夹具实测
   `normal` 0.9667 vs 逐场重置 0.9833；可达构筑（主修倍率 ≥1.4）下两者都是 1.0。
 - 数值边界（非缺陷）：GNum 在 maxHp > 1e15 时「扣几十点再治疗」有约 1e-13 相对误差；

@@ -84,6 +84,7 @@ const CATEGORIES = [
     name: "Combat      战斗规则",
     match: [
       "combat.spec",
+      "resilience.spec",
       "battleFactor",
       "realmPressure",
       "highTierSmoke",

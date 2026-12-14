@@ -211,6 +211,8 @@ const EXEMPT_SUBJECTS = [
   "gain",
   // ㉙ 战斗状态机形式化:末行气血百分比下界 0
   "pct",
+  // ㉚ 构筑韧性:胜率下界 0
+  "report.normal",
 ] as const;
 
 /**
