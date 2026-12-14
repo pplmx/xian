@@ -97,28 +97,33 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
 **文字承诺** vs `setHookMods` / 战斗真正读的通道、`strike()` 的**命中结果** vs
 `act()` 结算附加效果的前提、批量服丹的**最终回执** vs 逐枚 `usePill` 的实收。
 搜出并修复 **3 条缺陷**（F77–F79），另登记 1 条边界（B76）。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 67 个。
+第三十八批不搜新反例，而是把第三十七批修掉的 F77–F79 与第三十六批收掉的
+B73–B75 共 **6 条**从固定样例转成种子化属性（新增 6 个 spec），
+见「第三十八批：F77–F79 / B73–B75 属性化」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 73 个。
 
 ## 结论
 
-- 本目录共 **67 个 spec + 1 个装置**；其中 **95 个历史缺陷在旧实现上会红**
+- 本目录共 **73 个 spec + 1 个装置**；其中 **101 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
-  第二十五批 6 + 第二十九批 6 + 第三十三批 12）。
+  第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
+  最后一批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 112 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+- **历史 Bug 登记表共 118 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
   第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
-  第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74）。
-  112 条里属性目录覆盖 99 条（95 条旧实现会红 + 4 条守卫），
+  第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74），
+  第三十八批 6 条（F77–F79 / B73–B75）。
+  118 条里属性目录覆盖 105 条（101 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **67 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **68 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
   第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
   （`67d020df` / `c5084cec` / `306c6af0`），第三十三批 3 个
-  （`152de767` / `3abb9565` / `a7362ad1`）。
+  （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -453,7 +458,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -463,10 +468,10 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 登记总数        37（前两批，引用） + 30（本表） + 13（第十三批 F17–F21 / F23–F30）
                  + 8（第十八批 F31 / F33 / F34 / F37–F41）
                  + 6（第二十五批 F50–F55）+ 6（第二十九批 F56–F62）
-                 + 12（第三十三批 F63–F74）= 112
-属性目录覆盖    99 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+                 + 12（第三十三批 F63–F74）+ 6（第三十八批 F77–F79 / B73–B75）= 118
+属性目录覆盖    105 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
                    + 13（第十三批） + 8（第十八批） + 6（第二十五批） + 6（第二十九批）
-                   + 12（第三十三批）
+                   + 12（第三十三批） + 6（第三十八批）
 未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
@@ -605,36 +610,40 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **67 个 spec**（12612 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **73 个 spec**（13881 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 67 个。
+> 另一套输入空间（见下一节），不并入这里的 73 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
 | `src/test/propertyHarness.ts` | 装置 | 145 |
 | `src/core/property/achievementQualityPeak.spec.ts` | 第二轮 | 125 |
+| `src/core/property/apprenticeFinishAtDomainResidual.spec.ts` | 第三十八批 | 167 |
 | `src/core/property/apprenticeSeek.spec.ts` | 首批 | 119 |
+| `src/core/property/apprenticeUidUniqueResidual.spec.ts` | 第三十八批 | 192 |
 | `src/core/property/artifactAuditQualityRankResidual.spec.ts` | 第二十九批 | 210 |
 | `src/core/property/artifactLevelDedupeResidual.spec.ts` | 第二十五批 | 346 |
 | `src/core/property/auditIdentity.spec.ts` | 首批 | 128 |
-| `src/core/property/badSaveHeritageLoadoutResidual.spec.ts` | 第三十三批 | 336 |
-| `src/core/property/badSaveMarketVeinResidual.spec.ts` | 第三十三批 | 422 |
-| `src/core/property/badSaveMarksResidual.spec.ts` | 第三十三批 | 350 |
-| `src/core/property/badSaveProgressResidual.spec.ts` | 第三十三批 | 333 |
+| `src/core/property/badSaveHeritageLoadoutResidual.spec.ts` | 第三十三批 | 326 |
+| `src/core/property/badSaveMarketVeinResidual.spec.ts` | 第三十三批 | 407 |
+| `src/core/property/badSaveMarksResidual.spec.ts` | 第三十三批 | 323 |
+| `src/core/property/badSaveProgressResidual.spec.ts` | 第三十三批 | 296 |
 | `src/core/property/badSaveResidual.spec.ts` | 第三批 | 75 |
-| `src/core/property/badSaveResourcesResidual.spec.ts` | 第三十三批 | 246 |
-| `src/core/property/badSaveWorldResidual.spec.ts` | 第三十三批 | 387 |
+| `src/core/property/badSaveResourcesResidual.spec.ts` | 第三十三批 | 240 |
+| `src/core/property/badSaveWorldResidual.spec.ts` | 第三十三批 | 366 |
 | `src/core/property/battleAnalysisHints.spec.ts` | 第二轮 | 128 |
 | `src/core/property/bondGapIntentResidual.spec.ts` | 第十三批 | 227 |
 | `src/core/property/bondIntentShapeResidual.spec.ts` | 第二十九批 | 279 |
+| `src/core/property/bountyClaimPickOnlyResidual.spec.ts` | 第三十八批 | 208 |
 | `src/core/property/buffFiniteEndsAtResidual.spec.ts` | 第二十九批 | 264 |
 | `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 204 |
 | `src/core/property/challengeFeeOrder.spec.ts` | 第二轮 | 68 |
 | `src/core/property/combatComboRules.spec.ts` | 第二轮 | 174 |
 | `src/core/property/combatDeathTerminalResidual.spec.ts` | 第二十九批 | 266 |
 | `src/core/property/combatDodgeAndSpeed.spec.ts` | 第二轮 | 166 |
+| `src/core/property/combatSkillDodgeEffectResidual.spec.ts` | 第三十八批 | 292 |
 | `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
 | `src/core/property/determinism.spec.ts` | 首批 | 115 |
 | `src/core/property/divinationAtomic.spec.ts` | 第四批 | 135 |
@@ -644,6 +653,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/engineSlotRoll.spec.ts` | 第四批 | 157 |
 | `src/core/property/equipResonance.spec.ts` | 第二轮 | 162 |
 | `src/core/property/equipSetCountResidual.spec.ts` | 第二十五批 | 172 |
+| `src/core/property/equipSetPromiseHonestyResidual.spec.ts` | 第三十八批 | 284 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
 | `src/core/property/gongfaSeatCategoryResidual.spec.ts` | 第二十九批 | 225 |
@@ -664,6 +674,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/pactRules.spec.ts` | 第二轮 | 95 |
 | `src/core/property/petLadderBalance.spec.ts` | 第二轮 | 76 |
 | `src/core/property/pillBanBatchResidual.spec.ts` | 第十八批 | 193 |
+| `src/core/property/pillBatchActualGainResidual.spec.ts` | 第三十八批 | 242 |
 | `src/core/property/pillLadder.spec.ts` | 首批 | 167 |
 | `src/core/property/qimenRuleMergeResidual.spec.ts` | 第十三批 | 146 |
 | `src/core/property/realmCombatBoundary.spec.ts` | 首批 | 133 |
@@ -681,7 +692,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/tribulationLowHpResidual.spec.ts` | 第二十五批 | 179 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **12612** |
+| **spec 合计** | | **13881** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -5045,6 +5056,8 @@ C  贡器账      60 组引擎真实实例（31 个阶、9 个品质、词条、
 - **B75 `claim()` 的贡器分支**（已修）：自动轨返回 `needsPick` / `nobag`，绝不替玩家
   交件；成交唯一入口是 `claimEquip(idx, uid)`。
 
+这三条的形状已转成种子化属性，见「第三十八批：F77–F79 / B73–B75 属性化」。
+
 另记一处**注释与实现的口径出入**（不编号）：`core/marketOverview.ts` 的
 「贡器按行囊里最高阶的够格件算」——实现只数「够格件数」，从不读最高阶；
 target 归一为 1 之后两者的结果等价（有至少一件即 ready），故只登记文字出入。
@@ -5844,6 +5857,79 @@ rumdl check（本页与 invariants.md）                     0 issue
 `src/core/pillService.ts`（F78 批量实收回执）、`src/core/combat.ts`（F79 命中门）、
 `src/views/InventoryView.vue`（F78 置灰与提示）。新增 3 个 fuzz spec（清单见上表）。
 未改 `package.json` / `vite.config.ts` / 平衡数据 / 种子池；未提交 git。
+
+## 第三十八批：F77–F79 / B73–B75 属性化
+
+这一批不搜新反例，把已修的 6 条从固定样例转成**种子化属性**：随机输入 + 固定种子 +
+shrink，断言统一写成 `expect(() => assertProperty(...)).not.toThrow()`。产品源码、
+旧 spec、`package.json` 均未改动；fuzz 那几份固定样例仍留在 `src/core/fuzz/`，
+两边职责见下。
+
+### 属性清单与编号
+
+| 编号 | 属性文件 | 覆盖的性质（旧实现红点） |
+| --- | --- | --- |
+| F77 | `src/core/property/equipSetPromiseHonestyResidual.spec.ts` | ① 五套共鸣逐套：`effectDesc` 不许承诺战斗里没有的资源（灵气 / 修为 / 灵石 / 寿元 / 修炼速度 / 掉落），且必须说清 hook 真正结算的机制词；② 混沌套随机抽 2..N 件（不同槽位）：文案说盾、`setHookMods` 给 `shieldOnStart 0.1 / shieldPower 0.15`、开战战报真有「灵光护体」。**旧实现红在文本断言**：旧文案含「灵气」且不含「盾」 |
+| F78 | `src/core/property/pillBatchActualGainResidual.spec.ts` | ① 满积余连服 2~7 枚：丹照扣、灵气不涨、回执必须说「白费」并点名枚数；② 距积余上限只差一点：回执报 `灵气 +实际增量` 并点名白费枚数；③ 任意水位与枚数：批量 = 逐枚连点（出包数与灵气增量逐项相等），回执与实收同源。**旧实现三组都红**：回执只有「连服 N 枚」 |
+| F79 | `src/core/property/combatSkillDodgeEffectResidual.spec.ts` | ① 必闪（恒 0 随机源）：bleed 不扣血不落「撕开裂口」、drain 不落「反哺自身」、stun 不掐玩家出手；② 命中（恒 0.4、闪避 0~0.3）：三种接触类效果仍照常结算；③ `shield` 与 `multi` 不看命中门（multi 主段闪、后续段仍打）。**旧实现红在第一组三条** |
+| B73 | `src/core/property/apprenticeUidUniqueResidual.spec.ts` | 每组输入带一对同 uid（`dup`）+ 随机 0~4 行坏档：修形后 uid 唯一且非空、archId 序列 = 同 uid 只留首条、缺 uid 补号、同 archId 不同 uid 保留、每个 uid 派得动且不能被派两次、等级/羁绊域、修形幂等。**旧实现红**：两条 `dup` 都保留，第二人永远派不出去 |
+| B74 | `src/core/property/apprenticeFinishAtDomainResidual.spec.ts` | 随机门类 × 起点（0 / 过去 / 未来 / 近 2^53 / 负 / 浮点）× 归期（倒序 / 零 / 短于一站 / 标准 / 略超 / 远超 MAX / MAX 内随机）：修形后 `finishAt - startAt ∈ (0, MAX_TASK_MS]`；倒序与零时长按本门标准时长重排、超长夹到 `MAX_TASK_MS`、合法档逐字段不变；出发时刻不判完工、进度为 0；修形幂等。**旧实现红**：倒序档立即完工，`1e15` 原样留下把弟子锁死 |
+| B75 | `src/core/property/bountyClaimPickOnlyResidual.spec.ts` | 随机行囊 × 随机门槛：`claim()` 有够格件答 `needsPick`、一件没有答 `nobag`，账 / 货 / 已交标记全不动；无够格件时点选答 `insufficient` / `missing` 且不动；点选够格件才成交，只扣点中那件，赏格 = `equipBountyReward(实交阶, 品质 rank)`，二次交货被 `claimed` 挡住。**旧实现红**：`claim()` 返回 `ok` 并顺走第一件够格件 |
+
+### 输入空间与收缩
+
+```text
+F77  遍历起点随机（五套全查）× 混沌套按槽位随机抽 2..全部件 × 随机战斗种子
+F78  即时回气丹全量 × 批量 2~7 × 水位（0 / 随机比例 / 距满 pct / 积余上限）
+F79  敌人库全部 bleed/drain/stun 真实技能（只把 rate 改成 1）× 回合 2~5 × 敌攻 100~400
+     × 闪避 0.95（恒 0 随机源）/ 0~0.3（恒 0.4 随机源）/ multi 调用序列
+B73  一对固定 dup × 额外 0~4 行（原型 / uid 形状 / 等级 / 羁绊随机）
+B74  五个任务门类 × 起点六档 × 归期七档
+B75  境界 0~20 × 门槛 0~31 × 行囊 0~5 件 × 随机点选
+收缩  数值字段交给 shrinkNumbers / 各自向「枚数更少、时刻更小、行囊更少、点选第一件」走，
+      本目录的失败信息统一带种子、原始反例与最小反例（见 test/propertyHarness）
+```
+
+### 与 fuzz 固定样例的分工
+
+`src/core/fuzz/` 的三份 spec（`equipSetHookFuzz` / `pillBatchOverflowFuzz` /
+`combatSkillHitFuzz`）与本目录的三份（F77–F79）测的是同一组修形，但各守一端：
+fuzz 侧从「定向反例」出发，证明某条最小复现被修好；属性侧换任意输入，证明修形
+在输入空间里都成立。B73–B75 同理：`apprenticeRealmFuzz` / `bondIntentFuzz` /
+`bountyEquipFuzz` 留回归，本目录补「任意坏档形状 / 任意行囊」的域约束。
+两处都固定种子，失败信息都带最小反例；属性侧不使用 fuzz 的手写夹具值。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/property                  Test Files 73 passed（连续两次，第 1 次与第 2 次一致）
+bun run type-check                                 exit=0
+vp lint（本批 6 个新 spec）                          0 warning / 0 error
+vp fmt --check（同上）                              格式正确
+rumdl check docs/verification/property-tests.md    0 issue
+```
+
+本批只新增 6 个文件（均在 `src/core/property/`）并更新本页；未改产品源码、旧 spec、
+`package.json` / `vite.config.ts`，未提交 git。范围核对：
+
+```text
+git status --short  本批只有 6 个新 spec 与本页的改动；工作区里并行的
+                    src/core/formal/*.spec.ts 与 invariants.md 改动属于其他任务
+```
+
+### 未覆盖项
+
+- **B76（一键换装拆散已激活共鸣）仍只登记，不转属性**：它是产品取舍（一键换装按
+  单件战力，还是认识共鸣 / 允许降级），修形前后的行为没有一组「任意输入都该成立」
+  的性质可写；保留在第三十七批的边界索引里。
+- **F78 的行囊置灰仍是视图层判据**：属性只守核心 `usePillBatch` 的回执与实收，
+  `InventoryView.vue` 的 `:disabled` 绑定由 `pillBatchOverflowFuzz` 的源码判据守
+  —— 本目录执行不到 Vue 模板。
+- **F79 只覆盖敌人侧真实技能**：玩家侧 34 式主修功法本来就不带 `effect`
+  （数据面已由 `combatSkillHitFuzz` 钉住），故没有「玩家技能被闪避」的输入空间。
+- **B73 / B74 / B75 的视图与 store 接线**：本目录只驱动 store 的 sanitize / claim /
+  claimEquip 与 core 纯函数；界面 `:key`、任务卡进度、悬赏面板点选弹窗分别由
+  `apprenticeRealmFuzz` / `bountyEquipFuzz` / `apprentice.spec` 与 `bounty.spec` 守。
 
 ## 没覆盖的 Bug 与原因
 

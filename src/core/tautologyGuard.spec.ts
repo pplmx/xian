@@ -207,6 +207,8 @@ const EXEMPT_SUBJECTS = [
   "res.dust",
   "plan.battles",
   "plan.events",
+  // ㉘ 批量丹药形式化:实际增益下界 0
+  "gain",
 ] as const;
 
 /**
