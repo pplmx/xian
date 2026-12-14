@@ -87,10 +87,11 @@
         <div class="celestial-trial-actions">
           <button
             class="celestial-trial-action celestial-trial-action--primary"
-            :disabled="mutationDaoShort > 0"
+            :disabled="!endgame.daoPath || mutationDaoShort > 0"
             @click="goMutation"
           >
-            <template v-if="mutationDaoShort > 0">尚差 {{ mutationDaoShort }} 道源</template>
+            <template v-if="!endgame.daoPath">先择道途</template>
+            <template v-else-if="mutationDaoShort > 0">尚差 {{ mutationDaoShort }} 道源</template>
             <template v-else
               >应 战(道源 {{ MUTATION_ENTRY_COST }} · 破解得 {{ MUTATION_BASE_REWARD }})</template
             >

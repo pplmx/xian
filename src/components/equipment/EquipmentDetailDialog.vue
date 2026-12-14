@@ -510,7 +510,8 @@ const upAffordable = computed(() => {
  * 这个页脚按钮与 `EquipUpgradePanel`(主文价签)读的是同一个
  * `equipUpgradeCost`,但玩家在这里按下时就看不见那边 —— 灰着不说差什么,
  * 等于「决策信息不完整」(见 AGENTS.md「按钮付不起要列出尚差」)。
- * 与 `EquipSealPanel` 的封存钮同一写法:能付就不显示 title,付不起才报。
+ * 与 `EquipSealPanel` 的封存钮同一写法:能付就不显示 title,付不起才报,
+ * 且报的都是 `forgeShortfall` 算出的**真缺口**,不是总价。
  */
 const upShortText = computed(() => {
   const c = upCost.value;

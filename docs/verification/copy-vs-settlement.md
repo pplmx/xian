@@ -1500,3 +1500,581 @@ previewFight 的流改回 rand ?? rng                                → 1 faile
 - 共享工作区此刻的 `docs-check` 会因并行任务新增的 3 个未提交 spec 报 README 计数不符
   （1121/1041 vs 1118/1038）；干净副本（HEAD + 本轮 10 个文件）的 `docs-check` 通过。
 - 共享工作区里并行任务改的 `invariants.md` / `property-tests.md` 与本轮无关，未碰。
+
+---
+
+# 第五轮：按钮可点性 / 禁用原因 / 提示文案 vs core / store（HEAD `4b70e94b`）
+
+第五轮只读审计：把 36 个 `.vue` 里的 76 个 `:disabled` 模板绑定逐个对到它
+`@click` 的 core / store 前置，再核对两件事 —— 灰着的时候有没有把「差多少 / 为何不可」
+说出来，以及亮着的按钮按下去会不会被 core 拒。另有 4 处 `:disabled` 是 CSS 伪类
+（`BondDialog` / `RebirthDialog` ×2 / `CreateView`），不计入绑定数。
+
+编号先澄清：**F80–F83 不存在**。仓里只有 F77–F79 与 B77–B83
+（见 `property-tests.md:6007` 起的登记表），故第三项按实际编号核到 F77–F79 / B77–B83。
+
+审计阶段**未改产品源码**；下面两条真缺陷随后按 Lead 授权修复（落地与验证见
+§42），其余边界只登记。审计探针与 type-check 都跑在 `git archive HEAD` 的隔离副本里。
+
+## 三十三、结论摘要（第五轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新，已按 Lead 授权修，见 §42） | 2 | 天道变数「应 战」不查道途，亮着按下去必被拒；封存灰钮的 `title` 把**总价**印成「尚差」 |
+| 边界（只登记） | 3 | 远征启程 / 虚界再窥同样只在点击后 toast；词条转移「同时封存」勾选灰时无一句原因；既有：逆旅契禁物 + F78 满积余硬置灰复核 |
+| 误报排除 | 5 类 | 悬赏交货门与短差同源；B81/B82/B83 的界面提示准确；F77/F79/B77/B78/B79 无过时文案；功法分支「出手必中」是风味；两处「灰而少一句」的写法可接受 |
+| 逐一对齐 | 其余 | 其余绑定（含道源短差、建筑、灵脉、功法、丹炉、弟子、器魂等）与 core 前置一致 |
+
+## 三十四、口径与覆盖
+
+```text
+grep ':disabled' src/**/*.vue                 80 行命中
+  其中 CSS 伪类 .foo:disabled                 4 行（BondDialog / RebirthDialog×2 / CreateView）
+  模板绑定（button / input）                  76 个，分布 36 个 .vue
+```
+
+判定分四档：
+
+```text
+已对齐   灰的条件 ⊆ core 拒绝条件，且灰时给出差额 / 原因（或结构性边界自明）
+真缺陷   亮着必被拒（可点性漏检），或「尚差」的数字与结算不同源
+边界     可点但被拒有明确 toast、无资源损失；或灰态原因在近处可读，但不在按钮上
+误报     看着像缺口，查过之后不成立（本轮 5 类，逐条给依据）
+```
+
+## 三十五、审计表（76 个绑定）
+
+`灰时提示` 一列只记「按钮自身或紧邻一行」给出的东西；`动作` 一列写的是真正会拒绝
+的那个函数，不是按钮名字。
+
+| # | 位置 | :disabled 门 | 动作 / core 前置 | 灰时提示 | 判定 |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | `EventDialog.vue:128` | `!row.available` | `choiceAvailable` ↔ `choiceUnavailableReason`（`eventEngine.ts:255-279`） | `row.blocked` 行内印「尚差 N 石 / 尚差 N 境」 | 一致 |
+| 2 | `SecretRealmCard.vue:176` | `!canPay(r)` | `enterSecretRealm` 同一份 `entryCostOf`（`secretRealm.ts:154-174`） | `payText` 报「尚差 N 石 / 道源」并给补法 | 一致 |
+| 3 | `ExpeditionPanel.vue:225`、`:308` | 远征在途 ∨ 道源短 > 0 | `openPrep` 只开准备窗；真正的门在 `:502` | 尚差 N 道源 | 一致（门与 `openPrep` 无拒绝臂） |
+| 4 | `ExpeditionPanel.vue:319`、`:333` | `voidRerollShort > 0` | `rerollVoidWorld` 还要道途 + 虚界非在途（`expedition.ts:721-731`） | 尚差 N 道源 | **边界 37.1** |
+| 5 | `ExpeditionPanel.vue:502` | 道源短 > 0 | `startWorldExpedition` 还要 `endgame.daoPath`（`expedition.ts:360-363`） | 尚差 N 道源 | **边界 37.1** |
+| 6 | `FurnaceDialog.vue:31` | `furnacePreview <= 0` | `furnaceConvert` 同一 `floor(have/per)`（`endgameService.ts:81-101`） | 按钮自己写「→ 0 道源」 | 一致 |
+| 7 | `FurnaceDialog.vue:73` | `stoneShort > 0` | `furnaceConvertStone` 的 `spendStone`；差额走 `subClamp` | 尚差 N 石 | 一致 |
+| 8 | `FurnaceDialog.vue:88` | `daoShort > 0` | `condenseDaoFruit` 的 `spendDaoSource(100)` | 尚差 N 道源 | 一致 |
+| 9 | `MarksPanel.vue:141` | `rewriteShort > 0` | `rewriteMark` 的 `spendDaoSource`；另两条 null 路不可达 | 尚差 N 道源 | 一致 |
+| 10 | `TrialPanel.vue:30` | 今日已成 ∨ 道源短 > 0 | `undertakeDaily` 同一 `dailyDoneDay` + 门票；未择道途时 `daily` 本身为 null（`CelestialView.vue:529`） | 今日已成 / 尚差 N 道源 | 一致 |
+| 11 | `TrialPanel.vue:90` | `mutationDaoShort > 0` | `challengeMutation` 还要 `endgame.daoPath`（`expedition.ts:662-667`） | 尚差 N 道源；无「先择道途」 | **真缺陷 36.1** |
+| 12 | `TrialPanel.vue:253` | 未择道途 ∨ 道源短 | `challengeTrial` 同一 daoPath + 门票（`endgameService.ts:449-459`） | 先择道途 / 尚差 N 道源 | 一致 |
+| 13 | `TrialPanel.vue:392` | 未选且已满 3 条 | `toggleDraftMutator` 同一上限 | 行上「已选 N」+ `title` 写「已选满」 | 一致（结构性） |
+| 14 | `TrialPanel.vue:446`、`:457` | 第一步 / 末一步 | `shiftChallengeStep` 自夹 0..N-1 | `aria-label` 上下程 | 一致（结构性） |
+| 15 | `TrialPanel.vue:506` | 未择道途 ∨ 未受约 ∨ 道源短 | `undertakeChallenge` 同一三条件（`challenge.ts:151-158`） | 先择道途 / 尚差 N；不可立时 verdict 块给原因 | 一致 |
+| 16 | `BondDialog.vue:171` | `!p.preview` | `chooseBondEvent` 走同一 `previewBondChoice`（`daoluService.ts:574-583`）；事件区在 fallen / departed 时不渲染 | 无（不可达） | 一致 |
+| 17 | `RebirthDialog.vue:313` | `!canRebirth` | `prepareReincarnation` 无拒绝臂；门槛只在 `MANUAL_REBIRTH_MIN_MAJOR` | 尚差 N 境 + 门槛句 | 一致 |
+| 18 | `RebirthDialog.vue:339` | `!canSignLifeTrial` | `signLifeTrial` 同一三条件（`lifeTrialService.ts:103-114` / `:122-149`） | 尚差 N 道果 / 此生已签 | 一致 |
+| 19 | `ReincarnationDialog.vue:746` | `confirmGate.disabled` | `reincarnationConfirmGate` 同一份（天赋已选数） | 上方 gate 句 + `aria-live` + 按钮小字 | 一致 |
+| 20 | `BreakthroughCard.vue:230` | `!prepCanPill` | `prepareBreakthrough('pill')` 的 `hasStone` | 聚气丹 · 尚差 N 石 | 一致 |
+| 21 | `BreakthroughCard.vue:250` | `!btInfo.ready` | `attemptBreakthrough` 的 `breakthroughInfo` 同一份 | 按钮文案即 `reason`；灵气不足另给短差与 ETA | 一致 |
+| 22 | `GongfaDialog.vue:217` | `isMain` | `setMain` 幂等 | 主修中 | 一致（结构性） |
+| 23 | `GongfaDialog.vue:222` | `subFull` | `toggleSub` 的辅修席上限 | 辅修席满（N 席） | 一致 |
+| 24 | `GongfaDialog.vue:229`、`:264` | `!upAffordable` | `upgradeGongfa` / `upgradeGongfaAll` 的 `hasSmall` 双账 | 尚差 N 悟道点 · 残页 | 一致 |
+| 25 | `GongfaSection.vue:234` | `!canComprehend` | `comprehendGongfa` 的残页 + 池非空（`gongfaService.ts:118-140`） | 尚差 N 残页 / 此境功法已尽 | 一致 |
+| 26 | `BuildingLedgerRow.vue:79`、`:138` | `!info.canUpgrade` | `buildingUpgradeInfo` 已把资源 / 洞府辖限 / 顶层并进同一 `reason` | 按钮文案即 `info.reason`；另给洞府还差几级 | 一致 |
+| 27 | `VeinInvestCard.vue:21`、`:59` | `!canInvest` | `investVein` / `investVeinBatch` 的未开放 / 单脉满 / 总容量 / 灵石 | 已满 / 总容量已满 / 尚差 N 石 | 一致 |
+| 28 | `VeinInvestCard.vue:80` | `!canSwitchTo` | `switchMainVein` 的未开放 / 已是主脉 / 灵石 | 改立主脉 · 尚差 N 石 | 一致 |
+| 29 | `AffixTransferPanel.vue:270` | `c.block !== null` | `targetBlock` 同一份 | 行内「已有更高 / 需 ≥ N 品」 | 一致 |
+| 30 | `AffixTransferPanel.vue:351` | `!l.check.ok` | `planTransfer` 同一份 | `transferBlockText` 行内 | 一致 |
+| 31 | `AffixTransferPanel.vue:378` | `!plan.canSeal` | `planTransfer.canSeal = sealFee !== null`（`affixTransfer.ts:255`） | 无（只有「同时封存」四字） | **边界 37.2** |
+| 32 | `AffixTransferPanel.vue:399` | `!affordable` | `transferAffix` 同一 `planTransfer` + `transferShort` | 尚差 灵石 / 器灵尘 / 「任选一处落位」 | 一致 |
+| 33 | `EquipDecomposePanel.vue:57` | 佩戴中 ∨ 已锁 | `decomposeEquipment` 不查这两项，三处界面入口都先拦（`property-tests.md:957` 已登记不可达） | `title` + `aria-label` 写原因；同帖另有「本槽在佩 / 已锁」 | 一致（见 38.5） |
+| 34 | `EquipReforgePanel.vue:272` | `!reforgeAffordable` | `reforgeEquipment` 的器灵尘 + 灵石；`reforgeCost` 为 null 时无按钮 | 尚差 器灵尘 / 灵石 | 一致 |
+| 35 | `EquipReforgePanel.vue:434` | 无目标 ∨ 目标不可达 ∨ 付不起 | `autoReforge` 的同一停因（`target` / `broke` / `unreachable`） | `title` 三臂 + 预算总账 + 尚差行 | 一致 |
+| 36 | `EquipSealPanel.vue:59` | `!sealAffordable` | `sealAffix` 的 `sealCost` + `hasStone` | `title` 写「尚差 N 灵石」但 N = **总价** | **真缺陷 36.2**；页脚另给真差额 |
+| 37 | `EquipUpgradePanel.vue:121` | `!upAffordable` | `upgradeEquipmentAll` 的器灵尘 + 灵石 | 尚差行只列真短项；按钮报档数与停因 | 一致 |
+| 38 | `EquipmentDetailDialog.vue:327` | 已佩且行囊满 | `unequip` 的 `bagFull` | 行内「行囊已满 · 尚差 1 格」 | 一致 |
+| 39 | `EquipmentDetailDialog.vue:336` | `!upAffordable` | `upgradeEquipment` 同一 `equipUpgradeCost` | `title` 给**真**差额（`upShortText`） | 一致 |
+| 40 | `ArtifactPanel.vue:231` | `!row.upAffordable` | `upgradeArtifact` 的悟道点 + 灵石 | 尚差行只列真短项 | 一致 |
+| 41 | `BrewingDialog.vue:415`、`:424` | 缺草 ∨ 缺石 | `craftPill` / `craftPillBatch` 的 `hasHerbs(品阶)` + `hasStone` | `shortText` 并列两缺 + 灵草坊入口 | 一致 |
+| 42 | `DismantleDialog.vue:55` | 0 件 | `batchDecompose` 只拆已勾档 | 上方逐档「现存 0 件」 | 一致（结构性） |
+| 43 | `DismantleDialog.vue:121`、`:132` | 下限 ≤ 0 / ≥ 32 | `bumpMinTier` 自夹 0..32 | 加减号 + `aria-label` | 一致（结构性） |
+| 44 | `HerbShopDialog.vue:49`、`:56` | 付不起单株 / 十株 | `buyHerbs` 的 `hasStone(单价 × N)` | 尚差 N 石 / 尚差 N 石 · 买十株 | 一致 |
+| 45 | `SlotCandidatesDialog.vue:103` | 行囊满 | `unequip` 的 `bagFull` | 文本「行囊满」+ `title` / `aria-label` 写尚差 1 格 | 一致 |
+| 46 | `OpeningPact.vue:85` | `!agreed` | `confirmPact` 同一 `agreed` | 勾选提示「勾选并同意后，署印键可用」 | 一致 |
+| 47 | `ApprenticeView.vue:475` | 席位满 ∨ 灵石短 | `stores/apprentice.ts:250-265` 的 `recruit`：槽位 + `spendStone(收徒价)` | 已收满 N/N / 尚差 N 石 | 一致 |
+| 48 | `ApprenticeView.vue:522` | `!hasIdle` | `doDispatchAll` 的闲置数（同一 `pulse.idle`） | 候差已空 / 待收徒；另有「最近归来」 | 一致 |
+| 49 | `BuildView.vue:281`、`:424` | `loadoutsFull` | `captureLoadout` 的 `MAX_LOADOUTS`（`loadoutService.ts:33-42`） | 快照已满（N/N）+ 先删一套 | 一致 |
+| 50 | `CreateView.vue:129` | 鉴定中 ∨ 额度尽 | `reroll` 同一 `spendCreateReroll` | 逆天改命（额度已尽） | 一致 |
+| 51 | `CreateView.vue:154` | `starting` | `begin` 同一 `starting` | 「灵 根 鉴 定 中……」 | 一致（结构性） |
+| 52 | `CultivationView.vue:295` | `!repair.affordable` | `repairWithQi`；读数由 `qiRepairView` 给 | 灵气不足（需 N）+ 短差与 ETA | 一致 |
+| 53 | `CultivationView.vue:318` | `!face.canFace` | `faceWallWithQi`；`faceWallView` 同一 `canFace` | 按钮下方给 `face.reason` | 一致 |
+| 54 | `CultivationView.vue:476` | `overflow === full` | `usePill` 在 full 仍成功（F78 硬置灰），见 37.3 | 行内「已顶」 | 边界（既有 19.1） |
+| 55 | `InventoryView.vue:160` | 无更高战力 | `wearEquipBest` 的同一 plan | 「已无可换之器」+ 空态解释只比真实战力 | 一致 |
+| 56 | `InventoryView.vue:615`、`:622` | `currentPillOverflow === full` | `usePill` / `usePillBatch`（同 37.3） | `currentPillHint` 写「这一颗将白费」 | 边界（既有 19.1） |
+| 57 | `MarketView.vue:772` | 已售 ∨ 行囊满 ∨ 灵石短 | `market.buy` 同一四拒（另有 `expired` 换榜竞态） | 已售 / 行囊已满 / 尚差 N 石 | 一致（换榜竞态既有） |
+| 58 | `MarketView.vue:966` | 已交 ∨ 不齐 | `bounty.claim` 同一 `bountyStatus`（另有 `expired`） | 行内 `bountyShort`（三种悬赏各一条） | 一致（见 38.1） |
+| 59 | `MarketView.vue:1195`、`:1210` | 草 / 铁短 > 0 | `sellMaterial` 的 `spendHerbsAll`（Σ 五档）/ `hasSmall("ore")` | 尚差 N 灵草 / N 玄铁 | 一致（第二轮修的跨档门复跑） |
+| 60 | `MortalWorldView.vue:86` | `!canRerollWorld` | `rerollWorldByFruit` 的 busy / 道果短 | 「· 历练中 · 尚差 N 枚」 | 一致 |
+| 61 | `RealmCodexView.vue:384` | `askDisabled` | `askDivination` 的已在卜 + 悟道点 | 「卦在身，待其自过」/「尚差 N 悟道点」 | 一致 |
+| 62 | `SettingsView.vue:594` | `tooNew` ∨ 缺关键片 | `confirmImport` 与 `inspectImportText` 同一份 | 按钮文案 + 上方底细区逐条点名 | 一致 |
+| 63 | `SoulsView.vue:439` | `slotsFull` | `wearSoul` 的 `SOUL_SLOTS` | 「槽已满」；章头给 N/N 席 | 一致 |
+| 64 | `SoulsView.vue:577` | `!canAffordRefine` | `refineEquipment` 的道源；行本身已过滤锁定 / 佩戴 / 无词条（`soulService.ts:19-55`） | 章头 + 凝炼台「尚差 N 道源可开一炉」 | 一致 |
+
+## 三十六、真缺陷（新，已按 Lead 授权修复，见 §42）
+
+### 36.1 天道变数「应 战」不查道途 —— 亮着按下去必被拒
+
+**入口。** `TrialPanel.vue:88-97`：
+
+```text
+:disabled="mutationDaoShort > 0"                 ← 只查道源
+按钮文案：尚差 N 道源 / 应 战(道源 15)          ← 没有「先择道途」这一支
+```
+
+**结算侧。** `core/expedition.ts:662-667`：
+
+```text
+if (!endgameUnlocked() || !endgame.daoPath) {
+  notify("先择道途,方可应变数", "warn");
+  return null;
+}
+```
+
+**为什么说这是漏检，而不是有意设计。** 同一面版另外两条动作入口与一处按钮读法都把道途写进去了：
+
+```text
+TrialPanel.vue:253  :disabled="!endgame.daoPath || daoEntryShort(selectedTrial.entryCost) > 0"
+TrialPanel.vue:506  :disabled="!endgame.daoPath || !challengeVerdict?.ok || challengeDaoShort > 0"
+TrialPanel.vue:692  trialActionLabel：未择道途时写「先择道途」
+```
+
+而今日天道之所以不需要这一条，是因为 `daily` 本身只在有 daoPath 时生成
+（`CelestialView.vue:529`）—— 变数没有这层上游闸。
+
+**可达性。**
+
+```text
+天界页在 endgameUnlocked（major ≥ 9）即开（CelestialView.vue:526）
+页签全部渲染，未择道途也可切到试炼册（celestialLead 只是把「去看」指向道途）
+「窥探变数」→ rollMutators 无 daoPath 门（expedition.ts:645-654）→ 变数三条亮出
+「应 战」此时可点 → 必收「先择道途,方可应变数」
+```
+
+**实测（真 Pinia）。** `major = 9`、`daoPath = null`、`daoSource = 1000`：
+`challengeMutation([MUTATORS[0].id])` 返回 `null`，toast 正是那句
+「先择道途,方可应变数」，`daoSource` 仍是 1000（拒绝发生在扣费之前）。
+
+**影响与分级。** 无资源损失，点下去有明确 toast；但按钮在按之前公然写着
+「应 战（道源 15）」，而同屏另两条动作入口（试炼 / 挑战书）都履行了「不可行要置灰、把原因写在按钮上」
+（AGENTS「决策信息完整」）。属**低危真缺陷**（可点性漏检，不是结算错），
+与第二轮登记的弃器契/断粮契边界同形，但这里多一条「同屏双重标准」。
+
+**修法（已落地，见 §42.1）。** 两处最小改：`:disabled` 加 `!endgame.daoPath ||`；
+文案补一支 `v-if="!endgame.daoPath"` →「先择道途」，与 253 / 506 完全同形。
+
+### 36.2 封存灰钮的 `title` 把总价印成「尚差」
+
+**入口。** `EquipSealPanel.vue:31` / `:33-35` / `:59` / `:61`：
+
+```text
+sealCostVal  = sealCost(inst)                                  ← 封存一次的总价
+sealAffordable = sealCostVal !== null && resources.hasStone(sealCostVal)
+:disabled="!sealAffordable"
+:title="sealAffordable ? undefined : `尚差 ${formatGN(sealCostVal ?? 0)} 灵石`"
+```
+
+`title` 里的 `sealCostVal` 是**完整价**，不是「持有与总价之差」。同一弹窗的页脚
+（`EquipReforgePanel` 那一段）走的是另一份正确口径：
+
+```text
+EquipReforgePanel.vue:87-89   sealShortfall = toNum(subClamp(sealCostVal, resources.spiritStone))
+EquipReforgePanel.vue:297-299 封存尚差 {{ formatGN(sealShortfall) }} 灵石
+```
+
+两块面板**同时渲染**在器评帖里（`EquipmentDetailDialog.vue:148` 与 `:236`），
+于是同一屏出现两个互相打架的数。更直接的旁证是 `EquipmentDetailDialog.vue:513`
+的注释 ——「与 `EquipSealPanel` 的封存钮同一写法：能付就不显示 title，付不起才报」——
+而那一处 `upShortText` 算的正是真差额。**注释说同源，实现是总价。**
+
+**实测（真 Pinia + `sealCost`/`subClamp`）。** 3 阶珍品、3 条词条：
+
+```text
+sealCost            866.4 石（封存一次的总价）
+spiritStone         846.4 石（只差 20）
+真差额              20
+title 印出          尚差 866 灵石      ← formatGN(866.4) = "866"
+页脚印出            封存尚差 20 灵石
+```
+
+持有为 0 时两处恰好相等，所以只有「部分持有」时才显形；持有越多，`title` 越夸大。
+
+**为什么判据没红。** `core/shortfallDisclosure.spec.ts` 是结构性判据：它只要求
+资源型 `:disabled` 的按钮在 ±2000 字窗口里出现 `title=` / `尚差` 等字样，
+不核数字。此处 `title` 恰好在，故一直绿 —— 这条缺口正好落在它声明的盲区里。
+
+**影响与分级。** 玩家可见，但只在 hover 提示里；页脚是正确的，所以不是结算错、
+不误导出价，只是同一屏两本账。属**低危真缺陷（文案数字）**，与第三轮修过的
+「尚差 … 0」同一族。
+
+**修法（已落地，见 §42.1）。** 两个面板的封存短差都改读 `forgeShortfall`
+（与强化 / 重铸 / 法宝短差同一个纯函数），title 印 `formatGN(sealShortfall)`；
+封存钮与页脚从此同读一份，不再一处总价一处差额。回归按
+「总价 866.4 / 持有 846.4 → 尚差 20」钉住，见 §42.2。
+
+## 三十七、边界（只登记）
+
+### 37.1 远征启程 / 虚界再窥：未择道途时也是「点了才说」
+
+与 36.1 同形，但这三处是**新登记边界**而非真缺陷：动作在拒绝前不扣费，
+toast 明确，且没有「同屏双重标准」的旁证（整个远征面板都不查道途）。
+
+```text
+ExpeditionPanel.vue:502  :disabled="expeditionEntryShort > 0" → depart
+                         startWorldExpedition 还要求 endgame.daoPath（expedition.ts:360-363）
+ExpeditionPanel.vue:319  :disabled="voidRerollShort > 0"        → rerollVoidWorld
+ExpeditionPanel.vue:333  同上
+                         rerollVoidWorld 还要求 daoPath + 虚界非在途（expedition.ts:721-731）
+```
+
+实测（真 Pinia，major = 9、无道途、1000 道源）：`startWorldExpedition(...)` 返回
+`null`、`rerollVoidWorld()` 返回 `false`，两处都不扣道源。按第二轮对弃器契/断粮契
+的同一把尺，登记为边界；是否补置灰，交 Lead 与产品决定。
+
+同族顺带核到、**未**登记的：`RetreatCard.vue:32` 的「闭 关」无 `:disabled`，
+而 `startRetreat` 在历练途中会拒（`earlyGameService.ts:235-242`，toast
+「你正在历练途中,先了结眼下这一程」）。同属「可点但会拒、无损失」，一并说明，
+不单列计数。
+
+### 37.2 词条转移「同时封存」：灰着但不说为什么
+
+`AffixTransferPanel.vue:378` 的勾选只写 `:disabled="!plan.canSeal"`。`canSeal`
+是 `planTransfer` 的 `sealFee !== null`（`affixTransfer.ts:255`）—— 目标件已封满
+（`sealCapacity = affixes.length - 1`）时必为 false。旁边只有「同时封存(重铸不移)」
+与「顶替已封存条，新条自动沿用封存」，没有一句说「已封满 / 已无可封位」。
+
+纯函数实测：源件 1 条、目标件 3 条且已封 2 条（换掉未封存那一格）→
+`planTransfer(..., replaceId="crit2", seal=false).ok === true` 而
+`plan.canSeal === false`。勾选灰着，玩家只看到它不能按。登记为边界（勾选不是按钮，
+影响小；若 Lead 觉得该说，可加一行 `v-if="!plan.canSeal"` 的原因）。
+
+### 37.3 既有边界复核：逆旅契禁物 + F78 满积余硬置灰
+
+第二/三轮登记的边界仍在，本轮复核未松动，也不重复计数：
+
+```text
+弃器契  ArtifactPanel.vue:220-227「祭炼随身」无 :disabled；
+        click 才走 lifeTrialBansItem("artifact")（:549）→ toast
+断粮契  InventoryView.vue:612-626「服 用 / 连服」只按 overflow 置灰；
+        CultivationView.vue:471-482「快捷丹」只按 overflow 置灰；
+        usePill 在扣药前拒（pillService.ts:85-90）；
+        usePillBatch 的禁令臂报的是「本世契下不得服丹」，不是「丹药不足」（:181-183）
+F78     满积余仍硬置灰（CultivationView.vue:476、InventoryView.vue:615/622），
+        而 usePill 在 full 仍成功并 track("pillsUsed")（pillService.ts:150-156），
+        d_pill 日课读它 —— 仍只在点击/换丹时才解开（19.1 的边界原样）
+```
+
+实测（真 Pinia，签 `tr_duanliang`）：`lifeTrialBansItem("pill") === true`，
+`usePill(pill.id)` 返回 `false`、toast「本世契下不得服丹」、库存 1 → 1 未被白扣。
+三个入口的灰态来源仍只有 overflow。**新增观察**：修行页「快捷丹」也是禁令可点的
+第三条入口（第二轮只点名了法宝与行囊两处），若将来补置灰要一起补。
+
+## 三十八、误报排除
+
+### 38.1 悬赏「交货」的置灰门与短差同源
+
+`MarketView.vue:966` 的 `!bountyReady(o)` 读 `bountyStatus(...).ready`
+（`:559-561`），同屏三个 kind 各有一条 `bountyShort(o)` 行（`:935` / `:942` / `:949`），
+值是同一 `shortText`（`marketOverview.ts:22-73`）。按钮自身写「交货」不是缺文案 ——
+行上紧挨着已经写了「需 30 灵草，缺 19」/「缺一件 ≥N 阶兵刃」。
+`claim` 的 `expired` / 换板竞态属第三轮已登记的 19.3，不重复。
+
+### 38.2 B81 / B82 / B83 修完后的界面提示仍准确
+
+```text
+B81  末境夹取在 tribulationTargetMajor（tribulationDecision.ts:666-682）；
+     BreakthroughCard 三处到顶闸：tribPlan（:417-419）、nextTribPreview（:435-444）、
+     waitPayoff（:482）；实测 {major:20,isMajorStep:true} → 20，没有 21 境
+B82  setPet 未拥有时返回原因（player.ts:645-663）；TitlesView 只给 row.owned
+     的灵兽挂「唤来 / 暂别」（:498-503），row.owned 来自 quests.collections.pet；
+     实测未收录 → 返回「尚未与它结缘 —— 先让它愿意追随你」，petId 不动
+B83  planEquipmentUpgradeAll 零资源时 ended:"unchanged"（forge.ts:126）；
+     EquipUpgradePanel 的「连强料尽」只在 upAffordable 时出现（:59、:126-131），
+     付不起时按钮文案退回「连强到顶」；实测 0 尘 0 石 → count 0 / unchanged
+```
+
+### 38.3 F77 / F79 / B77 / B78 / B79 没有过时界面文案
+
+```text
+F77  data/equipSets.ts:98「开战即凝一层本源盾…」↔ setHookMods（equipSet.ts:51-56）；
+     `EquipmentDetailDialog.vue:156` 原样印 effectDesc；equipSetPromiseHonestyResidual 绿
+F79  战斗 / 技能 / 情报文案里没有「必中」承诺；产品文案中唯一一条是功法分支
+     「犀照」的风味句（见 38.4）；combatSkillHitFuzz 绿
+B77 / B78  只改战斗内结算，没有界面读数
+B79  BuildView.vue:185 / :219-220 的「只报方向 / 每类各打 N 场估算」仍与
+     逐场浅克隆的实现一致
+```
+
+### 38.4 功法分支「出手必中」是风味，不是机制承诺
+
+`data/gongfaBranches.ts:394` 的「犀照」写「灵犀愈明,出手必中」，而 mods 是
+`{ critRate: 0.035, critDamage: 0.12 }`，没有 `accuracy`。看着像 F77 那类
+「承诺战斗里没有的机制」；查文件头（`:20-30`）后判定不成立：这一栏的 desc 明写是
+「长在功法自己的性子上」的写作，同表还有「甲不能御」（实际只是 8% 破甲）这类
+夸张句。故**误报**（若 Lead 想收紧文案，只需改这一句，不动数据）。
+
+### 38.5 两处「灰而少一句」的既有写法可接受
+
+```text
+TrialPanel.vue:504-512  「立 约」在未验约时置灰，按钮只写「立 约(道源 15)」；
+                        但章头 fact 写「待验约」（:718-719），旁边就是「验 约」，
+                        不可立时 verdict 块会写原因（:499）—— 不是无因的灰
+EquipDecomposePanel.vue:55-62  垃圾桶图标灰时，title 与 aria-label 都写了
+                        「佩戴中,卸下后再分解 / 已锁定,解锁后再分解」，同帖又显示
+                        「本槽在佩 / 已锁」；移动端没有 hover 是这类图标的通用代价，
+                        不单列为缺陷（若要更稳，可把原因挪成屏读文本）
+```
+
+## 三十九、可执行最小复现
+
+探针跑在 `git archive HEAD` 的隔离副本（`/tmp/xian-audit5`，软链共享
+`node_modules`），跑完即删；`vue-tsc -b` 在副本里连同探针一起过。下面 R1 / R2
+写全 import，R3–R6 只列新增依赖（`beforeEach(resetPinia)` 与上一层共用）。
+
+### R1（真缺陷 36.1）：无道途时变数必被拒
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { readSource } from "@/test/readSource";
+import { useUiStore } from "@/stores/ui";
+import { usePlayerStore } from "@/stores/player";
+import { useEndgameStore } from "@/stores/endgame";
+import { MUTATORS } from "@/data/mutators";
+import { challengeMutation } from "@/core/expedition";
+
+resetPinia();
+useUiStore();
+usePlayerStore().major = 9;
+const endgame = useEndgameStore();
+endgame.daoPath = null;
+endgame.daoSource = 1000;
+expect(challengeMutation([MUTATORS[0]!.id])).toBeNull();
+expect(useUiStore().toasts.at(-1)?.text).toBe("先择道途,方可应变数");
+expect(endgame.daoSource).toBe(1000);
+
+const trial = readSource("src/components/celestial/TrialPanel.vue");
+expect(trial).toContain(':disabled="mutationDaoShort > 0"');
+expect(trial).toContain(':disabled="!endgame.daoPath || daoEntryShort(selectedTrial.entryCost) > 0"');
+expect(trial).not.toContain(':disabled="!endgame.daoPath || mutationDaoShort > 0"');
+```
+
+### R2（真缺陷 36.2）：title 报总价、页脚报真差
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { readSource } from "@/test/readSource";
+import { useUiStore } from "@/stores/ui";
+import { usePlayerStore } from "@/stores/player";
+import { useInventoryStore } from "@/stores/inventory";
+import { useResourcesStore } from "@/stores/resources";
+import { sealCost } from "@/core/reforge";
+import { gn, subClamp, toNum } from "@/utils/gnum";
+
+resetPinia();
+useUiStore();
+usePlayerStore().major = 3;
+const inv = useInventoryStore();
+const res = useResourcesStore();
+const inst = { uid: "seal-probe", templateId: "w_zhuqing", quality: "excellent" as const,
+  tier: 3, level: 0,
+  affixes: [{ id: "atk1", roll: 0.5 }, { id: "def1", roll: 0.5 }, { id: "hp1", roll: 0.5 }] };
+inv.items = [inst] as never;
+const cost = sealCost(inst)!;                 // 866.4
+res.spiritStone = subClamp(cost, gn(20));     // 846.4
+expect(toNum(subClamp(cost, res.spiritStone))).toBeCloseTo(20, 6);
+expect(toNum(cost)).toBeGreaterThan(20);
+
+expect(readSource("src/components/equipment/EquipSealPanel.vue"))
+  .toContain("尚差 ${formatGN(sealCostVal ?? 0)} 灵石");
+expect(readSource("src/components/equipment/EquipReforgePanel.vue"))
+  .toContain("封存尚差 {{ formatGN(sealShortfall) }} 灵石");
+```
+
+### R3（边界 37.1）：启程 / 再窥先扣费后拒绝吗？不是
+
+```ts
+resetPinia();
+useUiStore();
+usePlayerStore().major = 9;
+const endgame = useEndgameStore();
+endgame.daoPath = null;
+endgame.daoSource = 1000;
+expect(startWorldExpedition(CELESTIAL_WORLDS[0]!.id, null)).toBeNull();
+expect(rerollVoidWorld()).toBe(false);
+expect(endgame.daoSource).toBe(1000);
+const exp = readSource("src/components/celestial/ExpeditionPanel.vue");
+expect(exp).toContain(':disabled="expeditionEntryShort > 0"');
+expect(exp).toContain(':disabled="voidRerollShort > 0"');
+expect(exp).not.toContain(':disabled="!endgame.daoPath');
+```
+
+### R4（边界 37.2）：目标封满时勾选 `canSeal === false`
+
+```ts
+import { planTransfer } from "@/core/affixTransfer";
+const base = { tier: 3, level: 0, quality: "divine" as const };
+const source = { ...base, uid: "s", templateId: "w_zhuqing",
+  affixes: [{ id: "atk2", roll: 0.5 }] };
+const target = { ...base, uid: "t", templateId: "w_zhuqing",
+  affixes: [{ id: "def2", roll: 0.5 }, { id: "hp2", roll: 0.5 }, { id: "crit2", roll: 0.5 }],
+  sealedAffixIds: ["def2", "hp2"] };
+const check = planTransfer(source, target, "atk2", "crit2", false);
+expect(check.ok).toBe(true);
+expect(check.ok && check.plan.canSeal).toBe(false);   // 3 条里已封 2 条
+expect(readSource("src/components/equipment/AffixTransferPanel.vue"))
+  .toContain(':disabled="!plan.canSeal"');
+```
+
+### R5（边界 37.3 复核）：签断粮契后 `usePill` 拒服且不白扣
+
+```ts
+resetPinia();
+useUiStore();
+const player = usePlayerStore();
+const inv = useInventoryStore();
+const pill = PILLS.find((p) => p.kind === "buff")!;
+inv.addPill(pill.id, 1);
+player.setLifeTrial({ trialId: "tr_duanliang", at: Date.now(), paid: 36 });
+expect(lifeTrialBansItem("pill")).toBe(true);
+expect(usePill(pill.id)).toBe(false);
+expect(useUiStore().toasts.at(-1)?.text).toBe("本世契下不得服丹");
+expect(inv.pills[pill.id]).toBe(1);
+expect(readSource("src/views/InventoryView.vue"))
+  .toContain(':disabled="currentPillOverflow === \'full\'"');
+expect(readSource("src/views/CultivationView.vue"))
+  .toContain(':disabled="p.overflow === \'full\'"');
+```
+
+### R6（误报 38.2 / 38.4）：B81 / B82 / B83 与分支风味
+
+```ts
+import { tribulationTargetMajor } from "@/core/tribulationDecision";
+import { planEquipmentUpgradeAll } from "@/core/forge";
+import { GONGFA_BRANCHES } from "@/data/gongfaBranches";
+import { useQuestsStore } from "@/stores/quests";
+import { gn } from "@/utils/gnum";
+
+resetPinia();
+useUiStore();
+usePlayerStore().major = 0;
+useResourcesStore().dust = 0;
+useResourcesStore().spiritStone = gn(0);
+useInventoryStore().items = [
+  { uid: "u0", templateId: "w_zhuqing", quality: "mortal", tier: 1, level: 0, affixes: [] },
+] as never;
+expect(tribulationTargetMajor({ major: 20, isMajorStep: true })).toBe(20);
+// 0 尘 0 石、1 阶凡品 0 级 → 一步走不了，末因是 unchanged 而不是 broke
+expect(planEquipmentUpgradeAll("u0")!.ended).toBe("unchanged");
+// 未收录的灵兽拒绝并返回原因
+useQuestsStore().collections = { pet: [] } as never;
+expect(usePlayerStore().setPet("pet_yueying")).toBe("尚未与它结缘 —— 先让它愿意追随你");
+// 「出手必中」的分支没有任何命中词条 —— 是风味
+expect(GONGFA_BRANCHES.find((b) => b.id === "b_lingxi_zhao")!.mods)
+  .toEqual({ critRate: 0.035, critDamage: 0.12 });
+```
+
+## 四十、运行结果
+
+```text
+审计探针（隔离副本，真 Pinia + 纯函数）        10 passed
+相关 spec 第一批（17 文件）                    149 passed
+  celestialDesk / expedition / expeditionPrep / reforge / reforgeAuto /
+  shortfallDisclosure / shortfallText / pillBanWiring /
+  tribTargetMajorSingleSource / tribulationTopTargetResidual /
+  forgeUpgradeEndReasonResidual / petSetOwnershipResidual /
+  trialForecast / pillBatchOverflowFuzz / affixTransferText /
+  lifeTrialService / trialItemBind
+uiLayering（1 文件）                           256 passed
+第二批（10 文件，F77–F79 / B77–B80）           67 passed
+  equipSet / equipSetHookFuzz / equipSetPromiseHonestyResidual /
+  fatePreview / consumableBuffCap / breakthroughFlow /
+  combatSkillHitFuzz / combatStateMachineFuzz / resilience /
+  samsaraStageNonFiniteResidual
+隔离副本 vue-tsc -b（含探针）                  exit 0
+```
+
+没有跑全量 `vp test`；探针文件不入库，跑完已删。修复阶段的运行（RED→GREEN、
+旧实现注入、lint / fmt）见 §42.3。
+
+## 四十一、范围证据
+
+- **审计阶段**本文件之外没有新增 / 修改 `src/`、`packages/`、`scripts/`
+  （`git status --porcelain` 在写报告前为空）；**修复阶段**按 Lead 授权改了
+  4 个产品文件与 2 个既有判据（明细见 §42.1），没有碰并行任务的文件。
+  当前改动只有本文件 + 这 6 个代码文件。未提交 git。
+- 审计阶段先读完前四轮报告（`copy-vs-settlement.md` 1502 行）再动手；本轮的
+  36.1 / 36.2 与二/三轮登记的条目无重复（逐个 grep 过旧报告）。
+- 36.1 / 36.2 已按 Lead 授权修，修法与 253 / 506、页脚 `forgeShortfall` 同源；
+  回归落在两个既有 spec 文件（各 +1 条，不新增 spec 文件），先 RED 后 GREEN，
+  并各做一次旧实现注入（见 §42.2）。
+- 探针全部在 `/tmp/xian-audit5`（HEAD 归档 + 软链 node_modules）里跑；
+  type-check 也在副本里跑，没有写共享 `node_modules` 的增量缓存。
+- 未在浏览器里跑点击路径：本轮判定是「模板表达式 × core 前置」的源码级审计 +
+  10 条真 Pinia 探针，不是真浏览器行为验证；`layout-check` / `ui-smoke` 未跑。
+
+## 四十二、第五轮修复落地（Lead 授权）
+
+Lead 授权修 36.1 / 36.2；边界 37.1–37.3 与弃器 / 断粮契入口继续只登记，
+本轮没有碰。修复先落判据（RED），再改产品（GREEN），最后各做一次旧实现注入。
+
+### 42.1 改了什么
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/components/celestial/TrialPanel.vue` | 变数「应 战」的 `:disabled` 补 `!endgame.daoPath`；文案补「先择道途」一支，与试炼（`:253`）/挑战书（`:506`）同形 |
+| `src/components/equipment/EquipSealPanel.vue` | 新增 `sealShortfall`，用 `forgeShortfall` 算真缺口；`title` 改印它，不再印 `sealCostVal` 总价 |
+| `src/components/equipment/EquipReforgePanel.vue` | 页脚 `sealShortfall` 改用同一个 `forgeShortfall`（删掉本地 `toNum(subClamp(...))`），两处从此同读一份；同步清掉不再使用的 import |
+| `src/components/equipment/EquipmentDetailDialog.vue` | `upShortText` 的注释改写：两边都报 `forgeShortfall` 真缺口，不再留下「同一写法」却各算一份的反向注释 |
+| `src/ui/celestialDesk.spec.ts` | +1 条：无道途时变数按钮置灰、文案「先择道途」、`challengeMutation` 拒绝且不扣道源 |
+| `src/ui/inventoryDesk.spec.ts` | +1 条：夹具总价 866.4 / 持有 846.4 → 真差 20；title 读 `sealShortfall`、旧总价写法退场、页脚同读 `forgeShortfall` |
+
+没有新增 spec 文件，spec 计数不变。
+
+### 42.2 RED → GREEN 与旧实现注入
+
+```text
+RED（HEAD 产品 + 新判据，隔离副本）
+  celestialDesk.spec.ts   1 failed / 17 passed
+    · 「变数入口也要查道途」—— 旧行只有 mutationDaoShort
+  inventoryDesk.spec.ts   1 failed / 13 passed
+    · 「title 报 sealShortfall,不再印总价」
+
+GREEN（修复后）
+  两个文件                32 passed（+2 条）
+
+注入 1（TrialPanel 的 disabled 改回只查 mutationDaoShort）
+  celestialDesk.spec.ts   1 failed / 17 passed —— 同一断言红
+注入 2（EquipSealPanel 的 title 改回 formatGN(sealCostVal ?? 0)）
+  inventoryDesk.spec.ts   1 failed / 13 passed —— title 断言红
+恢复后                    32 passed
+```
+
+### 42.3 运行结果（修复阶段，隔离副本）
+
+```text
+新增判据 + 直接相关（13 文件）           400 passed
+  celestialDesk / inventoryDesk / shortfallDisclosure / reforge / reforgeAuto /
+  reforgeSealFuzz / affixTransfer / useAffixTransfer / expedition / expeditionPrep /
+  singleSourceAudit / deadExportAudit / uiLayering
+vue-tsc -b                               exit 0
+vp lint（6 个改动文件）                   0 warning / 0 error
+vp fmt --check（6 个改动文件）             1 个既有漂移（见下）；本轮改动行无格式问题
+rumdl check（本报告）                     0 issue
+docs-check（隔离副本）                    通过（412 命令 / 826 路径 / 442 spec 引用）
+```
+
+**fmt 的既有漂移。** `EquipReforgePanel.vue` 在当前全局 vp / oxfmt 下会对
+`:336-340` 一处既有的 `<span>` 折行报格式漂移。把 **HEAD 版本**的同一文件放进
+隔离副本单独跑 `vp fmt --check` 也 exit 1（同一处），故不是本次改动引入。
+按「不做无关格式化」保持原样；本轮新增/改动的块不在漂移处（对修复版跑
+`vp fmt` 的 diff 只碰那一处既有 span，没碰 §42.1 的改动）。
+
+### 42.4 范围与遗留
+
+- 产品改动 4 个文件（`TrialPanel` / `EquipSealPanel` / `EquipReforgePanel` /
+  `EquipmentDetailDialog` 的注释），判据为 2 个既有文件各 +1 条；无新增 spec 文件。
+- 边界 37.1–37.3 与弃器 / 断粮契入口仍未动产品，维持登记。
+- 未跑全量 `vp test`、未跑浏览器门（`layout-check` / `ui-smoke`）；未提交 git。

@@ -46,7 +46,7 @@ import {
   reforgeBudgetLine,
   REFORGE_BUDGET_MAX,
 } from "@/ui/reforgeBudget";
-import { gnZero, isZero, toNum, subClamp } from "@/utils/gnum";
+import { gnZero, isZero } from "@/utils/gnum";
 import { useLoreStore } from "@/stores/lore";
 import { blueprintReforgesUntilMastered } from "@/core/blueprintMastery";
 import { INSIGHT_PER_BLUEPRINT } from "@/data/samsara";
@@ -83,9 +83,11 @@ const sealCostVal = computed(() => (inst.value ? sealCost(inst.value) : null));
 const sealAffordable = computed(
   () => sealCostVal.value !== null && resources.hasStone(sealCostVal.value),
 );
-/** 封存短额:走 GNum 指数感知减法(subClamp,与天道熔炉同款),差多少明说「尚差 N 灵石」 */
+/** 封存短额:走 forgeShortfall 的真缺口(与封存钮同读一份),差多少明说「尚差 N 灵石」 */
 const sealShortfall = computed(() =>
-  sealCostVal.value === null ? 0 : toNum(subClamp(sealCostVal.value, resources.spiritStone)),
+  sealCostVal.value === null
+    ? gnZero()
+    : forgeShortfall({ stone: sealCostVal.value }, { spiritStone: resources.spiritStone }).stone,
 );
 /** 这一件按品质能有多少条词条:上限来自品质表,不在界面里另写一份 */
 const affixCap = computed(() => (inst.value ? qualityDef(inst.value.quality).affixes[1] : 0));

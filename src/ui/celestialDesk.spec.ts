@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import { resetPinia } from "@/test/specKit";
+import { usePlayerStore } from "@/stores/player";
+import { useEndgameStore } from "@/stores/endgame";
+import { useUiStore } from "@/stores/ui";
+import { challengeMutation } from "@/core/expedition";
+import { MUTATORS } from "@/data/mutators";
 
 const source = readSource;
 
@@ -421,6 +427,38 @@ describe("天界案 · 天门星图先立意,四册再落到总账", () => {
     expect(rowsAt, "变数清单要有稳定落点").toBeGreaterThan(-1);
     expect(actionsAt, "「应 战」又跑回变数清单后面了 —— 文案一长一短,按钮就上下挪").toBeLessThan(
       rowsAt,
+    );
+  });
+
+  /*
+   * 未择道途时,变数入口必须和试炼/挑战书同源置灰。
+   *
+   * 旧写法只查 mutationDaoShort,按钮亮着;点下去 core 才说
+   * 「先择道途,方可应变数」—— 同屏另两条入口却都先置灰。动作在扣费前拒绝,
+   * 故无资源损失,但可点性仍是两本账。
+   */
+  it("未择道途时变数「应 战」必须置灰并写「先择道途」,不靠点击后被 core 拒", () => {
+    resetPinia();
+    useUiStore();
+    usePlayerStore().major = 9; // WORLD_BREAK_MAJOR:天界已开、道途未择
+    const endgame = useEndgameStore();
+    endgame.daoPath = null;
+    endgame.daoSource = 1000;
+
+    // core 这一侧的拒绝臂:动作真的会拒,且扣费之前就退
+    expect(challengeMutation([MUTATORS[0]!.id])).toBeNull();
+    expect(endgame.daoSource, "无道途的拒绝发生在扣费之前").toBe(1000);
+
+    const trial = source("src/components/celestial/TrialPanel.vue");
+    const mutationBlock = trial.slice(
+      trial.indexOf("data-celestial-mutation"),
+      trial.indexOf("data-celestial-trials"),
+    );
+    expect(mutationBlock, "变数入口也要查道途 —— 与试炼/挑战书同源").toContain(
+      ':disabled="!endgame.daoPath || mutationDaoShort > 0"',
+    );
+    expect(mutationBlock, "缺道途时说因,而不是只灰").toContain(
+      '<template v-if="!endgame.daoPath">先择道途</template>',
     );
   });
 });

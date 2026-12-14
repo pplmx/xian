@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { resetPinia } from "@/test/specKit";
-import { gn, toNum } from "@/utils/gnum";
+import { gn, subClamp, toNum } from "@/utils/gnum";
 import { artifactDeskSummary, planArtifactPlacement } from "@/core/artifactDesk";
 import { artifactUpCost, forgeShortfall } from "@/core/forge";
+import { sealCost } from "@/core/reforge";
 import { ARTIFACTS } from "@/data/artifacts";
 import { useInventoryStore } from "@/stores/inventory";
 import { useResourcesStore } from "@/stores/resources";
@@ -61,6 +62,40 @@ describe("工坊短差 · 只列真短的那一样", () => {
     const short = forgeShortfall({ dust: 12, stone: gn(800) }, { dust: 5, spiritStone: gn(100) });
     expect(short.dust).toBe(7);
     expect(toNum(short.stone)).toBe(700);
+  });
+
+  /*
+   * 封存钮的 title 曾把「总价」印成「尚差」:总价 866.4、持有 846.4 时写
+   * 「尚差 866」,而同一弹窗的页脚写着「封存尚差 20」。两处必须读同一份
+   * `forgeShortfall` 的真缺口,不能一处算总价、一处算差。
+   */
+  it("封存短差是真缺口（总价 866.4 / 持有 846.4 → 尚差 20），不是总价", () => {
+    const inst = {
+      uid: "seal-probe",
+      templateId: "w_zhuqing",
+      quality: "excellent" as const,
+      tier: 3,
+      level: 0,
+      affixes: [
+        { id: "atk1", roll: 0.5 },
+        { id: "def1", roll: 0.5 },
+        { id: "hp1", roll: 0.5 },
+      ],
+    };
+    const cost = sealCost(inst)!;
+    expect(toNum(cost), "夹具的封存总价").toBeCloseTo(866.4, 1);
+    const held = subClamp(cost, gn(20));
+    const gap = forgeShortfall({ stone: cost }, { spiritStone: held });
+    expect(toNum(gap.stone), "持有 846.4、总价 866.4 → 真差 20").toBeCloseTo(20, 6);
+
+    const sealPanel = source("src/components/equipment/EquipSealPanel.vue");
+    expect(sealPanel, "封存钮的 title 走 forgeShortfall 真缺口").toContain("forgeShortfall");
+    expect(sealPanel, "title 报 sealShortfall,不再印总价").toContain("formatGN(sealShortfall)");
+    expect(sealPanel, "旧的总价写法已退场").not.toContain("formatGN(sealCostVal ?? 0)");
+    const reforgePanel = source("src/components/equipment/EquipReforgePanel.vue");
+    expect(reforgePanel, "页脚与封存钮同读 forgeShortfall").toContain(
+      "forgeShortfall({ stone: sealCostVal.value",
+    );
   });
 });
 

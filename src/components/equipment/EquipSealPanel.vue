@@ -14,8 +14,10 @@ import { computed } from "vue";
 import { useUiStore } from "@/stores/ui";
 import { useInventoryStore } from "@/stores/inventory";
 import { sealAffix, sealCost, unsealAffix } from "@/core/reforge";
+import { forgeShortfall } from "@/core/forge";
 import { useResourcesStore } from "@/stores/resources";
 import { formatGN } from "@/utils/format";
+import { gnZero } from "@/utils/gnum";
 import GameIcon from "@/components/common/GameIcon.vue";
 
 const props = defineProps<{ affixId: string; name: string }>();
@@ -32,6 +34,12 @@ const sealCostVal = computed(() => (inst.value ? sealCost(inst.value) : null));
 /** 封存付得起吗 —— 成本与 sealAffix 同源(sealCost),仅灵石一道账,缺则置灰 */
 const sealAffordable = computed(
   () => sealCostVal.value !== null && resources.hasStone(sealCostVal.value),
+);
+/** 封存短额：走 forgeShortfall 的真缺口（与页脚同读一份），不在这里再减一遍 */
+const sealShortfall = computed(() =>
+  sealCostVal.value === null
+    ? gnZero()
+    : forgeShortfall({ stone: sealCostVal.value }, { spiritStone: resources.spiritStone }).stone,
 );
 
 function isAffixSealed(id: string): boolean {
@@ -58,7 +66,7 @@ function doUnsealAffix(): void {
     :class="{ '!text-ink-faint': !sealAffordable }"
     :disabled="!sealAffordable"
     :aria-label="`封存词条${name}`"
-    :title="sealAffordable ? undefined : `尚差 ${formatGN(sealCostVal ?? 0)} 灵石`"
+    :title="sealAffordable ? undefined : `尚差 ${formatGN(sealShortfall)} 灵石`"
     @click="doSealAffix"
   >
     封存
