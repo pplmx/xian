@@ -6,8 +6,8 @@
  * 上一笔修了「镇压物产在线逐拍恒 0」(`yieldWithCarry`,见 `suppressOnlineYield.spec`)。
  * 那一笔只守一条产线;而「同一段时长,开着页面与关掉页面两种结果」是**跨所有持续
  * 产出线**的同一类问题。本文件把七条持续产出摊在同一张对照表上,先证明「拆法不该
- * 改变结果」,再逐条对账离线整段 —— 搜出的三条真缺陷已修(F80–F82),五条设计边界
- * 登记在 B84–B88。
+ * 改变结果」,再逐条对账离线整段 —— 搜出的六条真缺陷已修(F80–F82 与 B84–B86),
+ * 剩下两条设计边界登记在 B87–B88。
  *
  * ## 与既有判据的分工(不重抄)
  *
@@ -57,9 +57,9 @@
  * F80(已修) 妖气复聚 deadline 落在离线段内 → 整段镇压收益被抹掉
  * F81(已修) 末境灵气溢出:离线只在「开局已存满」时才熔真
  * F82(已修) 藏经阁离线一次只做一件 → studyFrac 可到 38,重开被 sanitize 截掉
- * B84(登记) 灵气充盈 +15% 在离线按开局水位判一次(在线段内提速)
- * B85(登记) 兴衰档位按段末一档算整段(离线可多拿最多 10%)
- * B86(登记) 寿元耗尽落在段内:在线到点停发,离线整段发完再判死
+ * B84(已修) 灵气充盈 +15% 按开局水位判一次 → 段内跨线后按充盈档切两截
+ * B85(已修) 兴衰档位按段末一档算整段 → 按档位时间线切段(8h 跨档多给约 3.2 石)
+ * B86(已修) 寿元耗尽落在段内:整段发完再判死 → 截到寿尽那一刻再判死
  * B87(登记) 天时不随缺席推进(DEC-120):在线段内跨日换天、离线不换
  * B88(登记) OFFLINE_MIN_SECONDS=120 两侧口径跳变(119s 全额 vs 121s 九折)
  * ```
@@ -73,6 +73,9 @@
  * ② 把 `apexCultivation.ts` 的 `routeQiGain` 换回「开局未满整段不产」→ F81 回归红
  * ③ 把 `loreService.ts` 的 `studyTick` 换回「一次只做一件」→ F82 回归红
  * ④ 把 `suppress.ts` 的复聚调用挪回收益之前 → F80 回归红(离线那侧变 0)
+ * ⑤ 把 `offline.ts` 的修炼段换回「开局一次 cultPerSec × 整段」→ B84 回归红
+ * ⑥ 把 `suppress.ts` 的兴衰档位换回「段末一档 × 整段」→ B85 回归红
+ * ⑦ 把 `offline.ts` 的寿元段换回「整段 addAge 且不判死」→ B86 回归红
  * ```
  *
  * 另外本文件把 ①③ 的父版本写法在用例里就地重算一遍(不读产品源码),证明同一个
@@ -87,7 +90,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { BuildingId, SmallResourceId } from "@/types";
 import { REGIONS } from "@/data/regions";
 import { MAX_MAJOR } from "@/data/realms";
-import { SECS_PER_DAY, SECS_PER_HOUR, SUB_LEVELS } from "@/data/constants";
+import { OFFLINE_EFFICIENCY, SECS_PER_DAY, SECS_PER_HOUR, SUB_LEVELS } from "@/data/constants";
 import { resetApexCultRemainder, resetApexQiRemainder } from "@/core/apexCultivation";
 import { settleOffline } from "@/core/offline";
 import { resetSuppressYieldCarry, settleSuppressedRegions, suppressYield } from "@/core/suppress";
@@ -732,8 +735,8 @@ describe("F82 回归 · 藏经阁:离线整段要按「一拍一件」逐件推�
   });
 });
 
-describe("B84–B87 · 整段结算把段内状态变化压成一次判断(登记边界)", () => {
-  it("B84 灵气充盈 +15%:离线按开局水位判一次,在线在段内提速", () => {
+describe("B84–B86 回归 · 离线整段按段内状态时间线结算(已修)", () => {
+  it("B84 灵气充盈 +15%:24h 段内跨过充盈线,离线与在线同量", () => {
     const seed = (): void => {
       const player = usePlayerStore();
       player.major = MAX_MAJOR;
@@ -741,68 +744,95 @@ describe("B84–B87 · 整段结算把段内状态变化压成一次判断(登�
       useResourcesStore().qi = 0;
       startAt(T0);
     };
+    // 在线逐拍:灵气涨过 50% 标称容量之后,修炼速率从此带 +15%
     freshWorld(T0);
     seed();
-    onlineTicks(12 * 3600, 1);
+    onlineTicks(24 * 3600, 1);
     const on = useEndgameStore().daoSource;
 
+    // 离线整段:同一段时长,速率必须在段内跨线之后也跟上,而不是开局判一次
     freshWorld(T0);
     seed();
-    vi.setSystemTime(T0 + 12 * H);
-    const off = settleOffline(T0 + 12 * H)?.daoSource ?? 0;
-    // 记录边界读数:离线不吃「段内才充盈」的那 15%
-    expect(on, "B84 在线 12h 应比离线多(充盈提速只在在线发生)").toBeGreaterThan(off);
-    expect(on - off, "B84 差值量级(12h ≈ 3 枚)").toBeGreaterThanOrEqual(2);
+    vi.setSystemTime(T0 + 24 * H);
+    const off = settleOffline(T0 + 24 * H)?.daoSource ?? 0;
+
+    expect(on, "前提:这一段确实熔出了可观道源").toBeGreaterThan(40);
+    expect(
+      Math.abs(on - off),
+      `B84 道源:在线 ${on} vs 离线 ${off}(旧实现整段按开局水位,少掉跨线后的 15%)`,
+    ).toBeLessThanOrEqual(1);
   });
 
-  it("B85 兴衰档位:8h 跨过「稳定」门槛,离线用段末档算整段(玩家略占便宜)", () => {
+  it("B85 兴衰档位:8h 段第 6 分钟跨过「稳定」门槛,离线整段与在线逐拍同量", () => {
     const since = T0 - 5.9 * H; // 6 分钟后进入稳定(×1.05)
-    const run = (frame: number): number => {
+    const seed = (): void => {
       freshWorld(T0);
       seedSuppressed("heifeng", since, 5); // 5 胜:不靠计数定档,只认守土时长
-      for (let i = 0; i < 8 * 3600; i += frame) settleSuppressedRegions(frame, NO_DROPS);
-      return toNum(useResourcesStore().spiritStone);
     };
-    const on = run(1);
-    freshWorld(T0);
-    seedSuppressed("heifeng", since, 5);
-    const off = settleSuppressedRegions(8 * 3600, NO_DROPS); // 一次整段
+    // 在线:逐拍推进假时钟,第 361 拍起才吃到稳定档
+    seed();
+    for (let i = 0; i < 8 * 3600; i += 1) {
+      vi.setSystemTime(T0 + (i + 1) * 1000);
+      settleSuppressedRegions(1, NO_DROPS);
+    }
+    const on = toNum(useResourcesStore().spiritStone);
+
+    // 离线:归来时刻一次整段(与 settleOffline 里同一处调用)
+    seed();
+    vi.setSystemTime(T0 + 8 * H);
+    const off = settleSuppressedRegions(8 * 3600, NO_DROPS);
     const offStone = toNum(useResourcesStore().spiritStone);
+
     expect(off, "前提:整段结算确实发生了").not.toBeNull();
-    expect(offStone, "B85 离线按段末档算全程,应略高于在线逐拍").toBeGreaterThan(on);
-    expect(offStone - on, "B85 差值量级(8h ≈ 3 石)").toBeLessThan(10);
+    expect(on, "前提:黑风林 8h 的灵石不是 0").toBeGreaterThan(1000);
+    /*
+     * 在线按拍取档位、离线按档位时间线切段 —— 两边只差「跨档那一拍」的 1 秒
+     * (649.8 石/时 的 5% 折到秒约 0.009 石)。旧实现整段按段末一档会多给约
+     * 3.2 石,远在 0.1 的容差之外。
+     */
+    expect(Math.abs(offStone - on), `B85 灵石:在线 ${on} vs 离线 ${offStone}`).toBeLessThan(0.1);
   });
 
-  it("B86 寿元耗尽落在段内:在线到点停发,离线整段发完再判死", () => {
+  it("B86 寿元耗尽落在段内:离线只结到寿尽那一刻,并按同一刻判死", () => {
     const seed = (): void => {
       const player = usePlayerStore();
       player.major = 3;
       player.sub = 0;
-      player.age = player.lifespanMax - 2; // 只余 2 年(≈2h)
+      player.age = player.lifespanMax - 2; // 只余 2 年(=2 小时)
       setLevels({ mansion: 4, field: 5 });
       startAt(T0);
     };
+    // 在线:2h 之后寿尽、停发;后 8h 是「死了之后不可能再修行」的那一段
     freshWorld(T0);
     seed();
     onlineTicks(10 * 3600, 10);
-    const on = { herb: useResourcesStore().herb, dead: usePlayerStore().dead };
+    const on = {
+      herb: useResourcesStore().herb,
+      dead: usePlayerStore().dead,
+      lifespan: usePlayerStore().lifespanMax,
+    };
 
+    // 离线:同一段缺席 10h
     freshWorld(T0);
-    const p = usePlayerStore();
-    p.major = 3;
-    p.sub = 0;
-    p.age = p.lifespanMax - 2;
-    setLevels({ mansion: 4, field: 5 });
-    startAt(T0);
+    seed();
     vi.setSystemTime(T0 + 10 * H);
-    settleOffline(T0 + 10 * H);
-    const off = { herb: useResourcesStore().herb, dead: usePlayerStore().dead };
+    const summary = settleOffline(T0 + 10 * H);
+    const player = usePlayerStore();
+    const off = { herb: useResourcesStore().herb, dead: player.dead, age: player.age };
 
     expect(on.dead, "前提:在线 2h 后寿尽").toBe(true);
-    expect(off.dead, "离线整段结算结束时不判死(由下一次心跳判)").toBe(false);
-    expect(off.herb, "B86 离线在寿尽之后仍发了 7 小时材料").toBeGreaterThan(on.herb * 3);
+    expect(off.dead, "离线整段发完却不判死 —— 寿终之后还在挂机").toBe(true);
+    expect(off.age, "年岁停在寿限,不把寿终之后的 8 小时也记上").toBeCloseTo(on.lifespan, 6);
+    // 在线 2h 全速产 60;离线按设计的 0.9 折 = 54 —— 不是旧实现整段 10h 的 270
+    expect(
+      Math.abs(off.herb - on.herb * OFFLINE_EFFICIENCY),
+      `B86 灵草:在线 ${on.herb} vs 离线 ${off.herb}`,
+    ).toBeLessThanOrEqual(1);
+    expect(summary!.notes.join("\n"), "寿终要让玩家看见,不能静默截断").toContain("寿元在途中走尽");
   });
+});
 
+describe("B87–B88 · 仍是整段结算的设计边界(只登记)", () => {
   it("B87 天时按游玩时长推进:离线不换天,在线段内跨日换天", () => {
     // 找一天,使跨日前后天时对修炼速度的效果不同(确定性搜索,不靠碰运气)
     const game = useGameStore();

@@ -203,6 +203,9 @@ describe("离线的作用域 · 在途的东西一律不动", () => {
       "suppressedSince",
       "winStreak",
       "nemeses",
+      // 寿元在缺席途中走尽时由离线判死(见 productionChunkingFuzz 的 B86 回归);
+      // 正常档(余生够长)不出现这一栏
+      "dead",
     ];
     const allowed = new Set([...required, ...optional]);
     expect(

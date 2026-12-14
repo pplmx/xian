@@ -64,6 +64,26 @@ describe("读入已死存档时,往生那一关要补开", () => {
       /persist[\s\S]{0,300}deathDialog/,
     );
   });
+
+  /**
+   * 第二条死局入口:页面挂在后台跨过寿限。
+   *
+   * 长时间停摆恢复走的是 `tick()` 里的离线分支(`dt > OFFLINE_MIN_SECONDS`),
+   * 不是 `start()`;离线结算现在会在这条路上判死(见 productionChunkingFuzz 的
+   * B86)。只补 `start()` 的话,这类玩家会看到顶栏「陨落」却仍然没有往生入口。
+   */
+  it("后台停摆跨过寿限:离线分支判死后也要补开往生卷", () => {
+    const engine = source("src/core/engine.ts");
+    const at = engine.indexOf("if (dt > OFFLINE_MIN_SECONDS)");
+    expect(at, "找不到 tick 里的长停摆离线分支 —— 判据会空转").toBeGreaterThan(-1);
+    const end = engine.indexOf("private advance", at);
+    expect(end, "找不到 advance —— 截不出离线分支").toBeGreaterThan(at);
+    const branch = engine.slice(at, end);
+    expect(branch, "长停摆恢复时离线判死后要开卷").toMatch(
+      /if \(usePlayerStore\(\)\.dead && !this\.deathAnnounced\)/,
+    );
+    expect(branch, "补开时要真的把弹窗立起来").toContain("setDeathDialog(true)");
+  });
 });
 
 describe("已殁之身不该再出门 —— 拒绝要让玩家看见", () => {

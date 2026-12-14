@@ -25,7 +25,7 @@ import { useUiStore } from "@/stores/ui";
 import { useCultivationStore } from "@/stores/cultivation";
 import { todayWeather } from "./weather";
 import { gn, mulN, toNum } from "@/utils/gnum";
-import { OFFLINE_EFFICIENCY } from "@/data/constants";
+import { OFFLINE_EFFICIENCY, QI_RICH_BONUS } from "@/data/constants";
 import { resetPinia } from "@/test/specKit";
 /** 每个用例前由 beforeEach 重新取一次 —— 与本文件逐条 `useXStore()` 是同一句 */
 let game: ReturnType<typeof useGameStore>;
@@ -378,12 +378,23 @@ describe("离线结算同源吃天时(ISS-027 续)", () => {
       const before = toNum(player.exp);
       const summary = settleOffline(Date.now());
       expect(summary, `洞府 ${mansionLevel} 级:离线未结算`).not.toBeNull();
-      // 修为:全额(无 0.9 折扣、无洞府上限)
+      /*
+       * 修为:全额(无 0.9 折扣、无洞府上限)。
+       *
+       * 起步 qi=0,段内涨过 50% 标称容量后修炼速率带 +15% 充盈档(B84 的段内
+       * 状态时间线)—— 故读数落在「全额」与「全额 × 充盈档」之间;精确的
+       * 在线/离线同量由 productionChunkingFuzz 的 B84 回归守,这里只守
+       * 「不吃折扣、不被封顶」这一条。
+       */
       const gained = toNum(player.exp) - before;
-      expect(
-        gained / toNum(mulN(gn(rate), gapHours * 3600)),
-        `洞府 ${mansionLevel} 级:修为被打了折或被封顶`,
-      ).toBeCloseTo(1, 3);
+      const full = toNum(mulN(gn(rate), gapHours * 3600));
+      const withRich = toNum(mulN(gn(rate * (1 + QI_RICH_BONUS)), gapHours * 3600));
+      expect(gained, `洞府 ${mansionLevel} 级:修为被打了折或被封顶`).toBeGreaterThanOrEqual(
+        full * (1 - 1e-6),
+      );
+      expect(gained, `洞府 ${mansionLevel} 级:修为多给了(超出充盈档全额)`).toBeLessThanOrEqual(
+        withRich * (1 + 1e-6),
+      );
       // 灵气:同样按真实时长回充(到银行顶为止 —— 这里是 10 倍容量)
       expect(summary!.qi, `洞府 ${mansionLevel} 级:灵气没按时长入账`).toBeGreaterThan(0);
       const bankCap = player.qiBankCapValue;

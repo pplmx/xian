@@ -106,8 +106,10 @@ B73–B75 共 **6 条**从固定样例转成种子化属性（新增 6 个 spec�
 两个面），见「第四十一批：B77 / B80–B83 属性化」。
 第四十二批再补 1 个 fuzz spec（持续产出的「在线逐拍 / 离线整段」等价），
 搜出并修复 **3 条缺陷**（F80 妖气复聚吃掉整段离线收益、F81 末境灵气溢出离线不产、
-F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条设计边界**（B84–B88），
-见「第四十二批：反例搜猎（第三十一组：持续产出的在线 / 离线等价）」。
+F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条边界**（B84–B88；
+其中 B84/B85/B86 已在第四十三批收口为回归，B87/B88 仍是设计边界），
+见「第四十二批：反例搜猎（第三十一组：持续产出的在线 / 离线等价）」与
+「第四十三批：B84/B85/B86 收口（离线整段的状态时间线）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 78 个。
 
 ## 结论
@@ -3092,8 +3094,8 @@ soundDesk.active = Number("off") + Number("off") = NaN
 bun run test -- src/core/fuzz                    Test Files 37 passed (37)
 相关既有 spec（24 个）                            Test Files 24 passed (24)
 bun run type-check                               exit=0
-bunx vp lint <6 个改动文件>                       0 warning / 0 error
-bunx vp fmt --check <6 个改动文件>                All matched files use the correct format
+bunx vp lint <9 个改动文件>                       0 warning / 0 error
+bunx vp fmt --check <9 个改动文件>                All matched files use the correct format
 ```
 
 相关既有 spec 清单：`loot`、`engineDropsParity`、`explorationPlan`、`exploreModes`、
@@ -6447,9 +6449,9 @@ I6 归来状态在域内：离线结算之后 studyFrac ∈ [0,1)，重开时的
 | F80 | **真缺陷（已修）** | 妖气复聚 deadline 落在离线段内时，整段镇压收益（灵石/物产/道韵/装备）被抹掉 |
 | F81 | **真缺陷（已修）** | 末境灵气溢出：离线只在「开局已存满」时才熔真，段内填满之后几十小时的溢出一枚道源也不产 |
 | F82 | **真缺陷（已修）** | 藏经阁离线一次只办「一件」，studyFrac 可到 38，下一次读档被 sanitize 取 `%1` 截掉 |
-| B84 | 设计边界（登记） | 「灵气充盈 +15%」在离线按开局水位判一次，在线段内跨过 50% 标称容量后提速 |
-| B85 | 设计边界（登记） | 兴衰档位按段末一档算整段（离线可多拿最多 10%） |
-| B86 | 设计边界（登记） | 寿元耗尽落在段内：在线到点停发，离线整段发完、归来之后才判死 |
+| B84 | **真缺陷（已修，见第四十三批）** | 「灵气充盈 +15%」在离线按开局水位判一次，在线段内跨过 50% 标称容量后提速 |
+| B85 | **真缺陷（已修，见第四十三批）** | 兴衰档位按段末一档算整段（8h 段跨稳定档时离线多给约 3.2 石） |
+| B86 | **真缺陷（已修，见第四十三批）** | 寿元耗尽落在段内：在线到点停发，离线整段发完、归来之后才判死 |
 | B87 | 设计边界（登记） | 天时按游玩时长推进（DEC-120）：在线段内跨日换天，离线不换 |
 | B88 | 设计边界（登记） | `OFFLINE_MIN_SECONDS = 120` 两侧口径跳变（119s 全额 vs 121s 九折 + 封顶） |
 
@@ -6530,7 +6532,11 @@ deadline 的那一拍」：从「这一拍整拍不发」改成「发到 deadlin
 为止（步数上界 `PILLS.length × 2 + 4`，不随 dt 增长）。在线 1s 拍余数 <0.001，
 仍是一步都不办（逐位不变）；大 dt 等价于同长的逐拍，归来 `studyFrac ∈ [0,1)`。
 
-### B84–B88：整段结算把段内状态变化压成一次判断（只登记，未改产品）
+### B84–B88：整段结算把段内状态变化压成一次判断（当时的边界读数）
+
+> **收口记录**：B84/B85/B86 已在「第四十三批」改成回归并修掉；本节保留当时的
+> 边界读数与判断过程，作为「为什么先登记、后来为什么又能修」的档案。B87/B88
+> 仍是设计边界。
 
 | 编号 | 口径 | 实测读数 / 依据 |
 | --- | --- | --- |
@@ -6626,6 +6632,161 @@ M src/core/loreService.spec.ts                   三条旧断言按「一拍一�
 
 `bun scripts/docs-check.mjs` 的全局 spec 总数会因本批新增 1 个 spec 漂移；
 按本页既有约定由 Lead 收口时一并更新（本任务范围只允许改本页与 fuzz 目录）。
+
+## 第四十三批：B84/B85/B86 收口（离线整段的状态时间线）
+
+第四十二批把「整段只取一个速率 / 一档状态」的三条连续性偏差登记成 B84–B88。
+Lead 的后续口径是：先把**可复现**的两条（B84/B86）修掉，B85 能用分段结算最小修
+就修，B87/B88 只有设计口径、继续登记。本批不动 F80–F82 的结论，只把三条边界
+变成回归。
+
+### B84 灵气充盈 +15%：离线按开局水位判一次（已修）
+
+`core/offline.ts` 的修炼段原先只有一句
+`routeCultGain(mulN(gn(player.cultPerSec), passiveSec))` —— `cultPerSec` 读
+`player.finalStats`，而灵气充盈（`QI_RICH_BONUS`，`resources.qi ≥ 50%` 标称容量）
+是**看水位**的：在线逐拍在段内跨线后提速，离线只有开局那一刻的水位。
+
+最小复现（末境 major=20 / sub 满、`qi = 0`、缺席 24h、无镇压无历练）：
+
+```text
+在线 86400 × 1s：道源 58
+离线 1 次：道源 51（整段按开局未充盈速率）
+```
+
+修复（`core/offline.ts`）：灵气只涨不落 → 充盈档最多跨一次。按
+`secToRich = (qiCap × 50% − qi0) / qiRegenPerSec`（夹到 `[0, passiveSec]`）把这一段
+切成两截：前截用开局速率；跨线后先把水位推进到充盈线（只为让 `player.cultPerSec`
+读到充盈档），后截用同一份 computed 的充盈速率。速率不另写公式；灵气本身仍在
+下面统一入账。
+
+```text
+在线 58 / 离线 58（回归断言 |差| ≤1，在线是整数量化）
+未跨线（开局已充盈 / 回复速率为 0 / 段短于跨线时间）时只有一截，读数逐位不变
+```
+
+残余（同形、不在本批范围，登记在 invariants 第三十三组）：`core/suppress.ts` 的
+镇守道韵与 `core/offline.ts` 历练的 `expFromSecs` 仍取那一次调用时的
+`player.cultPerSec`；离线那一次调用在灵气入账之后，故按段末水位算整段。
+
+### B85 兴衰档位取段末一档（已修）
+
+`core/suppress.ts` 原先对整段只能说一个 `now`，`deriveProsperity` 便按**归来时刻**
+的守土时长取档，再把这一档乘到整个窗口上。在线逐拍第 6 小时才进入稳定，离线会从
+第 1 秒起就按稳定档发。
+
+先订正一处旧读数：第四十二批写的「8h 跨稳定档：离线多 2.98 石」，当时的用例
+**没有推进假时钟**（`settleSuppressedRegions(1)` 连跑 28,800 次，`now` 一直停在
+段首），两路都按同一档算，实测只差 2e-9 石 —— 2.98 不是任何一条路的真实读数。
+把时钟推进以后（黑风林 tier 3、649.8 石/时、`suppressedSince = 段首 − 5.9h`、5 胜）：
+
+```text
+在线 28800 × 1s（第 361 拍起稳定档）：灵石 5455.080025
+离线 1 × 8h（旧：段末稳定档 × 整段）：灵石 5458.319999  → 多 3.24 石
+离线 1 × 8h（新：按档位切段）：灵石 5455.071        → 与在线差 1 拍 = 0.009 石
+```
+
+修复：`core/worldMemory.ts` 新增 `prosperitySpans(state, startMs, endMs)` —— 用档位表
+自己的 `at.hours`（6h / 24h）把窗口切开，每段取段内中点的档位，相邻同档合并；
+`core/suppress.ts` 用这段合成一个有效倍率（时间 × 倍率是线性的）。没有跨档时只有
+一段，读数与旧口径逐位相同；胜场那一路在结算期间不变，不产生时间上的跨档点。
+
+### B86 寿元耗尽落在段内：离线整段发完再判死（已修）
+
+在线 `advance` 每一拍「先产出 → `addAge` → `checkDeath`」；离线整段只 `addAge`
+一次且**从不判死**，寿终之后的时间还在修行。
+
+最小复现（major=3、`age = lifespanMax − 2`、洞府 4 级、灵田 5 级、缺席 10h）：
+
+```text
+在线 10s × 3600：灵草 60、已死、age 停在寿限
+离线 1 次（旧）：灵草 270、dead=false、age = 寿限 + 8
+离线 1 次（新）：灵草 54（= 在线 60 × 设计 0.9 折）、已死、age 停在寿限
+```
+
+修复（`core/offline.ts`）：先算 `lifespanSec = (lifespanMax − age) / AGE_YEARS_PER_HOUR`
+把可结算窗口截到「油尽灯枯那一刻」（`settleSec = min(dtSec, lifespanSec)`），修为 /
+灵气 / 材料 / 钻研 / 镇压 / 历练全部按 `settleSec` 结算；`addAge` 只走到那一刻，按
+同一条 `age >= lifespanMax` 判死；归来说一句「寿元在途中走尽」。正常档（余生够长）
+`settleSec = dtSec`，读数逐位不变。
+
+**死讯要接住**：`engine.start()` 在离线结算之后会补开往生卷，但「页面挂在后台跨过
+寿限」走的是 `tick()` 的 `dt > OFFLINE_MIN_SECONDS` 分支，不经过 `start()`。故
+`core/engine.ts` 在该分支补了同一段「已死 + 还没宣布过 → `setDeathDialog(true)`」，
+`src/ui/deathExit.spec.ts` 加了一条源码位置判据守它（没有这条补口，顶栏写「陨落」
+而全页没有往生入口 —— 正是 design.md 记录过的那次死局）。
+
+### 判据改动
+
+```text
+src/core/fuzz/productionChunkingFuzz.spec.ts  B84 改成 24h 在线/离线同量（|差|≤1 道源）
+                                              B85 改为推进假时钟的真实对照（|差|<0.1 石）
+                                              B86 改为「截到寿尽 + 判死 + 0.9 折材料 + 说明」
+                                              B87 仍留作设计边界（describe 拆开）
+src/core/offlineCap.spec.ts                   「修为不限时」改判「不到全额以下、不超过充盈档全额」
+                                              （精确的段内切分由 B84 回归守）
+src/core/offlineScope.spec.ts                 玩家分片合法变动集加 dead（寿尽时才会出现）
+src/core/property/offlineTime.spec.ts         「修为按真实时长全额」的下界改为
+                                              min(真实时长, 余寿)—— B86 之后寿尽即停
+src/ui/deathExit.spec.ts                      新增「后台停摆跨寿限也要补开往生卷」
+```
+
+### 故障注入（证明三条回归有判别力）
+
+把三个修复分别回退到 HEAD `7263d7a5` 的旧写法再跑同一份 spec：
+
+```text
+B84 道源        旧：在线 58 vs 离线 51（|差| 7 > 1）       → B84 红
+B85 灵石        旧：在线 5455.08 vs 离线 5458.32（+3.24）  → B85 红
+B86 判死        旧：dead=false（灵草 270、age 寿限+8）      → B86 红
+恢复修复后 productionChunkingFuzz 18 条全绿
+```
+
+### 仍然登记的两条（B87/B88）
+
+```text
+B87 天时按 totalPlaySec 推进（DEC-120）：离线不计缺席时长，段内不换天 —— 设计口径
+B88 OFFLINE_MIN_SECONDS = 120 两侧口径跳变（119s 全额 vs 121s 九折 + 封顶）—— 设计口径
+```
+
+同形但本批**未修**的残余（都很小，留作后续判断）：
+
+```text
+镇守道韵 / 历练修为按段末 cultPerSec 算整段   B84 的另一处同形（见上面「残余」）
+镇守装备运气按段末任期算整段                    tenureLuck 每满一天 +0.1，离线取归来时刻
+```
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/productionChunkingFuzz.spec.ts   18 条全绿（约 14s）
+bun run test -- src/core/fuzz                                    78 文件 / 689 条全绿（约 32s）
+bun run test -- <offline/suppress/worldMemory/apex 相关 14 个 spec>  14 文件 / 141 条全绿
+bun run test -- src/core/formal                                 40 文件 / 290 条全绿
+bun run test <全量>                                            1136 文件 / 8532 条全绿（约 67s）
+bun run type-check                                               exit=0
+bunx vp lint <9 个改动文件>                                      0 warning / 0 error
+bunx vp fmt --check <9 个改动文件>                               All matched files use the correct format
+```
+
+本批改动范围：
+
+```text
+M src/core/offline.ts                           B84 段内切分 + B86 寿尽截断/判死/说明
+M src/core/suppress.ts                          B85 用 prosperitySpans 合成有效兴衰倍率
+M src/core/worldMemory.ts                       B85 新增 prosperitySpans（档位时间线）
+M src/core/engine.ts                            B86 半路归来的判死也要补开往生卷
+M src/core/fuzz/productionChunkingFuzz.spec.ts  B84/B85/B86 回归
+M src/core/offlineCap.spec.ts                   「修为不限时」断言改口径
+M src/core/offlineScope.spec.ts                 合法变动集加 dead
+M src/core/property/offlineTime.spec.ts         「修为全额」下界按 min(真实时长, 余寿)
+M src/ui/deathExit.spec.ts                      第二个往生入口的判据
+M docs/verification/property-tests.md           本页
+M docs/verification/invariants.md               第三十三组（TL）
+```
+
+未提交 git；故障注入只临时改过 `src/core/offline.ts` / `src/core/suppress.ts`，
+跑完即从备份恢复（`git diff` 里只剩正式改动）。
 
 ## 没覆盖的 Bug 与原因
 

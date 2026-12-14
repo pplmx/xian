@@ -233,6 +233,16 @@ class GameEngine {
         this.reportError("engine.offline", "离线结算异常", err);
       }
       /**
+       * 离线结算可能在缺席中途判死(寿元走尽,见 core/offline 的 lifespanSec)。
+       * `checkDeath` 对「已经死了」直接返回,故这条补口与 `start()` 里那条同形:
+       * 少了它,玩家会看到顶栏「陨落」却没有任何往生入口 —— 正是 design.md
+       * 记录过的那次死局,只是换成了「页面挂在后台跨过寿限」这条更常见的路径。
+       */
+      if (usePlayerStore().dead && !this.deathAnnounced) {
+        this.deathAnnounced = true;
+        setDeathDialog(true);
+      }
+      /**
        * 缺席时段**只走离线这本账**,不再进 `totalPlaySec` —— 故这里把盖章基准
        * 一并推平。漏了这一步,下面那个盖章块会用 `now - lastStampAt` 把整段
        * 缺席时长补进游玩时长:标签页留在后台一晚,回来白得 8 小时,

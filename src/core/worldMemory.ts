@@ -10,6 +10,7 @@
  */
 import type { RegionProsperity, RegionRecall, NemesisRecord, EventMemory } from "@/types";
 import { REGION_MEMORY, REVIVE_AFTER_HOURS } from "./engineMemory";
+import { MS_PER_SEC, SECS_PER_HOUR } from "@/data/constants";
 
 // ============ S1: 区域兴衰 ============
 
@@ -117,6 +118,64 @@ export function prosperityName(p: RegionProsperity): string {
 export function prosperityYieldMult(p: RegionProsperity): number {
   // 系数写在档位表里(见 core/engineMemory)—— 档位与它的回报在同一处,不会再分家
   return REGION_MEMORY.stages.find((stage) => stage.id === p)?.mult ?? 1;
+}
+
+/**
+ * 一段窗口里的兴衰时间线 —— 按守土时长跨档的时刻把窗口切开(离线整段结算用)。
+ *
+ * 在线逐拍读「此刻」的兴衰档位;离线只有「归来时刻」这一个钟,原先整段都按段末
+ * 那一档结算 —— 守土跨过 6h / 24h 门槛的那一段会被整段按新档补发(见
+ * property-tests 的 B85)。档位在结算期间只随守土时长变化(胜场数不变),故把窗口
+ * 在档位表的 `at.hours` 门槛处切开,每段取段内中点的档位,与在线同量。
+ *
+ * @param state 与 `deriveProsperity` 同一份输入(去掉 `now`)
+ * @param startMs 窗口起点(墙钟)
+ * @param endMs 窗口终点(墙钟)
+ */
+export function prosperitySpans(
+  state: {
+    totalWins: number;
+    hasSuppressed: boolean;
+    suppressedAt?: number;
+    lastActivityAt: number;
+  },
+  startMs: number,
+  endMs: number,
+): { hours: number; mult: number }[] {
+  const hourMs = SECS_PER_HOUR * MS_PER_SEC;
+  const spanMs = endMs - startMs;
+  if (!(spanMs > 0)) return [];
+  const multAt = (now: number): number =>
+    prosperityYieldMult(deriveProsperity({ ...state, now }).prosperity);
+  const suppressedAt = state.suppressedAt;
+  // 没有守土起点(坏档/旧档):只能退回到「整段取段末一档」的旧口径
+  if (suppressedAt === undefined) return [{ hours: spanMs / hourMs, mult: multAt(endMs) }];
+  /**
+   * 跨档时刻只来自档位表里带 `hours` 门槛的那几档(本作 6h / 24h);「胜场」那一路
+   * 在结算期间是常数,不产生时间上的跨档点。门槛值不在这里另抄一遍。
+   */
+  const marks = REGION_MEMORY.stages
+    .map((stage) => stage.at?.hours)
+    .filter((h): h is number => typeof h === "number")
+    .map((h) => suppressedAt + h * hourMs)
+    .filter((t) => t > startMs && t < endMs)
+    .sort((a, b) => a - b);
+  if (marks.length === 0) return [{ hours: spanMs / hourMs, mult: multAt(endMs) }];
+  const spans: { hours: number; mult: number }[] = [];
+  let cursor = startMs;
+  for (const mark of [...marks, endMs]) {
+    const hours = (mark - cursor) / hourMs;
+    if (hours > 0) {
+      // 取段内中点问档位:门槛那一刻本身归属新档,中点不会落在边界上
+      const mult = multAt(cursor + (mark - cursor) / 2);
+      const last = spans[spans.length - 1];
+      // 相邻段档位相同(比如胜场数早就过了门槛)就并回去,读数与旧口径逐位相同
+      if (last && Math.abs(last.mult - mult) < 1e-12) last.hours += hours;
+      else spans.push({ hours, mult });
+    }
+    cursor = mark;
+  }
+  return spans;
 }
 
 // ============ S2: 宿敌记忆 ============

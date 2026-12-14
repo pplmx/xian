@@ -31,6 +31,7 @@ import {
   PAGE_DROP_CHANCE,
   PILL_DROP_CHANCE,
   ARTIFACT_DROP_CHANCE,
+  QI_RICH_THRESHOLD_RATIO,
 } from "@/data/constants";
 import { makeEnemySnap, resolveCombat, sampleWinRateRaw } from "./combat";
 import { buildPlayerSnap } from "./playerSnap";
@@ -153,6 +154,23 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   if (dtSec < 1) return null;
 
   /**
+   * 寿元可能在缺席途中走尽(见 property-tests 的 B86)。
+   *
+   * 在线每一拍是「先生成这一拍 → 再 `addAge` → 最后 `checkDeath`」,到点即停;
+   * 离线整段若把缺席时长全结给它,寿终之后的那几个小时还在修行 —— 同一段现实
+   * 时间,开着页面已经入轮回,关掉页面却多拿一截。故先把可结算窗口截到「油尽
+   * 灯枯那一刻」,再按同一刻判死;正常档(余生够长)窗口仍是整段,读数逐位不变。
+   */
+  const yearsLeft = player.lifespanMax - player.age;
+  const lifespanSec = Number.isFinite(yearsLeft)
+    ? (Math.max(0, yearsLeft) / AGE_YEARS_PER_HOUR) * SECS_PER_HOUR
+    : dtSec;
+  /** 这一夜真正能修行的秒数:寿终之后的时间不再结算 */
+  const settleSec = Math.min(dtSec, lifespanSec);
+  // 坏档(年岁/寿限非有限)不在这里判死 —— 那条由玩家的 sanitize 修形负责
+  const diedInAbsence = Number.isFinite(yearsLeft) && dtSec >= lifespanSec;
+
+  /**
    * 结算前先清算已过期 buff:离线期 finalStats.mods 会被本段全部产出引用,
    * 若 buff 已过期末清算,已过期的修炼/掉落加成会对整段离线全程生效(在线每 tick 即时清算,
    * 离线单次结算必须在这里先剪枝)。已在当下过期即不再计;恰在途中过期的按整段生效(远轻于全程漏删)。
@@ -179,14 +197,16 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    *     并保留 0.9 的挂机折扣 —— 这些是"要经营的东西",洞府等级买的就是它们。
    * 修为不封顶不会撑爆后面的境界:修为只是"积余",境界仍要一关一关亲手突破,
    * 而灵气另有 10 倍容量的银行顶兜着(见 resources.setQi)。
+   *
+   * 两条账都以「寿元走尽那一刻」为硬边界(见上面的 lifespanSec):寿终之后不再修行。
    */
-  const passiveSec = dtSec;
+  const passiveSec = settleSec;
   /**
    * 时长账交给公共库算(见 core/engineWorld 的闲置模块):
    * 上限(洞府买的就是它)、效率(挂机折扣)、步数与余量各是各的数,
    * 混在一个表达式里就说不清"超出的那部分到底没算哪一档"。
    */
-  const idle = planIdle(dtSec * 1000, {
+  const idle = planIdle(settleSec * 1000, {
     stepMs: 1000,
     capMs: dongfu.offlineCapHours * SECS_PER_HOUR * MS_PER_SEC,
     efficiency: OFFLINE_EFFICIENCY,
@@ -197,7 +217,12 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   // 挂机折扣是**恒有的**(每天离线都按 9 折折算材料/钻研/历练),不是封顶才发生的事;
   // 只在超限时提一句,绝大多数短离拿到 9 折产出却以为"少了点什么",就把机制藏起来了。
   // 超限时在同一句里续上封顶明细,不另起一行。
-  if (effSec > 0) {
+  if (diedInAbsence) {
+    notes.push(
+      `离府 ${formatDuration(dtSec)}:寿元在途中走尽(第 ${formatDuration(settleSec)} 便油尽灯枯)` +
+        `—— 修为、灵气、材料与历练都只结到那一刻,此后已无从修行`,
+    );
+  } else if (effSec > 0) {
     if (idle.overflowMs > 1000) {
       const capHours = dongfu.offlineCapHours;
       const idx = (OFFLINE_CAP_HOURS as readonly number[]).indexOf(capHours);
@@ -247,13 +272,44 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   const expBefore = { ...player.exp };
   // 熔真所得要在总结里报出来:满级时修为不进 exp,只看 exp 会写「修为 +0」
   const daoSourceBefore = useEndgameStore().daoSource;
-  // 满级之后这一笔走大道熔真(见 core/apexCultivation);回来时的「所得」照旧记
-  routeCultGain(mulN(gn(player.cultPerSec), passiveSec));
+  const qiBefore = resources.qi;
+  const qiRegenRate = player.qiRegenPerSec;
+  const qiRegen = qiRegenRate * passiveSec;
+  /**
+   * 灵气充盈的 `cultivationSpeed +15%`(见 data/constants 的 QI_RICH_BONUS)是
+   * **看水位**的速率:在线逐拍取当拍水位,离线若只取开局那一刻,整段都按未充盈的
+   * 速率结算(见 property-tests 的 B84)。灵气只涨不落 → 充盈档最多跨一次;
+   * 故在「跨过充盈线」那一刻把这一段切成两截,各用当时的速率。
+   *
+   * 速率仍由 `player.cultPerSec` 一处给出(不在这里另写一遍公式):跨线后先把
+   * 水位推进到充盈线,让同一份 computed 读到充盈档,再结后一截;灵气本身仍在
+   * 下面统一入账(这里只为取速率,不改变最终值)。未跨线时只有一截,读数与
+   * 从前逐位相同。
+   */
+  const richAt = player.qiCapValue * QI_RICH_THRESHOLD_RATIO;
+  const rawSecToRich = player.qiRich
+    ? 0
+    : qiRegenRate > 0
+      ? (richAt - qiBefore) / qiRegenRate
+      : passiveSec;
+  // 坏档(水位 / 回复速率非有限)退回「整段一档」的旧口径,不在这里造出 NaN 结算
+  const secToRich = Number.isFinite(rawSecToRich)
+    ? clamp(rawSecToRich, 0, passiveSec)
+    : player.qiRich
+      ? 0
+      : passiveSec;
+  if (secToRich > 0) {
+    // 满级之后这一笔走大道熔真(见 core/apexCultivation);回来时的「所得」照旧记
+    routeCultGain(mulN(gn(player.cultPerSec), secToRich));
+    if (secToRich < passiveSec)
+      resources.setQi(qiBefore + qiRegenRate * secToRich, player.qiCapValue);
+  }
+  if (secToRich < passiveSec) {
+    routeCultGain(mulN(gn(player.cultPerSec), passiveSec - secToRich));
+  }
 
   // ---- 灵气 ----
-  const qiBefore = resources.qi;
-  const qiRegen = player.qiRegenPerSec * passiveSec;
-  resources.setQi(resources.qi + qiRegen, player.qiCapValue);
+  resources.setQi(qiBefore + qiRegen, player.qiCapValue);
   // 满级且已存满:这一夜的灵气溢出也入炉(见 stores/apexCultivation)
   routeQiGain(qiBefore, qiRegen);
 
@@ -807,9 +863,15 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     }
   }
 
-  // ---- 寿元流逝(不受离线上限约束) ----
+  // ---- 寿元流逝(不受离线上限约束,但只走到寿尽那一刻) ----
   const ageBefore = player.age;
-  player.addAge((dtSec / SECS_PER_HOUR) * AGE_YEARS_PER_HOUR);
+  player.addAge((settleSec / SECS_PER_HOUR) * AGE_YEARS_PER_HOUR);
+  /**
+   * 判死与在线 `checkDeath` 同一条:年岁到寿限即死,不多不少。
+   * 死讯不必在这里弹 —— `engine.start()` 的「已死存档补开往生卷」那一段会接住
+   * (`deathAnnounced` 是内存态,离线判死等同于「寿终时没开着页面」那种情形)。
+   */
+  if (diedInAbsence) player.markDead();
 
   // ---- Buff 过期 ----
   cultivation.pruneBuffs(nowMs);
@@ -819,7 +881,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     // 满级之后修为不进 exp 而进道源(见 stores/apexCultivation),两笔分开报
     daoSource: Math.max(0, useEndgameStore().daoSource - daoSourceBefore),
     cappedSeconds: capSec,
-    capped: dtSec > capSec + 1,
+    capped: settleSec > capSec + 1,
     exp: sub(player.exp, expBefore),
     stone: sub(resources.spiritStone, stoneBefore),
     qi: Math.round(resources.qi - qiBefore),
@@ -858,7 +920,8 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * 只报"流逝了几年"不够 —— 玩家要的是"我还剩几年、危不危险"。
    * 阈值沿用全局告警线(LIFESPAN_WARN_RATIO),与顶栏那条同源。
    */
-  if (player.lifespanRatio < LIFESPAN_WARN_RATIO) {
+  // 寿终已经发生:不再说「将尽」—— 往生卷有自己的话(见上面 diedInAbsence 那条)
+  if (!diedInAbsence && player.lifespanRatio < LIFESPAN_WARN_RATIO) {
     const remainYears = yearsLeftShown(player.age, player.lifespanMax);
     notes.push(
       player.lifespanRatio <= LIFESPAN_CRITICAL_RATIO

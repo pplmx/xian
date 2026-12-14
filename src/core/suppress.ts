@@ -18,7 +18,7 @@ import { formatGN } from "@/utils/format";
 import type { GNum, QualityId, RegionRecall } from "@/types";
 import { equipmentTemplate } from "@/data/equipment";
 import { inscriptionFor } from "./inscription";
-import { deriveProsperity, prosperityYieldMult } from "./worldMemory";
+import { prosperitySpans, prosperityYieldMult } from "./worldMemory";
 import { regionReviveAt, settleRegionRevivals } from "./regionRevival";
 import { AGE_YEARS_PER_HOUR, MS_PER_SEC, SECS_PER_HOUR } from "@/data/constants";
 
@@ -380,14 +380,25 @@ export function settleSuppressedRegions(
     if (hours <= 0) continue;
 
     // Phase 30.9:长期安稳 → 灵脉渐复(收益 99%);繁盛 → 商旅(100%)
-    const recall = deriveProsperity({
-      totalWins: player.regionStats[regionId]?.totalFights ?? 0,
-      hasSuppressed: true,
-      suppressedAt: player.suppressedSince[regionId],
-      lastActivityAt: player.regionStats[regionId]?.lastUpdateAt ?? now,
-      now,
-    });
-    const yieldMult = prosperityYieldMult(recall.prosperity);
+    //
+    // 兴衰档位在一整段里可能跨档(守土 6h / 24h):在线逐拍取当拍档位,离线若只取
+    // 段末一档,跨档之前那一段会按新档补发(见 property-tests 的 B85)。故按档位
+    // 把窗口切开,逐段取自己的倍率 —— 时间与倍率是线性的,合成一个有效倍率即可;
+    // 没有跨档时只有一段,读数与从前逐位相同。
+    const spans = prosperitySpans(
+      {
+        totalWins: player.regionStats[regionId]?.totalFights ?? 0,
+        hasSuppressed: true,
+        suppressedAt: player.suppressedSince[regionId],
+        lastActivityAt: player.regionStats[regionId]?.lastUpdateAt ?? now,
+      },
+      segmentStart,
+      endOf.get(regionId) ?? now,
+    );
+    const yieldMult =
+      spans.length === 1
+        ? spans[0]!.mult
+        : spans.reduce((acc, span) => acc + span.hours * span.mult, 0) / hours;
 
     // 灵石产出:基础倍率 × 区域阶位 × 时间 × 兴衰微调
     const stoneYield = stoneByTier(

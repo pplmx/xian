@@ -20,11 +20,16 @@
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
 > 所有检查在 `src/core/formal/*.spec.ts`（共 40 个文件），不修改任何产品源码。
+> 例外是第三十三组（TL-1~TL-6，离线整段的状态时间线）：它是 B84/B85/B86 三条
+> 产品修复的回归记录，判据住 `src/core/fuzz/productionChunkingFuzz.spec.ts`，
+> 该组**改了产品源码**，因此不计入下面的形式化清单（210 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
 - 清单一共 **210 条**：**202 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
+  另在第三十三组登记 TL-1~TL-6 六条（B84/B85/B86 离线边界收口的回归判据，
+  判据住 `src/core/fuzz/`，该组改了产品源码）—— **不计入这 210 条**。
   **第十三轮新增 10 条**（SY-1~SY-10）：把「镇压物产按累计余数入账」从三条示例扩成
   定义域证明 —— 单步代数域 1,680 格 + 12 个坏输入、144 条分帧序列（158,868 次
   `yieldWithCarry` 调用）、44 处地界同时镇压的在线 3600 × 1s vs 离线 3600s
@@ -3870,3 +3875,65 @@ bunx vp fmt --check src/core/formal/suppressYieldCarryLaws.spec.ts
 它们让全局 type-check 末跑报错；本轮新增文件的 scoped type-check 为 exit=0。
 `bun scripts/docs-check.mjs` 会因新增 spec 报 README / `docs/development.md` 的
 spec 计数漂移（两份文档不在本轮写作范围，属 Lead 维护）；本页自身的路径引用均已存在。
+
+### 第三十三组（B84/B85/B86 收口：离线整段的状态时间线 —— TL 组）
+
+第四十二批（`productionChunkingFuzz.spec`）把「离线整段只能取一个速率 / 一档状态」
+的连续性偏差登记成 B84–B88。本组随后收口其中三条可复现的（B84 灵气充盈、B85 兴衰
+档位、B86 寿元耗尽），把它们从「边界读数」变成**在线逐拍 vs 离线整段**的等价判据；
+B87/B88 仍按设计口径登记，不在本组。
+
+形状与 F80–F82 同族，但修法不同：F80–F82 修的是「整段归零 / 整段丢失」，本组修的是
+**段内状态时间线**——离线不再模拟 25.9 万拍，而是把窗口按状态切换时刻切开，逐段
+取真值（灵气充盈跨一次、守土跨 6h/24h 两次、寿尽截断一次）。三条都只在「段内真的
+跨了」时改变读数；正常档逐位不变。
+
+#### 不变量（TL）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| TL-1 | 灵气充盈的 `cultivationSpeed +15%` 按**段内水位时间线**生效：`0 ≤ qi0 < 50% 标称容量` 且段内跨线时，离线修为/道源 = `rate_low × t_low + rate_rich × (T − t_low)`，`t_low = clamp((阈值 − qi0) / 每秒回复, 0, T)`；末境 `qi=0` 起步 24h 的在线 / 离线道源为 58 / 58（差值绝对值 ≤1，在线整数量化），旧实现 51 | `src/core/offline.ts` 修炼段（`secToRich` 切两截、`player.cultPerSec` 同一份 computed）、`src/stores/player.ts`（`qiRich` / `cultPerSec`）、`data/constants.ts`（`QI_RICH_BONUS` / `QI_RICH_THRESHOLD_RATIO`） | 24h × {段内跨线, 开局已充盈, 回复速率 0, 段短于跨线时间}；在线 86,400 × 1s vs `settleOffline` 1 次 | 真 Pinia 状态转移 + 同一初态双路差分；旧实现注入（开局一次）得 51 ≠ 58 | 已证 |
+| TL-2 | 兴衰档位按**守土时长时间线**生效：窗口在档位表自己的 `at.hours`（本作 6h / 24h）处切开，逐段取段内中点档位，相邻同档合并后合成有效倍率；8h 段第 6 分钟跨过稳定档时，在线 28,800 × 1s 与离线 1 × 8h 的灵石差 ≤1 拍（实测 0.009 石 < 0.1），旧实现整段按段末档多 3.24 石 | `src/core/worldMemory.ts`（`prosperitySpans`）、`src/core/suppress.ts`（`settleSuppressedRegions` 的 `yieldMult`）、`src/core/engineMemory.ts`（`REGION_MEMORY.stages.at.hours`） | 黑风林（649.8 石/时）× `suppressedSince = 段首 − 5.9h` × 8h × 5 胜；在线推进假时钟 28,800 拍 vs 离线归来时刻 1 次 | 真 Pinia + 推进假时钟的双路差分；旧实现注入（`deriveProsperity(now)` × 整段）得 5458.32 ≠ 5455.08 | 已证 |
+| TL-3 | 离线可结算窗口截止到**寿元走尽那一刻**：`settleSec = min(dtSec, (lifespanMax − age) / AGE_YEARS_PER_HOUR)`；修为/灵气/材料/钻研/镇压/历练全按 `settleSec`，`addAge` 只加 `settleSec`，`age ≥ lifespanMax` 时 `markDead()`。余寿 2 年 + 缺席 10h：在线灵草 60 且已死；离线 54（= 60 × 设计 0.9 折）且已死、age 停在寿限；旧实现 270、dead=false、age = 寿限 + 8 | `src/core/offline.ts`（`lifespanSec` / `settleSec` / `diedInAbsence` / 寿元段）、`src/core/engine.ts`（`checkDeath` 的判据，`advance` 的「先产出再 addAge 再判死」顺序） | 余寿 {2 年, 0, 其余正常档} × 缺席 {10h, 2h, 73h}；灵田 5 级、洞府 4 级；在线 10s × 3600 vs 离线 1 次 | 真 Pinia + 在线逐拍对照；旧实现注入（`settleSec = dtSec`、`diedInAbsence = false`）红 | 已证 |
+| TL-4 | 判死之后**往生卷必须开**：半路归来（页面挂在后台跨过寿限）走 `tick()` 的 `dt > OFFLINE_MIN_SECONDS` 离线分支，必须与 `start()` 同一条补口——`dead && !deathAnnounced → setDeathDialog(true)`；没有它，顶栏写「陨落」而全页没有往生入口 | `src/core/engine.ts`（tick 离线分支）、`src/core/uiPort.ts`、`src/stores/ui.ts`；`src/ui/deathExit.spec.ts` | 源码位置判据：从 `if (dt > OFFLINE_MIN_SECONDS)` 到 `advance` 之间必须含补口与 `setDeathDialog(true)` | 源码切片正则（与既有 start 补口判据同形） | 已证 |
+| TL-5 | **正常档不变**：未跨充盈线 / 未跨兴衰档 / 余生够长时，三条修复的读数与旧实现逐位相同 —— B84 只有一截、B85 只有一段、B86 `settleSec = dtSec`；既有 I1/I3/I4、F80–F82 回归与 offline/suppress/worldMemory/apex 相关 14 个 spec 全绿是它的行为证据 | 三条修复的早退分支（`secToRich`、`spans.length === 1`、`settleSec === dtSec`） | 既有 18 条 fuzz 判据 + 14 个相关 spec | 回归全绿 + 旧实现注入只在跨状态样例上红 | 已证 |
+| TL-6 | **已登记残余**：镇守道韵与离线的历练修为仍取那一次调用时的 `player.cultPerSec`（离线在灵气入账之后调用，故按段末水位算整段）；镇守装备运气 `tenureLuck` 按段末任期算整段；B87 天时（DEC-120）与 B88 `OFFLINE_MIN_SECONDS=120` 仍是设计边界 | `src/core/suppress.ts` 的 `player.cultPerSec`、`src/core/offline.ts` 的 `expFromSecs`、`suppressionEquipmentLuck`；B87/B88 见 `property-tests.md` 第四十二批 | 同形 4 处（2 个率 + 2 条设计边界） | 引用既有登记，不另起判据 | 反例（已登记，只登记） |
+
+#### 未证边界与误报排除
+
+- **「只涨不落」是 TL-1 的前提**：离线期内灵气没有消耗口，故充盈档最多跨一次；
+  若将来离线里加入消耗（炼丹 / 疗伤），这套两截切分要重做，不能直接沿用。
+- **TL-3 与在线差 ≤1 拍**：在线在「年岁到达寿限的那一拍」仍结算这一拍产出
+  （产出 → `addAge` → `checkDeath`）；离线把窗口精确截到 `lifespanSec`，两者最多
+  差一拍的量级。回归用 `on.herb × 0.9 ± 1` 与 `age ≈ 寿限` 表达，不断言逐位相等。
+- **TL-2 的 0.1 石是「跨档那一拍」的容差**：在线第 361 拍用新档结 1 秒窗口，
+  离线从门槛处精确切；649.8 石/时 × 5% 折到秒 ≈ 0.009 石/档，0.1 石覆盖两档。
+  旧实现的 +3.24 石在容差之外，判据有判别力。
+- **B85 的旧读数订正**：第四十二批原文的「多 2.98 石」来自没有推进假时钟的用例
+  （两路都停在段首，实测差 2e-9 石）。本组按推进时钟后的真实对照重测为 +3.24 石；
+  两处数字都以本页与 `property-tests.md` 第四十三批为准。
+- **不覆盖外部随机**：回归用常 false 随机源（`NO_DROPS`）排除装备掉落的伯努利噪声；
+  装备掉落的期望口径不在本组命题内。
+- **不重开既有判据**：`suppressOnlineYield.spec`、SY 组、`offlineCap` / `offlineLedger`
+  的离线口径仍然成立；本组只补「段内状态时间线」这三条。
+- **`offlineScope` 的合法变动集加 `dead`**：寿尽时离线确实会写这一栏；正常档不写。
+  判据仍要求「该动的真动了」，不是放宽成任意键都可动。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/productionChunkingFuzz.spec.ts   18 条全绿（约 14s）
+bun run test -- src/core/fuzz                                    78 文件 / 689 条全绿（约 32s）
+bun run test -- <offline/suppress/worldMemory/apex 相关 14 个 spec>  14 文件 / 141 条全绿
+bun run test -- src/core/formal                                 40 文件 / 290 条全绿
+bun run test <全量>                                            1136 文件 / 8532 条全绿（约 67s）
+bun run type-check                                               exit=0
+bunx vp lint <9 个改动文件>                                      0 warning / 0 error
+bunx vp fmt --check <9 个改动文件>                               All matched files use the correct format
+```
+
+本组只改 `src/core/offline.ts`、`src/core/suppress.ts`、`src/core/worldMemory.ts`、
+`src/core/engine.ts` 与 5 个 spec（`productionChunkingFuzz` / `offlineCap` /
+`offlineScope` / `property/offlineTime` / `deathExit`）及两页验证文档；未提交 git。
+故障注入期间临时回退过 `src/core/offline.ts` 与 `src/core/suppress.ts` 的修复，
+跑完从备份恢复。

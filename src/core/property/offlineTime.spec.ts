@@ -16,7 +16,9 @@
  *     · 材料 / 钻研 / 历练 / 镇压仍受洞府上限约束,并保留 0.9 折扣。
  *
  * 属性一:同一 now 连调两次,第二次必须什么都不给(旧实现会再发一份)。
- * 属性二:非满级玩家的修为增量 ≥ `cultPerSec × 真实离线秒`(旧实现只有 cap×0.9)。
+ * 属性二:非满级玩家的修为增量 ≥ `cultPerSec × 可修行秒`(旧实现只有 cap×0.9;
+ *   可修行秒 = min(真实离线秒, 寿元剩余)—— 寿元在缺席途中走尽时结算到那一刻
+ *   为止,见 property-tests 第四十三批 / B86)。
  * 属性三(不变量守卫):时钟回拨 / 未来时间戳一分不给,且不动修为灵石。
  */
 import { expect, beforeEach, describe, it } from "vite-plus/test";
@@ -27,6 +29,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useDongfuStore } from "@/stores/dongfu";
 import { gn, toNum } from "@/utils/gnum";
+import { AGE_YEARS_PER_HOUR } from "@/data/constants";
 import { assertProperty, int, shrinkNumbers } from "@/test/propertyHarness";
 
 const HOUR = 3600_000;
@@ -100,16 +103,25 @@ describe("离线结算 · 被动修行按真实时长全额入账", () => {
           const rate = player.cultPerSec;
           if (!(rate > 0)) return `cultPerSec=${rate} —— 夹具没造出有效修炼速率`;
           const before = toNum(player.exp);
+          /**
+           * 可修行窗口:寿元在缺席途中走尽时,离线只结到那一刻(B86)。
+           * 夹具默认 age=START_AGE、major=0(寿元 150 年),170h 缺席会撞上寿尽;
+           * 故下界要按「真实时长与余寿取小」算,而不是无条件按真实时长。
+           */
+          const lifespanSec = Math.max(
+            0,
+            ((player.lifespanMax - player.age) / AGE_YEARS_PER_HOUR) * 3600,
+          );
           const summary = settleOffline(Date.now());
           if (!summary) return `离府 ${hours} 小时却返回 null`;
           const gained = toNum(player.exp) - before;
-          const expected = rate * hours * 3600;
+          const expected = rate * Math.min(hours * 3600, lifespanSec);
           // 允许浮点误差;材料/事件还可能额外给修为,故只判下界
           const floor = expected * (1 - 1e-6);
           if (gained + 1e-6 < floor) {
             return (
               `离府 ${hours} 小时(洞府 ${mansion} 级):修为 +${gained.toFixed(6)},` +
-              `而按 ${rate.toFixed(3)}/秒 × 真实时长应至少 +${expected.toFixed(6)} —— ` +
+              `而按 ${rate.toFixed(3)}/秒 × 可修行 ${(Math.min(hours * 3600, lifespanSec) / 3600).toFixed(2)}h 应至少 +${expected.toFixed(6)} —— ` +
               `被动修行被上限或 0.9 折扣切掉了`
             );
           }
