@@ -220,6 +220,10 @@ const EXEMPT_SUBJECTS = [
   "plan.dust",
   "target",
   "tier",
+  // ㉝ 镇压余数形式化:数量/余数/少发量均下界 0
+  "step.amount",
+  "step.carry",
+  "lost",
 ] as const;
 
 /**

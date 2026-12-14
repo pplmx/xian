@@ -24,7 +24,8 @@
 import { REGIONS, regionDef } from "@/data/regions";
 import { useAdventureStore } from "@/stores/adventure";
 import { usePlayerStore } from "@/stores/player";
-import { isRegionRevived, regionTouchedAt } from "./worldMemory";
+import { SECS_PER_HOUR } from "@/data/constants";
+import { isRegionRevived, regionTouchedAt, REVIVE_AFTER_HOURS } from "./worldMemory";
 import { notify } from "./notify";
 
 /** 提示里最多点名几处 —— 回来一次撞上二十处复聚时,别糊一屏名字 */
@@ -76,6 +77,27 @@ export function settleRegionRevivals(now: number = Date.now()): string[] {
     notify(`${litany(loosened)}妖气复聚,镇压松动 —— 此地重新成为历练之地`, "info");
   }
   return returned;
+}
+
+/**
+ * 这一处地界的妖气复聚时刻(毫秒);从未打过交道返回 null。
+ *
+ * 与 `isRegionRevived` 同一个钟、同一组输入 —— 复聚是一次**时刻**,不是一句
+ * 「够钟了」。离线整段结算(`core/offline` 传进来的是最长 72 小时的 `dt`)必须
+ * 知道这个时刻落在结算段的哪里:段内到点之前那段收益仍属于玩家,不能因为
+ * 「回来时已经够钟」就把整段抹掉(见 property-tests 的 F80)。
+ */
+export function regionReviveAt(regionId: string): number | null {
+  const player = usePlayerStore();
+  const adventure = useAdventureStore();
+  const touchedAt = regionTouchedAt(
+    player.regionStats[regionId]?.lastUpdateAt,
+    player.suppressedSince[regionId],
+    adventure.clearedAt[regionId],
+  );
+  // 与 `idleBeyond(0, now, hours) === false` 同一口径:没有起点就没有 deadline
+  if (!(touchedAt > 0)) return null;
+  return touchedAt + REVIVE_AFTER_HOURS * SECS_PER_HOUR * 1000;
 }
 
 /** 点名几处,多了就报个数 —— 回来一次撞上二十处复聚时别糊一屏名字 */

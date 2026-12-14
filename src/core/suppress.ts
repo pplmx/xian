@@ -19,9 +19,8 @@ import type { GNum, QualityId, RegionRecall } from "@/types";
 import { equipmentTemplate } from "@/data/equipment";
 import { inscriptionFor } from "./inscription";
 import { deriveProsperity, prosperityYieldMult } from "./worldMemory";
-import { settleRegionRevivals } from "./regionRevival";
-import { AGE_YEARS_PER_HOUR } from "@/data/constants";
-import { SECS_PER_HOUR } from "@/data/constants";
+import { regionReviveAt, settleRegionRevivals } from "./regionRevival";
+import { AGE_YEARS_PER_HOUR, MS_PER_SEC, SECS_PER_HOUR } from "@/data/constants";
 
 /** 区域统计数据(使用指数移动平均) */
 export interface RegionStats {
@@ -302,7 +301,6 @@ export function settleSuppressedRegions(
   const player = usePlayerStore();
   const resources = useResourcesStore();
 
-  const hours = dt / SECS_PER_HOUR;
   const total: SuppressedYield = {
     stone: gnZero(),
     expGain: gnZero(),
@@ -314,25 +312,58 @@ export function settleSuppressedRegions(
   };
   const now = Date.now();
 
-  /**
-   * 妖气复聚先结算,再算收益 —— 复聚的地界这一 tick 自然不再产出。
+  /*
+   * 妖气复聚是**一个时刻**,不是「这一整段算不算」。离线结算会把最长 72 小时的
+   * `capSec` 一次传进来(`core/offline.ts` 的 `settleSuppressedRegions(capSec)`),
+   * 复聚 deadline 完全可能落在段内 —— 若先复聚再发收益,段内到点**之前**那几十
+   * 小时也会被一句「回来时已经够钟」整段抹掉:同一段时长,开着页面与关掉页面
+   * 两种结果(见 property-tests 的 F80)。
    *
-   * 判定收在 core/regionRevival 一处:它同时管「镇压松动」与「旧主归来」,
-   * 两件事同一个钟。从前这里自己判一次(只解除镇压、首领不回来),
-   * 于是已靖却从不镇压的地界永远不复聚。
+   * 故顺序是:**先按每处地界的 deadline 截出可结算窗口发收益,再复聚**。
+   * 在线 1s 拍里窗口就是整拍;只有跨过 deadline 的那一拍会截到 deadline 为止
+   * (最多少算一拍,换来与离线整段同量)。
    *
-   * **必须排在"没有镇压就直接返回"之前**:复聚管的不只是镇压 —— 已靖却没镇压的
-   * 地界(旧主同样该归来)一份镇压都没有,若让那句早退挡在前面,那条路永远走不到。
+   * 「没有镇压」的早退仍要先跑复聚 —— 判定收在 core/regionRevival 一处:
+   * 它同时管「镇压松动」与「旧主归来」,且已靖却没镇压的地界(旧主同样该归来)
+   * 一份镇压都没有,若让早退挡在前面,那条路永远走不到。
    */
-  total.revived = settleRegionRevivals(now);
-  // 既没有镇压收益、也没有复聚可说,才是"这一段时间什么也没发生"
-  if (player.suppressedRegions.length === 0) return total.revived.length > 0 ? total : null;
+  const active = [...player.suppressedRegions];
+  if (active.length === 0) {
+    total.revived = settleRegionRevivals(now);
+    // 既没有镇压收益、也没有复聚可说,才是"这一段时间什么也没发生"
+    return total.revived.length > 0 ? total : null;
+  }
 
-  const active = player.suppressedRegions;
-  if (active.length === 0) return total;
+  /**
+   * 结算窗口在**墙钟**上的起点:在线是上一拍,离线整段是「归来时刻 − 封顶时长」
+   * (与 core/offline 发收益用的 capSec 同一段)。
+   */
+  const segmentStart = now - dt * 1000;
+  /** 每处地界能算到哪一刻:复聚 deadline 与现在取早(没有 deadline 就是现在) */
+  const endOf = new Map<string, number>();
+  for (const regionId of active) {
+    endOf.set(regionId, Math.min(now, regionReviveAt(regionId) ?? now));
+  }
 
-  // ---- 镇守道韵:同源挂机曲线(cultPerSec × dt),每镇压一区 +8%,封顶 +40% ----
-  const expGain = mulN(gn(player.cultPerSec), suppressionExpRate(active.length) * hours);
+  // ---- 镇守道韵:同源挂机曲线(cultPerSec × 有效小时),每镇压一区 +8%,封顶 +40% ----
+  // 复聚按 deadline 把这一段落切成若干段,每段的在镇区数不同 —— 逐段累加,
+  // 与在线「每一拍按当时的在镇区数算」同一口径。
+  let expGain = gnZero();
+  let cursor = segmentStart;
+  let remaining = active.length;
+  for (const end of [...endOf.values()].sort((a, b) => a - b)) {
+    if (end > cursor) {
+      expGain = add(
+        expGain,
+        mulN(
+          gn(player.cultPerSec),
+          suppressionExpRate(remaining) * ((end - cursor) / (SECS_PER_HOUR * MS_PER_SEC)),
+        ),
+      );
+      cursor = end;
+    }
+    remaining -= 1;
+  }
   if (!isZero(expGain)) {
     player.gainExp(expGain);
     total.expGain = add(total.expGain, expGain);
@@ -341,6 +372,12 @@ export function settleSuppressedRegions(
   for (const regionId of active) {
     const region = regionDef(regionId);
     if (!region) continue;
+    // 这一段里该地界实际被镇压了多久(复聚之后到归来之间不再产出)
+    const hours = Math.max(
+      0,
+      ((endOf.get(regionId) ?? now) - segmentStart) / (SECS_PER_HOUR * MS_PER_SEC),
+    );
+    if (hours <= 0) continue;
 
     // Phase 30.9:长期安稳 → 灵脉渐复(收益 99%);繁盛 → 商旅(100%)
     const recall = deriveProsperity({
@@ -407,6 +444,9 @@ export function settleSuppressedRegions(
       total.recycledEquipment += res.recycled;
     }
   }
+
+  // 收益结完之后才复聚:代价是「旧主归来」,不是「段内到点之前也白干」
+  total.revived = settleRegionRevivals(now);
 
   return total;
 }

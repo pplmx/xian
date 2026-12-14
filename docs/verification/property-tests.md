@@ -104,6 +104,10 @@ B73–B75 共 **6 条**从固定样例转成种子化属性（新增 6 个 spec�
 死亡门、B80 非有限宿慧、B81 末境目标、B82 `setPet` 拥有性、B83 连强末因）
 从固定样例 / 现状断言转成种子化属性（5 个 spec；B77 与 B83 各两侧镜像 /
 两个面），见「第四十一批：B77 / B80–B83 属性化」。
+第四十二批再补 1 个 fuzz spec（持续产出的「在线逐拍 / 离线整段」等价），
+搜出并修复 **3 条缺陷**（F80 妖气复聚吃掉整段离线收益、F81 末境灵气溢出离线不产、
+F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条设计边界**（B84–B88），
+见「第四十二批：反例搜猎（第三十一组：持续产出的在线 / 离线等价）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 78 个。
 
 ## 结论
@@ -6379,6 +6383,249 @@ git status --short  本批只有 5 个新 spec（??）与本页（M）；工作�
 - **全局 spec 总数的文档漂移**：`bun scripts/docs-check.mjs` 的规模数（README /
   `docs/development.md`）会因新增 5 个 spec（以及并行任务的若干 spec）漂移；
   本任务范围只允许改本页，按既有约定由 Lead 收口时一并更新。
+
+## 第四十二批：反例搜猎（第三十一组：持续产出的在线 / 离线等价）
+
+Lead 给的口径是「同一段时长，开着页面与关掉页面两种结果」。上一笔已修镇压物产
+在线逐拍恒 0（`yieldWithCarry`，见 `suppressOnlineYield.spec`），但那只守了七条
+持续产出线里的一条；「整段只判一次状态」「大 dt 只办一件」这两个同族形状在别的
+产线上还有没有，此前没人系统问过。本批新建 **1 个 fuzz spec**：
+
+```text
+src/core/fuzz/productionChunkingFuzz.spec.ts
+```
+
+### 与既有判据的分工（本批不重抄）
+
+```text
+suppressOnlineYield.spec          镇压物产的三条代表样例（9 灵草 / 3 玄铁 / 纯函数）
+core/formal/…Laws.spec + SY 组    余数代数、分帧守恒、44 地界并发、速率行取整口径
+buildingOfflineFuzz.spec          建筑离线产出 = 0.9 折 × 封顶 的 一次 produce
+offlineDeepFuzz.spec              离线 summary 的每个数 = store 真实前后增量
+offlineCap / offlineParity        离线封顶、0.9 折与在途状态范围
+```
+
+本批补三件事此前没有判据的地方：
+
+```text
+① 同一段时长的四种拆法（3600×1s / 60×60s / 12×300s / 1×整段）逐项同量：
+   建筑（灵草 6/时、玄铁 2.4/时、悟道 1.5→保底 4/时）、镇压物产（3/5/9/23 每时 ×
+   灵草/玄铁/残页/器尘）、修为/灵气/熔真道源；
+② 在线整拍（镜像 core/engine.ts:271-310 的产出行）与离线整段（真 settleOffline）
+   在每条产线上的对账；
+③ 「整段结算把段内状态变化压成一次判断」的三个缺陷：复聚时刻、灵气跨 bank 顶、
+   藏经阁钻研余数。
+```
+
+### 输入空间
+
+| 维度 | 取值 |
+| --- | --- |
+| 建筑 | 灵田 {1, 5, 12} 级 × 藏经阁 {1, 3, 6, 12} 级 × 时长 {3600, 21600}s × 拆法 {1s, 60s, 300s, 整段} |
+| 镇压 | 按速率取代表地界 3/时（青云山麓·玄铁）、5/时（剑冢·残页）、9/时（黑风林·灵草）、23/时（悟道崖·器尘）× 四资源交叉 + 四地界并发；兴衰固定「繁盛」（80 胜，不随时长换档） |
+| 修为/灵气 | 非满级（major 0，灵气在充盈档）× 满级（major 20 / sub 满）× 灵气水位 {0, bank−30min 回复量, bank 满} |
+| 离线 | 洞府 {0 级 → 8h, 4 级 → 72h} × 缺席 {1h, 2h, 4h, 8h, 10h, 12h, 72h, 73h} |
+| 状态变化 | 复聚 deadline 落在段内（71.5h / 73h）、灵气本段跨 bank 顶、跨「稳定」兴衰档、寿元耗尽、跨游戏日换天 |
+| 缺省 | 装备掉落用常 false 随机源排除（它有自己的期望口径判据）；一次性赏格先 settleRewards 领掉 |
+
+### 判据（不变量）
+
+```text
+I1 拆法不变：同一段时长，任意拆法的产出逐项与整段相差 ≤1 个单位（小资源）/
+   相对 ≤1e-9（灵石、修为、道源）
+I2 不恒 0：速率 >0 且时长够长时，每种拆法都必须发出至少 1 份
+I3 不重复发：所有拆法的合计相同 —— 没有哪一种拆法多拿一段
+I4 离线 = 在线：修为/灵气按真实时长全额；材料按 0.9 折（设计口径）后与在线同量
+I5 离线不倒退：段内到状态变化（复聚 deadline）为止的镇压收益不许整段丢
+I6 归来状态在域内：离线结算之后 studyFrac ∈ [0,1)，重开时的 sanitize 不截走进度
+```
+
+### 发现列表
+
+| 编号 | 类型 | 结论 |
+| --- | --- | --- |
+| F80 | **真缺陷（已修）** | 妖气复聚 deadline 落在离线段内时，整段镇压收益（灵石/物产/道韵/装备）被抹掉 |
+| F81 | **真缺陷（已修）** | 末境灵气溢出：离线只在「开局已存满」时才熔真，段内填满之后几十小时的溢出一枚道源也不产 |
+| F82 | **真缺陷（已修）** | 藏经阁离线一次只办「一件」，studyFrac 可到 38，下一次读档被 sanitize 取 `%1` 截掉 |
+| B84 | 设计边界（登记） | 「灵气充盈 +15%」在离线按开局水位判一次，在线段内跨过 50% 标称容量后提速 |
+| B85 | 设计边界（登记） | 兴衰档位按段末一档算整段（离线可多拿最多 10%） |
+| B86 | 设计边界（登记） | 寿元耗尽落在段内：在线到点停发，离线整段发完、归来之后才判死 |
+| B87 | 设计边界（登记） | 天时按游玩时长推进（DEC-120）：在线段内跨日换天，离线不换 |
+| B88 | 设计边界（登记） | `OFFLINE_MIN_SECONDS = 120` 两侧口径跳变（119s 全额 vs 121s 九折 + 封顶） |
+
+### F80：复聚 deadline 落在离线段内，整段镇压收益被抹掉（已修）
+
+`core/suppress.ts` 原先的第一句是 `settleRegionRevivals(now)`（把够钟的地界
+解除镇压），**然后**才按 `active` 发收益。在线时 `now` 是 1s 一拍，「这一拍」
+被复聚收走可以忽略；而离线整段（`core/offline.ts` 的
+`settleSuppressedRegions(capSec)`，最长 72h）里同一个 `now` 是「归来时刻」——
+deadline 只要落在缺席段内，段内到点**之前**那几十小时也一并没了。还有第二层：
+复聚判定用未封顶的 `now`，收益只算 `capSec`，deadline 落在
+`(段起点 + capSec, now]` 时连封顶窗口内本该发的收益也丢掉。
+
+最小复现（真 Pinia，黑风林 9 灵草/时；前置：`suppressedSince = now − 71.5h`，
+复聚时刻 = now + 30min）：
+
+```text
+在线 3600 × settleSuppressedRegions(1)：灵草 +4、灵石 +357.39（前 30 分钟）
+离线 1 × settleSuppressedRegions(3600)：灵草 0、灵石 0，revived = ["heifeng"]
+```
+
+放大到 73h 缺席 + 洞府 4 级（cap 72h）：在线同窗口 灵草 702、灵石约 +5.05e4；
+离线 summary 灵草 0、灵石 0，只有一行「妖气复聚」note。可达性：任何「镇压后
+3 天没上线」的常规挂机（本作自设 72h 节律）；方向为玩家静默吃亏，且与
+`core/regionRevival.ts` 文件头「不惩罚挂机」的口径相反。
+
+修复（`a19c6f4d` 之后的本轮改动）：
+
+```text
+core/regionRevival.ts  新增 regionReviveAt(regionId)：与 isRegionRevived 同一组输入
+                       的「复聚时刻」（touchedAt + REVIVE_AFTER_HOURS）
+core/suppress.ts       先快照 active → 每处地界的可结算窗口 end = min(now, 复聚时刻)
+                       → 按窗口发灵石/物产/装备；镇守道韵按 deadline 把一段切成
+                       若干段、逐段按当时的在镇区数累加；最后才复聚
+```
+
+正常档不变：在线未跨 deadline 的拍 `end = now`、窗口就是整拍；离线无段内
+deadline 时每处窗口都是整段 —— 两条路的读数逐位不变。唯一的差别在「跨过
+deadline 的那一拍」：从「这一拍整拍不发」改成「发到 deadline 为止」（≤1 拍）。
+
+### F81：末境灵气溢出，离线只在「开局已存满」时才熔真（已修）
+
+`stores/apexCultivation.ts` 的 `routeQiGain` 原先要求 `before >= bankCap` 才把
+`regen` 入炉。在线逐拍时 `before` 是每拍起点，qi 涨满之后每拍都成立；离线
+（`core/offline.ts:258`）只有「开局那一个水位」可判 —— 开局未满就整段不产，
+哪怕段内很快就填满了。方向同样是玩家吃亏。
+
+最小复现（末境 major=20/sub 满、`qi = qiBankCapValue − 30min 回复量`、缺席 2h）：
+
+```text
+在线 7200 × 1s：道源 7（修为 4 + 填满后 1.5h 的灵气溢出 3）
+离线 1 次：道源 4（修为 4，灵气溢出 0）        ← 旧实现
+72h 缺席：旧离线 177 vs 修为+灵气闭式期望约 360
+```
+
+修复：`routeQiGain` 把入炉量改成 `clamp(before + regen − bankCap, 0, regen)`
+（夹上界 `regen` 只为坏档防身）。在线已满时 overflow = regen、远未满时 = 0，
+逐位不变；只有「本拍/本段跨过 bank 顶」这一档从 0 变成真实溢出。在线那一侧
+也顺带不再丢掉「填满的那一拍」被 `setQi` 钳掉的零头。
+
+### F82：藏经阁离线只办一件，余数越界后被读档截断（已修）
+
+`core/loreService.ts` 的 `studyTick` 原先一次调用最多「喂一张方子」或「翻一张
+新方」就 return。在线 1s 一拍时 `studyFrac` 只涨 ~1.7e-4，没问题；离线整段
+（`core/offline.ts:274` 一次 `studyTick(effSec)`）一次涨几十份，只办一件就把
+余数留在 1 以上。而 `stores/lore.ts:269` 的修形把 `studyFrac` 当 `[0,1)` 的
+累加器（`%1`）—— 归来后玩家若在余数排空前重开，整数部分就被截掉。
+
+最小复现（藏经阁 12 级、`recipeLore = {p_jvqisan:0.2}`、major=20）：
+
+```text
+4h 缺席：离线 studyFrac = 1.36（在线同段为 0）→ 重开 sanitize 后 0.36（丢 1 点）
+72h 缺席：离线 studyFrac = 38.08 → 重开 sanitize 后 0.08（丢 38 点）
+        实测归来后 60 拍内把 38.08 喂成 5.09、读懂 31 张 —— 这笔余数本来是能花的
+```
+
+修复：把「一拍办一件事」抽成 `studyStepOnce()`，`studyTick` 循环到交不出东西
+为止（步数上界 `PILLS.length × 2 + 4`，不随 dt 增长）。在线 1s 拍余数 <0.001，
+仍是一步都不办（逐位不变）；大 dt 等价于同长的逐拍，归来 `studyFrac ∈ [0,1)`。
+
+### B84–B88：整段结算把段内状态变化压成一次判断（只登记，未改产品）
+
+| 编号 | 口径 | 实测读数 / 依据 |
+| --- | --- | --- |
+| B84 | 灵气充盈的 `cultivationSpeed +15%`（`QI_RICH_BONUS`）只看结算起点水位 | 末境 qi=0 起步 24h：在线道源 58 / 离线 51（离线整段按未充盈的速率） |
+| B85 | 兴衰档位（混乱 1.0 / 稳定 1.05 / 繁盛 1.1）按段末一档算整段 | 8h 段跨过 6h 稳定档：离线比在线多 2.98 灵石（约为 0.05%，玩家占便宜） |
+| B86 | 寿元耗尽落在段内：在线到点停发，离线整段发完再判死 | 余寿 2 年 + 缺席 10h：在线灵草 60 且已死；离线灵草 270、dead=false |
+| B87 | 天时按 `totalPlaySec` 推进；离线不计缺席时长（DEC-120） | 跨日 1h：在线换天、修为与离线不同；离线 `totalPlaySec` 结算前后不变 |
+| B88 | `OFFLINE_MIN_SECONDS = 120` 是两条路的分界 | 119s 走 `advance` 全额；121s 走 `settleOffline`（0.9 折 + 封顶）。设计如此，未写判据 |
+
+四条边界的共同形状：整段结算只能取一个速率/一档状态，而在线是逐拍取真值。
+修它要么把离线做成逐秒模拟（72h = 25.9 万拍，代价不可接受），要么给每条产线
+定义「段内状态时间线」；本批只修了会造成**整段归零/整段丢失**的三条（F80–F82），
+其余按设计边界登记。B84/B85 是「离线略占便宜或略吃亏」的连续性偏差，
+B86/B87 是设计上就承认的近似（寿元按现实时间走、挂机不换天）。
+
+### 故障注入（证明回归有判别力）
+
+三个修复都在**父版本（本轮的修改回退到 HEAD `a19c6f4d`）**上跑过同一份 spec，
+失败读数如下；恢复修复后 18 条全绿。回退用 `git checkout -- <4 个产品文件>`
+完成，跑完立刻用备份原样恢复，工作区没有残留的注入改动：
+
+```text
+F80 1h 灵草       0 ≠ 4（离线整段 0 / 在线逐拍 4）
+F80 73h 灵草      0 ≠ 702（离线整段 0 / 在线同窗口 702）
+F80 两 deadline   0 ≠ 4（黑风林 30min、青云 45min：离线整段两处都不发）
+F81 2h 道源       在线 7 vs 离线 4
+F81 72h 道源      177 vs 修为+灵气闭式期望 ≥359
+F82 4h studyFrac  1.36 越出 [0,1)
+F82 72h studyFrac 38.08 越出 [0,1)
+```
+
+另做两次「同形状的旧实现就地重算」（不读产品源码、只在用例里写父版本公式）：
+父版本的逐拍 `floor(perHour × dt/3600 × mult)` 在同一 3600×1s 输入上是 0，而
+`yieldWithCarry` 是 9；父版本「开局未满 → 整段不产」在 `before = bank − 1` 时
+得 0，而闭式 `max(0, before + regen − bank)` 得正数。故这组判据不是照着现实现写的。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/productionChunkingFuzz.spec.ts   18 条全绿（约 13s）
+bun run test -- src/core/fuzz                                    78 文件 / 689 条全绿（约 30s）
+bun run test -- <suppress/offline/lore/藏经阁/经济相关 29 个 spec>  29 文件 / 442 条全绿
+bun run test -- src/core/formal                                 40 文件 / 290 条全绿（含任务并行新增的 SY 组）
+bun run type-check                                               exit=0
+bunx vp lint <4 个产品文件 + 2 个 spec>                           0 error
+bunx vp fmt --check <同上>                                        All matched files use the correct format
+bunx rumdl check docs/verification/property-tests.md              Success: No issues found
+bun run test -- src/core/reportTestDecl.spec.ts \
+  src/core/tautologyGuard.spec.ts                                本批 spec 不在两者的红名单里
+                                                                 （无无断言用例 / 无恒真 `>= 0`）
+bun scripts/docs-check.mjs                                       exit=1，仅 README / development 的
+                                                                 spec 总数 1134→1136、1054→1056
+                                                                 （本批 + 并行任务的 SY spec）
+```
+
+本批改动范围：
+
+```text
+M docs/verification/property-tests.md            本批登记（本页）
+M src/core/suppress.ts                           F80
+M src/core/regionRevival.ts                      F80（regionReviveAt）
+M src/stores/apexCultivation.ts                  F81
+M src/core/loreService.ts                        F82（studyTick 循环 + studyStepOnce）
+M src/core/loreService.spec.ts                   三条旧断言按「一拍一件 → 大 dt 等价逐拍」改写
+?? src/core/fuzz/productionChunkingFuzz.spec.ts  本批唯一新 spec
+```
+
+`loreService.spec` 的三条改写保留并**加强**了原意，不是降断言：
+
+```text
+原「新翻出的方子只是抄下来了」：断言新方恰好停在 0.15 —— 那是「一次只办一件」的
+     批处理副作用；现在改为「翻出的方子不是秒通」+「掌握度增量恰为 0.2/h × 时长」。
+原「一次心跳只办一件事」：大 dt 一次只办一件正是 F82 的缺陷；现在改为
+     「1s 心跳至多一件」+「大 dt 的件数受攒下的钻研量约束」。
+原「临近完成的方子吃不下的钻研不蒸发」：原断言盈余留在 studyFrac；现在盈余
+     接着翻出下一张方子（`knownRecipeCount + 1`）且资产总量不低于 1.35，
+     「不蒸发」的口径从「留在锅里」升级为「被继续花掉」。
+```
+
+未并入本页第三批的「历史 Bug 登记表」（它记的是 `src/core/property/` 的属性
+覆盖，本批 3 条由 `src/core/fuzz/` 的定向回归守）；探测边界两条：
+
+```text
+2/时 · 1.5/时 不是产品实际速率  suppressYield 按 (1 + tier × 0.15) 放大后取整，
+                                44 地界实际是 3..23/时；1.5/时 只是藏经阁每级基数，
+                                1~3 级被保底抬到 4/时。纯函数域的小速率由 SY-1/SY-2 证。
+装备掉落只保证期望            在线逐拍是 n 次 p/3600 的伯努利、离线是
+                                floor(0.4h) + 零头一次；均值相同、方差不同，属设计。
+                                本批用常 false 随机源把它排除在资源账之外。
+重开丢「不足 1 份」的余数       YIELD_CARRY 是内存态（`core/suppress.ts` 的注释已说明），
+                                重开最多丢 <1 份/键，是既有口径，不是本批缺陷。
+```
+
+`bun scripts/docs-check.mjs` 的全局 spec 总数会因本批新增 1 个 spec 漂移；
+按本页既有约定由 Lead 收口时一并更新（本任务范围只允许改本页与 fuzz 目录）。
 
 ## 没覆盖的 Bug 与原因
 

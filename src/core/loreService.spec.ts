@@ -38,6 +38,17 @@ import { useQuestsStore } from "@/stores/quests";
 let player: ReturnType<typeof usePlayerStore>;
 let lore: ReturnType<typeof useLoreStore>;
 
+/**
+ * 钻研资产 = 所有方子的掌握度之和 + 锅里还没喂出去的余数。
+ *
+ * 翻出一张新方要付 `NEW_RECIPE_COST`(0.25)却只到手 `NEW_RECIPE_START`(0.15),
+ * 那 0.1 是「翻检的工钱」—— 本文件只用这个读数判「钻研量有没有被白送或被吞」,
+ * 所以比的是**跨调用前后**的增量,工钱在两侧一样。
+ */
+function studyAssets(): number {
+  return Object.values(lore.recipeLore).reduce((sum, v) => sum + v, 0) + lore.studyFrac;
+}
+
 const CRAFTABLE = PILLS.filter((p) => p.recipe);
 const NOTHING_KNOWN = (): number => 0;
 const rankOf = (id: string): number => {
@@ -131,17 +142,22 @@ describe("藏经阁钻研(挂机推演)", () => {
     console.log(`  灵乳丹方:六级藏经阁 · 金丹期,约 ${hours} 个时辰到手`);
   });
 
-  it("新翻出的方子只是抄下来了,火候节点仍靠后续钻研", () => {
+  it("新翻出的方子只是抄下来了:掌握度只按钻研量长,不会翻出即通", () => {
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
     seedLoreIfNeeded();
-    const before = lore.knownRecipeCount;
+    const beforeKnown = lore.knownRecipeCount;
+    const before = studyAssets();
 
     studyTick(3600 * 24);
-    expect(lore.knownRecipeCount).toBe(before + 1);
+    expect(lore.knownRecipeCount, "一夜连一张新方都没翻出来").toBeGreaterThan(beforeKnown);
+    // 一整夜之后仍有半生方子要靠后续钻研:翻出不是「秒通」
     const fresh = Object.entries(lore.recipeLore).find(([, v]) => v > 0 && v < 1);
-    expect(fresh).toBeDefined();
-    expect(fresh![1]).toBeCloseTo(NEW_RECIPE_START, 6);
+    expect(fresh, "翻出即通 —— 「读通」这一层就没了").toBeDefined();
+    // 掌握度总量只随时长涨:4 级藏经阁 0.2/h × 24h;大 dt 不能白送
+    // (每翻出一张要付 0.1 的「翻检工钱」:0.25 成本只到手 0.15 掌握度)
+    const fee = 0.1 * (lore.knownRecipeCount - beforeKnown);
+    expect(studyAssets() - before + fee, "钻研量被白送或被吞").toBeCloseTo(0.2 * 24, 6);
   });
 
   it("新翻到的方子同时进丹方录 —— 知道了名字,图鉴不该还遮成 ???", () => {
@@ -188,26 +204,41 @@ describe("藏经阁钻研(挂机推演)", () => {
     expect(useQuestsStore().collections.pill).toContain("p_jvqidan");
   });
 
-  it("一次心跳只办一件事,不会一口气刷出整架书", () => {
+  it("一拍只办一件事;大 dt 等价于同长的逐拍,不白送钻研量", () => {
     player.major = 3;
     useDongfuStore().setLevel("library", 12);
     seedLoreIfNeeded();
-    const before = lore.knownRecipeCount;
-    studyTick(3600 * 1000);
-    expect(lore.knownRecipeCount).toBe(before + 1);
+    const beforeKnown = lore.knownRecipeCount;
+
+    // 1s 心跳只攒进 ~1.7e-4 份:至多办一件
+    studyTick(1);
+    expect(lore.knownRecipeCount, "1s 心跳翻出了不止一张").toBeLessThanOrEqual(beforeKnown + 1);
+
+    // 大 dt 不再是「只办一件」:它等于同长的逐拍,件数受攒下的钻研量约束
+    const beforeAssets = studyAssets();
+    studyTick(3600);
+    const actions = lore.knownRecipeCount - beforeKnown;
+    // 1 份×0.6 的钻研量:掌握度增量 + 翻检工钱(每张 0.1)应恰为 0.6
+    expect(studyAssets() - beforeAssets + 0.1 * actions, "1h 的钻研量对不上").toBeCloseTo(0.6, 6);
+    expect(
+      actions,
+      `1h 只攒了 0.6 份,却翻读了 ${actions} 张 —— 大 dt 白送了进度`,
+    ).toBeLessThanOrEqual(Math.floor(0.6 / NEW_RECIPE_COST) + 2);
   });
 
-  it("临近完成的方子吃不下的钻研不蒸发:只吃缺口,盈余留在锅里", () => {
+  it("临近完成的方子吃不下的钻研不蒸发:缺口之外接着办下一件", () => {
     player.major = 1;
     useDongfuStore().setLevel("library", 4);
     // 唯一一张未通方子只剩 0.001 缺口,锅中蓄了 0.5 —— 修复前整袋倒进 clamp 到 1,
-    // studyFrac 归零,0.499 的钻研蒸发;修复后只消费缺口,盈余留给下一拍继续
+    // studyFrac 归零,0.499 的钻研蒸发;修复后只消费缺口,盈余接着翻下一张
     lore.recipeLore = { p_jvqidan: 0.999 };
     lore.studyFrac = 0.5;
+    const beforeKnown = lore.knownRecipeCount;
     studyTick(0.001); // dt 极小,累计增量可忽略
     expect(lore.recipeMastery("p_jvqidan")).toBeCloseTo(1, 6);
-    // 盈余保留(δ=本拍 dt 累计的微小增量),而不是整段清零
-    expect(lore.studyFrac).toBeGreaterThan(0.49);
+    // 盈余没有被清零:它接着翻出了下一张方子,剩下的接着喂进那张
+    expect(lore.knownRecipeCount, "盈余没有去处 —— 被整袋倒掉了").toBe(beforeKnown + 1);
+    expect(studyAssets(), "读通 + 新方掌握度加起来不足,盈余蒸发了").toBeGreaterThan(1.35);
   });
 
   it("丹方读通要有一声 —— 完成不静默(与翻出新方/灵材通晓同族)", () => {

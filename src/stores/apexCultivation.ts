@@ -60,6 +60,14 @@ export function routeCultGain(gained: GNum): void {
  * 钳在同一个数上,差值恒为 0(第一版就是这么写的,于是**永远产不出**,
  * 而单测如果只验「没存满时不产」还会全绿)。
  *
+ * **这一拍跨过 bank 顶时会自己算出「填满之后还剩多少」**:在线每拍只差
+ * 最后一点点时,`setQi` 会把这一拍超出容量的零头直接钳掉;离线整段
+ * (`core/offline` 一次传 `regen = 速率 × 离线秒数`)更是只有开局那个值可判 ——
+ * 若仍按「开局未满 → 整段不产」,离线归来的灵气会先被填满、后面几十小时的
+ * 溢出却一枚道源也不入炉(同一段时长,开着页面与关掉页面两种结果)。
+ * 故溢出量取 `max(0, before + regen − bankCap)`:未满级早退不变、已满级
+ * 逐拍口径不变,只有「本拍/本段刚好跨过上限」这一档从 0 变成真实溢出。
+ *
  * 与修为那条同一个入口(引擎心跳),不另起计时线。
  *
  * @param before 这一拍之前的灵气
@@ -69,11 +77,14 @@ export function routeQiGain(before: number, regen: number): void {
   const player = usePlayerStore();
   if (!player.atMaxRealm) return;
   if (!Number.isFinite(regen) || regen <= 0) return;
+  if (!Number.isFinite(before)) return;
   const bankCap = player.qiBankCapValue;
-  // 只有「已经存满」时,新回的这部分才是溢出 —— 否则它还有用(疗伤)
-  if (before < bankCap) return;
+  // 只有越过 `qiBankCap` 的那部分才是真溢出 —— 未满的那一截还留着疗伤。
+  // 夹上界 `regen`:坏档若把 `before` 留在 bank 顶之上,也不许多算这一段的回复量之外的灵气。
+  const overflow = Math.min(regen, Math.max(0, before + regen - bankCap));
+  if (overflow <= 0) return;
   // 分母取 `qiBankCap`(灵气真正的天花板),不是标称容量 —— 后者差一个数量级
-  const daoSource = apexQiTick(regen, bankCap);
+  const daoSource = apexQiTick(overflow, bankCap);
   if (daoSource <= 0) return;
   useEndgameStore().addDaoSource(daoSource);
   notify(`大道熔真:灵气满溢炼作道源 +${formatGN(daoSource)}`, "success");

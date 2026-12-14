@@ -371,7 +371,28 @@ export function studyTick(dtSec: number): void {
   if (libLv <= 0 || dtSec <= 0) return;
   const lore = useLoreStore();
   lore.studyFrac += (libLv * STUDY_MASTERY_PER_HOUR * dtSec) / SECS_PER_HOUR;
-  if (lore.studyFrac < 0.001) return;
+  /*
+   * 一口吃完整袋。在线一拍只攒进 ~1e-4 的量,而离线整段(`core/offline` 一次
+   * `studyTick(effSec)`)能攒进几十份 —— 若仍只做「一件」,`studyFrac` 会远大于 1。
+   * 而 `stores/lore` 的修形把 `studyFrac` 当 [0,1) 的累加器(`%1`):归来后玩家
+   * 若很快重开,整数部分会被截掉,钻研进度就真丢了(见 property-tests 的 F82)。
+   *
+   * 故按在线「一拍一件」的口径循环推进到交不出东西为止;步数上界只与方子数有关
+   * (每张最多翻出一次 + 读通一次,浮点贴近 1 时可能多一步),不随 dt 增长。
+   */
+  const stepCap = PILLS.length * 3 + 8;
+  for (let i = 0; i < stepCap; i += 1) {
+    if (!studyStepOnce()) return;
+  }
+}
+
+/**
+ * 藏经阁的一步 —— 与在线的一拍完全同构:要么读熟手头最生的那张,要么翻出一张新方。
+ * 交不出东西(余数不够/无书可翻)返回 false。`studyTick` 用循环把大 dt 摊成若干步。
+ */
+function studyStepOnce(): boolean {
+  const lore = useLoreStore();
+  if (lore.studyFrac < 0.001) return false;
 
   // 先专精:挑一张已知但未通的方子,专补最生的那张
   let target: string | null = null;
@@ -384,7 +405,7 @@ export function studyTick(dtSec: number): void {
   }
   if (target !== null) {
     // 贴着这张方子还差的量吃,不整袋倒光:临近完成的方子(如 0.999)吃不下全部
-    // studyFrac 时,超出的部分留在 studyFrac 里,下一拍继续喂下一张最生的方子,
+    // studyFrac 时,超出的部分留在 studyFrac 里,下一步继续喂下一张最生的方子,
     // 而不是 clamp 到 1 后把整段钻研连同溢出一起归零(那是进度蒸发)
     const room = 1 - lore.recipeMastery(target);
     const gain = Math.min(room, lore.studyFrac);
@@ -396,20 +417,21 @@ export function studyTick(dtSec: number): void {
       const def = pillDef(target);
       if (def) notify(`丹方已通晓:「${def.name}」火候节点烂熟于心`, "rare");
     }
-    return;
+    return true;
   }
 
   // 手头的都读通了,才谈得上求索新方
-  if (lore.studyFrac < NEW_RECIPE_COST) return;
+  if (lore.studyFrac < NEW_RECIPE_COST) return false;
   const found = studiableRecipes(usePlayerStore().major, (id) => lore.recipeMastery(id))[0];
   if (!found) {
     // 够得着的方子都已在手,再积也无书可翻
     lore.studyFrac = 0;
-    return;
+    return false;
   }
   lore.studyFrac -= NEW_RECIPE_COST;
   studyRecipe(found.id, NEW_RECIPE_START);
   notify(`藏经阁中翻出一张丹方:「${found.name}」`, "rare");
+  return true;
 }
 
 /** 入门修士都会的三张方子 —— 不会做这几样,连炉都开不了 */

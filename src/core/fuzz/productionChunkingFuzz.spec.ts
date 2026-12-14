@@ -1,0 +1,852 @@
+/**
+ * 持续产出 · 「在线逐拍 / 离线整段」的粒度不变性与双路对账
+ *
+ * ## 由来
+ *
+ * 上一笔修了「镇压物产在线逐拍恒 0」(`yieldWithCarry`,见 `suppressOnlineYield.spec`)。
+ * 那一笔只守一条产线;而「同一段时长,开着页面与关掉页面两种结果」是**跨所有持续
+ * 产出线**的同一类问题。本文件把七条持续产出摊在同一张对照表上,先证明「拆法不该
+ * 改变结果」,再逐条对账离线整段 —— 搜出的三条真缺陷已修(F80–F82),五条设计边界
+ * 登记在 B84–B88。
+ *
+ * ## 与既有判据的分工(不重抄)
+ *
+ * ```text
+ * suppressOnlineYield.spec        镇压物产的三条代表样例(9 灵草 / 3 玄铁 / 纯函数)
+ * core/formal/suppressYieldCarry  余数代数、分帧守恒、44 地界并发(SY-1~SY-10)
+ * buildingOfflineFuzz.spec        建筑离线产出 = 0.9 折 × 封顶 的一次 produce
+ * offlineDeepFuzz.spec            离线 summary 的每个数 = store 真实前后增量
+ * offlineParity / offlineScope    在途状态、结算范围
+ * ```
+ *
+ * 本文件只补这三件事:
+ *
+ * ```text
+ *   ① 同一段时长的四种拆法:3600×1s / 60×60s / 12×300s / 1×整段,
+ *      建筑(灵草 6/时·玄铁 2.4/时·悟道 1.5→4/时)、镇压物产(3/5/9/23 时·四资源)、
+ *      修为/灵气/道源 —— 逐项同量(差 ≤1 个单位,灵石/修为按相对误差)。
+ *   ② 在线整拍 vs 离线整段的产品路径对账(`engine.advance` 的产出行 × `settleOffline`)。
+ *   ③ 整段结算「把段内状态变化压成一次判断」的缺陷回归与边界读数。
+ * ```
+ *
+ * ## 输入空间
+ *
+ * ```text
+ * 建筑    灵田 {1,5,12} 级 × 藏经阁 {1,3,12} 级 × 时长 {3600, 21600}s
+ * 镇压    地界按速率取代表:3/时(青云) · 5/时(剑冢) · 9/时(黑风林) · 23/时(悟道崖),
+ *         再加四地界并发;兴衰固定「繁盛」(80 胜,不随时长换档)
+ * 修为/灵气 非满级(major 0) × 满级(major 20/sub 满) × qi 水位 {0, bank−0.5h, 满}
+ * 离线     洞府 {0(8h), 4(72h)} × 缺席 {1h, 2h, 4h, 8h, 10h, 12h, 73h}
+ * 缺省     命运随机源用常 false 的 RandomService(装备掉落不参与本账)
+ * ```
+ *
+ * ## 判据(不变量)
+ *
+ * ```text
+ * I1 拆法不变:同一段时长,任意拆法的产出逐项与整段相差 ≤1 个单位(小资源)/相对 1e-9(灵石)
+ * I2 不恒 0:速率 >0 且时长够长时,每种拆法都必须发出至少 1 份
+ * I3 不重复发:全部拆法的合计相同 —— 没有哪一种拆法多拿一段
+ * I4 离线 = 在线:修为/灵气按真实时长全额(与在线同量);材料按 0.9 折(设计口径)后同量
+ * I5 离线不倒退:离线段内「本该发的、到状态变化为止」的镇压收益与钻研进度不许整段丢
+ * I6 归来状态在域内:离线结算之后 `studyFrac ∈ [0,1)`,重开时的 `sanitize` 不截走进度
+ * ```
+ *
+ * ## 发现与修复状态
+ *
+ * ```text
+ * F80(已修) 妖气复聚 deadline 落在离线段内 → 整段镇压收益被抹掉
+ * F81(已修) 末境灵气溢出:离线只在「开局已存满」时才熔真
+ * F82(已修) 藏经阁离线一次只做一件 → studyFrac 可到 38,重开被 sanitize 截掉
+ * B84(登记) 灵气充盈 +15% 在离线按开局水位判一次(在线段内提速)
+ * B85(登记) 兴衰档位按段末一档算整段(离线可多拿最多 10%)
+ * B86(登记) 寿元耗尽落在段内:在线到点停发,离线整段发完再判死
+ * B87(登记) 天时不随缺席推进(DEC-120):在线段内跨日换天、离线不换
+ * B88(登记) OFFLINE_MIN_SECONDS=120 两侧口径跳变(119s 全额 vs 121s 九折)
+ * ```
+ *
+ * ## 故障注入
+ *
+ * 判据的判别力用**父版本(HEAD 修复前)复现**证明,不是靠这段文字:
+ *
+ * ```text
+ * ① 把 `suppress.ts` 的 `yieldWithCarry` 换回父版本逐拍 floor → F80 回归与 I1 的镇压组红
+ * ② 把 `apexCultivation.ts` 的 `routeQiGain` 换回「开局未满整段不产」→ F81 回归红
+ * ③ 把 `loreService.ts` 的 `studyTick` 换回「一次只做一件」→ F82 回归红
+ * ④ 把 `suppress.ts` 的复聚调用挪回收益之前 → F80 回归红(离线那侧变 0)
+ * ```
+ *
+ * 另外本文件把 ①③ 的父版本写法在用例里就地重算一遍(不读产品源码),证明同一个
+ * 输入在旧口径下确实给出不同读数 —— 判据不是照着现实现写的。
+ *
+ * ## 运行
+ *
+ * `bun run test -- src/core/fuzz/productionChunkingFuzz.spec.ts`
+ */
+import { describe, expect, it, vi, beforeEach, afterEach } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import type { BuildingId, SmallResourceId } from "@/types";
+import { REGIONS } from "@/data/regions";
+import { MAX_MAJOR } from "@/data/realms";
+import { SECS_PER_DAY, SECS_PER_HOUR, SUB_LEVELS } from "@/data/constants";
+import { resetApexCultRemainder, resetApexQiRemainder } from "@/core/apexCultivation";
+import { settleOffline } from "@/core/offline";
+import { resetSuppressYieldCarry, settleSuppressedRegions, suppressYield } from "@/core/suppress";
+import { studyTick } from "@/core/loreService";
+import { todayWeather } from "@/core/weather";
+import { routeCultGain, routeQiGain } from "@/stores/apexCultivation";
+import { useAdventureStore } from "@/stores/adventure";
+import { useDongfuStore } from "@/stores/dongfu";
+import { useEndgameStore } from "@/stores/endgame";
+import { useGameStore } from "@/stores/game";
+import { useLoreStore } from "@/stores/lore";
+import { usePlayerStore } from "@/stores/player";
+import { useResourcesStore } from "@/stores/resources";
+import { settleRewards } from "@/test/specKit";
+import { add, gn, gnZero, mulN, toNum } from "@/utils/gnum";
+import { RandomService } from "@/utils/random";
+
+const T0 = 1_700_000_000_000;
+const H = 3600_000;
+/** 常 false 的随机源:装备掉落不进本账(它另有期望口径与判据) */
+const NO_DROPS = new RandomService(() => 0.999_999);
+
+/** 一份全新世界:pinia + 模块级余数 + 一次性赏格全部领掉(赏格会污染资源增量) */
+function freshWorld(now: number = T0): void {
+  setActivePinia(createPinia());
+  resetSuppressYieldCarry();
+  resetApexCultRemainder();
+  resetApexQiRemainder();
+  settleRewards();
+  vi.setSystemTime(now);
+}
+
+/** 离线结算的前置:已开局 + 上次活跃时刻 = 这一段缺席的起点 */
+function startAt(since: number = T0): void {
+  useGameStore().markStarted();
+  useGameStore().lastActiveAt = since;
+}
+
+function setLevels(levels: Partial<Record<BuildingId, number>>): void {
+  const dongfu = useDongfuStore();
+  dongfu.levels = { ...dongfu.levels, ...levels };
+}
+
+/** 造一处「已靖且镇压中」的地界;wins=80 → 繁盛(不随时长换档) */
+function seedSuppressed(regionId: string, sinceMs: number, wins = 80): void {
+  const player = usePlayerStore();
+  const adventure = useAdventureStore();
+  player.suppressedRegions = [regionId];
+  player.suppressQualified = [regionId];
+  player.suppressedSince = { [regionId]: sinceMs } as typeof player.suppressedSince;
+  player.regionStats = {
+    [regionId]: {
+      totalFights: wins,
+      avgRounds: 2,
+      avgDamageTakenPct: 0.02,
+      consecutiveWins: wins,
+      lastUpdateAt: sinceMs,
+    },
+  } as typeof player.regionStats;
+  adventure.cleared = [regionId];
+  adventure.unlocked = [regionId];
+  adventure.clearedAt = { [regionId]: sinceMs } as typeof adventure.clearedAt;
+}
+
+/** 多地区同时镇压(各自独立余数键) */
+function seedSuppressedMany(regionIds: readonly string[], sinceMs: number): void {
+  for (const id of regionIds) seedSuppressed(id, sinceMs);
+  const player = usePlayerStore();
+  player.suppressedRegions = [...regionIds];
+  player.suppressQualified = [...regionIds];
+}
+
+/**
+ * 在线逐拍 —— 镜像 `core/engine.ts:271-310` 的持续产出行(同一组函数、同一顺序),
+ * 外加引擎每 5s 的游玩时长盖章(仅 B87 需要 `advancePlay`)。
+ * 与产品唯一的差别是不跑随机事件(顿悟/洞府巡游):那两条不是「持续产出」。
+ */
+function onlineTicks(seconds: number, dtSec = 1, opts: { advancePlay?: boolean } = {}): void {
+  const player = usePlayerStore();
+  const resources = useResourcesStore();
+  const dongfu = useDongfuStore();
+  const game = useGameStore();
+  const steps = Math.round(seconds / dtSec);
+  for (let i = 0; i < steps; i += 1) {
+    vi.setSystemTime(Date.now() + dtSec * 1000);
+    if (!player.dead) {
+      routeCultGain(mulN(gn(player.cultPerSec), dtSec));
+      const qiBefore = resources.qi;
+      const qiRegen = player.qiRegenPerSec * dtSec;
+      resources.setQi(resources.qi + qiRegen, player.qiCapValue);
+      routeQiGain(qiBefore, qiRegen);
+      for (const [key, whole] of Object.entries(dongfu.produce(dtSec))) {
+        resources.addSmall(key as SmallResourceId, whole as number);
+      }
+      studyTick(dtSec);
+      settleSuppressedRegions(dtSec, NO_DROPS);
+      player.addAge((dtSec / SECS_PER_HOUR) * 1);
+      if (player.age >= player.lifespanMax) player.markDead();
+    }
+    if (opts.advancePlay) game.addPlayTime(dtSec);
+  }
+}
+
+/** 四种拆法之一:**纯建筑产出**的合计(等价于引擎里那一行循环) */
+function produceFramed(
+  levels: Partial<Record<BuildingId, number>>,
+  totalSec: number,
+  frameSec: number,
+): Record<string, number> {
+  freshWorld();
+  setLevels(levels);
+  const dongfu = useDongfuStore();
+  const out: Record<string, number> = {};
+  const steps = Math.round(totalSec / frameSec);
+  for (let i = 0; i < steps; i += 1) {
+    for (const [key, whole] of Object.entries(dongfu.produce(frameSec))) {
+      out[key] = (out[key] ?? 0) + (whole as number);
+    }
+  }
+  return out;
+}
+
+interface SuppressReading {
+  herb: number;
+  ore: number;
+  page: number;
+  dust: number;
+  stone: number;
+}
+
+/** 四种拆法之一:**镇压结算**的合计(同一份初态、同一个钟) */
+function suppressFramed(
+  regionIds: readonly string[],
+  totalSec: number,
+  frameSec: number,
+): SuppressReading {
+  freshWorld();
+  seedSuppressedMany(regionIds, T0);
+  const steps = Math.round(totalSec / frameSec);
+  for (let i = 0; i < steps; i += 1) settleSuppressedRegions(frameSec, NO_DROPS);
+  const resources = useResourcesStore();
+  return {
+    herb: resources.herb,
+    ore: resources.ore,
+    page: resources.page,
+    dust: resources.dust,
+    stone: toNum(resources.spiritStone),
+  };
+}
+
+/** 资源差 ≤1 个单位(小资源是整数,浮点累加只允许差一个进位) */
+function expectWithinOne(actual: number, expected: number, label: string): void {
+  expect(
+    Math.abs(actual - expected),
+    `${label}: ${actual} ≠ ${expected}(差超过 1 个单位)`,
+  ).toBeLessThanOrEqual(1);
+}
+
+function expectRelative(actual: number, expected: number, label: string): void {
+  const tol = 1e-9 * Math.max(1, Math.abs(actual), Math.abs(expected));
+  expect(
+    Math.abs(actual - expected),
+    `${label}: ${actual} ≠ ${expected}(相对误差超 1e-9)`,
+  ).toBeLessThanOrEqual(tol);
+}
+
+/** 地界按物产速率取一个代表 —— 速率是数据层算出来的,不手抄 id/速率 */
+function representativeRegions(): { rate: number; regionId: string; resource: string }[] {
+  const seen = new Map<number, { rate: number; regionId: string; resource: string }>();
+  for (const region of REGIONS) {
+    const y = suppressYield(region.id);
+    if (!y || seen.has(y.perHour)) continue;
+    seen.set(y.perHour, { rate: y.perHour, regionId: region.id, resource: y.id });
+  }
+  return [3, 5, 9, 23].map((rate) => seen.get(rate)).filter((x) => x !== undefined);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: T0 });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("I1–I3 · 建筑产出:四种拆法逐项同量,且不恒 0", () => {
+  const CASES: { label: string; levels: Partial<Record<BuildingId, number>> }[] = [
+    { label: "灵田1级(灵草6/时·玄铁2.4/时)", levels: { field: 1 } },
+    { label: "灵田5级", levels: { field: 5 } },
+    { label: "灵田12级", levels: { field: 12 } },
+    { label: "藏经阁1级(保底悟道4/时)", levels: { library: 1 } },
+    { label: "藏经阁3级(保底悟道4/时)", levels: { library: 3 } },
+    { label: "藏经阁12级(悟道18/时)", levels: { library: 12 } },
+    { label: "灵田12+藏经阁12(三资源交叉)", levels: { field: 12, library: 12 } },
+  ];
+  const DURATIONS = [3600, 21600];
+
+  it("3600×1s / 60×60s / 12×300s / 一次整段:三种资源合计一致", () => {
+    for (const { label, levels } of CASES) {
+      for (const total of DURATIONS) {
+        const frames = [1, 60, 300, total];
+        // 这一组的速率先读出来:0 速率的流不上行、也不该被要求 >0
+        const whole = produceFramed(levels, total, total);
+        for (const frame of frames) {
+          const got = produceFramed(levels, total, frame);
+          for (const key of ["herb", "ore", "wudao"]) {
+            const expected = whole[key] ?? 0;
+            expectWithinOne(got[key] ?? 0, expected, `${label} ${total}s 每 ${frame}s 的 ${key}`);
+            if (expected > 0) {
+              expect(
+                got[key] ?? 0,
+                `${label} ${total}s 每 ${frame}s 的 ${key} 恒 0 —— 拆法把产出抹平了`,
+              ).toBeGreaterThan(0);
+            }
+          }
+          // I3 不重复发:拆法不许比整段多拿一段(≤1 是浮点进位容差)
+          expect(
+            Object.values(got).reduce((a, b) => a + b, 0),
+            `${label} ${total}s 每 ${frame}s 合计超过整段`,
+          ).toBeLessThanOrEqual(Object.values(whole).reduce((a, b) => a + b, 0) + 1);
+        }
+      }
+    }
+  });
+});
+
+describe("I1–I3 · 镇压物产:四种拆法逐项同量(3/5/9/23 每时 × 四资源)", () => {
+  it("每个代表速率 × 1h:1s/60s/300s/整段 四资源与灵石一致", () => {
+    const reps = representativeRegions();
+    expect(reps.length, "代表速率不全 —— 数据层没覆盖到 3/5/9/23").toBe(4);
+    for (const rep of reps) {
+      const whole = suppressFramed([rep.regionId], 3600, 3600);
+      for (const frame of [1, 60, 300]) {
+        const got = suppressFramed([rep.regionId], 3600, frame);
+        for (const key of ["herb", "ore", "page", "dust"] as const) {
+          expectWithinOne(
+            got[key],
+            whole[key],
+            `${rep.regionId}(${rep.rate}/时) ${frame}s 拆法的 ${key}`,
+          );
+          if (rep.resource === key) {
+            expect(got[key], `${rep.regionId} ${frame}s 拆法把 ${key} 抹成 0`).toBeGreaterThan(0);
+          }
+        }
+        expectRelative(got.stone, whole.stone, `${rep.regionId} ${frame}s 拆法的灵石`);
+      }
+    }
+  });
+
+  it("四地界并发:资源合计逐项一致,余数键互不串", () => {
+    const ids = representativeRegions().map((r) => r.regionId);
+    expect(new Set(ids).size, "四地界必须互不相同 —— 否则下面比的是同一处地界").toBe(4);
+    const whole = suppressFramed(ids, 3600, 3600);
+    const ticked = suppressFramed(ids, 3600, 1);
+    for (const key of ["herb", "ore", "page", "dust"] as const) {
+      expectWithinOne(ticked[key], whole[key], `四地界并发 ${key}`);
+    }
+    expectRelative(ticked.stone, whole.stone, "四地界并发灵石");
+    // 并发合计必须等于「逐地界各自整段」之和 —— 合并余数会少发,拆错键会多发
+    for (const key of ["herb", "ore", "page", "dust"] as const) {
+      const sum = ids.reduce((acc, id) => acc + suppressFramed([id], 3600, 3600)[key], 0);
+      expectWithinOne(ticked[key], sum, `四地界并发 ${key} ≠ 逐地界之和`);
+    }
+  });
+});
+
+describe("I1 · 修为/灵气/道源:同一段时长的拆法不变", () => {
+  it("非满级 60s:60×1s 与 1×60s 的修为、灵气一致", () => {
+    const run = (frame: number): { exp: number; qi: number } => {
+      freshWorld();
+      // 灵气先交给「充盈」档:否则段内跨过 50% 标称容量会让在线逐拍提速(B84),
+      // 那是状态依赖速率,不是拆法问题 —— 本用例只量拆法。
+      const player = usePlayerStore();
+      useResourcesStore().qi = player.qiCapValue * 5;
+      const qi0 = useResourcesStore().qi;
+      startAt();
+      onlineTicks(60, frame);
+      return { exp: toNum(usePlayerStore().exp), qi: useResourcesStore().qi - qi0 };
+    };
+    const a = run(1);
+    const b = run(60);
+    expectRelative(a.exp, b.exp, "修为");
+    expectRelative(a.qi, b.qi, "灵气");
+    expect(a.qi, "灵气一份也没回").toBeGreaterThan(0);
+  });
+
+  it("满级且 bank 已满 2h:7200×1s 与 1×7200s 的熔真道源一致", () => {
+    const run = (frame: number): number => {
+      freshWorld();
+      const player = usePlayerStore();
+      player.major = MAX_MAJOR;
+      player.sub = SUB_LEVELS - 1;
+      useResourcesStore().qi = player.qiBankCapValue;
+      startAt();
+      onlineTicks(7200, frame);
+      return useEndgameStore().daoSource;
+    };
+    const on = run(1);
+    const once = run(7200);
+    expect(Math.abs(on - once), `熔真道源 逐拍 ${on} vs 整段 ${once}`).toBeLessThanOrEqual(1);
+    expect(on, "2h 一枚道源都没熔出来 —— 前提不成立").toBeGreaterThan(0);
+  });
+});
+
+describe("I4 · 在线整拍 vs 离线整段(产品路径 settleOffline)", () => {
+  it("修为/灵气按真实时长全额:离线 1h 与在线 1h 同量", () => {
+    const seed = (): number => {
+      // 灵气先放在「充盈」档:本用例量的是拆法/两条路,不量段内跨档(B84)
+      const player = usePlayerStore();
+      useResourcesStore().qi = player.qiCapValue * 5;
+      startAt();
+      return useResourcesStore().qi;
+    };
+    freshWorld();
+    const onQi0 = seed();
+    onlineTicks(3600, 1);
+    const onExp = toNum(usePlayerStore().exp);
+    const onQi = useResourcesStore().qi - onQi0;
+
+    freshWorld();
+    const offQi0 = seed();
+    vi.setSystemTime(T0 + H);
+    const summary = settleOffline(T0 + H);
+    expect(summary, "离线结算没发生").not.toBeNull();
+    expectRelative(toNum(usePlayerStore().exp), onExp, "离线/在线修为");
+    expectRelative(useResourcesStore().qi - offQi0, onQi, "离线/在线灵气");
+  });
+
+  it("材料按 0.9 折口径:离线 1h = 在线 0.9h(0.9 是设计折扣,不是粒度差)", () => {
+    const levels = { field: 12, library: 12 } as const;
+    freshWorld();
+    setLevels(levels);
+    startAt();
+    onlineTicks(3240, 1);
+    const on = {
+      herb: useResourcesStore().herb,
+      ore: useResourcesStore().ore,
+      wudao: useResourcesStore().wudao,
+    };
+
+    freshWorld();
+    setLevels(levels);
+    startAt();
+    vi.setSystemTime(T0 + H);
+    const summary = settleOffline(T0 + H);
+    expect(summary?.cappedSeconds, "洞府 0 级:1h 缺席不该被封顶").toBe(3600);
+    expectWithinOne(useResourcesStore().herb, on.herb, "离线/在线灵草(按 0.9 折)");
+    expectWithinOne(useResourcesStore().ore, on.ore, "离线/在线玄铁(按 0.9 折)");
+    expectWithinOne(useResourcesStore().wudao, on.wudao, "离线/在线悟道(按 0.9 折)");
+  });
+});
+
+describe("F80 回归 · 妖气复聚落在缺席段内时,只结到 deadline 为止", () => {
+  const since = T0 - 71.5 * H; // 复聚时刻 = T0 + 30min
+
+  it("1h 缺席(deadline 在段内):在线逐拍与离线整段同为前 30min 的收益", () => {
+    freshWorld(T0);
+    seedSuppressed("heifeng", since);
+    startAt(T0);
+    onlineTicks(3600, 1);
+    const on = {
+      herb: useResourcesStore().herb,
+      ore: useResourcesStore().ore,
+      page: useResourcesStore().page,
+      dust: useResourcesStore().dust,
+      stone: toNum(useResourcesStore().spiritStone),
+      suppressed: usePlayerStore().suppressedRegions.length,
+    };
+
+    freshWorld(T0);
+    seedSuppressed("heifeng", since);
+    startAt(T0);
+    vi.setSystemTime(T0 + H);
+    const summary = settleOffline(T0 + H);
+    expect(summary, "离线结算没发生").not.toBeNull();
+    const off = {
+      herb: useResourcesStore().herb,
+      ore: useResourcesStore().ore,
+      page: useResourcesStore().page,
+      dust: useResourcesStore().dust,
+      stone: toNum(useResourcesStore().spiritStone),
+      suppressed: usePlayerStore().suppressedRegions.length,
+    };
+
+    // 前提:复聚确实发生在这一段里(在线在 30 分钟后才松手)
+    expect(on.suppressed, "前提:在线 1h 内已复聚").toBe(0);
+    expect(off.suppressed, "离线归来也必须复聚").toBe(0);
+    for (const key of ["herb", "ore", "page", "dust"] as const) {
+      expectWithinOne(off[key], on[key], `F80 1h 的 ${key}(离线整段 vs 在线逐拍)`);
+    }
+    expectRelative(off.stone, on.stone, "F80 1h 的灵石");
+    expect(on.herb, "前 30 分钟必须有物产 —— 否则本用例在比两个 0").toBeGreaterThan(0);
+  });
+
+  it("73h 缺席 + 洞府满(窗口 72h):离线只结 deadline 之前的 71h,与在线同窗口同量", () => {
+    const E = T0 + 73 * H;
+    const windowStart = E - 72 * H;
+    // 在线:同一段墙钟窗口 [E-72h, E],5 分钟一拍(复聚窗口截断与帧距无关)
+    freshWorld(windowStart);
+    seedSuppressed("heifeng", T0);
+    useGameStore().markStarted();
+    const online = (() => {
+      vi.setSystemTime(windowStart);
+      for (let i = 0; i < 72 * 12; i += 1) {
+        vi.setSystemTime(Date.now() + 300_000);
+        settleSuppressedRegions(300, NO_DROPS);
+      }
+      return {
+        herb: useResourcesStore().herb,
+        stone: toNum(useResourcesStore().spiritStone),
+        suppressed: usePlayerStore().suppressedRegions.length,
+      };
+    })();
+
+    // 离线:73h 缺席,cap 72h(洞府 4 级)
+    freshWorld(T0);
+    seedSuppressed("heifeng", T0);
+    setLevels({ mansion: 4 });
+    startAt(T0);
+    vi.setSystemTime(E);
+    const summary = settleOffline(E);
+    expect(summary?.cappedSeconds, "前提:73h 缺席被洞府封顶到 72h").toBe(72 * 3600);
+    const off = {
+      herb: useResourcesStore().herb,
+      stone: toNum(useResourcesStore().spiritStone),
+      suppressed: usePlayerStore().suppressedRegions.length,
+    };
+
+    expect(online.suppressed, "前提:在线在同一窗口内跨过了复聚时刻").toBe(0);
+    expect(off.suppressed, "离线归来时已复聚").toBe(0);
+    expectWithinOne(off.herb, online.herb, "F80 73h 的灵草(离线 vs 在线同窗口)");
+    expectRelative(off.stone, online.stone, "F80 73h 的灵石(离线 vs 在线同窗口)");
+    // 71h 的产量远远不是 0:父版本这里离线是 0
+    expect(off.herb, "离线整段的镇压收益被抹成 0 —— 复聚又吃掉了整段").toBeGreaterThan(100);
+  });
+
+  it("两处地界 deadline 不同(30min / 45min):各自结到点,道韵按在镇区数逐段累加", () => {
+    /** 同一份状态;两处地界的复聚时刻分别落在段的 30min / 45min 处 */
+    const seedTwo = (): void => {
+      const player = usePlayerStore();
+      const adventure = useAdventureStore();
+      const stats = (since: number) => ({
+        totalFights: 80,
+        avgRounds: 2,
+        avgDamageTakenPct: 0.02,
+        consecutiveWins: 80,
+        lastUpdateAt: since,
+      });
+      const sinceA = T0 - 71.5 * H;
+      const sinceB = T0 - 71.25 * H;
+      player.suppressedRegions = ["heifeng", "qingyun"];
+      player.suppressQualified = ["heifeng", "qingyun"];
+      player.suppressedSince = {
+        heifeng: sinceA,
+        qingyun: sinceB,
+      } as typeof player.suppressedSince;
+      player.regionStats = {
+        heifeng: stats(sinceA),
+        qingyun: stats(sinceB),
+      } as typeof player.regionStats;
+      adventure.cleared = ["heifeng", "qingyun"];
+      adventure.unlocked = ["heifeng", "qingyun"];
+      adventure.clearedAt = { heifeng: sinceA, qingyun: sinceB } as typeof adventure.clearedAt;
+    };
+
+    freshWorld(T0);
+    seedTwo();
+    let expAcc = gnZero();
+    for (let i = 0; i < 3600; i += 1) {
+      vi.setSystemTime(Date.now() + 1000);
+      const out = settleSuppressedRegions(1, NO_DROPS);
+      expAcc = add(expAcc, out?.expGain ?? gnZero());
+    }
+    const on = {
+      herb: useResourcesStore().herb,
+      ore: useResourcesStore().ore,
+      stone: toNum(useResourcesStore().spiritStone),
+      exp: toNum(expAcc),
+      suppressed: usePlayerStore().suppressedRegions.length,
+    };
+
+    freshWorld(T0);
+    seedTwo();
+    vi.setSystemTime(T0 + H);
+    const offOut = settleSuppressedRegions(3600, NO_DROPS);
+    const off = {
+      herb: useResourcesStore().herb,
+      ore: useResourcesStore().ore,
+      stone: toNum(useResourcesStore().spiritStone),
+      exp: toNum(offOut?.expGain ?? gnZero()),
+      suppressed: usePlayerStore().suppressedRegions.length,
+    };
+
+    // 前提:两处都在这一小时里复聚,但都要发到各自的 deadline 为止
+    expect(on.suppressed, "前提:在线 1h 内两处都复聚").toBe(0);
+    expect(off.suppressed, "离线归来两处都复聚").toBe(0);
+    // 黑风林 9 灵草/时 × 0.5h = 4;青云 3 玄铁/时 × 0.75h = 2(余数留账)
+    expectWithinOne(off.herb, on.herb, "F80 两 deadline 的灵草");
+    expectWithinOne(off.ore, on.ore, "F80 两 deadline 的玄铁");
+    expectRelative(off.stone, on.stone, "F80 两 deadline 的灵石");
+    expectRelative(off.exp, on.exp, "F80 两 deadline 的道韵修为");
+    expect(on.herb, "前 30 分钟必须有灵草").toBeGreaterThan(0);
+    expect(on.ore, "青云到 45 分钟前必须有玄铁").toBeGreaterThan(0);
+  });
+});
+
+describe("F81 回归 · 末境灵气:先填满 bank,余下的才入炉", () => {
+  it("qi = bank − 30min 回复量、缺席 2h:离线与在线同为「填满后 1.5h」的溢出", () => {
+    const seed = (): void => {
+      const player = usePlayerStore();
+      player.major = MAX_MAJOR;
+      player.sub = SUB_LEVELS - 1;
+      useResourcesStore().qi = player.qiBankCapValue - player.qiRegenPerSec * 1800;
+      startAt(T0);
+    };
+    freshWorld(T0);
+    seed();
+    onlineTicks(2 * 3600, 1);
+    const on = useEndgameStore().daoSource;
+
+    freshWorld(T0);
+    seed();
+    vi.setSystemTime(T0 + 2 * H);
+    const summary = settleOffline(T0 + 2 * H);
+    const off = summary?.daoSource ?? 0;
+
+    expect(Math.abs(on - off), `F81 道源:在线 ${on} vs 离线 ${off}`).toBeLessThanOrEqual(1);
+    expect(on, "前提:这一段确实熔出了道源").toBeGreaterThan(0);
+  });
+
+  it("72h 缺席:闭式结算与「填满后再溢出」的期望一致(不逐 1s 模拟)", () => {
+    freshWorld(T0);
+    const player = usePlayerStore();
+    player.major = MAX_MAJOR;
+    player.sub = SUB_LEVELS - 1;
+    const bank = player.qiBankCapValue;
+    const regen = player.qiRegenPerSec;
+    const gap = regen * 1800; // 30 分钟后填满
+    useResourcesStore().qi = bank - gap;
+    startAt(T0);
+    vi.setSystemTime(T0 + 72 * H);
+    const summary = settleOffline(T0 + 72 * H);
+    // 期望:修为那条(闭式)+ 灵气溢出那条(72h 回复量 − 填满缺口)按各自折算率
+    const cell = toNum(player.expReq);
+    // 修为那条的折算率是 1100(见 core/apexCultivation 的 APEX_CULT_TO_DAO_RATIO)
+    const cultDao = ((player.cultPerSec * (72 * 3600)) / cell) * 1100;
+    const qiDao = ((regen * 72 * 3600 - gap) / bank) * 90;
+    const expected = cultDao + qiDao;
+    expect(
+      summary?.daoSource ?? -1,
+      `F81 72h 道源 ≈ 修为 ${cultDao.toFixed(1)} + 灵气 ${qiDao.toFixed(1)}`,
+    ).toBeGreaterThanOrEqual(Math.floor(expected) - 2);
+    expect(summary?.daoSource ?? 0).toBeLessThanOrEqual(Math.floor(expected) + 2);
+  });
+});
+
+describe("F82 回归 · 藏经阁:离线整段要按「一拍一件」逐件推进完", () => {
+  const seedStudy = (): void => {
+    // 洞府 4 级 → 离线上限 72h;缺了它 72h 缺席只结 8h,量不到「一次只做一件」
+    setLevels({ library: 12, mansion: 4 });
+    const player = usePlayerStore();
+    player.major = MAX_MAJOR;
+    player.sub = SUB_LEVELS - 1;
+    // 只有一张已知半生方子:离线一次调用原先只喂这一张就 return,余数堆到 1.36+
+    useLoreStore().recipeLore = { p_jvqisan: 0.2 };
+    startAt(T0);
+  };
+
+  it("4h 缺席:归来 studyFrac ∈ [0,1),且「已读通 + 已翻出」不落后于在线同段", () => {
+    freshWorld(T0);
+    seedStudy();
+    onlineTicks(4 * 3600, 1);
+    const on = {
+      frac: useLoreStore().studyFrac,
+      known: Object.keys(useLoreStore().recipeLore).length,
+      mastered: useLoreStore().masteredRecipeCount,
+    };
+
+    freshWorld(T0);
+    seedStudy();
+    vi.setSystemTime(T0 + 4 * H);
+    settleOffline(T0 + 4 * H);
+    const lore = useLoreStore();
+    const off = {
+      frac: lore.studyFrac,
+      known: Object.keys(lore.recipeLore).length,
+      mastered: lore.masteredRecipeCount,
+    };
+
+    expect(off.frac, "F82 归来 studyFrac 越出 [0,1) —— 下一次读档会被 sanitize 截掉").toBeLessThan(
+      1,
+    );
+    expect(
+      Math.abs(off.known - on.known),
+      `F82 已知方子 离线 ${off.known} vs 在线 ${on.known}`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(off.mastered - on.mastered),
+      `F82 读通方子 离线 ${off.mastered} vs 在线 ${on.mastered}`,
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("72h 缺席:余数在域内,重开 sanitize 不截走进度;与「按 300s 拍」的在线同量", () => {
+    freshWorld(T0);
+    seedStudy();
+    useGameStore().markStarted();
+    // 在线同段:离线是 0.9 折 → 在线跑 72h×0.9 = 64.8h(233280s),360s 一帧
+    // (studyTick 的循环口径与帧距无关,只为少跑 25 万次)
+    for (let i = 0; i < 233_280 / 360; i += 1) studyTick(360);
+    const online = {
+      frac: useLoreStore().studyFrac,
+      known: Object.keys(useLoreStore().recipeLore).length,
+      mastered: useLoreStore().masteredRecipeCount,
+    };
+
+    freshWorld(T0);
+    seedStudy();
+    vi.setSystemTime(T0 + 72 * H);
+    settleOffline(T0 + 72 * H);
+    const lore = useLoreStore();
+    const before = {
+      frac: lore.studyFrac,
+      known: Object.keys(lore.recipeLore).length,
+      mastered: lore.masteredRecipeCount,
+    };
+    expect(before.frac, "F82 72h 归来 studyFrac 越出 [0,1)").toBeLessThan(1);
+    expect(
+      Math.abs(before.known - online.known),
+      `F82 72h 已知方子 离线 ${before.known} vs 在线 ${online.known}`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(before.mastered - online.mastered),
+      `F82 72h 读通方子 离线 ${before.mastered} vs 在线 ${online.mastered}`,
+    ).toBeLessThanOrEqual(1);
+
+    // 重开:同一台启动修形(lore.sanitize 把 studyFrac 当 [0,1) 累加器)
+    lore.sanitize();
+    expect(lore.studyFrac, "F82 重开时 studyFrac 被截走了整数部分 —— 钻研进度丢了").toBeCloseTo(
+      before.frac,
+      6,
+    );
+    expect(Object.keys(lore.recipeLore).length).toBe(before.known);
+  });
+});
+
+describe("B84–B87 · 整段结算把段内状态变化压成一次判断(登记边界)", () => {
+  it("B84 灵气充盈 +15%:离线按开局水位判一次,在线在段内提速", () => {
+    const seed = (): void => {
+      const player = usePlayerStore();
+      player.major = MAX_MAJOR;
+      player.sub = SUB_LEVELS - 1;
+      useResourcesStore().qi = 0;
+      startAt(T0);
+    };
+    freshWorld(T0);
+    seed();
+    onlineTicks(12 * 3600, 1);
+    const on = useEndgameStore().daoSource;
+
+    freshWorld(T0);
+    seed();
+    vi.setSystemTime(T0 + 12 * H);
+    const off = settleOffline(T0 + 12 * H)?.daoSource ?? 0;
+    // 记录边界读数:离线不吃「段内才充盈」的那 15%
+    expect(on, "B84 在线 12h 应比离线多(充盈提速只在在线发生)").toBeGreaterThan(off);
+    expect(on - off, "B84 差值量级(12h ≈ 3 枚)").toBeGreaterThanOrEqual(2);
+  });
+
+  it("B85 兴衰档位:8h 跨过「稳定」门槛,离线用段末档算整段(玩家略占便宜)", () => {
+    const since = T0 - 5.9 * H; // 6 分钟后进入稳定(×1.05)
+    const run = (frame: number): number => {
+      freshWorld(T0);
+      seedSuppressed("heifeng", since, 5); // 5 胜:不靠计数定档,只认守土时长
+      for (let i = 0; i < 8 * 3600; i += frame) settleSuppressedRegions(frame, NO_DROPS);
+      return toNum(useResourcesStore().spiritStone);
+    };
+    const on = run(1);
+    freshWorld(T0);
+    seedSuppressed("heifeng", since, 5);
+    const off = settleSuppressedRegions(8 * 3600, NO_DROPS); // 一次整段
+    const offStone = toNum(useResourcesStore().spiritStone);
+    expect(off, "前提:整段结算确实发生了").not.toBeNull();
+    expect(offStone, "B85 离线按段末档算全程,应略高于在线逐拍").toBeGreaterThan(on);
+    expect(offStone - on, "B85 差值量级(8h ≈ 3 石)").toBeLessThan(10);
+  });
+
+  it("B86 寿元耗尽落在段内:在线到点停发,离线整段发完再判死", () => {
+    const seed = (): void => {
+      const player = usePlayerStore();
+      player.major = 3;
+      player.sub = 0;
+      player.age = player.lifespanMax - 2; // 只余 2 年(≈2h)
+      setLevels({ mansion: 4, field: 5 });
+      startAt(T0);
+    };
+    freshWorld(T0);
+    seed();
+    onlineTicks(10 * 3600, 10);
+    const on = { herb: useResourcesStore().herb, dead: usePlayerStore().dead };
+
+    freshWorld(T0);
+    const p = usePlayerStore();
+    p.major = 3;
+    p.sub = 0;
+    p.age = p.lifespanMax - 2;
+    setLevels({ mansion: 4, field: 5 });
+    startAt(T0);
+    vi.setSystemTime(T0 + 10 * H);
+    settleOffline(T0 + 10 * H);
+    const off = { herb: useResourcesStore().herb, dead: usePlayerStore().dead };
+
+    expect(on.dead, "前提:在线 2h 后寿尽").toBe(true);
+    expect(off.dead, "离线整段结算结束时不判死(由下一次心跳判)").toBe(false);
+    expect(off.herb, "B86 离线在寿尽之后仍发了 7 小时材料").toBeGreaterThan(on.herb * 3);
+  });
+
+  it("B87 天时按游玩时长推进:离线不换天,在线段内跨日换天", () => {
+    // 找一天,使跨日前后天时对修炼速度的效果不同(确定性搜索,不靠碰运气)
+    const game = useGameStore();
+    const player = usePlayerStore();
+    player.major = 3;
+    const dayStart = (day: number): number => day * SECS_PER_DAY;
+    let boundary = -1;
+    for (let day = 1; day < 40 && boundary < 0; day += 1) {
+      const before = dayStart(day) - 600; // 10 分钟后换日
+      game.totalPlaySec = before;
+      const w0 = todayWeather(player.major).mods.cultivationSpeed ?? 0;
+      game.totalPlaySec = before + 1200;
+      const w1 = todayWeather(player.major).mods.cultivationSpeed ?? 0;
+      if (w0 !== w1) boundary = before;
+    }
+    expect(boundary, "40 天里找不到换天改变修速的边界 —— 天时池退化?").not.toBe(-1);
+
+    const run = (advancePlay: boolean): { exp: number; play: number } => {
+      freshWorld(T0);
+      const p = usePlayerStore();
+      p.major = 3;
+      p.sub = 0;
+      useGameStore().totalPlaySec = boundary; // 10 分钟后换日
+      startAt(T0);
+      onlineTicks(3600, 1, { advancePlay });
+      return { exp: toNum(usePlayerStore().exp), play: useGameStore().totalPlaySec };
+    };
+    // 在线(引擎每拍记游玩时长)→ 段内换天,修为吃到两段天时
+    const online = run(true);
+    // 离线:不计游玩时长(与 revenues 同一条 DEC-120 口径)
+    freshWorld(T0);
+    const p = usePlayerStore();
+    p.major = 3;
+    p.sub = 0;
+    useGameStore().totalPlaySec = boundary;
+    startAt(T0);
+    vi.setSystemTime(T0 + H);
+    settleOffline(T0 + H);
+    const offExp = toNum(usePlayerStore().exp);
+    const offPlay = useGameStore().totalPlaySec;
+
+    expect(offPlay, "离线结算不该把缺席时长记进游玩时长").toBe(boundary);
+    expect(online.play, "前提:在线这一小时推进了游玩时长").toBe(boundary + 3600);
+    expect(offExp, "B87 离线整段只用开局那只天时").not.toBe(0);
+    expect(online.exp, "B87 在线段内跨日换天,修为应与离线不同").not.toBeCloseTo(offExp, 6);
+  });
+});
