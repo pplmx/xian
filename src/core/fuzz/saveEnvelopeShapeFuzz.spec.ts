@@ -75,6 +75,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import { bootStores } from "@/test/specKit";
 import { resetSaveWorld } from "@/test/fuzzKit";
+import {
+  clone,
+  importSanitizeAndBoot,
+  pick,
+  rnd,
+  scanNonFinite,
+  shown,
+  stationErrors,
+} from "@/core/fuzz/saveEnvelopeKit";
 import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { generateEquipment } from "@/core/equipGen";
@@ -632,16 +641,6 @@ type Family =
   | "dup"
   | "raw";
 
-function rnd(rng: () => number, n: number): number {
-  return Math.floor(rng() * n);
-}
-function pick<T>(rng: () => number, arr: readonly T[]): T {
-  return arr[rnd(rng, arr.length)]!;
-}
-function clone<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v)) as T;
-}
-
 const familyHits = new Map<string, number>();
 
 function pickShape(rng: () => number): { family: Family; value: unknown } {
@@ -1045,105 +1044,69 @@ function crossMutations(rng: () => number): Mutation[] {
   const both = (): { family: Family; value: unknown } => pickShape(rng);
   const a = both();
   const b = both();
+  const m = (slice: SliceId, path: string, value: unknown): Mutation => ({ slice, path, value });
   const cases: Array<Mutation[]> = [
     // 称号：佩着的 id 与拥有表各写一处
-    [
-      { slice: "player", path: "titleId", value: a.value },
-      { slice: "quests", path: "titlesOwned", value: b.value },
-    ],
+    [m("player", "titleId", a.value), m("quests", "titlesOwned", b.value)],
     // 灵兽：佩着的 id 与收录表
-    [
-      { slice: "player", path: "petId", value: a.value },
-      { slice: "quests", path: "collections.pet", value: b.value },
-    ],
+    [m("player", "petId", a.value), m("quests", "collections.pet", b.value)],
     // 道侣：当前关系与历世同行
-    [
-      { slice: "player", path: "bond", value: a.value },
-      { slice: "player", path: "reincarnation.bonds", value: b.value },
-    ],
+    [m("player", "bond", a.value), m("player", "reincarnation.bonds", b.value)],
     // 传承记账：已知 id + 强制转原始值的值（F71 的同族）
     [
-      {
-        slice: "player",
-        path: "reincarnation.heritageUses",
-        value: { danxin: pick(rng, COERCION_BOMBS) },
-      },
-      { slice: "player", path: "reincarnation.heritage", value: b.value },
+      m("player", "reincarnation.heritageUses", { danxin: pick(rng, COERCION_BOMBS) }),
+      m("player", "reincarnation.heritage", b.value),
     ],
     // 装备：行囊与佩戴槽互为悬空
-    [
-      { slice: "inventory", path: "items", value: a.value },
-      { slice: "inventory", path: "equipped", value: b.value },
-    ],
+    [m("inventory", "items", a.value), m("inventory", "equipped", b.value)],
     // 构筑快照 vs 行囊/功法/法宝
-    [
-      { slice: "loadouts", path: "list", value: a.value },
-      { slice: "inventory", path: "artifacts", value: b.value },
-    ],
+    [m("loadouts", "list", a.value), m("inventory", "artifacts", b.value)],
     // 器魂持有池 vs 装配表
-    [
-      { slice: "endgame", path: "souls", value: a.value },
-      { slice: "endgame", path: "equippedSouls", value: b.value },
-    ],
+    [m("endgame", "souls", a.value), m("endgame", "equippedSouls", b.value)],
     // 虚界 vs 虚界远征
-    [
-      { slice: "endgame", path: "voidWorld", value: a.value },
-      { slice: "endgame", path: "worldRun", value: b.value },
-    ],
+    [m("endgame", "voidWorld", a.value), m("endgame", "worldRun", b.value)],
     // 已靖地界 vs 复聚表 vs 镇压权益
     [
-      { slice: "adventure", path: "cleared", value: a.value },
-      { slice: "adventure", path: "revived", value: b.value },
-      { slice: "player", path: "suppressedRegions", value: pickShape(rng).value },
+      m("adventure", "cleared", a.value),
+      m("adventure", "revived", b.value),
+      m("player", "suppressedRegions", pickShape(rng).value),
     ],
     // 收录表 vs 首次收录时刻
-    [
-      { slice: "quests", path: "collections", value: a.value },
-      { slice: "quests", path: "collectedAt", value: b.value },
-    ],
+    [m("quests", "collections", a.value), m("quests", "collectedAt", b.value)],
     // 功法：已学表 / 主修 / 辅修三处互指
     [
-      { slice: "cultivation", path: "learned", value: a.value },
-      { slice: "cultivation", path: "mainGongfa", value: b.value },
-      { slice: "cultivation", path: "subGongfa", value: pickShape(rng).value },
+      m("cultivation", "learned", a.value),
+      m("cultivation", "mainGongfa", b.value),
+      m("cultivation", "subGongfa", pickShape(rng).value),
     ],
     // 洞府等级 vs 灵脉点数 vs 资源灵气上限
     [
-      { slice: "dongfu", path: "levels", value: a.value },
-      { slice: "dongfu", path: "veinPoints", value: b.value },
-      { slice: "resources", path: "qi", value: pickShape(rng).value },
+      m("dongfu", "levels", a.value),
+      m("dongfu", "veinPoints", b.value),
+      m("resources", "qi", pickShape(rng).value),
     ],
     // 坊市货架 vs 寄卖
-    [
-      { slice: "market", path: "stock", value: a.value },
-      { slice: "market", path: "consign", value: b.value },
-    ],
+    [m("market", "stock", a.value), m("market", "consign", b.value)],
     // 悬赏单 vs 行囊/丹药
-    [
-      { slice: "bounty", path: "orders", value: a.value },
-      { slice: "inventory", path: "pills", value: b.value },
-    ],
+    [m("bounty", "orders", a.value), m("inventory", "pills", b.value)],
     // 弟子任务 vs 玩家境界
     [
-      { slice: "apprentice", path: "apprentices", value: a.value },
-      { slice: "player", path: "major", value: pick(rng, [0, 3, 7, 20, 1e9, -1, 0.5]) },
+      m("apprentice", "apprentices", a.value),
+      m("player", "major", pick(rng, [0, 3, 7, 20, 1e9, -1, 0.5])),
     ],
     // 天界纪录 vs 试炼记录
-    [
-      { slice: "endgame", path: "records", value: a.value },
-      { slice: "endgame", path: "trialRecords", value: b.value },
-    ],
+    [m("endgame", "records", a.value), m("endgame", "trialRecords", b.value)],
     // 伤害天花板：灵根成长 + 修为 + 灵气
     [
-      { slice: "player", path: "linggen.growthMult", value: pick(rng, [1e308, -1, 1e-323, "x"]) },
-      { slice: "player", path: "exp", value: pickShape(rng).value },
-      { slice: "resources", path: "spiritStone", value: pickShape(rng).value },
+      m("player", "linggen.growthMult", pick(rng, [1e308, -1, 1e-323, "x"])),
+      m("player", "exp", pickShape(rng).value),
+      m("resources", "spiritStone", pickShape(rng).value),
     ],
     // 事件记忆 vs 奇缘链 / 机缘选择
     [
-      { slice: "adventure", path: "eventMemories", value: a.value },
-      { slice: "player", path: "eventChains", value: b.value },
-      { slice: "player", path: "fortuneChoices", value: pickShape(rng).value },
+      m("adventure", "eventMemories", a.value),
+      m("player", "eventChains", b.value),
+      m("player", "fortuneChoices", pickShape(rng).value),
     ],
   ];
   return pick(rng, cases);
@@ -1215,29 +1178,6 @@ function buildData(base: Record<string, unknown>, mutations: Mutation[]): Record
     setPath(data[m.slice] as Record<string, unknown>, m.path, clone(m.value));
   }
   return data;
-}
-
-function scanNumbers(value: unknown, path: string, issues: string[], seen: Set<unknown>): void {
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) issues.push(`${path}=${String(value)}`);
-    return;
-  }
-  if (!value || typeof value !== "object") return;
-  if (seen.has(value)) return;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    value.forEach((v, i) => scanNumbers(v, `${path}[${i}]`, issues, seen));
-    return;
-  }
-  for (const [k, v] of Object.entries(value)) scanNumbers(v, `${path}.${k}`, issues, seen);
-}
-
-function shown(v: unknown): string {
-  try {
-    return JSON.stringify(v) ?? String(v);
-  } catch {
-    return `[${typeof v}]`;
-  }
 }
 
 /** 资源账 / 境界号 / 关键字段的定值不变量（I23） */
@@ -1464,15 +1404,28 @@ function snapshotAll(): string {
   return JSON.stringify(out);
 }
 
-function stationErrors(): string[] {
-  return useDiagStore()
-    .errors.filter((e) => e.info === "sanitize.store")
-    .map((e) => e.message);
-}
-
 interface CaseResult {
   issues: string[];
   station: string[];
+}
+
+/** 跑一段可能抛错的探针；抛错收进 `issues`（不让一个探针中断整轮） */
+function probe(issues: string[], label: string, body: () => void): void {
+  try {
+    body();
+  } catch (e) {
+    issues.push(`${label}: ${(e as Error).message}`);
+  }
+}
+
+/** 跑一段应当抛错的探针，取错误信息（没抛返回空串，由调用方的断言点名） */
+function caughtMessage(body: () => void): string {
+  try {
+    body();
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return "";
 }
 
 function runCase(data: Record<string, unknown>, checkFixpoint: boolean): CaseResult {
@@ -1492,51 +1445,27 @@ function runCase(data: Record<string, unknown>, checkFixpoint: boolean): CaseRes
   } catch (e) {
     return { issues: [`boot threw: ${(e as Error).message}`], station };
   }
-  try {
-    sanitizeOfflineInputs();
-  } catch (e) {
-    issues.push(`sanitize threw: ${(e as Error).message}`);
-  }
+  probe(issues, "sanitize threw", () => sanitizeOfflineInputs());
   station = stationErrors();
   if (station.length > 0) issues.push(`station failed: ${station.join(" | ")}`);
   for (const [name, use] of Object.entries(STORES)) {
-    try {
-      scanNumbers((use as () => { $state: unknown })().$state, name, issues, new Set());
-    } catch (e) {
-      issues.push(`${name}.$state: ${(e as Error).message}`);
-    }
+    probe(issues, `${name}.$state`, () =>
+      scanNonFinite((use as () => { $state: unknown })().$state, name, issues, new Set()),
+    );
   }
-  try {
-    issues.push(...coreInvariantIssues());
-  } catch (e) {
-    issues.push(`invariants threw: ${(e as Error).message}`);
-  }
-  try {
-    issues.push(...consumerIssues());
-  } catch (e) {
-    issues.push(`consumer probe threw: ${(e as Error).message}`);
-  }
+  probe(issues, "invariants threw", () => issues.push(...coreInvariantIssues()));
+  probe(issues, "consumer probe threw", () => issues.push(...consumerIssues()));
   // 修形幂等：第二次修形不得再报站失败 / 不得破坏不变量。
   let snapshot2: string | null = null;
-  try {
-    sanitizeOfflineInputs();
-  } catch (e) {
-    issues.push(`sanitize#2 threw: ${(e as Error).message}`);
-  }
+  probe(issues, "sanitize#2 threw", () => sanitizeOfflineInputs());
   const station2 = stationErrors();
   if (station2.length > station.length) issues.push(`station#2 failed: ${station2.join(" | ")}`);
-  try {
-    issues.push(...coreInvariantIssues().map((s) => `after#2 ${s}`));
-  } catch (e) {
-    issues.push(`invariants#2 threw: ${(e as Error).message}`);
-  }
+  probe(issues, "invariants#2 threw", () =>
+    issues.push(...coreInvariantIssues().map((s) => `after#2 ${s}`)),
+  );
   if (checkFixpoint) {
     snapshot2 = snapshotAll();
-    try {
-      sanitizeOfflineInputs();
-    } catch (e) {
-      issues.push(`sanitize#3 threw: ${(e as Error).message}`);
-    }
+    probe(issues, "sanitize#3 threw", () => sanitizeOfflineInputs());
     const snapshot3 = snapshotAll();
     if (snapshot2 !== snapshot3) issues.push(`修形未收敛：第三次修形仍改变 $state`);
   }
@@ -1571,14 +1500,7 @@ function label(mutations: Mutation[]): string {
 
 /** 真实导入链：信封 → importSaveText → bootStores → 可选故障注入 → 17 站修形 */
 function loadEnvelope(data: Record<string, unknown>, install?: () => void): string[] {
-  resetSaveWorld();
-  const err = importSaveText(
-    JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data }),
-  );
-  expect(err, "夹具失效：这份坏档应当通过导入门槛").toBeNull();
-  bootStores();
-  install?.();
-  sanitizeOfflineInputs();
+  expect(importSanitizeAndBoot(data, install), "夹具失效：这份坏档应当通过导入门槛").toBeNull();
   return stationErrors();
 }
 
@@ -1707,6 +1629,20 @@ function sealedRunData(): Record<string, unknown> {
   run.layer = 1;
   run.sealedMods = { attackPct: BOMB() };
   endgame.worldRun = run;
+  return data;
+}
+
+/** B59：把第一枚道痕的 replay 写成极端 GNum 与超上限法宝等级 */
+function extremeReplayData(): Record<string, unknown> {
+  const data = clone(makeBase());
+  const endgame = data.endgame as Record<string, unknown>;
+  const marks = clone(endgame.marks as unknown[]);
+  const replay = (marks[0] as Record<string, unknown>).replay as Record<string, unknown>;
+  replay.attack = { m: 1e308, e: 1e308 };
+  replay.defense = { m: 1e308, e: 1e308 };
+  replay.maxHp = { m: 1e308, e: 1e308 };
+  replay.artifacts = [{ defId: "af_muyu", level: 1e308 }];
+  endgame.marks = marks;
   return data;
 }
 
@@ -1858,24 +1794,18 @@ describe("整档新形状 fuzz · F71–F74", () => {
     const store = useEndgameStore();
     expect(store.voidWorld, "旧实现把最小虚界留下了").not.toBeNull();
     const ref = { attack: gn(1), defense: gn(1), maxHp: gn(1) };
-    let worldSnapError = "";
-    try {
-      worldFoeSnap(expeditionForecastFoes(store.voidWorld!)[0]!, ref as never);
-    } catch (e) {
-      worldSnapError = (e as Error).message;
-    }
+    const worldSnapError = caughtMessage(() =>
+      worldFoeSnap(expeditionForecastFoes(store.voidWorld!)[0]!, ref as never),
+    );
     console.log("F73 旧实现 worldFoeSnap:", worldSnapError);
     expect(worldSnapError).toContain("map");
-    let previewError = "";
-    try {
+    const previewError = caughtMessage(() =>
       previewFight(expeditionForecastFoes(store.voidWorld!)[0]!, undefined, undefined as never, {
         worldId: "void",
         pactId: null,
         gateId: null,
-      });
-    } catch (e) {
-      previewError = (e as Error).message;
-    }
+      }),
+    );
     expect(previewError).toContain("map");
   });
 
@@ -1918,18 +1848,7 @@ describe("整档新形状 fuzz · F71–F74", () => {
   // -------------------------------------------------------------------------
 
   it("B59：极端 GNum / 超大法宝等级在修形时夹回，replayMark 输出有限格式化", () => {
-    const data = clone(makeBase());
-    const endgamePart = data.endgame as Record<string, unknown>;
-    const marks = clone(endgamePart.marks as unknown[]);
-    const first = marks[0] as Record<string, unknown>;
-    const replay = first.replay as Record<string, unknown>;
-    replay.attack = { m: 1e308, e: 1e308 };
-    replay.defense = { m: 1e308, e: 1e308 };
-    replay.maxHp = { m: 1e308, e: 1e308 };
-    replay.artifacts = [{ defId: "af_muyu", level: 1e308 }];
-    first.replay = replay;
-    endgamePart.marks = marks;
-    const errors = loadEnvelope(data);
+    const errors = loadEnvelope(extremeReplayData());
     expect(errors, "修形不把这类值当坏值丢掉").toEqual([]);
     const mark = useEndgameStore().marks[0]!;
     expect(mark.replay?.attack, "非归一 GNum 归一并夹到 e300").toEqual({ m: 1, e: 300 });
@@ -1962,17 +1881,7 @@ describe("整档新形状 fuzz · F71–F74", () => {
   });
 
   it("B59 故障注入：旧实现原样保留极端 GNum，replayMark 打出 e1e+308", () => {
-    const data = clone(makeBase());
-    const endgamePart = data.endgame as Record<string, unknown>;
-    const marks = clone(endgamePart.marks as unknown[]);
-    const first = marks[0] as Record<string, unknown>;
-    const replay = first.replay as Record<string, unknown>;
-    replay.attack = { m: 1e308, e: 1e308 };
-    replay.defense = { m: 1e308, e: 1e308 };
-    replay.maxHp = { m: 1e308, e: 1e308 };
-    replay.artifacts = [{ defId: "af_muyu", level: 1e308 }];
-    first.replay = replay;
-    endgamePart.marks = marks;
+    const data = extremeReplayData();
     let rawReplay: unknown;
     const errors = loadEnvelope(data, () => {
       const endgame = useEndgameStore();

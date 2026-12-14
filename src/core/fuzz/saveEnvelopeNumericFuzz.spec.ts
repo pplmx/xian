@@ -38,17 +38,21 @@
  * `bun run test -- src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts`
  */
 /* oxlint-disable no-console -- 故障注入的旧行为要打出来作证据 */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { bootStores } from "@/test/specKit";
-import { resetSaveWorld } from "@/test/fuzzKit";
-import { importSaveText } from "@/core/save";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  importSanitizeAndBoot,
+  pick,
+  rnd,
+  scanNonFinite,
+  shown,
+  stationErrors,
+} from "@/core/fuzz/saveEnvelopeKit";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { mulberry32 } from "@/utils/random";
 import { toNum } from "@/utils/gnum";
 import { insightOnLoad } from "@/data/samsara";
 import { useMarketStore } from "@/stores/market";
 import { useDongfuStore } from "@/stores/dongfu";
-import { useDiagStore } from "@/stores/diag";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
 import { usePlayerStore } from "@/stores/player";
@@ -64,26 +68,8 @@ const MAX_QUALITY_RANK = QUALITIES.length - 1;
 
 /** 只是"能过导入门槛"的最小信封：缺什么分片按各 store 默认值水合 */
 function loadEnvelope(data: Record<string, unknown>, installSanitize?: () => void): void {
-  resetSaveWorld();
-  const err = importSaveText(
-    JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data }),
-  );
-  expect(err, "夹具失效：这份档应当能导入").toBeNull();
-  bootStores();
   // 故障注入：换成旧实现，由 sanitizeOfflineInputs 的逐站 try/catch 包住
-  installSanitize?.();
-  sanitizeOfflineInputs();
-}
-
-/** 断言的失败摘要要能接受任意坏值（对象/Infinity 都可能） */
-function shown(v: unknown): string {
-  return JSON.stringify(v) ?? String(v);
-}
-
-function stationErrors(): string[] {
-  return useDiagStore()
-    .errors.filter((e) => e.info === "sanitize.store")
-    .map((e) => e.message);
+  expect(importSanitizeAndBoot(data, installSanitize), "夹具失效：这份档应当能导入").toBeNull();
 }
 
 function marketEnvelope(stock: unknown[], consign: unknown[] = []): Record<string, unknown> {
@@ -94,19 +80,6 @@ function marketEnvelope(stock: unknown[], consign: unknown[] = []): Record<strin
     resources: { spiritStone: { m: 1000, e: 0 } },
     market: { stockedAt: now, stock, consign },
   };
-}
-
-function scanNonFinite(value: unknown, path: string, out: string[]): void {
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) out.push(path);
-    return;
-  }
-  if (!value || typeof value !== "object") return;
-  if (Array.isArray(value)) {
-    value.forEach((v, i) => scanNonFinite(v, `${path}[${i}]`, out));
-    return;
-  }
-  for (const [k, v] of Object.entries(value)) scanNonFinite(v, `${path}.${k}`, out);
 }
 
 function badValues(): string[] {
@@ -228,22 +201,10 @@ const HOSTILE_NUMBERS: readonly unknown[] = [
   JSON.parse('{"__proto__":{"polluted":true}}'),
 ];
 
-function pick<T>(rng: () => number, arr: readonly T[]): T {
-  return arr[Math.floor(rng() * arr.length)]!;
-}
-function rnd(rng: () => number, n: number): number {
-  return Math.floor(rng() * n);
-}
-
 const PROPERTY_SEEDS = [20251215, 20251216, 20251217, 20251218];
 const PROPERTY_RUNS = 300; // 4 × 300 = 1,200 组，正式套件 ≤5,000 组
 
 describe("整档坏数字形状 fuzz · F69/F70", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    resetSaveWorld();
-  });
-
   it("F69：坏 count 对象不再让 market 整站抛错，买货也不抛且货账两清", () => {
     const bad = JSON.parse('{"toString":null}') as unknown;
     loadEnvelope(
@@ -326,20 +287,12 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
       "Cannot convert object to primitive value",
     );
 
-    const oldInfinity = (): void => {
-      const market = useMarketStore();
-      const stock = (market.stock as unknown[]).map((raw) => {
-        const r = raw as Record<string, unknown>;
-        return { ...r, count: Math.max(1, Math.floor(Number(r.count) || 1)) };
-      });
-      market.stock = stock as never;
-    };
     loadEnvelope(
       marketEnvelope([
         { kind: "material", idx: 0, matId: "herb", count: "1e999", price: { m: 1, e: 0 } },
       ]),
       () => {
-        useMarketStore().sanitize = oldInfinity;
+        useMarketStore().sanitize = oldMarketSanitize;
       },
     );
     const market = useMarketStore();
@@ -402,6 +355,15 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
 
   it("属性：4 种子 × 300 组坏数字形状，market/dongfu 不抛错、不产非有限值", () => {
     const failures: string[] = [];
+    /** 一趟输入的探针：站失败 / 不变量 / 非有限值 —— 文案与逐条手写时逐字一致 */
+    const audit = (label: string, invariant: () => string[], extra?: () => void): void => {
+      if (stationErrors().length > 0) failures.push(`${label} 站失败: ${stationErrors()[0]}`);
+      const issues = invariant();
+      if (issues.length > 0) failures.push(`${label} 不变量: ${issues.join(" | ")}`);
+      const weird = badValues();
+      if (weird.length > 0) failures.push(`${label} 非有限: ${weird.join(" | ")}`);
+      extra?.();
+    };
     for (const seed of PROPERTY_SEEDS) {
       const rng = mulberry32(seed);
       for (let i = 0; i < PROPERTY_RUNS; i += 1) {
@@ -439,13 +401,9 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
           ];
           loadEnvelope(marketEnvelope([slot], consign));
           const label = `seed=${seed} i=${i} slot=${JSON.stringify(slot).slice(0, 160)}`;
-          if (stationErrors().length > 0) failures.push(`${label} 站失败: ${stationErrors()[0]}`);
-          const invariant = marketInvariantIssues();
-          if (invariant.length > 0) failures.push(`${label} 不变量: ${invariant.join(" | ")}`);
-          const weird = badValues();
-          if (weird.length > 0) failures.push(`${label} 非有限: ${weird.join(" | ")}`);
-          const market = useMarketStore();
-          if (market.stock.length > 0) {
+          audit(label, marketInvariantIssues, () => {
+            const market = useMarketStore();
+            if (market.stock.length === 0) return;
             try {
               market.buy(market.stock[0]!.idx);
             } catch (e) {
@@ -453,7 +411,7 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
             }
             const after = badValues();
             if (after.length > 0) failures.push(`${label} 买后非有限: ${after.join(" | ")}`);
-          }
+          });
         } else {
           const points: Record<string, unknown> = {};
           for (const id of VEIN_IDS) {
@@ -470,9 +428,7 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
             dongfu: { veinPoints: points },
           });
           const label = `seed=${seed} i=${i} points=${JSON.stringify(points).slice(0, 160)}`;
-          if (stationErrors().length > 0) failures.push(`${label} 站失败: ${stationErrors()[0]}`);
-          const invariant = veinInvariantIssues();
-          if (invariant.length > 0) failures.push(`${label} 不变量: ${invariant.join(" | ")}`);
+          audit(label, veinInvariantIssues);
         }
         if (failures.length >= 8) break;
       }

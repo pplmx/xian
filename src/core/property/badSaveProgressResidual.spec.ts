@@ -40,7 +40,6 @@
  * 唯一一处。失败时装置给出种子与最小反例。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { usePlayerStore } from "@/stores/player";
 import { useLoreStore } from "@/stores/lore";
 import { useDongfuStore } from "@/stores/dongfu";
@@ -48,6 +47,7 @@ import { studyTick } from "@/core/loreService";
 import { SUB_LEVELS } from "@/data/constants";
 import { MAX_MAJOR } from "@/data/realms";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { sanitize, thrown, type Shrink } from "@/core/property/badSaveKit";
 
 /** F66 的上限；与 stores/player.ts 的 MAX_REINCARNATION_COUNT 同值 */
 const MAX_REINCARNATION_COUNT = 1000;
@@ -103,46 +103,33 @@ function expectedStudyFrac(raw: unknown): number {
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw % 1 : 0;
 }
 
-/** 修形站对世数的公开口径 */
-function expectedCount(raw: unknown): number {
+/** 修形站对「0..max 的整数」的公开口径 */
+function clampInt(raw: unknown, max: number): number {
   return typeof raw === "number" && Number.isFinite(raw)
-    ? Math.min(MAX_REINCARNATION_COUNT, Math.max(0, Math.floor(raw)))
+    ? Math.min(max, Math.max(0, Math.floor(raw)))
     : 0;
 }
 
-/** 修形站对境界号的公开口径 */
-function expectedMajor(raw: unknown): number {
-  return typeof raw === "number" && Number.isFinite(raw)
-    ? Math.min(MAX_MAJOR, Math.max(0, Math.floor(raw)))
-    : 0;
-}
+/** 修形站对世数 / 境界号的公开口径 */
+const expectedCount = (raw: unknown): number => clampInt(raw, MAX_REINCARNATION_COUNT);
+const expectedMajor = (raw: unknown): number => clampInt(raw, MAX_MAJOR);
+const expectedSub = (raw: unknown): number => clampInt(raw, SUB_LEVELS - 1);
 
 /** F65 收缩：把余数试成更小的负数 / 0 / 1 附近 */
-function shrinkFraction(
-  _input: { raw: unknown },
-  stillFails: (candidate: { raw: unknown }) => boolean,
-): { raw: unknown }[] {
-  return [-1, -0.5, 0, 1, 1.5, 1e9, Number.NaN, Number.POSITIVE_INFINITY]
+const shrinkFraction: Shrink<{ raw: unknown }> = (_input, stillFails) =>
+  [-1, -0.5, 0, 1, 1.5, 1e9, Number.NaN, Number.POSITIVE_INFINITY]
     .map((raw) => ({ raw }))
     .filter(stillFails);
-}
 
 /** F66 收缩：世数先试小整数，再试越界 / 小数 / 非有限 */
-function shrinkCount(
-  _input: { raw: unknown },
-  stillFails: (candidate: { raw: unknown }) => boolean,
-): { raw: unknown }[] {
-  return [0, 1, -1, 1.5, MAX_REINCARNATION_COUNT, MAX_REINCARNATION_COUNT + 1, 1e308, Number.NaN]
+const shrinkCount: Shrink<{ raw: unknown }> = (_input, stillFails) =>
+  [0, 1, -1, 1.5, MAX_REINCARNATION_COUNT, MAX_REINCARNATION_COUNT + 1, 1e308, Number.NaN]
     .map((raw) => ({ raw }))
     .filter(stillFails);
-}
 
 /** F68 收缩：major / sub 各自往边界与坏值试一遍 */
-function shrinkRealm(
-  input: { major: unknown; sub: unknown },
-  stillFails: (candidate: { major: unknown; sub: unknown }) => boolean,
-): { major: unknown; sub: unknown }[] {
-  const candidates: { major: unknown; sub: unknown }[] = [
+const shrinkRealm: Shrink<{ major: unknown; sub: unknown }> = (input, stillFails) =>
+  [
     { major: 0, sub: 0 },
     { major: 0.5, sub: 0 },
     { major: -1, sub: 0 },
@@ -152,9 +139,7 @@ function shrinkRealm(
     { major: input.major, sub: -1 },
     { major: input.major, sub: SUB_LEVELS },
     { major: input.major, sub: Number.NaN },
-  ];
-  return candidates.filter(stillFails);
-}
+  ].filter(stillFails);
 
 describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
   it("F65 · 任意坏值：studyFrac 修成 [0,1)，非有限/负值归零、≥1 取小数部分", () => {
@@ -171,14 +156,10 @@ describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
           if (typeof raw === "number" && raw < 0) sawNegative = true;
           if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) sawOverOne = true;
 
-          resetPinia();
-          const lore = useLoreStore();
-          lore.studyFrac = raw as never;
-          try {
-            lore.sanitize();
-          } catch (e) {
-            return `lore.sanitize 对坏钻研余数抛错 —— ${(e as Error).message}`;
-          }
+          const lore = sanitize(useLoreStore, "lore.sanitize 对坏钻研余数抛错", (l) => {
+            l.studyFrac = raw as never;
+          });
+          if (typeof lore === "string") return lore;
           const fixed = lore.studyFrac;
           if (typeof fixed !== "number" || !Number.isFinite(fixed)) {
             return `studyFrac=${String(raw)} 修形后为 ${String(fixed)}`;
@@ -200,11 +181,8 @@ describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
           // 消费侧：藏经阁有等级时，一拍只加这一拍的钻研量，不许把负余数背下去
           const dongfu = useDongfuStore();
           dongfu.levels = { ...dongfu.levels, library: 1 };
-          try {
-            studyTick(3600);
-          } catch (e) {
-            return `studyTick 抛错 —— ${(e as Error).message}`;
-          }
+          const tickProblem = thrown("studyTick 抛错", () => studyTick(3600));
+          if (tickProblem) return tickProblem;
           const afterTick = lore.studyFrac;
           if (!Number.isFinite(afterTick) || afterTick < -1e-9 || afterTick > 1 + 1e-9) {
             return `studyTick 后 studyFrac=${afterTick} 越出 [0,1]`;
@@ -230,14 +208,10 @@ describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
           if (typeof raw === "number" && Number.isFinite(raw) && raw > MAX_REINCARNATION_COUNT) {
             sawHuge = true;
           }
-          resetPinia();
-          const player = usePlayerStore();
-          player.reincarnation = { ...player.reincarnation, count: raw as never };
-          try {
-            player.sanitize();
-          } catch (e) {
-            return `player.sanitize 对坏世数抛错 —— ${(e as Error).message}`;
-          }
+          const player = sanitize(usePlayerStore, "player.sanitize 对坏世数抛错", (p) => {
+            p.reincarnation = { ...p.reincarnation, count: raw as never };
+          });
+          if (typeof player === "string") return player;
           const fixed = player.reincarnation.count;
           const expected = expectedCount(raw);
           if (!Number.isInteger(fixed) || fixed < 0 || fixed > MAX_REINCARNATION_COUNT) {
@@ -270,15 +244,11 @@ describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
         shrink: shrinkRealm,
         check: ({ major, sub }) => {
           if (typeof major === "number" && !Number.isInteger(major)) sawFraction = true;
-          resetPinia();
-          const player = usePlayerStore();
-          player.major = major as never;
-          player.sub = sub as never;
-          try {
-            player.sanitize();
-          } catch (e) {
-            return `player.sanitize 对坏境界号抛错 —— ${(e as Error).message}`;
-          }
+          const player = sanitize(usePlayerStore, "player.sanitize 对坏境界号抛错", (p) => {
+            p.major = major as never;
+            p.sub = sub as never;
+          });
+          if (typeof player === "string") return player;
           const fixedMajor = player.major;
           const fixedSub = player.sub;
           if (!Number.isInteger(fixedMajor) || fixedMajor < 0 || fixedMajor > MAX_MAJOR) {
@@ -324,10 +294,3 @@ describe("修炼进度修形 · 钻研余数 / 世数 / 境界号", () => {
     expect(sawFraction, "随机输入没走到小数境界号 —— F68 的取整分支会空转").toBe(true);
   });
 });
-
-/** 修形站对 sub 的公开口径 */
-function expectedSub(raw: unknown): number {
-  return typeof raw === "number" && Number.isFinite(raw)
-    ? Math.min(SUB_LEVELS - 1, Math.max(0, Math.floor(raw)))
-    : 0;
-}

@@ -110,6 +110,8 @@ function reachableFromVue(): Set<string> {
 const CORE_ALLOWED_UNREACHABLE: Record<string, string> = {
   // ---- 审计 / 模拟 / 基线：跑一次出报告，玩家不读 ----
   balanceCoverage: "统计判据标题覆盖，只给 test:report 看",
+  saveEnvelopeKit: "存档 fuzz 的共享夹具，只给 spec 用，不是玩家面",
+  badSaveKit: "坏档属性测试的共享夹具，只给 spec 用，不是玩家面",
   compoundingAudit: "复利审计，出报告用",
   contentGateAudit: "内容门槛审计，出报告用",
   daoFruitCurve: "道果曲线五案对照，调参读数",

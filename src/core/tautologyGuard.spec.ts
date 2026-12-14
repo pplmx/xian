@@ -196,6 +196,10 @@ const EXEMPT_SUBJECTS = [
   "run.layer",
   "run.totalRounds",
   "run.winStacks",
+  // ㉖ 坏档边界形式化:saveVersion/age/等级/分数下界 0
+  "out",
+  "value",
+  "out!.artifacts[0]!.level",
 ] as const;
 
 /**

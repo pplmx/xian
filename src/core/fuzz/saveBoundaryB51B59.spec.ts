@@ -32,10 +32,8 @@
  */
 /* oxlint-disable no-console -- 故障注入的旧行为要打出来作证据 */
 import { describe, expect, it } from "vite-plus/test";
-import { bootStores } from "@/test/specKit";
-import { resetSaveWorld } from "@/test/fuzzKit";
-import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
+import { importSanitizeAndBoot } from "@/core/fuzz/saveEnvelopeKit";
 import { insightOnLoad } from "@/data/samsara";
 import { DAOLU } from "@/data/daolu";
 import { gn, gnZero } from "@/utils/gnum";
@@ -52,27 +50,21 @@ import { useDongfuStore } from "@/stores/dongfu";
  * 注入发生在水合之后、修形之前，与既有 fuzz 的故障注入同一时序。
  */
 function loadEnvelope(data: Record<string, unknown>, install?: () => void): void {
-  resetSaveWorld();
-  const err = importSaveText(
-    JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data }),
-  );
-  expect(err, "夹具失效：这份坏档应当通过导入门槛").toBeNull();
-  bootStores();
-  install?.();
-  sanitizeOfflineInputs();
+  expect(importSanitizeAndBoot(data, install), "夹具失效：这份坏档应当通过导入门槛").toBeNull();
 }
 
 /** 把旧实现装回某个 store：先跑现修形，再把父实现「不修」的字段原样还原 */
-function injectOldSanitize(
-  store: { sanitize: () => void },
-  restore: () => void,
+function injectOld<S extends { sanitize: () => void }>(
+  use: () => S,
   storeName: string,
+  restore: (store: S) => void,
 ): void {
+  const store = use();
   const original = store.sanitize.bind(store);
   store.sanitize = (): void => {
     original();
     console.log(`[旧实现注入] ${storeName} 保留坏值`);
-    restore();
+    restore(store);
   };
 }
 
@@ -97,20 +89,99 @@ function goodBond(): Record<string, unknown> {
   };
 }
 
+/** B51 的坏开关档 —— 正例与故障注入共用同一份输入 */
+const B51_BAD = {
+  game: { started: 1, saveVersion: 1.5 },
+  player: { major: 3 },
+  lore: { seeded: "true" },
+  inventory: { seenSeeded: 1 },
+  endgame: {
+    endgameTutorialSeen: "yes",
+    daoFruitTutorialSeen: 1,
+    resourceDialogSeen: [],
+    soulTutorialSeen: {},
+  },
+};
+
+/** B51 的合法档 —— 「正常档逐字段不变」的对照 */
+const B51_GOOD = {
+  game: { started: true, saveVersion: 1 },
+  player: { major: 3 },
+  lore: { seeded: true },
+  inventory: { seenSeeded: true },
+  endgame: {
+    endgameTutorialSeen: true,
+    daoFruitTutorialSeen: false,
+    resourceDialogSeen: false,
+    soulTutorialSeen: true,
+  },
+};
+
+/** B52 的坏道侣档（`bond` 取 0 / false / "" 三个 falsy 非对象） */
+function badBond(bond: unknown): Record<string, unknown> {
+  return { game: { started: true }, player: { major: 3, bond } };
+}
+
+/** B53 的负计数 / 负进度档 —— 正例与故障注入共用 */
+const B53_BAD = {
+  game: { started: true },
+  player: { major: 3, exp: { m: -5, e: 0 }, age: -3 },
+  endgame: { worldClears: { qisha: -5, chiyan: 2 } },
+};
+
+/** B53 的合法档 */
+const B53_GOOD = {
+  game: { started: true },
+  player: { major: 3, exp: gn(1234), age: 55 },
+  endgame: { worldClears: { chiyan: 2 } },
+};
+
+/** B55 的坏宿慧档（insight=-1 是坏值，不等于「缺栏」） */
+const B55_BAD = {
+  game: { started: true },
+  player: { major: 3, reincarnation: { count: 3, insight: -1 } },
+};
+
+/** B56 的整片数字 frac 档 */
+const B56_BAD = { game: { started: true }, player: { major: 3 }, dongfu: { frac: 1e308 } };
+
+/** B57 的 0 级 / 0 件档（floor 后为 0，键应丢弃） */
+const B57_BAD = {
+  game: { started: true },
+  player: { major: 3 },
+  cultivation: { learned: { m_taixuan: 0.5 } },
+  inventory: { pills: { p_huichun: 5e-324 } },
+};
+
+/** B58 的超大成长倍率档 */
+const B58_BAD = {
+  game: { started: true },
+  player: {
+    major: 7,
+    linggen: {
+      roots: [{ element: "fire", aptitude: 30 }],
+      gradeName: "火灵根",
+      growthMult: 1e308,
+    },
+  },
+};
+
+/** B58 的合法倍率档 */
+const B58_GOOD = {
+  game: { started: true },
+  player: {
+    major: 7,
+    linggen: {
+      roots: [{ element: "fire", aptitude: 30 }],
+      gradeName: "火灵根",
+      growthMult: 1.2,
+    },
+  },
+};
+
 describe("B51 · 布尔开关与存档版本落在合法域", () => {
   it("坏值收成严格布尔 / 整数版本；正常档逐字段不变", () => {
-    loadEnvelope({
-      game: { started: 1, saveVersion: 1.5 },
-      player: { major: 3 },
-      lore: { seeded: "true" },
-      inventory: { seenSeeded: 1 },
-      endgame: {
-        endgameTutorialSeen: "yes",
-        daoFruitTutorialSeen: 1,
-        resourceDialogSeen: [],
-        soulTutorialSeen: {},
-      },
-    });
+    loadEnvelope(B51_BAD);
     expect(useGameStore().started, "started:1 应回 false（只认 true）").toBe(false);
     expect(useGameStore().saveVersion, "1.5 应取整到 1").toBe(1);
     expect(useLoreStore().seeded, "seeded:'true' 应回 false").toBe(false);
@@ -122,18 +193,7 @@ describe("B51 · 布尔开关与存档版本落在合法域", () => {
     expect(useEndgameStore().resourceDialogSeen).toBe(false);
     expect(useEndgameStore().soulTutorialSeen).toBe(false);
 
-    loadEnvelope({
-      game: { started: true, saveVersion: 1 },
-      player: { major: 3 },
-      lore: { seeded: true },
-      inventory: { seenSeeded: true },
-      endgame: {
-        endgameTutorialSeen: true,
-        daoFruitTutorialSeen: false,
-        resourceDialogSeen: false,
-        soulTutorialSeen: true,
-      },
-    });
+    loadEnvelope(B51_GOOD);
     expect(useGameStore().started, "合法 true 不应被改").toBe(true);
     expect(useGameStore().saveVersion, "合法旧版本 1 原样保留").toBe(1);
     expect(useLoreStore().seeded).toBe(true);
@@ -145,51 +205,22 @@ describe("B51 · 布尔开关与存档版本落在合法域", () => {
   });
 
   it("故障注入：旧实现把 1 / 1.5 / 'true' 原样留在档里", () => {
-    loadEnvelope(
-      {
-        game: { started: 1, saveVersion: 1.5 },
-        player: { major: 3 },
-        lore: { seeded: "true" },
-        inventory: { seenSeeded: 1 },
-        endgame: { endgameTutorialSeen: "yes", daoFruitTutorialSeen: 1 },
-      },
-      () => {
-        const game = useGameStore();
-        const lore = useLoreStore();
-        const inventory = useInventoryStore();
-        const endgame = useEndgameStore();
-        injectOldSanitize(
-          game,
-          () => {
-            game.started = 1 as never;
-            game.saveVersion = 1.5;
-          },
-          "game",
-        );
-        injectOldSanitize(
-          lore,
-          () => {
-            lore.seeded = "true" as never;
-          },
-          "lore",
-        );
-        injectOldSanitize(
-          inventory,
-          () => {
-            inventory.seenSeeded = 1 as never;
-          },
-          "inventory",
-        );
-        injectOldSanitize(
-          endgame,
-          () => {
-            endgame.endgameTutorialSeen = "yes" as never;
-            endgame.daoFruitTutorialSeen = 1 as never;
-          },
-          "endgame",
-        );
-      },
-    );
+    loadEnvelope(B51_BAD, () => {
+      injectOld(useGameStore, "game", (game) => {
+        game.started = 1 as never;
+        game.saveVersion = 1.5;
+      });
+      injectOld(useLoreStore, "lore", (lore) => {
+        lore.seeded = "true" as never;
+      });
+      injectOld(useInventoryStore, "inventory", (inventory) => {
+        inventory.seenSeeded = 1 as never;
+      });
+      injectOld(useEndgameStore, "endgame", (endgame) => {
+        endgame.endgameTutorialSeen = "yes" as never;
+        endgame.daoFruitTutorialSeen = 1 as never;
+      });
+    });
     expect(useGameStore().started, "旧实现：started 仍是数字 1").toBe(1);
     expect(useGameStore().saveVersion, "旧实现：saveVersion 仍是 1.5").toBe(1.5);
     expect(useLoreStore().seeded, "旧实现：seeded 仍是字符串").toBe("true");
@@ -201,10 +232,10 @@ describe("B51 · 布尔开关与存档版本落在合法域", () => {
 describe("B52 · 道侣 falsy 非对象归 null", () => {
   it("0 / false / '' 都回 null；合法道侣态原样保留", () => {
     for (const bad of [0, false, ""]) {
-      loadEnvelope({ game: { started: true }, player: { major: 3, bond: bad } });
+      loadEnvelope(badBond(bad));
       expect(usePlayerStore().bond, `bond=${JSON.stringify(bad)} 应回 null`).toBeNull();
     }
-    loadEnvelope({ game: { started: true }, player: { major: 3, bond: goodBond() } });
+    loadEnvelope(badBond(goodBond()));
     const bond = usePlayerStore().bond;
     expect(bond?.daoluId).toBe(DAOLU[0]!.id);
     expect(bond?.fate).toBe(20);
@@ -212,27 +243,18 @@ describe("B52 · 道侣 falsy 非对象归 null", () => {
   });
 
   it("故障注入：旧实现把 0 留在 bond 上", () => {
-    loadEnvelope({ game: { started: true }, player: { major: 3, bond: 0 } }, () => {
-      const player = usePlayerStore();
-      injectOldSanitize(
-        player,
-        () => {
-          player.bond = 0 as never;
-        },
-        "player",
-      );
-    });
+    loadEnvelope(badBond(0), () =>
+      injectOld(usePlayerStore, "player", (player) => {
+        player.bond = 0 as never;
+      }),
+    );
     expect(usePlayerStore().bond, "旧实现：bond 仍是 0").toBe(0);
   });
 });
 
 describe("B53 · 负计数 / 负进度夹回 0", () => {
   it("exp / age 负值归 0；worldClears 负计数归 0；正常档不变", () => {
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3, exp: { m: -5, e: 0 }, age: -3 },
-      endgame: { worldClears: { qisha: -5, chiyan: 2 } },
-    });
+    loadEnvelope(B53_BAD);
     expect(usePlayerStore().exp, "负修为应归零").toEqual(gnZero());
     expect(usePlayerStore().age, "负寿元应归 0").toBe(0);
     expect(useEndgameStore().worldClears, "负计数归 0，正计数保留").toEqual({
@@ -240,33 +262,18 @@ describe("B53 · 负计数 / 负进度夹回 0", () => {
       chiyan: 2,
     });
 
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3, exp: gn(1234), age: 55 },
-      endgame: { worldClears: { chiyan: 2 } },
-    });
+    loadEnvelope(B53_GOOD);
     expect(usePlayerStore().exp, "正常修为原样").toEqual({ m: 1.234, e: 3 });
     expect(usePlayerStore().age, "正常寿元原样").toBe(55);
     expect(useEndgameStore().worldClears).toEqual({ chiyan: 2 });
   });
 
   it("故障注入：旧实现把负 exp / age 原样留下", () => {
-    loadEnvelope(
-      {
-        game: { started: true },
-        player: { major: 3, exp: { m: -5, e: 0 }, age: -3 },
-      },
-      () => {
-        const player = usePlayerStore();
-        injectOldSanitize(
-          player,
-          () => {
-            player.exp = { m: -5, e: 0 };
-            player.age = -3;
-          },
-          "player",
-        );
-      },
+    loadEnvelope(B53_BAD, () =>
+      injectOld(usePlayerStore, "player", (player) => {
+        player.exp = { m: -5, e: 0 };
+        player.age = -3;
+      }),
     );
     expect(usePlayerStore().exp, "旧实现：负修为原样").toEqual({ m: -5, e: 0 });
     expect(usePlayerStore().age, "旧实现：负寿元原样").toBe(-3);
@@ -277,10 +284,7 @@ describe("B55 · 宿慧迁移信号只补一次", () => {
   it("insight=-1 首修 0、二次修仍是 0；字段缺失的旧档仍补 count×14", () => {
     expect(insightOnLoad(0, 3), "旧口径本身：0 + count>0 补 3×14").toBe(42);
 
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3, reincarnation: { count: 3, insight: -1 } },
-    });
+    loadEnvelope(B55_BAD);
     const player = usePlayerStore();
     expect(player.reincarnation.insight, "首修 0").toBe(0);
     expect(player.reincarnation.insightSettled, "迁移已决").toBe(true);
@@ -304,10 +308,7 @@ describe("B55 · 宿慧迁移信号只补一次", () => {
 
   it("故障注入：旧实现的二次修把 0 当缺栏，补成 count×14", () => {
     // 现实现的首修：0，且迁移标记落定（这是旧实现没有的那一步）
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3, reincarnation: { count: 3, insight: -1 } },
-    });
+    loadEnvelope(B55_BAD);
     const player = usePlayerStore();
     expect(player.reincarnation.insight, "现实现首修 0").toBe(0);
     // 旧实现的二次读档：入口只认 insightOnLoad(0, count) —— 0 被当缺栏补账
@@ -326,11 +327,7 @@ describe("B55 · 宿慧迁移信号只补一次", () => {
 
 describe("B56 · dongfu.frac 白名单重建", () => {
   it("整片写成数字 / 字符串时重建三键；正常档与部分键不变", () => {
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3 },
-      dongfu: { frac: 1e308 },
-    });
+    loadEnvelope(B56_BAD);
     expect(useDongfuStore().frac, "数字整片应重建成三键 0").toEqual({
       herb: 0,
       ore: 0,
@@ -361,17 +358,12 @@ describe("B56 · dongfu.frac 白名单重建", () => {
   });
 
   it("故障注入：旧实现 `{...frac}` 展开成空对象，三键一起消失", () => {
-    loadEnvelope({ game: { started: true }, player: { major: 3 }, dongfu: { frac: 1e308 } }, () => {
-      const dongfu = useDongfuStore();
-      injectOldSanitize(
-        dongfu,
-        () => {
-          // 旧实现 `{...1e308}` 的输出：对象还在，herb/ore/wudao 三个键一起没了
-          dongfu.frac = {} as never;
-        },
-        "dongfu",
-      );
-    });
+    loadEnvelope(B56_BAD, () =>
+      injectOld(useDongfuStore, "dongfu", (dongfu) => {
+        // 旧实现 `{...1e308}` 的输出：对象还在，herb/ore/wudao 三个键一起没了
+        dongfu.frac = {} as never;
+      }),
+    );
     const frac = useDongfuStore().frac as Record<string, unknown>;
     expect(frac, "旧实现：frac 展开成空对象").toEqual({});
     expect("herb" in frac, "旧实现：herb 键丢了").toBe(false);
@@ -381,12 +373,7 @@ describe("B56 · dongfu.frac 白名单重建", () => {
 
 describe("B57 · floor 后为 0 的键丢弃", () => {
   it("learned=0.5 / pills=5e-324 首修即丢弃；正常档原样", () => {
-    loadEnvelope({
-      game: { started: true },
-      player: { major: 3 },
-      cultivation: { learned: { m_taixuan: 0.5 } },
-      inventory: { pills: { p_huichun: 5e-324 } },
-    });
+    loadEnvelope(B57_BAD);
     const cultivation = useCultivationStore();
     const inventory = useInventoryStore();
     expect(cultivation.learned, "0.5 级应丢弃").toEqual({});
@@ -406,34 +393,16 @@ describe("B57 · floor 后为 0 的键丢弃", () => {
   });
 
   it("故障注入：旧实现先判 >0 后 floor，留下 0 级 / 0 件的键", () => {
-    loadEnvelope(
-      {
-        game: { started: true },
-        player: { major: 3 },
-        cultivation: { learned: { m_taixuan: 0.5 } },
-        inventory: { pills: { p_huichun: 5e-324 } },
-      },
-      () => {
-        const cultivation = useCultivationStore();
-        const inventory = useInventoryStore();
-        injectOldSanitize(
-          cultivation,
-          () => {
-            // 旧实现「先判 >0 后 floor」的输出：键留下，值是 0 级
-            cultivation.learned = { m_taixuan: 0 };
-          },
-          "cultivation",
-        );
-        injectOldSanitize(
-          inventory,
-          () => {
-            // 旧实现「先判 >0 后 floor」的输出：键留下，值是 0 件
-            inventory.pills = { p_huichun: 0 };
-          },
-          "inventory",
-        );
-      },
-    );
+    loadEnvelope(B57_BAD, () => {
+      injectOld(useCultivationStore, "cultivation", (cultivation) => {
+        // 旧实现「先判 >0 后 floor」的输出：键留下，值是 0 级
+        cultivation.learned = { m_taixuan: 0 };
+      });
+      injectOld(useInventoryStore, "inventory", (inventory) => {
+        // 旧实现「先判 >0 后 floor」的输出：键留下，值是 0 件
+        inventory.pills = { p_huichun: 0 };
+      });
+    });
     expect(useCultivationStore().learned, "旧实现：留下 0 级键").toEqual({ m_taixuan: 0 });
     expect(useInventoryStore().pills, "旧实现：留下 0 件键").toEqual({ p_huichun: 0 });
   });
@@ -441,64 +410,22 @@ describe("B57 · floor 后为 0 的键丢弃", () => {
 
 describe("B58 · 灵根成长倍率夹回合法域", () => {
   it("growthMult=1e308 夹到上限且 cultPerSec 有限；正常倍率原样", () => {
-    loadEnvelope({
-      game: { started: true },
-      player: {
-        major: 7,
-        linggen: {
-          roots: [{ element: "fire", aptitude: 30 }],
-          gradeName: "火灵根",
-          growthMult: 1e308,
-        },
-      },
-    });
+    loadEnvelope(B58_BAD);
     const player = usePlayerStore();
     expect(player.linggen?.growthMult, "超大倍率夹到 4.5").toBe(4.5);
     expect(Number.isFinite(player.cultPerSec), "cultPerSec 必须有限").toBe(true);
     expect(player.cultPerSec, "夹回后仍应是正增速").toBeGreaterThan(0);
 
-    loadEnvelope({
-      game: { started: true },
-      player: {
-        major: 7,
-        linggen: {
-          roots: [{ element: "fire", aptitude: 30 }],
-          gradeName: "火灵根",
-          growthMult: 1.2,
-        },
-      },
-    });
+    loadEnvelope(B58_GOOD);
     expect(usePlayerStore().linggen?.growthMult, "正常倍率原样").toBe(1.2);
     expect(Number.isFinite(usePlayerStore().cultPerSec)).toBe(true);
   });
 
   it("故障注入：旧实现保留 1e308，cultPerSec 变 Infinity", () => {
-    loadEnvelope(
-      {
-        game: { started: true },
-        player: {
-          major: 7,
-          linggen: {
-            roots: [{ element: "fire", aptitude: 30 }],
-            gradeName: "火灵根",
-            growthMult: 1e308,
-          },
-        },
-      },
-      () => {
-        const player = usePlayerStore();
-        injectOldSanitize(
-          player,
-          () => {
-            player.linggen = {
-              roots: [{ element: "fire", aptitude: 30 }],
-              gradeName: "火灵根",
-              growthMult: 1e308,
-            };
-          },
-          "player",
-        );
-      },
+    loadEnvelope(B58_BAD, () =>
+      injectOld(usePlayerStore, "player", (player) => {
+        player.linggen = B58_BAD.player.linggen as never;
+      }),
     );
     expect(usePlayerStore().linggen?.growthMult, "旧实现：1e308 原样").toBe(1e308);
     expect(Number.isFinite(usePlayerStore().cultPerSec), "旧实现：cultPerSec 溢出").toBe(false);

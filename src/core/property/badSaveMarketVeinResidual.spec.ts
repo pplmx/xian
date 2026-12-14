@@ -35,7 +35,6 @@
  * 最小反例。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { useMarketStore } from "@/stores/market";
 import { useDongfuStore } from "@/stores/dongfu";
 import { PILLS } from "@/data/pills";
@@ -47,6 +46,7 @@ import { VEIN_TOTAL_CAPACITY } from "@/data/constants";
 import { investVeinIn, veinStateOf } from "@/core/engineVeins";
 import { toNum } from "@/utils/gnum";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { sanitize, thrown, type Shrink } from "@/core/property/badSaveKit";
 
 const PILL_IDS = PILLS.map((p) => p.id);
 const MAX_EQUIP_TIER = Math.max(...EQUIPMENT_TEMPLATES.map((t) => t.tier));
@@ -177,10 +177,7 @@ function genVein(rng: () => number): VeinCase {
 }
 
 /** F69 收缩：只留一格货，逐个字段换成最小的坏形 */
-function shrinkMarket(
-  input: MarketCase,
-  stillFails: (candidate: MarketCase) => boolean,
-): MarketCase[] {
+const shrinkMarket: Shrink<MarketCase> = (input, stillFails) => {
   const slot = (input.stock[0] ?? {}) as Record<string, unknown>;
   const pill = (patch: Record<string, unknown>): MarketCase => ({
     stock: [
@@ -218,18 +215,17 @@ function shrinkMarket(
     },
   ];
   return candidates.filter(stillFails);
-}
+};
 
 /** F70 收缩：先试整片 GNum / 空对象 / 单个未知键 */
-function shrinkVein(input: VeinCase, stillFails: (candidate: VeinCase) => boolean): VeinCase[] {
-  return [
+const shrinkVein: Shrink<VeinCase> = (input, stillFails) =>
+  [
     { raw: { m: 1e308, e: 1e308 } },
     { raw: {} },
     { raw: { gather: -1 } },
     { raw: { ghost: Number.POSITIVE_INFINITY } },
     { raw: input.raw },
   ].filter(stillFails);
-}
 
 describe("坊市与灵脉修形 · 坏数值不许穿过去", () => {
   it("F69 · 任意货架 / 寄卖：修形不抛，件数与阶位落在数据表域内", () => {
@@ -254,16 +250,12 @@ describe("坊市与灵脉修形 · 坏数值不许穿过去", () => {
             }
           }
 
-          resetPinia();
-          const market = useMarketStore();
-          market.stock = rawStock as never;
-          market.consign = rawConsign as never;
-          market.stockedAt = Date.now();
-          try {
-            market.sanitize();
-          } catch (e) {
-            return `market.sanitize 对坏货架抛错 —— ${(e as Error).message}`;
-          }
+          const market = sanitize(useMarketStore, "market.sanitize 对坏货架抛错", (m) => {
+            m.stock = rawStock as never;
+            m.consign = rawConsign as never;
+            m.stockedAt = Date.now();
+          });
+          if (typeof market === "string") return market;
 
           const indexes = new Set<number>();
           for (const slot of market.stock) {
@@ -333,11 +325,8 @@ describe("坊市与灵脉修形 · 坏数值不许穿过去", () => {
             }
           }
 
-          try {
-            market.buy(0);
-          } catch (e) {
-            return `market.buy(0) 在修形后的货架上抛错 —— ${(e as Error).message}`;
-          }
+          const buyProblem = thrown("market.buy(0) 在修形后的货架上抛错", () => market.buy(0));
+          if (buyProblem) return buyProblem;
           return null;
         },
       }),
@@ -361,14 +350,10 @@ describe("坊市与灵脉修形 · 坏数值不许穿过去", () => {
             if (Object.keys(raw).some((key) => !known.has(key))) sawUnknownKey = true;
           }
 
-          resetPinia();
-          const dongfu = useDongfuStore();
-          dongfu.veinPoints = raw as never;
-          try {
-            dongfu.sanitize();
-          } catch (e) {
-            return `dongfu.sanitize 对坏灵脉账抛错 —— ${(e as Error).message}`;
-          }
+          const dongfu = sanitize(useDongfuStore, "dongfu.sanitize 对坏灵脉账抛错", (s) => {
+            s.veinPoints = raw as never;
+          });
+          if (typeof dongfu === "string") return dongfu;
 
           const keys = Object.keys(dongfu.veinPoints).sort();
           const expectedKeys = [...VEIN_IDS].sort();

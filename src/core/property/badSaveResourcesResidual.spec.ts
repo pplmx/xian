@@ -36,7 +36,6 @@
  * 不在 F64 的「负余额」口径内，本属性不把它算进来。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { gn, toNum } from "@/utils/gnum";
@@ -45,6 +44,7 @@ import { QI_BANK_MULT, SUB_LEVELS } from "@/data/constants";
 import { MAX_MAJOR } from "@/data/realms";
 import { qiCap } from "@/core/formulas";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { sanitize } from "@/core/property/badSaveKit";
 
 interface ResourcesCase {
   major: number;
@@ -170,28 +170,22 @@ describe("资源账修形 · 负余额与超上限灵气", () => {
         gen: genResources,
         shrink: shrinkResources,
         check: ({ major, sub, stone, qi, herbs, ore, page, dust, wudao }) => {
-          resetPinia();
-          const player = usePlayerStore();
-          player.major = major;
-          player.sub = sub;
-
           if (looksNegativeStone(stone)) sawNegativeStone = true;
           if (typeof qi === "number" && qi < 0) sawNegativeQi = true;
 
-          const resources = useResourcesStore();
-          resources.spiritStone = stone as never;
-          resources.qi = qi as never;
-          resources.herbs = herbs as never;
-          resources.ore = ore as never;
-          resources.page = page as never;
-          resources.dust = dust as never;
-          resources.wudao = wudao as never;
-
-          try {
-            resources.sanitize();
-          } catch (e) {
-            return `resources.sanitize 对坏资源抛错 —— ${(e as Error).message}`;
-          }
+          const resources = sanitize(useResourcesStore, "resources.sanitize 对坏资源抛错", (r) => {
+            const player = usePlayerStore();
+            player.major = major;
+            player.sub = sub;
+            r.spiritStone = stone as never;
+            r.qi = qi as never;
+            r.herbs = herbs as never;
+            r.ore = ore as never;
+            r.page = page as never;
+            r.dust = dust as never;
+            r.wudao = wudao as never;
+          });
+          if (typeof resources === "string") return resources;
 
           /*
            * 只判尾数：合法灵石可以是 1e616，`toNum` 溢出成 Infinity 是 GNum 的

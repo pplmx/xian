@@ -35,7 +35,6 @@
  * 失败时装置给出种子与最小反例。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { useEndgameStore } from "@/stores/endgame";
 import { chooseRouteNode, expeditionForecastFoes } from "@/core/expedition";
 import { worldFoeSnap } from "@/core/gauntlet";
@@ -44,6 +43,7 @@ import { CELESTIAL_WORLDS } from "@/data/endgame";
 import { gn } from "@/utils/gnum";
 import type { CelestialWorldDef, WorldRunState } from "@/types";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { finite, sanitize, thrown, type Shrink } from "@/core/property/badSaveKit";
 
 const BASE_WORLD = CELESTIAL_WORLDS[0]!.id;
 
@@ -192,10 +192,8 @@ function assertFoeConsumable(shape: unknown): string | null {
     const skill = rawSkill as Record<string, unknown>;
     if (typeof skill.name !== "string") return "敌形 skills[].name 不是字符串";
     for (const key of ["mult", "rate"] as const) {
-      const value = skill[key];
-      if (typeof value !== "number" || !Number.isFinite(value)) {
-        return `敌形 skills[].${key}=${String(value)} 不是有限数`;
-      }
+      const problem = finite(`敌形 skills[].${key}`, skill[key]);
+      if (problem) return problem;
     }
   }
   if (foe.mods !== undefined) {
@@ -203,21 +201,15 @@ function assertFoeConsumable(shape: unknown): string | null {
       return "敌形 mods 不是对象";
     }
     for (const [key, value] of Object.entries(foe.mods as Record<string, unknown>)) {
-      if (typeof value !== "number" || !Number.isFinite(value)) {
-        return `敌形 mods.${key}=${String(value)} 不是有限数`;
-      }
+      const problem = finite(`敌形 mods.${key}`, value);
+      if (problem) return problem;
     }
   }
-  try {
-    worldFoeSnap(shape as never, REF as never);
-  } catch (e) {
-    return `worldFoeSnap 抛错 —— ${(e as Error).message}`;
-  }
-  return null;
+  return thrown("worldFoeSnap 抛错", () => worldFoeSnap(shape as never, REF as never));
 }
 
 /** F73 收缩：先试固定 null / 最小虚界，再回溯到「真世界只坏一处」 */
-function shrinkWorld(input: WorldCase, stillFails: (candidate: WorldCase) => boolean): WorldCase[] {
+const shrinkWorld: Shrink<WorldCase> = (input, stillFails) => {
   const base = clone(CELESTIAL_WORLDS[0]!) as unknown as Record<string, unknown>;
   base.id = "void";
   const noSkills = clone(base);
@@ -228,21 +220,17 @@ function shrinkWorld(input: WorldCase, stillFails: (candidate: WorldCase) => boo
     { world: noSkills },
     { world: input.world },
   ].filter(stillFails);
-}
+};
 
 /** F74 收缩：只留一个对象词条 */
-function shrinkSealed(
-  input: SealedCase,
-  stillFails: (candidate: SealedCase) => boolean,
-): SealedCase[] {
-  return [
+const shrinkSealed: Shrink<SealedCase> = (input, stillFails) =>
+  [
     { sealed: undefined, worldId: input.worldId },
     { sealed: {}, worldId: input.worldId },
     { sealed: { attackPct: { toString: null } }, worldId: input.worldId },
     { sealed: { attackPct: Number.NaN }, worldId: input.worldId },
     { sealed: input.sealed, worldId: input.worldId },
   ].filter(stillFails);
-}
 
 describe("虚界与在途远征 · 修形后消费不崩", () => {
   it("F73 · 任意虚界坏形：要么整块作废并作废在途远征，要么每只敌都可消费", () => {
@@ -256,15 +244,11 @@ describe("虚界与在途远征 · 修形后消费不崩", () => {
         gen: genWorld,
         shrink: shrinkWorld,
         check: ({ world: raw }) => {
-          resetPinia();
-          const endgame = useEndgameStore();
-          endgame.voidWorld = raw as never;
-          endgame.worldRun = validRun("void", undefined);
-          try {
-            endgame.sanitize();
-          } catch (e) {
-            return `endgame.sanitize 对坏虚界抛错 —— ${(e as Error).message}`;
-          }
+          const endgame = sanitize(useEndgameStore, "endgame.sanitize 对坏虚界抛错", (s) => {
+            s.voidWorld = raw as never;
+            s.worldRun = validRun("void", undefined);
+          });
+          if (typeof endgame === "string") return endgame;
 
           const world = endgame.voidWorld as CelestialWorldDef | null;
           if (world === null) {
@@ -341,15 +325,15 @@ describe("虚界与在途远征 · 修形后消费不崩", () => {
               sawBomb = true;
             }
           }
-          resetPinia();
-          const endgame = useEndgameStore();
-          endgame.daoPath = "fate";
-          endgame.worldRun = validRun(worldId, sealed);
-          try {
-            endgame.sanitize();
-          } catch (e) {
-            return `endgame.sanitize 对坏 sealedMods 抛错 —— ${(e as Error).message}`;
-          }
+          const endgame = sanitize(
+            useEndgameStore,
+            "endgame.sanitize 对坏 sealedMods 抛错",
+            (s) => {
+              s.daoPath = "fate";
+              s.worldRun = validRun(worldId, sealed);
+            },
+          );
+          if (typeof endgame === "string") return endgame;
           const run = endgame.worldRun;
           if (!run) return "合法天界的在途远征被修形丢了";
           sawRetainedRun = true;
@@ -372,12 +356,7 @@ describe("虚界与在途远征 · 修形后消费不崩", () => {
               return `stackedMods 抛错 —— ${(e as Error).message}`;
             }
           }
-          try {
-            chooseRouteNode(0);
-          } catch (e) {
-            return `chooseRouteNode(0) 抛错 —— ${(e as Error).message}`;
-          }
-          return null;
+          return thrown("chooseRouteNode(0) 抛错", () => chooseRouteNode(0));
         },
       }),
     ).not.toThrow();

@@ -44,6 +44,13 @@
   这几段夹具被逐字抄了 20 多份;收进 `src/test/fuzzKit.ts`(59 行)后 spec 13,440 行
   (−226),净减 **167 行**。用例 351、静态 `expect(` 1,536、种子 / 阈值 / 错误文案
   逐条不变;45 份 HEAD spec 的测试组合连续两次 全部用例 全绿。逐项见下「第九批」。
+- **第十批(坏档属性 / 信封 spec 样板压缩:9 个 spec):净减 189 行(−3.7%)** —— 最近两批
+  新增的 6 份 `badSave*Residual` 属性 spec、`saveBoundaryB51B59` 与两份 `saveEnvelope`
+  扩展(5,174 行、`it` 46、静态 `expect(` 188)里,「复位 pinia → 灌坏值 → try/catch 修形」
+  与「信封 → 导入 → 建 store → 逐站修形」逐字抄了十几份;收进 `badSaveKit` /
+  `saveEnvelopeKit` 两份夹具(135 行)后 spec 4,850 行(−324),净减 **189 行**。
+  用例 46、静态 `expect(` 188、种子 / 阈值 / 错误文案逐条不变;`property` + `fuzz`
+  两目录连续两次 128 个 spec 文件全绿。逐项见下「第十批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1243,6 +1250,158 @@ bunx vp lint <同上>
   `pillOverflow` / `apprenticeRoster`);测试体内会再 `resetPinia()` 的路径保留局部句柄。
 - 本批没有新增 / 删除 spec 文件、没有改产品源码与 `package.json`、没有动 `src/test/specKit.ts`;
   `src/core/fuzz/` 其余 23 份与并行任务的 3 份新增 spec 未触碰。未提交 git。
+
+## 第十批:坏档属性 / 信封 spec 样板压缩 —— 9 个 spec 净减 189 行
+
+2026-12-14 第十轮(`git HEAD` = 265effd6)。对象是最近两批新增的坏档判据:6 份
+`src/core/property/badSave*Residual.spec.ts`(F63–F74 属性化,commit 2a003bff)、
+`src/core/fuzz/saveBoundaryB51B59.spec.ts`(B51–B58 定向回归,commit 265effd6)与两份
+`saveEnvelope` 扩展(`saveEnvelopeNumericFuzz` 在 265effd6 扩 21 行、`saveEnvelopeShapeFuzz`
+在 a7362ad1 新增、265effd6 扩 90 行)。9 份合计 **5,174 行 / `it` 46 / 静态 `expect(` 188**;
+`saveEnvelopeFuzz.spec.ts`(1,165 行,第二十一批)不在范围,未动。
+
+### 范围证据
+
+```text
+git log --diff-filter=A / --name-only 2a003bff 265effd6 a7362ad1
+  → property 6 份新增于 2a003bff;boundary 新增于 265effd6;
+    numeric 新增于 3abb9565、shape 新增于 a7362ad1,两者都在 265effd6 扩过
+开始 / 收尾 git status --porcelain
+  → 本批 9 份 spec + 2 份新增夹具;并行任务的 src/core/formal/badSaveBoundaryLaws.spec.ts
+    与 docs/verification/invariants.md 未触碰
+未动:产品源码、package.json、src/test/*、saveEnvelopeFuzz.spec.ts、property 下
+      badSaveResidual.spec.ts(2ccf6798,旧)与其余 30+ 份旧 spec
+git diff --numstat(本批 9 份)→ 411 insertions / 735 deletions
+```
+
+### 先量:重复形状与可减上界
+
+9 份合计 5,174 行(代码 4,448 / 注释 490 / 空行 236)。按「去注释与空行后的 4 行不重叠
+窗口」跨文件比只有 43 组逐字重复,且多是 `}` / `return null;` —— 真正可减的是**同形传动**
+而不是逐字拷贝,逐项量如下:
+
+| 重复块 | 出现 | 可减 |
+| --- | ---: | ---: |
+| `resetPinia()` + 建 store + 灌坏值 + `try { store.sanitize() } catch` | 12 处 / 6 份 property | 55~65 |
+| 收缩器四行签名 `(input, stillFails) => T[]` | 16 处 / 6 份 property | 35~45 |
+| `Number.isInteger(...) \|\| x < 0` 等固定文案判词 | 10 处 | 8~10 |
+| 信封 → `importSaveText` → `bootStores` → inject → 17 站修形 | 3 份 fuzz 各 1 段 | 24~30 |
+| `stationErrors` / `shown` / `pick` / `rnd` / `clone` / `scanNonFinite` | numeric + shape 逐字同形 | 45~50 |
+| 正例与故障注入各抄一遍同一坏档 + `injectOldSanitize` 包裹 | boundary 6 组 / 10 处 | 70~90 |
+| 跨分片交叉表的 `{ slice, path, value }` 三元组 | shape 18 组 | 35~45 |
+| **合计(粗估,spec 侧)** | | **272~335** |
+
+再减两份夹具自身 135 行,预估净减 137~200;实测 spec **5,174 → 4,850(−324)** +
+夹具 135 = **净减 189 行(−3.7%)**,落在预估区间内。注释 490 行不在可减范围
+(判据来路,见文末「明确不可删的边界」)。
+
+### 新增共享夹具(135 行,0 个 `expect`)
+
+| 文件 | 行数 | 收什么(不收什么) |
+| --- | ---: | --- |
+| `src/core/property/badSaveKit.ts` | 50 | `Shrink<T>` 收缩器签名;`sanitize(use, prefix, setup)` 一次做完「复位 → 建 store → 灌坏值 → 修形」,抛错返回 `<prefix> —— <message>`;`thrown(prefix, body)` 收消费侧 try/catch;`nonNegInt` / `finite` 两句固定判词。**不收**断言、种子、`runs`、坏值池、收缩候选 —— 失败原因正文留在调用方 |
+| `src/core/fuzz/saveEnvelopeKit.ts` | 85 | 真导入链 `importSanitizeAndBoot(data, install)`(导入错误原样返回)、`stationErrors`、坏值安全展示 `shown`、种子化 `pick` / `rnd`、JSON 口径 `clone`、递归 `scanNonFinite`。坏值池、生成器、种子、阈值不进夹具 |
+
+两份夹具都与 `src/test/fuzzKit.ts` 同一纪律:**不替调用方断言**。导入是否通过、
+哪一站失败、失败文案都是各文件的判据,夹具只把结果原样交回。
+
+### 逐文件
+
+| 文件 | 前 → 后 | Δ | it / expect(前→后) | 写法 |
+| --- | ---: | ---: | --- | --- |
+| `property/badSaveResourcesResidual.spec.ts` | 246 → 240 | −6 | 1 / 3 不变 | 修形段收进 `sanitize()` |
+| `property/badSaveHeritageLoadoutResidual.spec.ts` | 336 → 326 | −10 | 2 / 5 不变 | 2 处修形 + `applyLoadout` 收 `thrown`;2 个 `shrink` 换签名 |
+| `property/badSaveMarketVeinResidual.spec.ts` | 422 → 407 | −15 | 2 / 5 不变 | 2 处修形 + `buy` 收 helper;2 个 `shrink` 换签名 |
+| `property/badSaveMarksResidual.spec.ts` | 350 → 323 | −27 | 2 / 5 不变 | 2 处修形;`markRules` / `cultivatorProfile` 收 `thrown`;7 条整数 / 有限判词收 `nonNegInt` / `finite`;2 个 `shrink` 换签名 |
+| `property/badSaveProgressResidual.spec.ts` | 333 → 296 | −37 | 3 / 7 不变 | 3 处修形 + `studyTick` 收 helper;`expectedCount/Major/Sub` 合成 `clampInt` 工厂;3 个 `shrink` 换签名 |
+| `property/badSaveWorldResidual.spec.ts` | 387 → 366 | −21 | 2 / 6 不变 | 2 处修形;`worldFoeSnap` / `chooseRouteNode` 收 `thrown`;敌形 `mult/rate/mods` 判词收 `finite`;2 个 `shrink` 换签名 |
+| `fuzz/saveBoundaryB51B59.spec.ts` | 506 → 433 | −73 | 14 / 65 不变 | 6 组坏档提到常量(`B51_BAD` … `B58_GOOD`);`injectOld(use, name, restore)` 工厂替代 10 处「取 store + 装回旧字段」包裹 |
+| `fuzz/saveEnvelopeNumericFuzz.spec.ts` | 515 → 471 | −44 | 7 / 30 不变 | 链路 / 读数收夹具;两份逐字相同的旧修形合成一份;属性用例的 4 段探针收 `audit()`;删掉与夹具重复的 `beforeEach` |
+| `fuzz/saveEnvelopeShapeFuzz.spec.ts` | 2,079 → 1,988 | −91 | 13 / 62 不变 | 链路 / 读数收夹具;`crossMutations` 的三元组收 `m(slice, path, value)`;`runCase` 的 9 段 try/catch 收 `probe()`;F73 两段取错误信息收 `caughtMessage()`;B59 极端档提成一份 |
+| **合计(9 份)** | **5,174 → 4,850** | **−324** | **46→46 / 188→188** | `git diff`:411 insertions / 735 deletions |
+| `property/badSaveKit.ts` | 0 → 50 | +50 | — | 共享夹具 |
+| `fuzz/saveEnvelopeKit.ts` | 0 → 85 | +85 | — | 共享夹具 |
+| **净减** | | **−189** | | |
+
+### 判据与断言的等价
+
+- **用例数**:9 份逐个不变(46 → 46),全目录 `bun run test -- src/core/property src/core/fuzz`
+  仍是 128 个 spec 文件 / 644 个运行时用例。
+- **静态 `expect(` 调用点**:9 份逐个不变(188 → 188);两份夹具里 0 个 `expect(` ——
+  断言一次也没有搬进夹具。
+- **执行断言**:`nonNegInt(a) ?? nonNegInt(b)` 的短路顺序与原两段 `if` 相同(先 a 后 b);
+  `audit` / `probe` 只重排了原有探针的调用位置,没有新增或跳过断言;
+  `injectOld` 仍先跑现修形、再还原旧字段,`console.log("[旧实现注入] …")` 逐字保留。
+- **种子 / 阈值 / 错误文案**:property 的 `0x64f64` … `0x74f74` 与 `runs` 48 / 40、
+  fuzz 的 `20251215` … `20251218`(300 组)与 `20261201` … `20261204`(500 组)、
+  `runs` 40 / 48 全部未改;失败原因的前缀逐字搬进 helper 实参(例:
+  `"resources.sanitize 对坏资源抛错"`、`"player.sanitize 对坏传承用量抛错（第一站整站跳过）"`)。
+- **测试**:`bun run test -- src/core/property src/core/fuzz` 连续两次均 **128 个 spec
+  文件 / 644 项检查 passed**,exit 0(两次仅耗时与文件完成顺序不同)。
+- **类型**:`bun run type-check` **exit 0**(当前工作区,含并行任务新增的 formal spec)。
+- **格式 / lint**:11 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors。
+- **元判据**:`deadExportAudit` / `reportTestDecl` / `dataIntegrity` 全绿;`tautologyGuard`
+  当前红 4 条,全部来自并行任务的 `src/core/formal/badSaveBoundaryLaws.spec.ts` 未登记
+  `>= 0` 主语,与本批 9 份 spec / 2 份夹具无关。
+
+### 放弃清单(量过,不改)
+
+| 候选 | 估算 / 实测 | 不做原因 |
+| --- | --- | --- |
+| 6 份 property spec 的头注释(255 行) | 压到每条 1 段估 −120~−150 | 「判据的来路」是文末列明的不可删边界;第八批同样未动注释 |
+| `saveEnvelopeShapeFuzz` 的 `PATHS` 表(363 行) | 改成空白分隔 + `split` 估 −320 | 每条路径是独立输入,逐行是审计面;这是排版减量不是样板(第八批已把「去单行 if 花括号」判为排版) |
+| `saveEnvelopeShapeFuzz` 的 `makeBase`(296 行) | 少量 | 由真实 API 攒出的富状态夹具,逐字段就是输入空间,不再压缩 |
+| numeric 的 `marketInvariantIssues` 与 shape 的 `coreInvariantIssues` 合表 | 估 −10~−15 | 口径不同(专项 vs 全量),合并要加开关与分组参数;净 ≤0 |
+| `finiteNonNeg` 判词 | 实测夹具 +6、调用点省 2 | 净 +4,已回退,世界 spec 改回内联三行 |
+| `it.each` 改写 | 负收益 | 本仓排版(一行一例 + 长中文名)会增行,前几批已实测 |
+| `import` 行 barrel 转发 | 每份约 18 行 | 会把「符号来自产品哪个模块」藏进测试夹具(第九批先例) |
+| `src/core/formal/` 与 `docs/verification/*` | 0 文件 | 不在本任务范围(并行任务在改) |
+
+### 复现(第十批)
+
+```bash
+cd /workspace/xian
+
+# 逐文件行数(HEAD → 工作区)
+for f in src/core/property/badSave{HeritageLoadout,MarketVein,Marks,Progress,Resources,World}Residual.spec.ts \
+         src/core/fuzz/saveBoundaryB51B59.spec.ts \
+         src/core/fuzz/saveEnvelope{Numeric,Shape}Fuzz.spec.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+
+# it 数 / 静态 expect 数(9 份合计;前 → 后应相等)
+grep -o '\bit(' src/core/property/badSave*Residual.spec.ts \
+  src/core/fuzz/saveBoundaryB51B59.spec.ts src/core/fuzz/saveEnvelope{Numeric,Shape}Fuzz.spec.ts | wc -l
+grep -o 'expect(' src/core/property/badSave*Residual.spec.ts \
+  src/core/fuzz/saveBoundaryB51B59.spec.ts src/core/fuzz/saveEnvelope{Numeric,Shape}Fuzz.spec.ts | wc -l
+
+# 连续两次(改动目录)
+bun run test -- src/core/property src/core/fuzz
+bun run test -- src/core/property src/core/fuzz
+
+# 类型 / 格式 / lint / 文档
+bun run type-check
+bunx vp fmt --check src/core/property/badSave*.spec.ts src/core/property/badSaveKit.ts \
+  src/core/fuzz/saveEnvelope{Numeric,Shape}Fuzz.spec.ts \
+  src/core/fuzz/saveBoundaryB51B59.spec.ts src/core/fuzz/saveEnvelopeKit.ts
+bunx vp lint <同上>
+rumdl check docs/verification/code-size.md
+```
+
+### 风险与边界
+
+- `sanitize()` 把 `resetPinia()` 移进夹具后,每个 `check` 仍是「先复位、再建 store、灌值、
+  修形」的同一顺序;`badSaveResourcesResidual` 的 player 改在 `setup` 里建(晚于 resources
+  store),但 `resources.sanitize()` 在 `setup` 之后才调用,读到的仍是已灌好的 player —— 等价。
+- numeric 删掉的 `beforeEach` 只做 `vi.unstubAllGlobals()` + `resetSaveWorld()`;所有用例都先走
+  `importSanitizeAndBoot`,它的第一步 `resetSaveWorld()` 已含这两件事,无用例依赖上一例残留。
+- boundary 的正例与故障注入共用同一份坏档:B51 故障注入比原来多 2 个 flag、B53 多一个
+  `endgame.worldClears`;断言未改,`injectOld` 仍只还原被断言字段 —— 与文件头「同一份输入」
+  的说法反而更字面成立。
+- B58 故障注入复用 `B58_BAD.player.linggen`(只赋值给 store,之后不再修改),与原来新建
+  同值字面量等价。
+- 本批没有新增 / 删除 spec 文件、没有改产品源码与 `package.json`、没有动 `src/test/*`;
+  未提交 git。
 
 ## 复现
 

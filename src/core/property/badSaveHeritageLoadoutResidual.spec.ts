@@ -36,7 +36,6 @@
  * 期望不抄修形后的 store 值，失败时装置给出种子与最小反例。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { usePlayerStore } from "@/stores/player";
 import { useLoadoutsStore } from "@/stores/loadouts";
 import { applyLoadout } from "@/core/loadoutService";
@@ -47,6 +46,7 @@ import { ARTIFACTS } from "@/data/artifacts";
 import { EQUIP_SLOT_NAMES } from "@/data/equipment";
 import { NAME_MAX } from "@/utils/nameLimit";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { sanitize, thrown, type Shrink } from "@/core/property/badSaveKit";
 
 const HERITAGE_IDS = HERITAGE_DEFS.map((h) => h.id);
 const GONGFA_IDS = GONGFA.map((g) => g.id);
@@ -163,21 +163,17 @@ function expectedLoadoutCount(raw: unknown[]): number {
 }
 
 /** F71 收缩：只留一门传承，试最小坏形 */
-function shrinkUses(input: UsesCase, stillFails: (candidate: UsesCase) => boolean): UsesCase[] {
-  return [
+const shrinkUses: Shrink<UsesCase> = (input, stillFails) =>
+  [
     { uses: {} },
     { uses: { danxin: { toString: null } } },
     { uses: { danxin: 1e9 } },
     { uses: { ghost: 1 } },
     { uses: input.uses },
   ].filter(stillFails);
-}
 
 /** F72 收缩：只留一套构筑，试一个坏元素 */
-function shrinkLoadouts(
-  input: LoadoutCase,
-  stillFails: (candidate: LoadoutCase) => boolean,
-): LoadoutCase[] {
+const shrinkLoadouts: Shrink<LoadoutCase> = (input, stillFails) => {
   const base = {
     id: "l1",
     name: "剑修",
@@ -196,7 +192,7 @@ function shrinkLoadouts(
     { list: [{ ...base, name: 12345 }] },
     { list: input.list.slice(0, 1) },
   ].filter(stillFails);
-}
+};
 
 describe("传承用量与构筑快照 · 收形", () => {
   it("F71 · 任意传承用量：player.sanitize 不抛，下游字段仍被修形", () => {
@@ -216,16 +212,15 @@ describe("传承用量与构筑快照 · 收形", () => {
           ) {
             sawBomb = true;
           }
-          resetPinia();
-          const player = usePlayerStore();
-          player.reincarnation = { ...player.reincarnation, heritageUses: uses as never };
-          player.nemeses = "x" as never;
-
-          try {
-            player.sanitize();
-          } catch (e) {
-            return `player.sanitize 对坏传承用量抛错（第一站整站跳过）—— ${(e as Error).message}`;
-          }
+          const player = sanitize(
+            usePlayerStore,
+            "player.sanitize 对坏传承用量抛错（第一站整站跳过）",
+            (p) => {
+              p.reincarnation = { ...p.reincarnation, heritageUses: uses as never };
+              p.nemeses = "x" as never;
+            },
+          );
+          if (typeof player === "string") return player;
 
           if (!Array.isArray(player.nemeses)) {
             return `nemeses=${String(player.nemeses)} 仍是坏形状 —— 第一站没抛，后面的字段才修得到`;
@@ -281,14 +276,10 @@ describe("传承用量与构筑快照 · 收形", () => {
             }
           }
 
-          resetPinia();
-          const loadouts = useLoadoutsStore();
-          loadouts.list = raw as never;
-          try {
-            loadouts.sanitize();
-          } catch (e) {
-            return `loadouts.sanitize 对坏构筑抛错 —— ${(e as Error).message}`;
-          }
+          const loadouts = sanitize(useLoadoutsStore, "loadouts.sanitize 对坏构筑抛错", (s) => {
+            s.list = raw as never;
+          });
+          if (typeof loadouts === "string") return loadouts;
           const fixed = loadouts.list;
           const expected = expectedLoadoutCount(raw);
           if (fixed.length !== expected) {
@@ -320,11 +311,10 @@ describe("传承用量与构筑快照 · 收形", () => {
               }
               if (typeof uid !== "string" || !uid) return `equipment.${slot} 不是非空字符串`;
             }
-            try {
-              applyLoadout(loadout.id);
-            } catch (e) {
-              return `applyLoadout(${loadout.id}) 抛错 —— ${(e as Error).message}`;
-            }
+            const switchProblem = thrown(`applyLoadout(${loadout.id}) 抛错`, () =>
+              applyLoadout(loadout.id),
+            );
+            if (switchProblem) return switchProblem;
           }
           return null;
         },

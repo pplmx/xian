@@ -34,13 +34,13 @@
  * `clears` 读得出（有限数）的记录留下，坏的整条丢。失败时装置给出种子与最小反例。
  */
 import { describe, expect, it } from "vite-plus/test";
-import { resetPinia } from "@/test/specKit";
 import { useEndgameStore } from "@/stores/endgame";
 import { cultivatorProfile } from "@/core/identity";
 import { markRules } from "@/core/endgameService";
 import { DAO_PATHS, TRIALS, daoPathDef } from "@/data/endgame";
 import type { DaoMark } from "@/types";
 import { assertProperty, int, pick } from "@/test/propertyHarness";
+import { finite, nonNegInt, sanitize, thrown, type Shrink } from "@/core/property/badSaveKit";
 
 const DAO_PATH_IDS = DAO_PATHS.map((d) => d.id);
 const TRIAL_IDS = TRIALS.map((t) => t.id);
@@ -162,7 +162,7 @@ function genRecords(rng: () => number): RecordsCase {
 }
 
 /** F63 收缩：先只留一枚道痕，再把它逐字段还原成安全默认 —— 最小反例应只有一处坏字段 */
-function shrinkMarks(input: MarksCase, stillFails: (candidate: MarksCase) => boolean): MarksCase[] {
+const shrinkMarks: Shrink<MarksCase> = (input, stillFails) => {
   const first = input.marks[0];
   const minimal = (patch: Record<string, unknown>): MarksCase => ({
     marks: [{ targetId: "chiyan", ...patch }],
@@ -185,13 +185,10 @@ function shrinkMarks(input: MarksCase, stillFails: (candidate: MarksCase) => boo
     candidates.push({ marks: [{ ...(first as Record<string, unknown>) }] });
   }
   return candidates.filter(stillFails);
-}
+};
 
 /** F67 收缩：只留一条坏记录，两数各自取最小的坏形 */
-function shrinkRecords(
-  input: RecordsCase,
-  stillFails: (candidate: RecordsCase) => boolean,
-): RecordsCase[] {
+const shrinkRecords: Shrink<RecordsCase> = (input, stillFails) => {
   const id = input.trialId;
   const candidates: RecordsCase[] = [
     { records: {}, trialId: id, rounds: 1 },
@@ -200,7 +197,7 @@ function shrinkRecords(
     { records: input.records, trialId: id, rounds: 1 },
   ];
   return candidates.filter(stillFails);
-}
+};
 
 describe("道痕与试炼记录 · 字段可消费", () => {
   it("F63 · 任意道痕字段坏形：修形后逐字段可读，画像与忆战规则都不抛", () => {
@@ -227,14 +224,10 @@ describe("道痕与试炼记录 · 字段可消费", () => {
             sawBadMutators = true;
           }
 
-          resetPinia();
-          const endgame = useEndgameStore();
-          endgame.marks = raw as never;
-          try {
-            endgame.sanitize();
-          } catch (e) {
-            return `endgame.sanitize 对坏道痕抛错 —— ${(e as Error).message}`;
-          }
+          const endgame = sanitize(useEndgameStore, "endgame.sanitize 对坏道痕抛错", (e) => {
+            e.marks = raw as never;
+          });
+          if (typeof endgame === "string") return endgame;
           const marks = endgame.marks;
           const expected = expectedMarkCount(raw);
           if (marks.length !== expected) {
@@ -242,14 +235,9 @@ describe("道痕与试炼记录 · 字段可消费", () => {
           }
           for (const mark of marks) {
             if (typeof mark.targetId !== "string") return "留下的道痕 targetId 不是字符串";
-            if (!Number.isInteger(mark.life) || mark.life < 0) {
-              return `道痕 life=${String(mark.life)} 不是非负整数`;
-            }
-            if (!Number.isInteger(mark.rounds) || mark.rounds < 0) {
-              return `道痕 rounds=${String(mark.rounds)} 不是非负整数`;
-            }
-            if (!Number.isInteger(mark.at) || mark.at < 0) {
-              return `道痕 at=${String(mark.at)} 不是非负整数`;
+            for (const key of ["life", "rounds", "at"] as const) {
+              const problem = nonNegInt(`道痕 ${key}`, mark[key]);
+              if (problem) return problem;
             }
             if (typeof mark.cleared !== "boolean") return "道痕 cleared 不是布尔";
             for (const key of ["targetName", "buildName", "powerText"] as const) {
@@ -264,17 +252,11 @@ describe("道痕与试炼记录 · 字段可消费", () => {
                 return "道痕 context.mutatorIds 不是字符串数组";
               }
             }
-            try {
-              markRules(mark as DaoMark);
-            } catch (e) {
-              return `markRules 抛错 —— ${(e as Error).message}`;
-            }
+            const ruleProblem = thrown("markRules 抛错", () => markRules(mark as DaoMark));
+            if (ruleProblem) return ruleProblem;
           }
-          try {
-            cultivatorProfile(marks);
-          } catch (e) {
-            return `cultivatorProfile 抛错 —— ${(e as Error).message}`;
-          }
+          const profileProblem = thrown("cultivatorProfile 抛错", () => cultivatorProfile(marks));
+          if (profileProblem) return profileProblem;
           return null;
         },
       }),
@@ -302,33 +284,25 @@ describe("道痕与试炼记录 · 字段可消费", () => {
             }
           }
 
-          resetPinia();
-          const endgame = useEndgameStore();
-          endgame.trialRecords = raw as never;
-          try {
-            endgame.sanitize();
-          } catch (e) {
-            return `endgame.sanitize 对坏试炼记录抛错 —— ${(e as Error).message}`;
-          }
+          const endgame = sanitize(useEndgameStore, "endgame.sanitize 对坏试炼记录抛错", (e) => {
+            e.trialRecords = raw as never;
+          });
+          if (typeof endgame === "string") return endgame;
           for (const [id, record] of Object.entries(endgame.trialRecords)) {
-            if (!Number.isInteger(record.clears) || record.clears < 0) {
-              return `${id}.clears=${String(record.clears)} 不是非负整数`;
-            }
-            if (!Number.isInteger(record.bestRounds) || record.bestRounds < 0) {
-              return `${id}.bestRounds=${String(record.bestRounds)} 不是非负整数`;
-            }
+            const problem =
+              nonNegInt(`${id}.clears`, record.clears) ??
+              nonNegInt(`${id}.bestRounds`, record.bestRounds);
+            if (problem) return problem;
           }
 
           const before = endgame.trialRecords[trialId];
           endgame.recordTrial(trialId, rounds);
           const written = endgame.trialRecords[trialId];
           if (!written) return `recordTrial(${trialId}) 没写回记录`;
-          if (!Number.isInteger(written.clears) || written.clears < 0) {
-            return `recordTrial 后 ${trialId}.clears=${String(written.clears)} 不是非负整数`;
-          }
-          if (!Number.isInteger(written.bestRounds) || written.bestRounds < 0) {
-            return `recordTrial 后 ${trialId}.bestRounds=${String(written.bestRounds)} 不是非负整数`;
-          }
+          const writtenProblem =
+            nonNegInt(`recordTrial 后 ${trialId}.clears`, written.clears) ??
+            nonNegInt(`recordTrial 后 ${trialId}.bestRounds`, written.bestRounds);
+          if (writtenProblem) return writtenProblem;
           const expectedClears = (before?.clears ?? 0) + 1;
           if (written.clears !== expectedClears) {
             return `${trialId}.clears 应为 ${expectedClears}，实际 ${written.clears}`;
@@ -338,9 +312,8 @@ describe("道痕与试炼记录 · 字段可消费", () => {
           if (written.bestRounds !== expectedBest) {
             return `${trialId}.bestRounds 应为 ${expectedBest}，实际 ${written.bestRounds}`;
           }
-          if (!Number.isFinite(endgame.totalClears)) {
-            return `totalClears=${endgame.totalClears} 不是有限数`;
-          }
+          const totalProblem = finite("totalClears", endgame.totalClears);
+          if (totalProblem) return totalProblem;
           return null;
         },
       }),
