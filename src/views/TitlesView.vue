@@ -91,7 +91,7 @@
                 </template>
                 <template v-else>
                   <p class="name-beast-focus__line"><strong>尚未佩印</strong></p>
-                  <p class="name-beast-focus__copy">从名号谱里择一枚佩上，行藏只取当前这一印。</p>
+                  <p class="name-beast-focus__copy">{{ titleEmptyCopy(titleMeter.owned) }}</p>
                 </template>
               </div>
             </article>
@@ -342,7 +342,7 @@
                 </template>
                 <template v-else>
                   <p class="name-beast-focus__line"><strong>尚无灵兽相伴</strong></p>
-                  <p class="name-beast-focus__copy">从灵兽谱唤来一只，相伴加成随即进入人物总案。</p>
+                  <p class="name-beast-focus__copy">{{ petEmptyCopy(ownedPetCount) }}</p>
                 </template>
               </div>
             </article>
@@ -582,8 +582,10 @@ import NameBeastSwitch from "@/components/common/NameBeastSwitch.vue";
 import FolioChapterHead from "@/components/common/FolioChapterHead.vue";
 import {
   nameBeastMeter,
+  petEmptyCopy,
   petEntryState,
   PET_ENTRY_DEPTH,
+  titleEmptyCopy,
   titleEntryState,
   type NameBeastChoice,
 } from "@/ui/titlesDesk";

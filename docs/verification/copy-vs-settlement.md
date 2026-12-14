@@ -2452,3 +2452,471 @@ reportTestDecl / assertionLiveness / tautologyGuard / scanGuardMeta 等 8 个 me
 - 逐单交货的 `claimed / missing` 两条失败码在视图里仍静默（按钮置灰通常到不了）；
   本轮只补 Lead 授权的成功路，未扩大。
 - 未跑全量 `vp test` 与浏览器门；未提交 git。
+
+## 五十二、结论摘要（第七轮 · 空态 / 零 / 满态）
+
+本轮只读审计：专查**空列表、零资源、满容量、满级、无道途、无伙伴**这几种边界下的
+显示值与文案，并复核「0/0」「1–0」「NaN」「Infinity」「undefined」五类残留。
+HEAD `2fa4a65f`；产品源码未改，本文件是本轮唯一的仓库改动。
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，**已按 Lead 授权修复**，见 §61） | 3 | ① 灵兽 / 名号空态把玩家指去一个**按不动的谱**（0 只 / 0 顶时无钮可点）；② 器魂「可凝 0/0 件」；③ 坊市悬赏「可交 0 / 0 单」（章首 + 册口 + 市桥图） |
+| 边界（只登记） | 3 | 0 词条装备「已封存 0/0」；满收 / 满境「余 0 只未逢 / 余 0 顶未得 / 尚余 0 境」与「尽收」同屏；满级装备的强化入口整块消失、无上限读数 |
+| 误报排除 | 6 类 | 「现看 1–0」家族余下五处都有非空守卫；战斗 / 斗法录的 0/0 有「无声」分支；成就组与日课 0/0 不可达；构筑对局 0/0 不可达；NaN / Infinity 复核干净；无道途门槛是第五轮已登记边界 |
+
+三条真缺陷都属于**同源判据缺一边**：
+
+```text
+文案 / 读数   直拼 N/M 或指一个入口        ← 没有零态分支
+真值 / 控件   分母归零、按钮 v-if owned      ← 零态真的存在
+```
+
+## 五十三、口径与覆盖
+
+扫了三类读数形态，共 158 处命中：
+
+```text
+模板里的 N/M 读数   68 处   {{ a }}/{{ b }}（含「第 N 层 / 上限」「N 席」这类）
+章首 :fact 串       30 处   散 N 缕 · 凝 N/M 件 之类
+字符串拼接 N/M      60 处   `${a}/${b}`（账格、步骤、进度行）
+```
+
+分母是**常量或常数表长度**的（`BUILDINGS.length`、`MAX_MARKS`、`SOUL_SLOTS`、
+`BUILD_PROFILES.length` …）只抽查同源，不当边界；**分母来自运行数据**的 21 处逐条核了
+「分母能不能为 0、为 0 时文案还成不成立」。另核了满态 6 处、空态入口 11 处、
+加载态 3 处。
+
+加载态只有三处，且都不涉数字：`CreateView` 的「灵 根 鉴 定 中……」、
+宿主的字体浮层、`WorldTransitionVeil`（读档时立刻撤，不补旧账）。这一层无残留。
+
+先读了档案再动手，三处已有结论全部复核过：
+
+```text
+第 2 轮（本文件 §10）   「现看 1–0」已在 InventoryView 修掉
+第 164 轮（development.md:9301）空态普查：背包 / 法宝 / 灵兽 / 构筑 / 命题「这层没问题」
+第 170 轮（development.md:9563）零资源 + 满背包（120 件）15 页 × NaN/undefined/Infinity 全干净
+```
+
+第 164 轮那条结论**这一轮有一处要改判**（见 §54）——它核的是「空态说没说清来源」，
+没有核「这句指引指向的入口，在 0 只时是否存在」。两件事不同。
+
+## 五十四、真缺陷 1：空态把玩家指去一个按不动的谱（灵兽 / 名号）
+
+**灵兽。** `TitlesView.vue:344-345` 的空态写：
+
+```text
+尚无灵兽相伴
+从灵兽谱唤来一只，相伴加成随即进入人物总案。
+```
+
+而「灵兽谱」里唤来钮只给**已结缘**的行（`TitlesView.vue:498` 的 `v-if="row.owned"`）；
+未结缘的行是 `??? · 尚未结缘 · 来路见上方「结缘册」`，没有钮。
+store 也明确拒绝：`player.ts:645-651`，`setPet` 对未拥有的灵兽返回
+「尚未与它结缘 —— 先让它愿意追随你」。于是**一只未结缘**的新档读到这句指路，
+照做会落空 —— 而真正的入口（历练际遇）就写在同一屏的结缘册里：
+`CODEX_SOURCES.pet`（`ui/codex.ts:133`）「来源:历练际遇 —— 结缘而非猎取」。
+
+**名号同理。** `TitlesView.vue:93-94`：
+
+```text
+尚未佩印
+从名号谱里择一枚佩上，行藏只取当前这一印。
+```
+
+佩戴钮同样只给已拥有的行（`TitlesView.vue:226` 的 `v-if="row.owned"`），未获得的行只有
+「名号获自「…」」与成就进度条。**一顶未得**时，谱里一枚也佩不上。
+旁边「下一顶名号」面板（`TitlesView.vue:101-137`）才是此刻的正确指引。
+
+**可达性。** 两条都在**新档第一次打开名号页**时成立：`quests.titlesOwned` 与
+`quests.collections.pet` 默认都是空数组（`stores/quests.ts:63-64`；`stores/player.ts:173-174` 两个 id 默认 null），
+`player.titleId / petId` 默认 null，而 `/titles` 没有任何境界门（`ui/navigation.ts`）。
+
+**为什么第 164 轮记成「没问题」。** 那一轮把这一行列进了「空状态说得清」的表，
+依据是同一屏确有「来源:历练际遇」。来源说得对，**动手指错了** ——
+清零态的分支应当按「持有了没有」分开：一只都没有时该说「去历练际遇里结缘」，
+已有一只但没在伴时才轮到「从灵兽谱唤来」。
+
+**修法（已按 Lead 授权落地，见 §61）。** 只动视图空态文案，不动 `setPet` / 按钮门：
+
+```text
+灵兽  ownedPetCount === 0 → 「尚无灵兽相伴。历练际遇里可结缘一只 —— 结缘而非猎取。」
+      其它                 → 原句「从灵兽谱唤来一只…」
+名号  titleMeter.owned === 0 → 「尚未佩印。名号随成就而得 —— 达成后回名号谱佩上。」
+      其它                   → 原句「从名号谱里择一枚佩上…」
+```
+
+`titlesDesk.spec.ts:275-296` 守的是「尚未佩印」不许在首屏说两遍，不锁这两句空态，
+改文案不会红；但**要补一条判据**：空态给出的入口，在 0 持有量时必须可执行
+（断言文案与 `v-if="row.owned"` 的分支同源）。
+
+## 五十五、真缺陷 2：器魂「可凝 0/0 件」
+
+两处直拼一个会归零的分母：
+
+```text
+SoulsView.vue:187   章首 fact   散 0 缕 · 凝 0/0 件
+SoulsView.vue:788   LedgerTally  total: soulPulse.value.refinableCount → 「可凝 0/0 件」
+```
+
+`soulOverview`（`core/soulOverview.ts:69-70`）在行囊里没有可凝法器时给
+`refinableCount = 0 / affordableRefines = 0`；`LedgerTally.vue:17` 的
+`hasTotal = total !== ""`，**0 不是空串**，于是照样印 `/0`。
+
+同一份余额已有三处守住了零态，只有这两处没守：
+
+```text
+SoulsView.vue:224   门径摘要   refinableCount > 0 ? N/M 件此刻可凝 : 「行囊中无可凝之器」
+SoulsView.vue:503   凝炼台     <span v-if="soulPulse.refinableCount > 0">
+SoulsView.vue:791   账格 detail  refinableCount > 0 ? … : 「行囊暂无带形意的法器」
+```
+
+于是同一屏上：账格说「可凝 **0/0** 件 · 行囊暂无带形意的法器」，凝炼台说
+「行囊中无可凝之器」—— 后两处是人话，前一处是分式。
+
+**可达性。** 器魂册在真仙后开启（`SoulsView.vue:300-310` 的 `UnopenedFolio`）。
+开册后把最后一件可凝法器入炉（`refineEquipment` 明确「原器即毁」），或把行囊里的
+法器全部上锁 / 穿上，`refinableCount` 就是 0。**这是玩到该页的玩家几乎必然经过的一态**，
+不是坏档。
+
+**修法（已按 Lead 授权落地，见 §61）。** 只改视图：章首 fact 在 `refinableCount > 0`
+时拼 N/M，否则「散 N 缕 · 暂无可凝」；账格 `total` 传 `refinableCount > 0 ? refinableCount : ""`
+（`LedgerTally` 的 `hasTotal` 正是按空串隐藏 `/0` 的口径，不用改组件）。
+
+## 五十六、真缺陷 3：坊市悬赏「可交 0 / 0 单」
+
+分母 `openBounties` 是**未交单数**，不是本期总单数：
+
+```text
+core/marketOverview.ts:93-104   if (!order.claimed) openBounties += 1;
+                                claimableBounties 只数未交且交得掉的
+MarketView.vue:939-940          :score-value="marketPulse.claimableBounties"
+                                :score-suffix="`/ ${marketPulse.openBounties} 单`"
+MarketView.vue:194              册口「赏」格 total: marketPulse.value.openBounties
+MarketArcade.vue:78             市桥图「赏 {{ bounties }}/{{ bountiesTotal }}」
+```
+
+`LedgerHeader.vue:20-23,59` 的 `hasScore` 只把**空串**当「没有分数」，
+`0` 照印；`LedgerTally` 同理。于是本期四单全交掉之后（`BOUNTY_SLOTS = 4`，
+`data/bounty.ts:14`；刷新周期 `BOUNTY_REFRESH_SECONDS = 14400`，`:15`），
+章首读作：
+
+```text
+可交 0 / 0 单    换榜 03:59:59
+```
+
+而下方「本期赏单」**还列着四单**（已交，按钮置灰「已交」）。同一个数在读者眼里
+是「本期一单也没有」，与下面四行直接打架。册口与市桥图同样印 `0/0`。
+
+**可达性。** 正常玩：攒够材料 → 逐单交 / 一键领取 → 四单全交。此后到下一次换榜
+（最长 4 小时）一直停在这一态。**不是罕见边界，是每期都会经过的一段**。
+
+**修法（已按 Lead 授权落地，见 §61）。** 三处同源：`openBounties === 0` 时章首换口为
+「本榜 已交完 · 换榜后可再接」；册口「赏」格把 `total` 传空串（`LedgerTally` 以空串隐藏
+分母），`detail` 说「本期已交完 · 换榜后可再接」；市桥图的「赏」caption 在
+`bountiesTotal === 0` 时改「赏 已尽」。`marketDesk.spec.ts:234-243` 用正则钉住了
+`score-value` + `score-suffix` 的结构，已一并更新，并补了「四单全交不印 0/0」回归。
+
+## 五十七、边界（只登记，未改）
+
+### 57.1 0 词条装备：「已封存 0/0」
+
+`sealCapacity = max(0, affixes.length - 1)`（`core/reforge.ts:131-133`），
+0 词条的凡品 → 上限 0；而 `reforgeCost` **明确允许**它重铸
+（`reforge.ts:90-94` 的注释：0 词条不是「无重铸余地」，重铸正是让它从零出词条）。
+面板 `EquipReforgePanel.vue:361` 直印 `已封存 {{ sealed }}/{{ sealCapacity(inst) }}`，
+于是 0 词条装备读作「已封存 **0/0**」。
+
+这是算术真值，不是数字错 —— 但它与本节其余几处同类，先登记：0 词条时这一格该印
+「尚无可封存」而不是 `/0`。0 词条的凡品在低阶掉落里可达（`data/qualities.ts` 凡品
+词条下限为 0）。
+
+### 57.2 满收 / 满境：「余 0」与「尽收」同屏
+
+```text
+TitlesView.vue:157   名号章首   余 0 顶未得
+TitlesView.vue:129   同一屏     名号尽收
+TitlesView.vue:385   灵兽章首   余 0 只未逢
+TitlesView.vue:363   同一屏     灵兽尽收 · 四十四只俱已结缘
+RealmCodexView.vue:12-13  满级  已渡 20 境 · 脚下第 21 境 · 尚余 0 境
+```
+
+两处数字都不假（20 + 1 + 0 = 21 闭合，44 只全结缘），只是**满态措辞没换口**：
+章首仍报「余 0」，紧邻的卡片已经报「尽收」。同一状态两种读法，与第 2 轮
+「同一事实只说一遍」的纪律不一致。低风险，只登记。
+
+### 57.3 满级装备：强化入口整块消失，没有上限读数
+
+`equipUpgradeCost` 在 `inst.level >= equipLevelCap()` 时返回 null
+（`core/forge.ts:34-38`），而三处 UI 都以它为门：
+
+```text
+EquipUpgradePanel.vue:70    <template v-if="inst && upCost">  ← 整块（含「强化 +N / 上限」）
+EquipmentDetailDialog.vue:334  v-if="upCost"                  ← 页脚「强 化」钮
+```
+
+于是满级装备**看不到任何「已至上限」的读数** —— 名字旁只有 `+9`
+（`EquipmentDetailDialog.vue:56`），没有 `/ 上限 9`。对照法宝：
+`artifactLevelLabel(level)` 报「祭炼 9/9 重」（`data/artifacts.ts:964`），
+满重仍有读数可看。这不是撒谎，是满态缺一句收口；且 `equipLevelCap` 会随洞府锻造
+加成变化，玩家更需要看到「上限是几」。只登记。
+
+## 五十八、误报排除（查过，不是缺陷）
+
+### 58.1 「现看 1–0」家族：其余五处都有非空守卫
+
+第 2 轮修的是行囊（`ui/inventoryDesk.ts` 的 `inventoryListHint`）。本轮把全仓
+`现看 start+1–shown` 逐处核了一遍，其余五处都套在 `v-if` 非空里，空清单不会渲染区间：
+
+```text
+ArtifactPanel.vue:81        v-if="artifactRows.length"
+MarksPanel.vue:22 / 66      v-if="endgame.marks.length"
+GongfaSection.vue:105       v-if="activeGongfaItems.length"
+SlotCandidatesDialog.vue:27 v-if="pickerRows.length"
+AffixTransferPanel.vue:240  v-if="candidates.length"
+LegacyView.vue:488 / 1002   lifePage.start > 0 / lossPage.start > 0 三元守卫
+```
+
+### 58.2 战斗日志与斗法录的 0/0：有「无声」分支
+
+`CombatPanel.vue:256` 的 `{{ displayed }}/{{ battleLogTotal }} 行` 包在
+`v-if="battleLogTotal > 0"` 里，否则印「山风掠过,四下无声」；
+`GauntletPanel.vue:63/95` 的分行读数只在有战报的面板里出现，空时印「此战无录」。
+
+### 58.3 成就组 0/0 不可达
+
+`achievementGroups` 由 `achievementRows` 分组反推（`CollectionView.vue:691-714`），
+组的总数就是行数 —— 空组不会进列表，`g.total === 0` 不可达；
+模板里 `g.total > 0 ? … : 0`（`:164`）只是防御。
+
+### 58.4 首页日课 0/0 不可达
+
+`dailyRows` 来自 `dailyRowsOf` 的两块任务板（`engineDailies.ts:42-48`），
+两块都由 `DAILY_TASKS` / `dailyTasksFor(true)` 生成、恒非空；模板另有
+「今日没有排定日课」的 `v-else-if`（`HomeView.vue:346`）作兜底。
+
+### 58.5 构筑对局 0/0 不可达
+
+`BuildView.vue` 的「N / M 类过半」章首（`:188`）整册包在 `v-if="build"`
+里（`:42`）；`build` 为 null（道途未成）时对局章节不渲染，`matchupTotal`
+不可能在屏幕上取 0。
+
+### 58.6 NaN / Infinity 复核
+
+第 170 轮已对零资源 / 满背包 / 空档扫过 15 页。本轮复核本轮新增边界附近的三个
+速率分支，都是人话而非脏值：
+
+```text
+CultivationView.vue:873   qiRegenPerSec > 0 ? ceil(short / regen) : Infinity → 上方另有分支不印
+CultivationView.vue:685   速度不可用 → 不报（注释：不印 Infinity）
+ui/expProgressNote.ts     两端收口：<1% 说「刚起步」、0.995~1 说「将要圆满」
+```
+
+### 58.7 无道途门槛：第五轮已登记，本轮复核仍成立
+
+`ExpeditionPanel.vue:502` 的启程门只读 `expeditionEntryShort > 0`，
+而 `startWorldExpedition` 还要 `endgame.daoPath`（`core/expedition.ts:361-364`）。
+这是本文件 §37.1 的既有边界，本轮不改判、不重复登记。
+
+## 五十九、可执行最小复现
+
+临时探针（一条不入库的 spec，跑完即删；源码与读数如下）。
+三条真缺陷与三条边界各有一条可执行复现，另两组是误报复核。
+
+### R1（真缺陷 1）：0 只灵兽时唤不来 —— 真实 Pinia
+
+```ts
+setActivePinia(createPinia());
+const player = usePlayerStore();
+const quests = useQuestsStore();
+expect(quests.collections.pet).toHaveLength(0);
+expect(player.setPet(PETS[0].id)).toBe("尚未与它结缘 —— 先让它愿意追随你");
+expect(player.petId).toBeNull();
+// 源：空态文案 vs 谱里 v-if="row.owned" 的唤来钮
+```
+
+实测输出：`P1 setPet(pet_qingyu) → "尚未与它结缘 —— 先让它愿意追随你"`。
+
+### R2（真缺陷 1 · 名号）：0 顶时佩不上
+
+```ts
+expect(quests.titlesOwned).toHaveLength(0);
+expect(titleEntryState({ owned: false, worn: false }).label).toBe("未获得");
+// 源：TitlesView.vue:226 佩戴钮 v-if="row.owned"
+```
+
+### R3（真缺陷 2）：可凝 0/0
+
+```ts
+const pulse = soulOverview({
+  activeSouls: [], soulList: [], items: [],
+  equippedUids: new Set(), daoSource: 0,
+});
+expect(`${pulse.affordableRefines}/${pulse.refinableCount}`).toBe("0/0");
+// 源：:187 fact 与 :788 total 直拼；:224 / :503 / :791 三处另有零态分支
+```
+
+实测输出：`P3 可凝读数 → 0/0`。
+
+### R4（真缺陷 3）：悬赏 0/0
+
+```ts
+const claimed = [0, 1, 2, 3].map((idx) => ORDER({ idx, claimed: true }));
+const pulse = marketOverview([{ sold: false }], claimed, HOLDINGS, 0);
+expect(`${pulse.claimableBounties} / ${pulse.openBounties}`).toBe("0 / 0");
+// 源：MarketView.vue:939-940 章首、:194 册口；MarketArcade.vue:78 市桥图
+```
+
+实测输出：`P4 悬赏读数 → 可交 0 / 开单 0`。
+
+### R5（边界 57.1）：0 词条的封存上限
+
+```ts
+const inst = { uid: "u1", templateId: "w_zidian", quality: "mortal",
+               tier: 1, level: 0, affixes: [] };
+expect(sealCapacity(inst)).toBe(0);
+expect(reforgeCost(inst)).not.toBeNull();
+```
+
+实测输出：`P5 sealCapacity → 0 · reforgeCost → { stone: 4.8e+1, dust: 30 }`。
+
+### R6（边界 57.2）：满级满境的余境
+
+```ts
+const overview = realmCodexOverview(
+  realmCodexCurrent(MAX_MAJOR),
+  realmCodexWorldRows(MAX_MAJOR),
+);
+expect({ position: overview.position, total: overview.total,
+         remaining: overview.remaining })
+  .toEqual({ position: 21, total: 21, remaining: 0 });
+```
+
+实测输出：`{ passed: 20, position: 21, total: 21, remaining: 0, worldIndex: 4 }`。
+
+### R7（误报复核）：「现看」五处守卫与日志分支都在
+
+```ts
+// 逐条 readSource + 正则：守卫紧邻区间读数（不存在空清单拼 1–0）
+```
+
+实测 7 条误报用例全绿。
+
+## 六十、运行结果与范围证据
+
+### 60.1 本轮实际跑过的
+
+```text
+临时探针（14 条：三真缺陷 8 条 + 边界/满态 4 条 + 误报 2 条）  14 passed
+相关既有 spec（11 文件）                                    109 passed
+  titlesDesk / soulTallyFields / soulDesk / soulOverview /
+  marketOverview / reforge / reforgeAuto / reforgeWording /
+  marketDesk / marketShelf / realmCodexDesk
+vue-tsc -b（bun run type-check）
+  第一次跑时红：唯一来源是并行 shrink 任务当时留下的未跟踪临时探针
+  （8 条 TS 错误全在该文件）；用排除该文件的临时 tsconfig 跑同一套检查 → exit 0。
+  并行任务删掉探针后复跑整仓：exit 0（见 §61.4）。
+```
+
+### 60.2 没跑的
+
+全量 `vp test`、浏览器门（`layout-check` / `ui-smoke`）不在本轮范围；
+未提交 git。三条真缺陷当时未改产品，Lead 授权后的修复与门禁见 §61。
+
+### 60.3 范围证据
+
+- 审计阶段只改本文件；临时探针跑完删除，未留在仓库里。授权后的产品改动见 §61.5。
+- 读过的源码面：`src/views/*`（19 个）、`src/components/**`（模板读数与空态）、
+  `src/ui/{soulOverview…}`、`src/core/{soulOverview,marketOverview,reforge,realmCodex,
+  suppress,engineDailies,expedition}`、`stores/{player,quests,market,bounty,inventory}`。
+- 既有结论复核：本文件 §10（1–0 修复）、§35 #64（器魂门）、§37.1（无道途门）、
+  `docs/development.md:9301`（164 轮空态普查）、`:9563`（170 轮坏档扫描）。
+
+### 60.4 判据建议（已随修复同批落地，见 §61）
+
+```text
+① 空态入口可执行：0 持有量时，空态文案点名的「谱」里不得只有 v-if owned 的钮
+   → titlesDesk.spec 的「名兽空态」describe（纯函数两分支 + 视图接线 + 钮守卫）
+② LedgerTally / LedgerHeader 的零态：分母为 0 时不印「0/0」
+   → soulTallyFields.spec 的「可凝为 0」describe（真 core 上锁态 + 两个出口 + 视图）
+③ 悬赏章首 0 开单：补一条「已交完」分支
+   → marketDesk.spec 的「四单全交」describe（纯函数 + 章首/册口/市桥图接线）
+```
+
+## 六十一、第七轮修复落地（Lead 授权）
+
+三条真缺陷按 Lead 授权修掉；边界三条只登记、未动。先 RED → GREEN，每条再做一次
+旧实现注入；不提交 git。
+
+### 61.1 修了什么
+
+| # | 位置 | 改法 | 落点 |
+| ---: | --- | --- | --- |
+| 1 | 灵兽 / 名号空态 | 空态按**持有量**分支：0 件时指真实入口（成就 / 历练际遇），已有但未佩 / 未在伴才读原句 | `ui/titlesDesk.ts:60-73`（`titleEmptyCopy` / `petEmptyCopy`）；`TitlesView.vue:94`、`:345` |
+| 2 | 器魂「可凝 0/0」 | 章首 fact 与账格 `total` 走零态出口：可凝为 0 时只报闲置数，账格传空串由 `LedgerTally` 隐藏分母 | `ui/soulLedger.ts:31-47`；`SoulsView.vue:187`、`:789` |
+| 3 | 坊市悬赏「0/0」 | 未交单归零时章首换口「本榜 已交完 · 换榜后可再接」，账格去分母、`detail` 说去路，市桥图报「赏 已尽」；数字真值（`tallyValue` / `total`）仍同源，`data-*` 落点不改语义 | `ui/marketBounty.ts:46-82`；`MarketView.vue:128`、`:200-208`、`:942-947`；`MarketArcade.vue:83` |
+
+三处的共同口径只有一句：**读数直拼的分母会归零时，不许把 0 当分母印出去**。
+第 1 条把「读者照着做」也算进同一条纪律：0 件时谱里没有钮，指过去就是一句空话。
+
+### 61.2 先 RED（新判据对旧实现）
+
+```text
+titlesDesk.spec    5 failed / 9 passed
+  · titleEmptyCopy / petEmptyCopy 尚不存在
+  · 视图仍写死「从名号谱里择一枚佩上」「从灵兽谱唤来一只」
+soulTallyFields.spec  import 失败（@/ui/soulLedger 尚不存在）
+marketDesk.spec       import 失败（@/ui/marketBounty 尚不存在）
+```
+
+### 61.3 旧实现注入（各做一次，改完即还原）
+
+```text
+注入 1  TitlesView 两处空态改回旧句
+        titlesDesk：1 failed / 13 passed（「视图把持有量喂给这两句空态」）
+注入 2  SoulsView 章首 fact 与账格 total 改回直拼
+        soulTallyFields：1 failed / 6 passed（「章首 fact 走零态分支」）
+注入 3  MarketView 五处绑定 + 册口三字段改回直拼
+        marketDesk：3 failed / 14 passed（总账/章首/零态接线）
+注入 4  MarketArcade 「赏」caption 改回 N/M
+        marketDesk：1 failed / 16 passed（「市桥图零开单时不再印 0/0」）
+还原后：三文件 38 passed
+```
+
+### 61.4 门禁（本轮实际跑过的）
+
+```text
+三个直接相关 spec（new/改）                    38 passed
+相关 spec 批（18 文件）                        18 passed / 121 passed
+uiLayering.spec（视图结构）                    256 passed
+vp lint（10 个改动文件）                       0 warning / 0 error
+vp fmt --check（10 个改动文件）                通过（2 个文件曾漂移，已 fmt）
+bun run type-check（整仓）                      exit 0（并行任务删掉临时探针后复跑）
+```
+
+并行 shrink 任务收尾时删掉了它的临时探针，整仓 `bun run type-check` 复跑 exit 0；
+`testSurfaceHygiene` 也从点名变为全绿。本轮 10 个改动文件类型干净。
+
+### 61.5 范围证据
+
+- 产品改动 7 个文件：`ui/titlesDesk.ts`、`ui/soulLedger.ts`（新）、
+  `ui/marketBounty.ts`（新）、`views/{TitlesView,SoulsView,MarketView}.vue`、
+  `components/market/MarketArcade.vue` —— 其中两个是新模块。
+- 判据改动 3 个文件（**扩展既有 spec，不新增 spec 文件**，故 README / development
+  的 spec 数不动）：`ui/titlesDesk.spec.ts`、`ui/soulTallyFields.spec.ts`、
+  `ui/marketDesk.spec.ts`（另更新了它钉住悬赏章首结构的两条正则）。
+- 未改：`setPet` 的拒绝臂、`LedgerTally` / `LedgerHeader` 组件、`marketOverview`
+  的结算、`soulOverview` 的判据、`v-if="row.owned"` 两处钮门 —— 修的全是呈现侧。
+- 边界三条（§57）一字未动；无道途门槛（§37.1）仍只登记。
+- 未提交 git；临时探针与临时 tsconfig 已删。
+
+### 61.6 遗留
+
+- 边界 57.1（0 词条「已封存 0/0」）与 57.2（满收「余 0」）与 57.3（满级装备
+  无上限读数）仍只登记，等下一轮裁决；57.1 若要修，建议与 `sealCapacity`
+  的语义一起写成「尚无可封存」，而不是在视图里再拼一个特例。
+- 悬赏「四单全交」只是去掉了 0/0，没有新增「本期已尽」的空态插图 / 区块；
+  正文仍列四单（已交），这是刻意的 —— 已交的单是本期回看，不是待办。
+- 真浏览器门（`layout-check` 的 `[390-market]`）本轮未跑：它拿
+  `data-market-chapter-value/total` 与摊面件数对账，本轮保持这两个落点为数字、
+  且正常态文案逐字未变，预期不红；由 Lead 收尾时一并跑。

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
-import { nameBeastMeter, petEntryState, titleEntryState } from "./titlesDesk";
+import {
+  nameBeastMeter,
+  petEmptyCopy,
+  petEntryState,
+  titleEmptyCopy,
+  titleEntryState,
+} from "./titlesDesk";
 
 const source = readSource;
 
@@ -294,5 +300,52 @@ describe("名号页 · 「尚未佩印」不许在首屏说两遍", () => {
       factLine,
       "章首 fact 又写了「尚未佩印」—— 卡片空态已经说过,且那边还带操作指引",
     ).not.toContain("尚未佩印");
+  });
+});
+
+describe("名兽空态 · 0 件时不把玩家指去一个按不动的谱", () => {
+  /*
+   * 复现（第七轮 §54）：
+   *
+   *   新档 quests.titlesOwned = [] / quests.collections.pet = []
+   *   空态写「从名号谱里择一枚佩上」「从灵兽谱唤来一只」
+   *   而谱里的佩戴 / 唤来钮只对 owned 行渲染（TitlesView.vue:226 / :498）
+   *   —— 0 顶 / 0 只时那两枚钮一枚都不存在，照做会落空。
+   *
+   * 修法：空态按**持有量**分支。0 件时指真实入口（成就 / 历练际遇），
+   * 已有但未佩 / 未在伴时才轮到「去谱里挑」。
+   */
+  it("0 顶名号：指着成就，不叫玩家去谱里挑一顶", () => {
+    const copy = titleEmptyCopy(0);
+    expect(copy).toContain("成就");
+    expect(copy, "0 顶时谱里没有佩戴钮，不能叫玩家去挑").not.toContain("从名号谱");
+  });
+
+  it("已有名号但未佩：仍读谱里挑一枚", () => {
+    expect(titleEmptyCopy(1)).toContain("从名号谱里择一枚佩上");
+    expect(titleEmptyCopy(29)).toContain("从名号谱里择一枚佩上");
+  });
+
+  it("0 只灵兽：指着历练际遇，不叫玩家去谱里唤来", () => {
+    const copy = petEmptyCopy(0);
+    expect(copy).toContain("际遇");
+    expect(copy, "0 只时谱里没有唤来钮").not.toContain("从灵兽谱唤来");
+  });
+
+  it("已有灵兽但未在伴：仍读谱里唤来一只", () => {
+    expect(petEmptyCopy(1)).toContain("从灵兽谱唤来一只");
+    expect(petEmptyCopy(44)).toContain("从灵兽谱唤来一只");
+  });
+
+  it("视图把持有量喂给这两句空态", () => {
+    const view = source("src/views/TitlesView.vue");
+    expect(view, "名号空态按已得数分支").toContain("{{ titleEmptyCopy(titleMeter.owned) }}");
+    expect(view, "灵兽空态按已结缘数分支").toContain("{{ petEmptyCopy(ownedPetCount) }}");
+    expect(view, "佩戴钮仍只对 owned 行出现").toMatch(
+      /v-if="row\.owned"[\s\S]{0,220}toggleTitle\(row\.def\.id\)/,
+    );
+    expect(view, "唤来钮仍只对 owned 行出现").toMatch(
+      /v-if="row\.owned"[\s\S]{0,260}togglePet\(row\.def\.id\)/,
+    );
   });
 });

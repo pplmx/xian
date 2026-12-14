@@ -51,6 +51,7 @@ import { setCounts } from "@/core/equipSet";
 import { colorWithAlpha } from "@/ui/colorVar";
 import { isRareQuality, qualityTextColor, qualityTierStyle } from "@/ui/qualityTier";
 import { marketEquipView, type MarketEquipView } from "@/ui/marketShelf";
+import { bountyDeskFields } from "@/ui/marketBounty";
 import QualitySeal from "@/components/common/QualitySeal.vue";
 import GameIcon from "@/components/common/GameIcon.vue";
 import FolioPageHeader from "@/components/common/FolioPageHeader.vue";
@@ -119,6 +120,12 @@ const bountyHoldings = computed(() => ({
 const marketPulse = computed(() =>
   marketOverview(market.stock, bounty.orders, bountyHoldings.value, market.consign.length),
 );
+/**
+ * 悬赏这一摊的章首 / 册口读数 —— 未交单数会归零，零态换口收在 ui/marketBounty。
+ * 数字真值（`tallyValue` / `total`）同源，`data-*` 落点也读它：
+ * 真浏览器门要拿它与摊面实际件数对账（见 layout-check 的 [390-market]）。
+ */
+const bountyDesk = computed(() => bountyDeskFields(marketPulse.value));
 
 // 在长货架底部换册时，内容区会继承旧的 scrollTop；新册较短时便落在半截。
 watch(marketTab, () => {
@@ -190,18 +197,15 @@ const marketLedgerRows = computed(() => [
     id: "bounty" as const,
     mark: "赏",
     label: "悬赏",
-    value: marketPulse.value.claimableBounties,
-    total: marketPulse.value.openBounties,
-    unit: "单可交",
+    value: bountyDesk.value.tallyValue,
+    total: bountyDesk.value.total,
+    unit: bountyDesk.value.tallyUnit,
     /*
      * 换榜时钟同样归账首报(第贰册)。这里改报该摊**独有**的一件事:
      * 有几单能一键交 —— 那是「现在点进去能得到什么」,总账摘要就该答这个,
      * 而且与 `marketLead` 的「其中 N 单可一键交」同一份数据。
      */
-    detail:
-      marketPulse.value.autoClaimableBounties > 0
-        ? `${marketPulse.value.autoClaimableBounties} 单可一键交`
-        : "",
+    detail: bountyDesk.value.detail,
   },
   {
     id: "sell" as const,
@@ -935,12 +939,12 @@ function bountyReady(o: BountySlot): boolean {
           eyebrow="第贰册 · 收榜"
           title="本期赏单"
           description="商号收购，交货即得；所需、缺口与酬劳逐单摊开。"
-          score-label="可交"
-          :score-value="marketPulse.claimableBounties"
-          :score-suffix="`/ ${marketPulse.openBounties} 单`"
+          :score-label="bountyDesk.label"
+          :score-value="bountyDesk.value"
+          :score-suffix="bountyDesk.suffix"
           :meta="`换榜 ${formatCountdown(bountyRemainingSec(bounty.bountyAt, now))}`"
-          :data-market-book-value="marketPulse.claimableBounties"
-          :data-market-book-total="marketPulse.openBounties"
+          :data-market-book-value="bountyDesk.tallyValue"
+          :data-market-book-total="bountyDesk.total"
         >
           <template #actions>
             <button

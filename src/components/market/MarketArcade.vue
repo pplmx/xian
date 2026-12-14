@@ -75,7 +75,13 @@
 
     <span class="market-arcade__caption">
       <span class="tabular">货 {{ goods }}/{{ goodsTotal }}</span>
-      <span class="tabular">赏 {{ bounties }}/{{ bountiesTotal }}</span>
+      <!--
+        赏摊的「总数」是**未交单数**（core/marketOverview），四单全交后归零。
+        照旧拼 N/M 会印出「赏 0/0」——与正文「本期已交完」打架，故零态换口。
+      -->
+      <span class="tabular">{{
+        bountiesTotal > 0 ? `赏 ${bounties}/${bountiesTotal}` : "赏 已尽"
+      }}</span>
       <span class="tabular">寄 {{ consign }}/{{ consignSlots }}</span>
     </span>
   </div>

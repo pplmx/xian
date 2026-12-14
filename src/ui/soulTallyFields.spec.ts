@@ -26,6 +26,9 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import type { EquipmentInstance } from "@/types";
+import { soulOverview } from "@/core/soulOverview";
+import { soulGatewayFact, soulRefineTallyTotal } from "@/ui/soulLedger";
 
 /** 从源里抠出器魂三格的 mark / label / unit */
 function soulTallyFields(): { id: string; mark: string; label: string; unit: string }[] {
@@ -79,5 +82,64 @@ describe("器魂三格 · 印 / 状态 / 单位各说一件事", () => {
       active.label,
       `状态该说这个数是什么(已用),而不是重复印与量词(实见「${active.label}」)`,
     ).toBe("已用");
+  });
+});
+
+describe("器魂 · 可凝为 0 时不印「0/0 件」", () => {
+  /*
+   * 复现（第七轮 §55）：
+   *
+   *   SoulsView.vue:187  章首 fact  散 0 缕 · 凝 0/0 件
+   *   SoulsView.vue:788  账格 total  → 「可凝 0/0 件」
+   *
+   * `soulOverview` 在行囊里没有可凝法器时给 refinableCount = 0，
+   * 而 `LedgerTally` 的 hasTotal 只把**空串**当作「没有分母」——
+   * 0 会照印成 /0。同一页 :224 / :503 / :791 三处都守了零态，只这两处没守。
+   */
+  it("把最后一件能凝的法器锁上：refinableCount 归零（真 core）", () => {
+    const locked: EquipmentInstance = {
+      uid: "u1",
+      templateId: "w_zidian",
+      quality: "heaven",
+      tier: 9,
+      level: 0,
+      affixes: [{ id: "crit3", roll: 1 }],
+      locked: true,
+    };
+    const pulse = soulOverview({
+      activeSouls: [],
+      soulList: [],
+      items: [locked],
+      equippedUids: new Set<string>(),
+      daoSource: 0,
+    });
+    expect(pulse.refinableCount, "上锁的件不入炉").toBe(0);
+    expect(soulGatewayFact(0, pulse), "零可凝时只报闲置数，不拼分母").toBe("散 0 缕 · 暂无可凝");
+    expect(soulGatewayFact(0, pulse)).not.toContain("0/0");
+  });
+
+  it("可凝非 0 时与原口径逐字一致", () => {
+    expect(soulGatewayFact(2, { affordableRefines: 1, refinableCount: 3 })).toBe(
+      "散 2 缕 · 凝 1/3 件",
+    );
+  });
+
+  it("账格 total：0 时传空串（LedgerTally 以空串隐藏分母），非 0 原样传数", () => {
+    expect(soulRefineTallyTotal(0)).toBe("");
+    expect(soulRefineTallyTotal(3)).toBe(3);
+    expect(soulRefineTallyTotal(Number.NaN)).toBe("");
+  });
+
+  it("视图：章首 fact 与账格 total 都走这两个零态出口", () => {
+    const view = readSource("src/views/SoulsView.vue");
+    expect(view, "章首 fact 走零态分支").toContain(
+      "soulGatewayFact(idleSoulRows.length, soulPulse)",
+    );
+    expect(view, "账格 total 走零态分支").toContain(
+      "total: soulRefineTallyTotal(soulPulse.value.refinableCount)",
+    );
+    expect(view, "卷首不再直拼 N/M 件").not.toContain(
+      "散 ${idleSoulRows.length} 缕 · 凝 ${soulPulse.affordableRefines}/${soulPulse.refinableCount} 件",
+    );
   });
 });

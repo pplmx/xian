@@ -184,7 +184,7 @@
             index="贰"
             title="两处门径"
             hint="散置形意 · 凝炼台"
-            :fact="`散 ${idleSoulRows.length} 缕 · 凝 ${soulPulse.affordableRefines}/${soulPulse.refinableCount} 件`"
+            :fact="soulGatewayFact(idleSoulRows.length, soulPulse)"
           />
           <div class="soul-register__body">
             <div class="soul-gateway-grid">
@@ -631,6 +631,7 @@
 import "@/styles/pages/souls.css";
 import InkScene from "@/components/common/InkScene.vue";
 import { sceneTerrainOfSoul } from "@/ui/sceneTerrain";
+import { soulGatewayFact, soulRefineTallyTotal } from "@/ui/soulLedger";
 import { focusListRow } from "@/composables/useListFocus";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -785,7 +786,7 @@ const soulLedgerRows = computed(() => [
     mark: "凝",
     label: "可凝",
     value: soulPulse.value.affordableRefines,
-    total: soulPulse.value.refinableCount,
+    total: soulRefineTallyTotal(soulPulse.value.refinableCount),
     unit: "件",
     detail:
       soulPulse.value.refinableCount > 0

@@ -7,6 +7,9 @@ import { qualityTextColor } from "@/ui/qualityTier";
 import { useMarketStore } from "@/stores/market";
 import { useResourcesStore } from "@/stores/resources";
 import { useUiStore } from "@/stores/ui";
+import type { BountySlot } from "@/data/bounty";
+import { marketOverview, type MarketHoldings } from "@/core/marketOverview";
+import { bountyDeskFields } from "@/ui/marketBounty";
 
 const source = readSource;
 
@@ -106,7 +109,8 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
     expect(markers, "总账运行时落点只能有一个").toHaveLength(1);
     expect(view, "汇总仍走 core/marketOverview 唯一一份").toContain("marketOverview(");
     expect(view, "总账货架总数读同一份汇总").toContain("marketPulse.value.goodsTotal");
-    expect(view, "总账悬赏总数读同一份汇总").toContain("marketPulse.value.openBounties");
+    expect(view, "总账悬赏读数走同一份零态口径").toContain("bountyDeskFields(marketPulse.value)");
+    expect(view, "总账悬赏总数仍从同一份汇总取").toContain("total: bountyDesk.value.total");
     expect(view, "总账寄卖总数读机制常量").toContain("total: MARKET_CONSIGN_SLOTS");
     expect(view, "三册册口由同一份行数据生成").toContain(':tabs="marketLedgerRows"');
     expect(view, "账格由共享组件承担").toContain("<MarketChapterRail");
@@ -231,17 +235,17 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
       ':data-market-book-total="marketPulse.goodsTotal"',
     );
 
-    expect(heads[1], "悬赏章首直读可交与开单").toMatch(
-      /eyebrow="第贰册 · 收榜"[\s\S]*title="本期赏单"[\s\S]*:score-value="marketPulse\.claimableBounties"[\s\S]*:score-suffix="`\/ \$\{marketPulse\.openBounties\} 单`"/,
+    expect(heads[1], "悬赏章首走零态口径（可交 / 开单仍同源）").toMatch(
+      /eyebrow="第贰册 · 收榜"[\s\S]*title="本期赏单"[\s\S]*:score-label="bountyDesk\.label"[\s\S]*:score-value="bountyDesk\.value"[\s\S]*:score-suffix="bountyDesk\.suffix"/,
     );
     expect(heads[1], "悬赏章首报真实换榜时钟").toContain(
       "formatCountdown(bountyRemainingSec(bounty.bountyAt, now))",
     );
     expect(heads[1], "悬赏章首与册口读同一份可交真值").toContain(
-      ':data-market-book-value="marketPulse.claimableBounties"',
+      ':data-market-book-value="bountyDesk.tallyValue"',
     );
     expect(heads[1], "悬赏章首与册口读同一份开单总数").toContain(
-      ':data-market-book-total="marketPulse.openBounties"',
+      ':data-market-book-total="bountyDesk.total"',
     );
     expect(heads[1], "一键交货仍留在章首动作席").toContain("<template #actions>");
 
@@ -382,5 +386,84 @@ describe("坊市货架 · 材料一摞的件数与入账同源", () => {
     expect(view, "材料格不许再印常数 12 —— 坏档下界面会多报九件").not.toContain(
       '"灵草" : "玄铁" }} ×{{ MARKET_MAT_COUNT }}',
     );
+  });
+});
+
+describe("坊市悬赏 · 四单全交后不印「0/0 单」", () => {
+  /*
+   * 复现（第七轮 §56）：
+   *
+   *   openBounties 是**未交单数**（core/marketOverview.ts:93-104），
+   *   四单全交后它归零；而章首（MarketView.vue:939-940）、册口
+   *   （:194）、市桥图（MarketArcade.vue:78）都直拼「可交 / 开单」，
+   *   于是读到「可交 0 / 0 单」，下方却还列着四单（已交）。
+   *
+   * 修法：openBounties 为 0 时换口为「本榜已交完 · 换榜后可再接」；
+   * 账格去掉分母；市桥图说「赏 已尽」。数字真值仍由同一份汇总供。
+   */
+  const ORDER = (over: Partial<BountySlot>): BountySlot => ({
+    idx: 0,
+    kind: "herb",
+    kindId: "herb",
+    target: 30,
+    tier: 0,
+    reward: gn(100),
+    extra: 0,
+    claimed: false,
+    ...over,
+  });
+  const HOLDINGS: MarketHoldings = { herbs: 0, ore: 0, pills: {}, bagTiers: [] };
+  const overviewOf = (claimed: number[], holdings: MarketHoldings = HOLDINGS) =>
+    marketOverview(
+      [{ sold: false }],
+      [0, 1, 2, 3].map((idx) => ORDER({ idx, claimed: claimed.includes(idx) })),
+      holdings,
+      0,
+    );
+
+  it("四单全交：章首换口，不出现「0 / 0 单」", () => {
+    const fields = bountyDeskFields(overviewOf([0, 1, 2, 3]));
+    expect(fields.label).toBe("本榜");
+    expect(fields.value).toBe("已交完");
+    expect(fields.suffix).toContain("换榜后可再接");
+    expect(`${fields.value}${fields.suffix}`, "零开单时不许再印分母").not.toContain("0 / 0");
+    expect(fields.tallyValue, "账格的数字真值仍是可交单数").toBe(0);
+    expect(fields.total, "账格 total 传空串，LedgerTally 隐藏分母").toBe("");
+    expect(fields.tallyUnit).toBe("单可交");
+    expect(fields.detail).toContain("已交完");
+  });
+
+  it("还有未交单：章首仍是「可交 N / M 单」，账格带分母", () => {
+    const fields = bountyDeskFields(overviewOf([]));
+    expect(fields.label).toBe("可交");
+    expect(fields.value).toBe(0);
+    expect(fields.tallyValue).toBe(0);
+    expect(fields.suffix).toBe(" / 4 单");
+    expect(fields.total).toBe(4);
+    expect(fields.tallyUnit).toBe("单可交");
+    expect(fields.detail, "旧口径：没有可一键交的单就不硬凑一句").toBe("");
+  });
+
+  it("可一键交的明细仍随市况走", () => {
+    const fields = bountyDeskFields(overviewOf([], { herbs: 30, ore: 0, pills: {}, bagTiers: [] }));
+    expect(fields.value).toBe(4);
+    expect(fields.tallyValue).toBe(4);
+    expect(fields.detail).toBe("4 单可一键交");
+  });
+
+  it("章首、册口与市桥图读同一份零态口径", () => {
+    const view = source("src/views/MarketView.vue");
+    const arcade = source("src/components/market/MarketArcade.vue");
+    expect(view, "章首 label/value/suffix 走 bountyDesk").toContain(
+      ':score-label="bountyDesk.label"',
+    );
+    expect(view).toContain(':score-value="bountyDesk.value"');
+    expect(view).toContain(':score-suffix="bountyDesk.suffix"');
+    expect(view, "数字落点仍读同一份市况真值").toContain(
+      ':data-market-book-value="bountyDesk.tallyValue"',
+    );
+    expect(view).toContain(':data-market-book-total="bountyDesk.total"');
+    expect(view, "册口悬赏格走同一份字段").toContain("value: bountyDesk.value.tallyValue");
+    expect(arcade, "市桥图零开单时不再印 0/0").toMatch(/赏[\s\S]{0,120}bountiesTotal > 0/);
   });
 });

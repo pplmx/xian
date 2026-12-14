@@ -49,6 +49,27 @@ export function nameBeastMeter(owned: number, total: number): NameBeastMeter {
   };
 }
 
+/**
+ * 「当前佩印 / 当前相伴」空态那一句 —— 按**已经拥有几件**分支。
+ *
+ * 谱里的佩戴 / 唤来钮只对已拥有的行渲染（TitlesView 的 `v-if="row.owned"`）。
+ * 故 0 顶 / 0 只时叫玩家「从谱里挑一枚 / 从谱里唤一只」是一句**按不下去**的指路：
+ * 名号随成就而得、灵兽在历练际遇里结缘，真实入口都不在谱上。
+ * 已有但未佩 / 未在伴时，谱里确实有钮可点，才轮到原句。
+ */
+export function titleEmptyCopy(owned: number): string {
+  return finiteCount(owned) > 0
+    ? "从名号谱里择一枚佩上，行藏只取当前这一印。"
+    : "名号随成就而得 —— 先在功名榜里立一件，再回名号谱佩上。";
+}
+
+/** 灵兽那一侧的同一句 —— 0 只时指历练际遇，不指一个没有「唤来」钮的谱。 */
+export function petEmptyCopy(owned: number): string {
+  return finiteCount(owned) > 0
+    ? "从灵兽谱唤来一只，相伴加成随即进入人物总案。"
+    : "历练际遇里可结缘一只 —— 结缘而非猎取。";
+}
+
 /** 名号行的「佩 / 藏 / 未」只看当前佩戴与拥有状态。 */
 export function titleEntryState(row: { owned: boolean; worn: boolean }): NameBeastEntryState {
   if (row.worn) return { state: "active", mark: "佩", label: "佩戴中" };
