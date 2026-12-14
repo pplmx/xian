@@ -2,7 +2,7 @@
  * 离线结算 —— 「归来」系统
  * 与在线 Tick 共用同一套公式,按封顶时长折算收益
  */
-import type { EventDef, OfflineSummary, SmallResourceId } from "@/types";
+import type { EnemyDef, EventDef, OfflineSummary, SmallResourceId } from "@/types";
 import { add, gn, gnZero, isZero, mulN, sub } from "@/utils/gnum";
 import {
   formatDuration,
@@ -200,7 +200,6 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    *
    * 两条账都以「寿元走尽那一刻」为硬边界(见上面的 lifespanSec):寿终之后不再修行。
    */
-  const passiveSec = settleSec;
   /**
    * 时长账交给公共库算(见 core/engineWorld 的闲置模块):
    * 上限(洞府买的就是它)、效率(挂机折扣)、步数与余量各是各的数,
@@ -241,16 +240,14 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     }
   }
   const equipmentGained: OfflineSummary["equipment"] = [];
-  /** 离线期间装备折算产生的器灵尘(含自动回收、满包与腾位旧件) */
-  let recycledDust = 0;
-  /** 与上面那笔尘同源的折算件数;不能过后从装备清单里二次猜 */
-  let recycledEquipment = 0;
+  /** 离线期间装备折算:器灵尘(含自动回收、满包与腾位旧件)与同源的折算件数 */
+  const recycled = { dust: 0, equipment: 0 };
   const eventReceipts: OfflineSummary["eventReceipts"] = [];
   const collectEventReceipt = (res: EventResolution | null): void => {
     if (!res) return;
     equipmentGained.push(...res.equipment);
-    recycledDust += res.recycledDust;
-    recycledEquipment += res.recycledEquipment;
+    recycled.dust += res.recycledDust;
+    recycled.equipment += res.recycledEquipment;
     if (res.notableLines.length === 0) return;
     const same = eventReceipts.find(
       (r) =>
@@ -271,10 +268,10 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   // ---- 修炼 ----
   const expBefore = { ...player.exp };
   // 熔真所得要在总结里报出来:满级时修为不进 exp,只看 exp 会写「修为 +0」
-  const daoSourceBefore = useEndgameStore().daoSource;
+  const daoSourceBefore = endgameStore.daoSource;
   const qiBefore = resources.qi;
   const qiRegenRate = player.qiRegenPerSec;
-  const qiRegen = qiRegenRate * passiveSec;
+  const qiRegen = qiRegenRate * settleSec;
   /**
    * 灵气充盈的 `cultivationSpeed +15%`(见 data/constants 的 QI_RICH_BONUS)是
    * **看水位**的速率:在线逐拍取当拍水位,离线若只取开局那一刻,整段都按未充盈的
@@ -291,7 +288,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     ? 0
     : qiRegenRate > 0
       ? (richAt - qiBefore) / qiRegenRate
-      : passiveSec;
+      : settleSec;
   /**
    * 段内跨过充盈线的时刻(秒,从缺席起点算);`+∞` = 这一整段都未充盈。
    *
@@ -301,10 +298,10 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * 坏档(水位 / 回复速率非有限)退回「整段一档」的旧口径,不在这里造出 NaN 结算。
    */
   const richFromSec =
-    Number.isFinite(rawSecToRich) && rawSecToRich < passiveSec
+    Number.isFinite(rawSecToRich) && rawSecToRich < settleSec
       ? Math.max(0, rawSecToRich)
       : Number.POSITIVE_INFINITY;
-  const secToRich = Number.isFinite(richFromSec) ? richFromSec : passiveSec;
+  const secToRich = Number.isFinite(richFromSec) ? richFromSec : settleSec;
   /**
    * 窗口 `[fromSec, fromSec + lenSec]`(都从缺席起点算)里仍按低水位速率结算的秒数。
    * 灵气只涨不落 → 窗口要么全低、要么全高、要么从跨线点切成两截。
@@ -327,11 +324,11 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
      * `QI_RICH_BONUS`(见 property-tests 的 B84 残余)。这里只为取速率,灵气本身
      * 仍在下面统一入账;充盈线是标称容量的一半,永远在 `setQi` 的积余上限之内。
      */
-    if (secToRich < passiveSec) resources.setQi(richAt, player.qiCapValue);
+    if (secToRich < settleSec) resources.setQi(richAt, player.qiCapValue);
   }
   const cultRateRich = player.cultPerSec;
-  if (secToRich < passiveSec) {
-    routeCultGain(mulN(gn(player.cultPerSec), passiveSec - secToRich));
+  if (secToRich < settleSec) {
+    routeCultGain(mulN(gn(player.cultPerSec), settleSec - secToRich));
   }
 
   // ---- 灵气 ----
@@ -370,16 +367,12 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * B86 残余)。正常档不传终点,仍锚在归来时刻,读数逐位不变。
    */
   const suppressEndMs = diedInAbsence ? game.lastActiveAt + settleSec * 1000 : undefined;
-  const suppressYield = settleSuppressedRegions(
-    capSec,
-    rng,
-    {
-      lowSec: lowSecInWindow(passiveSec - capSec, capSec),
-      lowRate: cultRateLow,
-      richRate: cultRateRich,
-    },
-    suppressEndMs,
-  );
+  const cultTimeline = {
+    lowSec: lowSecInWindow(settleSec - capSec, capSec),
+    lowRate: cultRateLow,
+    richRate: cultRateRich,
+  };
+  const suppressYield = settleSuppressedRegions(capSec, rng, cultTimeline, suppressEndMs);
   /**
    * 妖气复聚要写进**归来卷轴**的账目,不能只靠一条提示条。
    *
@@ -401,11 +394,9 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     notes.push(
       `镇压诸域仍有余韵:灵石 +${formatGN(suppressYield.stone)}${extra ? ` · ${extra}` : ""}${dao}`,
     );
-    for (const eq of suppressYield.equipment) {
-      equipmentGained.push(eq);
-    }
-    recycledDust += suppressYield.recycledDust;
-    recycledEquipment += suppressYield.recycledEquipment;
+    equipmentGained.push(...suppressYield.equipment);
+    recycled.dust += suppressYield.recycledDust;
+    recycled.equipment += suppressYield.recycledEquipment;
   }
 
   // ---- 历练挂机 ----
@@ -458,6 +449,35 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
      */
     if (region) {
       const modeDef = EXPLORE_MODES[session.mode];
+      // 普通战/首领战共用一份镇压回执(suppressRateLine 单源):玩家要算得出这一区挂一夜值多少。
+      const claimSuppression = (): void => {
+        if (!checkSuppression(player, region.id)) return;
+        if (player.suppressQualified.includes(region.id)) return;
+        player.markSuppressQualified(region.id);
+        player.suppressRegion(region.id);
+        notes.push(
+          `你已彻底镇压${region.name},此后将自动产出:${suppressRateLine(region.id, regionRecallFor(region.id, player).prosperity)}`,
+        );
+      };
+      // 宿敌账(与在线逐场同源):批败够阈值报一次新宿敌,打赢账上的宿敌即当场雪耻。
+      const recordEnemyLosses = (enemy: { id: string; name: string }, times: number): void => {
+        const { list, becameNemesis } = recordLossBatch(
+          player.nemeses,
+          enemy.id,
+          enemy.name,
+          region.id,
+          nowMs,
+          times,
+        );
+        player.setNemeses(list);
+        if (!becameNemesis) return;
+        notes.push(`【宿敌】你已在${enemy.name}手下败北${NEMESIS_THRESHOLD}次——此敌已成你的宿敌!`);
+      };
+      const avengeEnemy = (enemy: { id: string; name: string }): void => {
+        if (!isNemesis(player.nemeses, enemy.id)) return;
+        player.setNemeses(markAvenged(player.nemeses, enemy.id, nowMs));
+        notes.push(`【雪耻】宿敌${enemy.name}已被斩于剑下!`);
+      };
       // 与在线同源:区域事件(妖潮/古墓/商队)同时改两件事 —— 危险(dangerMult)与加丰(rewardMult)。
       // 危险侧此前已接进离线;奖励侧漏了的话,事件就只剩「更难」没有「更丰」——
       // 在线 afterWin 每次取胜都乘 rewardMult,离线这里读同一份 regionEventDef,一次读两用
@@ -477,13 +497,19 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         petId: player.petId,
         eventId: regEvent?.eventId ?? null,
       });
+      // 与在线同源:同一份战斗快照/道途规则/随机源,普通战与首领战只差对手
+      const fightFoe = (foe: EnemyDef) =>
+        resolveCombat(
+          buildPlayerSnap(),
+          makeEnemySnap(foe, region.tier, dangerFactor, foeOrigin),
+          rng,
+          explorationRules(),
+        );
       const speed = 1 + modOf(mods, "explorationSpeed");
       const encounters = Math.floor((simSec / EXPLORE_BATTLE_INTERVAL) * speed);
       // 与在线同源:同一个 exploreEventChance(含今日星象之利)——
       // 从前离线漏了星象,同一天同一地会比在线少算一成际遇
-      events = Math.round(
-        encounters * exploreEventChance(region.id, mods, useGameStore().totalPlaySec),
-      );
+      events = Math.round(encounters * exploreEventChance(region.id, mods, game.totalPlaySec));
       // 事件只实际结算 40 个封顶(见下方 evCap / 结账)。battles 必须对「真正会结算的
       // 事件数」取差,而不是对全量估算取差 —— 否则 events 估到 >40 时,超额那十几场
       // 遭遇既没当事件结、也没当战斗结,凭空蒸发;非事即战就闭合不上了。
@@ -547,12 +573,20 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
          * 写着「离线已计入」。与在线同一处乘区,才是真的同源。
          */
         const bias = currentWorldBias();
+        /*
+         * 乘法仍按**原来那串因子从左往右**取(结合序不变,读数逐位相同),只把长前缀提出来:
+         * 不提的话每条算式都被版心拆成七八行,而且同一串「场数 × 模式 × 事件」在四处各写一遍。
+         * 灵兽性格的掉落运气也只取一次(纯函数,与逐件取同值)。
+         */
+        const stoneBase = 10 * wins * modeDef.rewardMult * regionEventReward;
+        const pageBase = wins * PAGE_DROP_CHANCE * 1.5 * modeDef.rewardMult * regionEventReward;
+        const equipBase = wins * EQUIP_DROP_CHANCE * modeDef.rewardMult * regionEventReward;
+        const luckMod = modOf(mods, "luck");
+        const petDropLuck = personalityEffects(player.petId).dropLuck;
+        const dropLuck = luckMod + petDropLuck;
         const stoneGain = stoneByTier(
           region.tier,
-          10 *
-            wins *
-            modeDef.rewardMult *
-            regionEventReward *
+          stoneBase *
             (1 + modOf(mods, "spiritStoneGain")) *
             doubleMult *
             biasChanceMult(bias, "stone"),
@@ -604,34 +638,17 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         // rewardMult = mode × reg —— 离线按其期望整段结算,mode/区域/福缘倍率照收(与灵石修为同源)
         resources.addSmall(
           "page",
-          Math.round(
-            wins *
-              PAGE_DROP_CHANCE *
-              1.5 *
-              modeDef.rewardMult *
-              regionEventReward *
-              doubleMult *
-              biasChanceMult(bias, "page"),
-          ),
+          Math.round(pageBase * doubleMult * biasChanceMult(bias, "page")),
         );
         resources.addSmall("dust", Math.round(wins * 0.3 * doubleMult));
         // 装备:最多实际生成 6 件,其余折算为器灵尘(掉落数与在线同源,乘模式倍率 × 事件加丰 × 福缘 ——
         // 在线 afterWin 把 mode×regReward 全折进 rewardMult 参数,这里缺了 modeDef.rewardMult,
         // 「深入探寻 / 涉险求机」的 +40% / +90% 就对离线装备掉落完全落空,与灵石/修为两行不同源)
-        const equipCount = Math.round(
-          wins *
-            EQUIP_DROP_CHANCE *
-            modeDef.rewardMult *
-            regionEventReward *
-            (1 + modOf(mods, "dropRate")) *
-            doubleMult,
-        );
+        const equipCount = Math.round(equipBase * (1 + modOf(mods, "dropRate")) * doubleMult);
         const realCount = Math.min(6, equipCount);
         for (let i = 0; i < realCount; i += 1) {
           // 灵兽性格同样管离线掉落:贪宝更易稀出,谨慎稍稍寻常(与在线 afterWin 同源)
-          const inst = generateEquipment(region.tier, rng, {
-            luck: modOf(mods, "luck") + personalityEffects(player.petId).dropLuck,
-          });
+          const inst = generateEquipment(region.tier, rng, { luck: dropLuck });
           const res = acquireEquipment(inst, { quiet: true });
           // 所得清单如实记下每一件产出:入包与否都列,未入包(自动回收/满包化尘)标注回收;
           // 器灵尘按 acquire 返回值记账,不再依赖对行囊作 findItem 二次判定。
@@ -641,21 +658,19 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
             recycled: !res.bagged,
             inscription: inscriptionFor(inst)?.title,
           });
-          recycledDust += res.dust;
-          recycledEquipment += res.recycled;
+          recycled.dust += res.dust;
+          recycled.equipment += res.recycled;
         }
         trip.items += realCount;
         if (equipCount > realCount) {
           const dust = (equipCount - realCount) * 4;
           resources.addSmall("dust", dust);
           // 并入「回收化尘」对账,归账弹窗才不少报实收(此前只在 note 定性、无数字可核)
-          recycledDust += dust;
-          recycledEquipment += equipCount - realCount;
+          recycled.dust += dust;
+          recycled.equipment += equipCount - realCount;
           notes.push(`另有 ${equipCount - realCount} 件寻常之物,已折作器灵尘`);
         }
-        if (wins < battles) {
-          notes.push(`有 ${battles - wins} 战失利,幸而全身而退`);
-        }
+        if (wins < battles) notes.push(`有 ${battles - wins} 战失利,幸而全身而退`);
         track("kills", wins);
         track("battles", battles);
         // Codex + region stats used to be online-only. Offline kills then never
@@ -693,15 +708,8 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
           acquirePill(pillId, 1);
           trip.items += 1;
         }
-        if (pillCount > 0) {
-          notes.push(`途中拾得丹药 ${pillCount} 枚`);
-        }
-        const artifactChance = clamp(
-          ARTIFACT_DROP_CHANCE *
-            (1 + modOf(mods, "luck") + personalityEffects(player.petId).dropLuck),
-          0,
-          1,
-        );
+        if (pillCount > 0) notes.push(`途中拾得丹药 ${pillCount} 枚`);
+        const artifactChance = clamp(ARTIFACT_DROP_CHANCE * (1 + luckMod + petDropLuck), 0, 1);
         const artifactCount = Math.round(wins * artifactChance);
         for (let i = 0; i < artifactCount; i += 1) {
           const artId = randomDropArtifact(region.tier);
@@ -724,56 +732,18 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
          * 从前这里整段漏记 —— 挂机被打死几回不算宿敌,征战录永远空白,
          * 而图鉴与区域账都已经记了这些败场。
          */
-        if (mobId && mobDef && battles > wins) {
-          const { list, becameNemesis } = recordLossBatch(
-            player.nemeses,
-            mobDef.id,
-            mobDef.name,
-            region.id,
-            nowMs,
-            battles - wins,
-          );
-          player.setNemeses(list);
-          if (becameNemesis) {
-            notes.push(
-              `【宿敌】你已在${mobDef.name}手下败北${NEMESIS_THRESHOLD}次——此敌已成你的宿敌!`,
-            );
-          }
-        }
+        if (mobId && mobDef && battles > wins) recordEnemyLosses(mobDef, battles - wins);
         /**
          * 雪耻与在线同源:在线打赢一位仍在账上的宿敌,当场清账并播报。
          * 离线整段结算里这一段净胜为正,就等于在它手下赢过。
          * 从前只补败北不补雪耻,挂机把它打回去几十次,征战录仍写着「尚为宿敌」。
          */
-        if (mobDef && wins > 0 && isNemesis(player.nemeses, mobDef.id)) {
-          player.setNemeses(markAvenged(player.nemeses, mobDef.id, nowMs));
-          notes.push(`【雪耻】宿敌${mobDef.name}已被斩于剑下!`);
-        }
         if (wins > 0 && mobDef) {
-          const sampleFight = resolveCombat(
-            buildPlayerSnap(),
-            makeEnemySnap(mobDef, region.tier, dangerFactor, foeOrigin),
-            rng,
-            explorationRules(),
-          );
-          player.applyRegionWinBatch(
-            region.id,
-            wins,
-            sampleFight.rounds,
-            Math.max(0, 1 - sampleFight.playerHpPct),
-          );
-          if (
-            checkSuppression(player, region.id) &&
-            !player.suppressQualified.includes(region.id)
-          ) {
-            player.markSuppressQualified(region.id);
-            player.suppressRegion(region.id);
-            // 与在线达成回执同一份产出账(suppressRateLine 单源):只喊「自动产出资源」
-            // 的话,玩家算不出挂机一夜这一区值多少
-            notes.push(
-              `你已彻底镇压${region.name},此后将自动产出:${suppressRateLine(region.id, regionRecallFor(region.id, player).prosperity)}`,
-            );
-          }
+          avengeEnemy(mobDef);
+          const sampleFight = fightFoe(mobDef);
+          const takenPct = Math.max(0, 1 - sampleFight.playerHpPct);
+          player.applyRegionWinBatch(region.id, wins, sampleFight.rounds, takenPct);
+          claimSuppression();
         }
       }
       // 事件按默认选项自动结算
@@ -815,12 +785,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         const bossDef = enemyDef(placeContent(region.id).boss);
         if (bossDef) {
           bossFights += 1;
-          const bossResult = resolveCombat(
-            buildPlayerSnap(),
-            makeEnemySnap(bossDef, region.tier, dangerFactor, foeOrigin),
-            rng,
-            explorationRules(),
-          );
+          const bossResult = fightFoe(bossDef);
           noteEnemy(bossDef.id, bossResult.win);
           if (bossResult.win) {
             bossWins += 1;
@@ -839,24 +804,10 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
             track("bossKills");
             // 首领胜也是会话里的一场胜(与在线 runBattle 同口径)
             sessionWins += 1;
-            player.updateRegionStats(
-              region.id,
-              true,
-              bossResult.rounds,
-              Math.max(0, 1 - bossResult.playerHpPct),
-            );
+            const bossTakenPct = Math.max(0, 1 - bossResult.playerHpPct);
+            player.updateRegionStats(region.id, true, bossResult.rounds, bossTakenPct);
             player.recordRegionWin(region.id);
-            if (
-              checkSuppression(player, region.id) &&
-              !player.suppressQualified.includes(region.id)
-            ) {
-              player.markSuppressQualified(region.id);
-              player.suppressRegion(region.id);
-              // 与在线达成回执同一份产出账(suppressRateLine 单源),普通战/首领战两处同口径
-              notes.push(
-                `你已彻底镇压${region.name},此后将自动产出:${suppressRateLine(region.id, regionRecallFor(region.id, player).prosperity)}`,
-              );
-            }
+            claimSuppression();
             clearRegionAndUnlockNext(region.id);
             notes.push(`挂单之间,你已将【${bossDef.name}】斩于剑下(离线战果,收益折损)`);
             // 首领胜也是一场胜:连胜照推,跨过赏格档照发(与在线 runBattle 同一本账)
@@ -865,35 +816,13 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
               trip.wudao += reward.wudao;
               notes.push(`斩将之后${streakRewardText(reward.streak, reward.stone, reward.wudao)}`);
             }
-            /**
-             * 首领战也是「打赢一场」:在线 runBattle 的取胜分支里,不论对手是不是首领,
-             * 只要账上仍记着这个宿敌就当场 markAvenged。离线普通战已补(见上),
-             * 首领这一场却漏着 —— 整趟只赢在首领头上时,征战录仍写「尚为宿敌」。
-             */
-            if (isNemesis(player.nemeses, bossDef.id)) {
-              player.setNemeses(markAvenged(player.nemeses, bossDef.id, nowMs));
-              notes.push(`【雪耻】宿敌${bossDef.name}已被斩于剑下!`);
-            }
+            avengeEnemy(bossDef);
           } else {
             // 首领败也是败:连胜归零,与在线「非胜即清」同一条
             recordWinStreakBatch(0, 1);
             // 首领败也是会话里的一场负
             sessionLosses += 1;
-            // 首领败北也是一次败北:在线败在谁手里就记谁的宿敌账,离线同一本
-            const { list, becameNemesis } = recordLossBatch(
-              player.nemeses,
-              bossDef.id,
-              bossDef.name,
-              region.id,
-              nowMs,
-              1,
-            );
-            player.setNemeses(list);
-            if (becameNemesis) {
-              notes.push(
-                `【宿敌】你已在${bossDef.name}手下败北${NEMESIS_THRESHOLD}次——此敌已成你的宿敌!`,
-              );
-            }
+            recordEnemyLosses(bossDef, 1);
             notes.push(`曾遭遇区域之主【${bossDef.name}】,惜败而退,需再蓄力`);
           }
         }
@@ -958,8 +887,8 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     bossWins,
     events,
     equipment: equipmentGained,
-    recycledDust,
-    recycledEquipment,
+    recycledDust: recycled.dust,
+    recycledEquipment: recycled.equipment,
     eventReceipts,
     region: regionIdentity,
     notes,
@@ -968,13 +897,10 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * 满级之后不能再说「可尝试突破」—— 突破不可能发生(破境卡整张都不渲染)。
    * 那时这一幕的主角是**熔真**:这一夜的余修炼成了道源,该说的是这个。
    */
-  if (player.expFull) {
+  if (player.expFull)
     notes.push(player.atMaxRealm ? "修为已至大道尽头,余修尽数熔作道源" : "修为已至圆满,可尝试突破");
-  }
   if (summary.ageYears > 0) notes.push(`闭关期间寿元流逝 ${summary.ageYears} 载`);
-  if (expiredBuffList.length > 0) {
-    notes.push(`闭关期间增益到期:${expiredBuffList.join("、")}`);
-  }
+  if (expiredBuffList.length > 0) notes.push(`闭关期间增益到期:${expiredBuffList.join("、")}`);
   /**
    * **寿元告警** —— 修为与灵气现在不限时(见上面那段),所以"挂得越久收益越多"，
    * 但寿元是按现实时间走的:一次长缺席可能把你直接送到油尽灯枯的边上。
@@ -998,8 +924,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * 但玩家回来只看到一屏资源,很容易以为「我不在的时候那趟远征是不是黄了」。
    * 故凡有在途内容,归来卷轴上就明说一句:它还等着你。
    */
-  const inFlight = player as unknown as { secretRealm?: unknown };
-  if (inFlight.secretRealm) notes.push("秘境之行原样留着 —— 层数、气血与规则都未变,回来接着走");
+  if (player.secretRealm) notes.push("秘境之行原样留着 —— 层数、气血与规则都未变,回来接着走");
   if (endgameStore.worldRun) notes.push("那趟远征仍在途 —— 层数与战绩原样留着,回来接着走");
 
   // 这一世的「资源偏向」在离线里也乘了(同一处 afterWin):卷轴说一声,别让那点多出来的玄铁没有来历

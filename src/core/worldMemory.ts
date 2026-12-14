@@ -133,12 +133,7 @@ export function prosperityYieldMult(p: RegionProsperity): number {
  * @param endMs 窗口终点(墙钟)
  */
 export function prosperitySpans(
-  state: {
-    totalWins: number;
-    hasSuppressed: boolean;
-    suppressedAt?: number;
-    lastActivityAt: number;
-  },
+  state: Omit<RegionStateInput, "now">,
   startMs: number,
   endMs: number,
 ): { hours: number; mult: number }[] {
@@ -320,16 +315,14 @@ export function shouldTriggerAftermath(
   return rand < AFTERMATH_CHANCE;
 }
 
-/** 余波文案生成(纯函数) */
-export function aftermathText(eventTitle: string, kind: "good" | "echo" | "silence"): string {
-  switch (kind) {
-    case "good":
-      return `${eventTitle}的痕迹依旧温存,你感到一丝久违的暖意。`;
-    case "echo":
-      return `${eventTitle}的余韵未散,往事如画卷般在眼前展开。`;
-    case "silence":
-      return `${eventTitle}已然远去,只余一片寂静。`;
-  }
+/** 余波文案(纯函数):三档各一句,句式的差别只在末尾,故收成一张表 */
+const AFTERMATH_TEXT = {
+  good: (title: string) => `${title}的痕迹依旧温存,你感到一丝久违的暖意。`,
+  echo: (title: string) => `${title}的余韵未散,往事如画卷般在眼前展开。`,
+  silence: (title: string) => `${title}已然远去,只余一片寂静。`,
+};
+export function aftermathText(eventTitle: string, kind: keyof typeof AFTERMATH_TEXT): string {
+  return AFTERMATH_TEXT[kind](eventTitle);
 }
 
 // ============ 通用查询(供 UI 使用) ============

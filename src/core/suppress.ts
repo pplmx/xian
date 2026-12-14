@@ -57,7 +57,8 @@ export function suppressionExpRate(count: number): number {
   return Math.min(count * SUPPRESS_EXP_PER_REGION, SUPPRESS_EXP_MAX);
 }
 
-const MS_PER_DAY = 86_400_000;
+const MS_PER_HOUR = SECS_PER_HOUR * MS_PER_SEC;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 /** 老镇压区的装备运气:镇满一天 +0.1,封顶 +0.8 —— 纯函数,便于断言 */
 export function suppressionEquipmentLuck(sinceMs: number, nowMs: number): number {
@@ -395,10 +396,7 @@ export function settleSuppressedRegions(
    * 夹回 `now` 是一道防御 —— 坏账给了未来时刻也不许凭空多发。
    * 复聚仍按 `now` 判:妖气归来的钟属于世界,不随玩家寿终而停。
    */
-  const windowEnd =
-    typeof windowEndMs === "number" && Number.isFinite(windowEndMs)
-      ? Math.min(now, windowEndMs)
-      : now;
+  const windowEnd = Number.isFinite(windowEndMs) ? Math.min(now, windowEndMs!) : now;
 
   /*
    * 妖气复聚是**一个时刻**,不是「这一整段算不算」。离线结算会把最长 72 小时的
@@ -480,10 +478,7 @@ export function settleSuppressedRegions(
     const region = regionDef(regionId);
     if (!region) continue;
     // 这一段里该地界实际被镇压了多久(复聚之后到归来之间不再产出)
-    const hours = Math.max(
-      0,
-      ((endOf.get(regionId) ?? windowEnd) - segmentStart) / (SECS_PER_HOUR * MS_PER_SEC),
-    );
+    const hours = Math.max(0, ((endOf.get(regionId) ?? windowEnd) - segmentStart) / MS_PER_HOUR);
     if (hours <= 0) continue;
 
     // Phase 30.9:长期安稳 → 灵脉渐复(收益 99%);繁盛 → 商旅(100%)
@@ -508,10 +503,8 @@ export function settleSuppressedRegions(
         : spans.reduce((acc, span) => acc + span.hours * span.mult, 0) / hours;
 
     // 灵石产出:基础倍率 × 区域阶位 × 时间 × 兴衰微调
-    const stoneYield = stoneByTier(
-      region.tier,
-      SUPPRESS_YIELD_PER_HOUR.stoneMultiplier * hours * yieldMult,
-    );
+    const stoneMult = SUPPRESS_YIELD_PER_HOUR.stoneMultiplier * hours * yieldMult;
+    const stoneYield = stoneByTier(region.tier, stoneMult);
     resources.addStone(stoneYield);
     total.stone = add(total.stone, stoneYield);
 

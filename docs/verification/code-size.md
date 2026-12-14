@@ -57,6 +57,12 @@
   (`git diff`:316 insertions / 574 deletions)。66 个 data 模块 + 4 个 core 模块深序列化
   1,192,393 字节零差异;导出面一条未增删;113 个直接 import 的判据文件 + 21 个源码文本/
   元判据全绿;隔离 worktree 的 `type-check` exit 0。逐项见下「第十一批」。
+- **第十二批(离线时间线产品代码:4 个文件):净减 91 行** —— 最近三次提交在
+  `offline.ts` / `suppress.ts` / `worldMemory.ts` 上新增的五条时间线切分**本身没有可共享的
+  实现**(切点来源各异:连续跨线 / 档位表门槛 / 迭代整日边界 / 复聚 deadline);重复在
+  它们上层的四块积木(镇压回执、宿敌账、战斗快照、掉落乘区)。改写只提**从前往后的
+  精确前缀**,浮点结合序不变;深序列化双路差分(301 场景、13,239,773 字节 JSON)与
+  `HEAD` 逐字节一致。三处本来更省的改写被源码文本判据挡回,逐条见下「第十二批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1582,6 +1588,157 @@ bun run type-check
 bunx vp fmt --check <本批 9 个文件>
 bunx vp lint <本批 9 个文件>
 rumdl check docs/verification/code-size.md docs/verification/invariants.md
+```
+
+## 第十二批:离线时间线产品代码减量 —— 4 个文件净减 91 行
+
+2026-12-15 第十二轮(`git HEAD` = 2fa4a65f)。最近三次提交(cf448c45 / 2214edfb / 2fa4a65f)
+在离线时间线上新增了灵气充盈跨线、寿元截断、兴衰跨档、复聚 deadline、任期运气五条切分。
+本批先量这五条**能不能共享**,再减去真正重复的上层积木。**只改产品代码**,未改任何既有
+测试、`package.json` 或 `vite.config.ts`,未改行为,**不提交 git**。
+
+### 先量:五条时间线的切分不是同一段代码
+
+| 时间线 | 位置(函数) | 切点从哪来 | 窗口 | 每段的值 |
+| --- | --- | --- | --- | --- |
+| 灵气充盈 | `offline.ts` 的 `richFromSec` / `lowSecInWindow` | 连续量:水位跨过 50% 容量的时刻 | 秒域,三处窗口 | 低 / 高两档修速 |
+| 镇守道韵 | `suppress.ts` 的 `SuppressCultTimeline` / `addDaoGain` | 复聚 deadline × 充盈跨线 | 墙钟 capSec | 修速 × 在镇区数 |
+| 兴衰跨档 | `worldMemory.ts` 的 `prosperitySpans` | 档位表 `at.hours`(本作 6h / 24h) | 墙钟,按地界 | 产出倍率 |
+| 任期运气 | `suppress.ts` 的 `suppressionTenureSpans` | 守土整日边界(迭代游标) | 墙钟,按地界 | 装备运气 |
+| 复聚截断 | `suppress.ts` 的 `endOf` | 每处地界的 `regionReviveAt` | 墙钟,按地界 | 可结算终点 |
+
+五处的公共骨架只有「游标 + 下一个边界 + 逐段累加」四行,而**边界的定义域各不相同**:
+充盈线是连续量(要按各自窗口折成秒数)、兴衰门槛来自数据表、任期边界必须从游标迭代
+(坏档浮点守卫)、复聚 deadline 是每地界一个。抽成一个通用
+`splitWindow(start, end, marks, visit)` 后,调用侧仍要各自算窗口值 —— 按 100 列版心
+逐段模拟净减 **≤5 行**,还要把一件通用件暴露进 `core`,不划算,本批不做(见放弃清单)。
+**真正重复的是它们上层的四块积木**:
+
+| 重复块 | 出现 | 去重后 |
+| --- | --- | --- |
+| 「彻底镇压」回执(普通战 / 首领战) | 2 × 12 行 | 1 个本地 helper + 2 次调用 |
+| 宿敌账:批败入账 + 雪耻 | 普通战 / 首领战各 2 段,共 38 行 | `recordEnemyLosses` / `avengeEnemy` 两个 helper |
+| 战斗快照组合 `resolveCombat(buildPlayerSnap(), makeEnemySnap(…), rng, explorationRules())` | 2 处 | 本地 `fightFoe(foe)` |
+| 掉落乘区前缀(灵石 / 残页 / 装备 / 掉落运气) | 4 条算式各 6~10 行 | 4 个前缀变量 + 2 个运气中间值 |
+| 装备折算的两本账(`recycledDust` / `recycledEquipment`) | 5 处成对累加 | 1 个 `recycled` 对象 |
+| 镇压时间线对象、`useXStore()` 重复取、单语句 `if` | 多处 | 逐处一行化 |
+
+### 逐文件(实测)
+
+| 文件 | 前 → 后 | Δ | 主要改写 |
+| --- | ---: | ---: | --- |
+| `core/offline.ts` | 1,083 → 1,008 | −75 | 回执 / 宿敌 / 战斗快照 / 掉落乘区 / 装备折算账 / 单语句 `if` |
+| `core/suppress.ts` | 610 → 603 | −7 | 窗口终点一行化、小时除法收 `MS_PER_HOUR`、灵石乘区提出 |
+| `core/worldMemory.ts` | 391 → 384 | −7 | `aftermathText` 的 switch → 三行表;`prosperitySpans` 形参收成 `Omit<RegionStateInput, "now">` |
+| `stores/apexCultivation.ts` | 91 → 89 | −2 | 两个有限性守卫合并;`expReq` 中间变量内联 |
+| **合计** | **2,175 → 2,084** | **−91** | `git diff --numstat`:116 插入 / 207 删除 |
+
+### 等价证据
+
+1. **深序列化双路差分(字节级)**:临时探针(交付前已删除)在改写前后各跑一遍
+   **同一组 301 个场景**,把 `settleOffline` 的
+   `OfflineSummary`、结算后的全部 pinia 状态、以及纯函数的网格输出一起深序列化
+   (保留键序、`undefined`、`NaN`、`±Infinity`、`-0`、`Map` / `Set`;装备 uid 由全局
+   计数器生成,属非行为读数,屏蔽)。两份 JSON 均 **13,239,773 字节**,
+   `sha256 = 682a8128c175e24b02a6d5197411d00efecba04bc14ea25ac595f9b9a82603ef` 完全相同
+   ——「正常档逐位不变」是字节级读数,不是抽样比数。场景覆盖:
+
+   ```text
+   idle 矩阵 9 境界 × 6 时长 · 寿尽 / 洞府封顶 · 四模式 × 6 时长(含 pendingEvent /
+   区域事件 / 法宝 / 灵兽 / 连胜 / 打不过)· 镇压:跨 6h/24h / 复聚 deadline / 多区 /
+   寿尽 · 坏档 NaN/Inf · tenure 660 组 / luck 35 组 / prosperitySpans 140 组 /
+   兴衰 280 组 / carry 1,620 组 · 宿敌账 100+ 组 · 镇压结算 180 组 · apex 路由 ·
+   sanitize 10 组
+   ```
+
+   探针跑在最终改写的**前一步**;此后只把掉落运气表达式拆成两个中间变量(原表达式
+   `1 + modOf(...) + personalityEffects(...).dropLuck` 的两个操作数各取一次),拆出的
+   两个数与最终的 `1 + luckMod + petDropLuck` 同序同值,未再改动其余代码。
+2. **浮点结合序**:掉落乘区只提**从前往后的精确前缀**(如
+   `stoneBase = 10 * wins * mode * reg`,再用 `stoneBase * (1 + …) * double * bias`),
+   不是任意重排 —— JS 的 `*` 左结合且浮点乘法不满足结合律,换个括号就可能差 1 ulp。
+   逐条实现见 `offline.ts` 的「乘法仍按原来那串因子从左往右取」注释。
+3. **源码文本判据反向核对**:`offlineParity` / `battleFactor` / `mortalBias` /
+   `nemesisCap` / `formal/sanitizeTotalLaws` 等按源码正则取契约,**三处本来更省的改写
+   被它们挡回**(首领奖励倍率提取、17 站表驱动、`recordLoss` 单点化),逐条见放弃清单。
+4. **测试**:`vp test run`(精确命令见「复现(第十二批)」)——
+   - 离线 / 镇压 / 宿敌 / 区域 / apex / 同源元判据:**32 文件 / 794 项全绿**
+   - `src/core/formal` + `src/core/property`:**125 文件 / 465 项全绿**(含
+     `offlineTimelineLaws` 的 OT-1~OT-11)
+   - `src/core/fuzz`:**78 文件 / 692 项全绿**(含 productionChunking / offlineDeep /
+     buildingOffline / dongfuVeinOffline)
+   - 其余 7 个间接引用(`absenceLedger` / `dataTextAudit` / `earlyGameService` /
+     `highTierSmoke` / `nemesisVisibleBeforeFight` / `unlockChainSelfHeal` /
+     `player.rebirth`):**7 文件 / 144 项全绿**
+5. **类型 / 格式 / lint**:`vue-tsc -b` exit 0;4 个文件 `vp fmt --check` 通过、
+   `vp lint` 0 warnings / 0 errors;`deadExportAudit` / `exportReach` /
+   `singleSourceAudit` / `layeringAudit` 全绿(导出面未增删;`aftermathText` 第二参仍是
+   同一字面量联合,`prosperitySpans` 形参是结构等价的 `Omit`)。
+
+### 放弃清单(量过,不改)
+
+| 候选 | 估算 | 实测 / 放弃原因 |
+| --- | ---: | --- |
+| `worldMemory.recordLoss` 委托 `recordLossBatch` + 删 `makeNemesis` | −24 | `nemesisCap.spec` 按源码数 `NEMESIS_MAX` 出现 ≥3 次(声明 + 两处读取);单点化后只剩 2 次 —— 改判据才能过,按任务约束回退 |
+| `sanitizeOfflineInputs` 17 站表驱动 | −9 | `formal/sanitizeTotalLaws.spec` SA-1 用正则从源码抽 17 个站点,表驱动后抽到 0 站;回退 |
+| 首领奖励倍率提取 `bossRewardMult` | −4 | `offlineParity.spec` 要求 `afterWin(region, modeDef.rewardMult * OFFLINE_BOSS_REWARD_MULT * regionEventReward, true, currentWorldBias())` 字面;回退 |
+| 通用 `splitWindow` helper(5 条时间线) | ≤5 | 切点定义域不同(连续跨线 / 档位表 / 迭代整日边界 / 复聚 deadline);任期边界依赖游标浮点守卫,不能先算 marks 再切;抽出后调用侧仍各自算值 |
+| 合并四处「在线逐拍 vs 离线整段」论证注释 | ~30 | 四段各讲**不同状态维度**的不同前提(水位 / 兴衰档 / 任期 / deadline),不是同一句话的拷贝;合并会丢判据来路 |
+| `worldMemory.recordEvent` 去掉 `{ ...cur }` | −2 | 坏档可能带类型外字段,`{ ...cur }` 保留未知字段;改写会改变坏档读取后的对象形状 |
+| `apexCultivation` 两条路由共抽 `melt()` | 0 | 两处 notify 文案与守卫不同,抽 helper 后行数持平 |
+| `offline` 汇总前的 before 快照聚成对象 | −3 | 会让 10 处字段读取跨一层,3 行不值得这份可读性成本 |
+
+### 范围证据
+
+- 本批只改上表 4 个产品文件与本文档;`git status` 里其余未提交改动(坊市 / 弟子 / 称号 /
+  器魂 / 同源审计文档)来自并行任务,均未触碰。
+- 既有测试一条未改;`package.json` / `vite.config.ts` 未动;未提交 git。
+
+### 复现(第十二批)
+
+```bash
+cd /workspace/xian
+git diff --numstat -- src/core/offline.ts src/core/suppress.ts \
+  src/core/worldMemory.ts src/stores/apexCultivation.ts
+for f in src/core/offline.ts src/core/suppress.ts src/core/worldMemory.ts \
+         src/stores/apexCultivation.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+
+# 深序列化双路差分:临时探针(交付前删除),改写前后各跑一次并比字节
+# 探针内容 = settleOffline 场景矩阵 + 全部 pinia 状态 + 纯函数网格,
+# 保留键序/undefined/NaN/±Infinity/-0/Map/Set,装备 uid 屏蔽。
+SHRINK_PROBE_OUT=/tmp/probe-base.json bun run test -- src/core/zzShrinkProbe.spec.ts
+# (在 HEAD 干净 worktree 里跑同一份探针;再在工作区跑一遍)
+SHRINK_PROBE_OUT=/tmp/probe-now.json bun run test -- src/core/zzShrinkProbe.spec.ts
+sha256sum /tmp/probe-base.json /tmp/probe-now.json
+
+# 相关判据
+bun run test -- src/core/offlineCap.spec.ts src/core/offlineClockSkew.spec.ts \
+  src/core/offlineFuzz.spec.ts src/core/offlineLedger.spec.ts \
+  src/core/offlineModeReward.spec.ts src/core/offlineParity.spec.ts \
+  src/core/offlineScope.spec.ts src/core/offlineWinnableLoot.spec.ts \
+  src/core/suppress.spec.ts src/core/suppressOnline.spec.ts \
+  src/core/suppressOnlineYield.spec.ts src/core/suppressCurve.spec.ts \
+  src/core/worldMemory.spec.ts src/core/worldEcho.spec.ts src/core/nemesisCap.spec.ts \
+  src/core/regionRevival.spec.ts src/core/apexCultivation.spec.ts \
+  src/core/exploration.spec.ts src/core/battleFactor.spec.ts src/core/mortalBias.spec.ts \
+  src/core/expIncome.spec.ts src/core/mechanismVisibility.spec.ts \
+  src/core/singleSourceAudit.spec.ts src/core/deadExportAudit.spec.ts \
+  src/core/layeringAudit.spec.ts src/core/exportReach.spec.ts src/core/uiLayering.spec.ts \
+  src/core/engineMemoryParity.spec.ts src/core/eventRealmBand.spec.ts \
+  src/core/storeResilience.spec.ts src/core/typeFieldCoverage.spec.ts \
+  src/core/docConstants.spec.ts
+bun run test -- src/core/formal src/core/property
+bun run test -- src/core/fuzz
+
+# 类型 / 格式 / lint
+bun run type-check
+bunx vp fmt --check src/core/offline.ts src/core/suppress.ts \
+  src/core/worldMemory.ts src/stores/apexCultivation.ts
+bunx vp lint src/core/offline.ts src/core/suppress.ts \
+  src/core/worldMemory.ts src/stores/apexCultivation.ts
+rumdl check docs/verification/code-size.md
 ```
 
 ## 复现

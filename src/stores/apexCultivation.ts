@@ -38,8 +38,7 @@ export function routeCultGain(gained: GNum): void {
     return;
   }
   // 满级之后:这一拍修为就地入炉。定标用当前境界的修为需求(与进度条同一份)
-  const expReq = toNum(player.expReq);
-  const daoSource = apexCultivationTick(toNum(gained), expReq);
+  const daoSource = apexCultivationTick(toNum(gained), toNum(player.expReq));
   if (daoSource <= 0) return;
   useEndgameStore().addDaoSource(daoSource);
   /*
@@ -76,8 +75,7 @@ export function routeCultGain(gained: GNum): void {
 export function routeQiGain(before: number, regen: number): void {
   const player = usePlayerStore();
   if (!player.atMaxRealm) return;
-  if (!Number.isFinite(regen) || regen <= 0) return;
-  if (!Number.isFinite(before)) return;
+  if (!Number.isFinite(regen) || regen <= 0 || !Number.isFinite(before)) return;
   const bankCap = player.qiBankCapValue;
   // 只有越过 `qiBankCap` 的那部分才是真溢出 —— 未满的那一截还留着疗伤。
   // 夹上界 `regen`:坏档若把 `before` 留在 bank 顶之上,也不许多算这一段的回复量之外的灵气。
