@@ -590,7 +590,8 @@ describe("坏档韧性 · 跨字段不一致(幽灵法宝占位)", () => {
 describe("坏档韧性 · 非法灵兽 / 称号 id", () => {
   it("petId 不在灵兽表里时,sanitize 清成 null,避免静默丢加成", () => {
     const player = freshPinia(usePlayerStore);
-    player.setPet("not-a-real-pet");
+    // 坏档/越权直写：入口( setPet )现在会拒绝未知 id，sanitize 是第二道防线
+    player.petId = "not-a-real-pet";
     expect(player.petId).toBe("not-a-real-pet");
     player.sanitize();
     expect(player.petId).toBeNull();

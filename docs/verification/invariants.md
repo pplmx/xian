@@ -3537,21 +3537,35 @@ bun run type-check                                               exit=0
 | FX-44 | 装备连强：`planEquipmentUpgradeAll` 只读且与 `upgradeEquipmentAll` 的级数/总价/余额/`invested` 四账同源；连强 = 一级一级点；240 组随机 + 40 组等价 | `core/forge.ts:84-241` | 9 品质 × 层级 1..32 × 等级 0..4 × 炼器台 0..7 × 巧匠 0/1 × 余额 | 守住 |
 | FX-45 | 洞府连升：`buildingUpgradeBatchCost` 与 `buildingUpgradeN` 在全 7 座 × major {0,1,2,5,20} × 洞府 0..4 上逐字段相同；丹炉连炼 = 逐炉 `craftPill`（状态/炉数/枚数/败数）；`artifactNextLevelGain` 的 from/to = `artifactValue` 两重真值 | `core/buildingService.ts:200-280`、`core/pillService.ts:265-370`、`data/artifacts.ts:1000+` | 300 组建升 + 77 张有方丹方 × 固定种子 + 49 件 × 9 重预告 | 守住 |
 
-#### 边界登记（B80–B83）
+#### 边界登记（B80–B83 · 收尾轮已全部修）
 
-- **B80（纯函数 / 不可达）**：`stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null
-  （读作「已至顶阶」）。`player.reincarnation.insight` 经 `insightOnSave` 夹成有限数、lore
-  五表经 `clampMap` 修形，故整档修形后到不了这里；只登记，不改纯函数定义域。
-- **B81（core 纯函数 / 产品不可达）**：末境小境满时 `tribulationTargetMajor` 返回
-  MAX_MAJOR + 1；`currentTribulationPlan` 按不存在的下一境仍算得出（天时取混沌池、
-  波次封顶）。`BreakthroughCard` 的 `tribPlan` 与 `TribulationPanel` 都在 `atMaxRealm`
-  处拦下，产品不可达；登记口径，不把 core 改成第二个到顶判断。
-- **B82（接口边界 / 产品不可达）**：`player.setPet` 不校验拥有性，`sanitize()` 才清幽灵 id。
-  `TitlesView` 只给 `row.owned` 渲染「唤来」；事件发放先 `collect("pet")` 再 `setPet`。
-  F75 的修形回归已由 `petTalentFuzz` D1 组守。
-- **B83（返回值口径）**：0 级时 `planEquipmentUpgradeAll` 仍报 `ended:"broke"`，而
-  `upgradeEquipmentAll` 的返回把 0 级归成 `"unchanged"`（末因只经 toast 说）。
-  UI 只读 count 与 `broke/max` 提示；spec 把两侧现状一起钉住。
+四条都在产品正常路径之外，故修的是**契约本身**；每条都留了「旧实现会红」的回归，
+注入读数见 `property-tests.md` 同组的故障注入表。
+
+- **B80（已修 / 纯函数，产品不可达）**：非有限宿慧（NaN / ±Infinity）现在先折成
+  **第 0 阶**，`stageAt` 与 `nextStageAfter` 因此同一套口径：前者落第 0 阶，后者给第 1 阶。
+  修复前 `nextStageAfter(NaN)` 返回 null —— 那是「已至顶阶」的读法。选 stage0 而不是
+  null，因为阶位门控的全是**增给**玩家的东西（`knownMaterialRank` / `enemyInsight` /
+  `heavenInsight` / `themeFreeChoice` / `keepOneGongfa`）：把 NaN 读成顶阶等于凭一个
+  非法值白拿满阶，保守侧必须是不给。回归：`core/samsara.spec` 的 B80 用例 +
+  `fuzz/weatherTribulationCycleFuzz` 的阶段段。
+- **B81（已修 / core 纯函数，产品不可达）**：`tribulationTargetMajor` 把目标境夹回
+  `MAX_MAJOR`：末境大关退化为「打本境的劫」，不再按不存在的下一境取天时池 / 劫型 / 波次。
+  夹在「目标境」这一处（而不是只在 `currentTribulationPlan` 里），是因为
+  `currentStatGuard`、渡劫面板与破境卡都从同一个入口取目标境，只夹一处才不会有第五条
+  路径漏掉。到顶判断仍只有界面读 `atMaxRealm` 一处，core 不新增第二个。回归：
+  `core/tribulationDecision.spec` 的 B81 组 + 同 fuzz 文件。
+- **B82（已修 / 接口边界，产品不可达）**：`player.setPet` 现在与 `sanitize()` 共用
+  `petOwnedState`（`quests.collections.pet` 才是拥有凭据）：未拥有 / 未知 id 拒绝并
+  **返回原因**；`null`（暂别）永远放行；收录表**缺栏**的极老档放行。事件发放仍先
+  `collect("pet")` 再 `setPet` —— 顺序现在由入口把关；`TitlesView` 只给 owned 行渲染
+  「唤来」。只借槽位做面板 / 战斗的夹具改成直写 `petId`（它们本就不测入口）。
+  sanitize 侧三态仍由 `petTalentFuzz` D1 组守。回归：`fuzz/petTalentStatFuzz` 的 B82 两条。
+- **B83（已修 / 返回值口径）**：`planEquipmentUpgradeAll` 在一步都走不了时改报
+  `ended:"unchanged"`，与 `upgradeEquipmentAll` 的返回值同一末因；`"broke"` 只描述
+  「走了几档之后料尽」。`EquipmentUpgradePlan.ended` 相应加上 `"unchanged"`；面板只在
+  `count > 0` 时读末因，文案不变。回归：`core/loot.spec` 的 B83 用例 +
+  `fuzz/forgeBuildingPillAccountFuzz` 的零级分支。
 
 #### 未证边界与误报排除
 
@@ -3583,3 +3597,21 @@ bunx vp fmt --check <3 个新 spec>                         All matched files us
 
 本组只新增三个 `src/core/fuzz/*.spec.ts` 并更新本页与 `property-tests.md`；未改产品源码、
 既有 spec、`package.json` / `vite.config.ts`；未提交 git。
+
+#### B80–B83 收尾 · 运行与范围
+
+```text
+bun run test -- <21 个相关 spec>         21 文件 / 525 条全绿（5.87s）
+bun run test（全量）                     1121 文件 / 8459 条全绿（79.14s，exit=0）
+bun run type-check                       exit=0
+bunx vp lint <19 个改动文件>             0 warning / 0 error
+bunx vp lint（全仓）                     12 warning / 0 error —— 全在未触碰的文件里（HEAD 既有）
+bunx vp fmt --check src docs             All matched files use the correct format
+bunx rumdl check <2 份文档>              Success: No issues found
+bun scripts/docs-check.mjs               exit=0
+```
+
+本轮改 4 个产品文件（`data/samsara.ts`、`core/tribulationDecision.ts`、`core/forge.ts`、
+`stores/player.ts`）+ 15 个 spec + 本页与 `property-tests.md`；四条修复各有「旧实现注入」
+读数（见 `property-tests.md` 的收尾轮故障注入表）；未改 `package.json` / `vite.config.ts`；
+未提交 git。

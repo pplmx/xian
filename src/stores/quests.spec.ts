@@ -182,6 +182,7 @@ describe("灵兽册相伴档", () => {
     const quests = useQuestsStore();
     const player = usePlayerStore();
     expect(quests.petCompanions).toEqual([]);
+    quests.collect("pet", "pet_qingyu", MOMENT);
     player.setPet("pet_qingyu");
     expect(quests.petCompanions).toEqual(["pet_qingyu"]);
     player.setPet(null);
@@ -191,6 +192,8 @@ describe("灵兽册相伴档", () => {
   it("换伴不丢旧记录,重复唤不重复记", () => {
     const quests = useQuestsStore();
     const player = usePlayerStore();
+    quests.collect("pet", "pet_qingyu", MOMENT);
+    quests.collect("pet", "pet_xuegui", MOMENT);
     player.setPet("pet_qingyu");
     player.setPet("pet_xuegui");
     player.setPet("pet_qingyu");

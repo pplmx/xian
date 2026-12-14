@@ -510,6 +510,28 @@ describe("forge · 连强本轮总账预览与实付同账", () => {
     expect(toNum(batch.stone)).toBe(toNum(plan.stone));
   });
 
+  /**
+   * B83：一步都走不了时，「预演」与「真按」必须报同一个末因。
+   *
+   * 修复前 `planEquipmentUpgradeAll` 报 `"broke"`（料尽），而 `upgradeEquipmentAll`
+   * 按 `count === 0` 报 `"unchanged"` —— 同一个初态两份末因，界面/判据各读一侧
+   * 就会打架。口径取真按那一侧：先问「有没有发生」，再问「为什么停」。
+   */
+  it("一步都走不了时,预演与真按同为 unchanged(不是 broke)", () => {
+    const uid = "rest-zero";
+    inv.items = [
+      { uid, templateId: "w_qingshuang", quality: "heaven", tier: 3, level: 0, affixes: [] },
+    ];
+    // 新建 resources 的默认值：一分料都没有，连第一级都付不起
+    const plan = planEquipmentUpgradeAll(uid);
+    if (!plan) throw new Error("0 级装备应给出本轮预算");
+    expect(plan.count, "无料时预演不该算出档数").toBe(0);
+    expect(plan.ended, "预演把「一步都走不了」报成了料尽").toBe("unchanged");
+    const batch = upgradeEquipmentAll(uid);
+    expect(batch.count).toBe(0);
+    expect(batch.ended, "预演与真按的末因又分叉了").toBe(plan.ended);
+  });
+
   it("已满级时没有本轮预算可给", () => {
     inv.items = [
       {

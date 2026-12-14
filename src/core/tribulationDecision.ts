@@ -41,7 +41,7 @@ import {
   TRIB_RESIST_CAP,
 } from "@/data/constants";
 import { realmScale, tribulationWaveDamage } from "./formulas";
-import { isWorldEntry } from "@/data/realms";
+import { isWorldEntry, MAX_MAJOR } from "@/data/realms";
 import { mulberry32 } from "@/utils/random";
 import { toNum } from "@/utils/gnum";
 
@@ -666,7 +666,19 @@ export function currentTribulationRelief(
 export function tribulationTargetMajor(
   player: Pick<TribulationPlayer, "major" | "isMajorStep">,
 ): number {
-  return player.isMajorStep ? player.major + 1 : player.major;
+  /*
+   * 目标境夹在 `MAX_MAJOR` 之内（B81）：末境小境满时 `major + 1` 会指到 21，
+   * 而 `REALMS` / `SUB_NAMES` 都把它当越界下标钳回末境 —— 于是计划函数按一个
+   * 不存在的境界取天时池与波次。产品侧 `BreakthroughCard` 的 tribPlan 与
+   * `TribulationPanel` 都在 `atMaxRealm` 处拦下，故这条守的是纯函数自己的契约：
+   * 目标境不出境界表。末境上它退化成「打本境的劫」；「还有没有下一境」仍由
+   * 界面读 `atMaxRealm` 判断，这里不替它做第二个到顶判断。
+   *
+   * 夹在这一处而不是 `currentTribulationPlan`：`currentStatGuard`、面板与卡
+   * 都从同一个入口取目标境，只夹一处才不会有第五条路径漏掉
+   * (见 `tribTargetMajorSingleSource.spec`)。
+   */
+  return Math.min(MAX_MAJOR, player.isMajorStep ? player.major + 1 : player.major);
 }
 
 /** 供 UI:当前玩家(含天时、灵根)的渡劫计划

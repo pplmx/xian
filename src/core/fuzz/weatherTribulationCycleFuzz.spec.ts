@@ -34,15 +34,17 @@
  *
  * ## 结论
  *
- * 未发现可达的真缺陷。登记两条边界（B80 / B81），并把它们写成**现状断言**：
+ * 未发现可达的真缺陷。B80 / B81 两条边界已在本轮按同一口径收紧，判据随之改成
+ * **修复后的契约断言**：
  *
- * - **B80**：`stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null（按「已至顶阶」读）。
- *   非有限宿慧在整档修形后不可达（`player.reincarnation.insight` 与 lore 各表都会被修成有限数），
- *   故只登记，不改纯函数定义域。
- * - **B81**：末境（major = MAX_MAJOR）且小境满时，`tribulationTargetMajor` 仍返回 MAX_MAJOR + 1，
- *   `currentTribulationPlan` 会按「不存在的下一境」算出一份计划（天时取混沌池、波次封顶）。
- *   破境卡与渡劫面板都在 `atMaxRealm` 处设了闸，产品不可达；登记口径，不把 core 的纯函数
- *   改成第二个「到顶」判断。
+ * - **B80（已修）**：非有限宿慧（NaN / ±Infinity）先折成第 0 阶，两个阶段函数因此
+ *   同一套保守口径 —— `stageAt` 落第 0 阶、`nextStageAfter` 给第 1 阶。此前
+ *   `nextStageAfter(NaN)` 返回 null（按「已至顶阶」读），把非法值读成最高权限。
+ *   非有限宿慧在整档修形后本来不可达（`player.reincarnation.insight` 与 lore 各表
+ *   都会被修成有限数），这条守的是纯函数自身的契约。
+ * - **B81（已修）**：`tribulationTargetMajor` 把目标境夹回 `MAX_MAJOR`；末境大关因此
+ *   退化为「打本境的劫」，不再按不存在的下一境取天时池与波次。产品侧破境卡与渡劫
+ *   面板仍在 `atMaxRealm` 处拦下，「还有没有下一境」不由 core 判断。
  *
  * 另有三条是本轮的守卫：天时逐日走查、劫型全池覆盖、补认预告 = 实得现量。
  */
@@ -183,7 +185,7 @@ describe("渡劫 · 劫型在全部天时池上都有定义且覆盖全表", () 
     expect(seen.size, "仍有劫型从未被任何（境界, 天时）派生出来").toBe(TRIBULATIONS.length);
   });
 
-  it("rollTribulation 与「今日天时 + 目标境」的纯派生同源；末境边界见 B81", () => {
+  it("rollTribulation 与「今日天时 + 目标境」的纯派生同源；末境目标境见 B81", () => {
     const game = useGameStore();
     for (let day = 0; day < 7; day += 1) {
       game.totalPlaySec = day * DAY + 123;
@@ -194,8 +196,7 @@ describe("渡劫 · 劫型在全部天时池上都有定义且覆盖全表", () 
       }
     }
 
-    // B81：末境 + 小境满 → target = MAX_MAJOR + 1。core 仍能算出计划（不抛错），
-    // 但产品两个入口都在 atMaxRealm 处拦下，故这是不可达的纯函数边界。
+    // B81（已修）：末境 + 小境满时目标境夹在本境，不再越出境界表。
     const atTop: TribulationPlayer = {
       major: MAX_MAJOR,
       sub: SUB_LEVELS - 1,
@@ -203,13 +204,13 @@ describe("渡劫 · 劫型在全部天时池上都有定义且覆盖全表", () 
       finalStats: { defense: gn(1e6), maxHp: gn(1e7), mods: {} as StatMods },
       linggen: null,
     };
-    expect(tribulationTargetMajor(atTop), "末境目标境没有越过 MAX_MAJOR —— 边界变了").toBe(
-      MAX_MAJOR + 1,
-    );
+    expect(tribulationTargetMajor(atTop), "末境目标境越出了境界表").toBe(MAX_MAJOR);
     let plan: ReturnType<typeof currentTribulationPlan> | null = null;
     expect(() => {
       plan = currentTribulationPlan(atTop);
-    }, "末境算计划抛错了；若 core 开始拒绝这个输入，请把 B81 改成新的现状").not.toThrow();
+    }, "末境算计划抛错了").not.toThrow();
+    // 夹在目标境这一处：计划按本境派生劫型（修复前按 MAX_MAJOR + 1）
+    expect(plan!.kind, "计划仍按表外境界派生劫型").toBe(rollTribulation(MAX_MAJOR));
     expect(plan!.def.id).toBe(plan!.kind);
     expect(tribulationWaves(MAX_MAJOR + 1)).toBe(tribulationWaves(MAX_MAJOR));
   });
@@ -278,14 +279,13 @@ describe("宿慧 · 补认预告与实得现量、阶段与阈值的同一条边
       }
     }
 
-    // B80：非有限宿慧的现状 —— stageAt 把 NaN 读成第 0 阶，nextStageAfter 把 NaN 读成已至顶阶。
-    // `player.reincarnation.insight` 被 insightOnSave 修成有限数，lore 五个表也被 clampMap 修形，
-    // 故 normal 存档 / 导入坏档都到不了这里；只登记，不替纯函数加第二套定义域。
-    expect(stageAt(Number.NaN).index, "B80 现状变了：stageAt(NaN) 不再落第 0 阶").toBe(0);
-    expect(
-      nextStageAfter(Number.NaN),
-      "B80 现状变了：nextStageAfter(NaN) 不再返回 null",
-    ).toBeNull();
+    // B80（已修）：非有限宿慧先折成第 0 阶 —— 两个阶段函数同一套保守口径。
+    // `player.reincarnation.insight` 被 insightOnSave 修成有限数，lore 五个表也被
+    // clampMap 修形，正常存档 / 导入坏档都到不了这里；守的是纯函数的契约。
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(stageAt(bad).index, `${bad} 没落回第 0 阶`).toBe(0);
+      expect(nextStageAfter(bad)?.index, `${bad} 的下一阶不是第 1 阶`).toBe(1);
+    }
   });
 });
 

@@ -7,23 +7,28 @@
 import { describe, it, expect, beforeEach } from "vite-plus/test";
 import {
   buildTribulationPlan,
+  currentTribulationPlan,
   rollTribulation,
   verdictLabel,
   statGuardOf,
   settlementResist,
   prepTier,
   tribulationWaveSpan,
+  tribulationTargetMajor,
   waveDamage,
   NO_STAT_GUARD,
   type TribStatGuard,
+  type TribulationPlayer,
 } from "./tribulationDecision";
 import { baseCombatStats, tribulationWaveDamage } from "./formulas";
-import { toNum } from "@/utils/gnum";
+import { gn, toNum } from "@/utils/gnum";
 import { TRIBULATIONS, tribulationDef } from "@/data/tribulations";
 import { NO_RELIEF } from "@/data/linggenAffinity";
 import { useGameStore } from "@/stores/game";
 import type { StatMods } from "@/types";
 import { resetPinia } from "@/test/specKit";
+import { MAX_MAJOR } from "@/data/realms";
+import { SUB_LEVELS } from "@/data/constants";
 
 describe("① 劫型派生", () => {
   beforeEach(resetPinia);
@@ -276,5 +281,37 @@ describe("④ 结算抗性口径(界面=结算,不许第二把尺子)", () => {
     // 无该词条时两波相同
     const bare = waveDamage(def, {}, 1, 1, 0.2);
     expect(bare).toBeCloseTo(waveDamage(def, {}, 1, 1, 1), 6);
+  });
+});
+
+describe("⑧ 末境目标境(B81):计划把目标夹回境界表", () => {
+  beforeEach(resetPinia);
+
+  /**
+   * 末境 · 小境满 · 大关。产品侧 `BreakthroughCard` 的 tribPlan 与
+   * `TribulationPanel` 都在 `atMaxRealm` 处拦下，到不了这里；但 core 是纯函数，
+   * 坏档 / 新调用方仍可能喂进来。修复前 `tribulationTargetMajor` 返回
+   * MAX_MAJOR + 1，计划会按一个不存在的境界取天时池与波次。
+   */
+  function atTop(): TribulationPlayer {
+    return {
+      major: MAX_MAJOR,
+      sub: SUB_LEVELS - 1,
+      isMajorStep: true,
+      finalStats: { defense: gn(1e6), maxHp: gn(1e7), mods: {} as StatMods },
+      linggen: null,
+    };
+  }
+
+  it("目标境不再越过 MAX_MAJOR —— 末境大关退化为打本境的劫", () => {
+    expect(tribulationTargetMajor(atTop()), "目标境越出了境界表").toBe(MAX_MAJOR);
+    // 同一口径:末境上大关与小境的目标境都只能是本境
+    expect(tribulationTargetMajor({ ...atTop(), isMajorStep: false })).toBe(MAX_MAJOR);
+  });
+
+  it("计划仍算得出(不抛错),且按本境派生,不按不存在的下一境", () => {
+    const plan = currentTribulationPlan(atTop());
+    expect(plan.kind).toBe(rollTribulation(MAX_MAJOR));
+    expect(Number.isFinite(plan.expectedRate), "末境计划不产数").toBe(true);
   });
 });

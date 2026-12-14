@@ -230,7 +230,8 @@ describe("灵兽 / 称号 / 天赋 / 洞府建筑 / 灵脉 → 面板", () => {
   it("灵兽:出战加成进面板,暂别后退出", () => {
     const player = freshCharacter();
     const before = modOf(player.finalStats.mods, "spiritStoneGain");
-    player.setPet("pet_jinchan");
+    // 直写槽位：本条测的是灵兽词条有没有并进 finalStats，不测唤伴入口（B82）
+    player.petId = "pet_jinchan";
     expect(modOf(player.finalStats.mods, "spiritStoneGain"), "灵兽加成没进面板").toBeGreaterThan(
       before,
     );

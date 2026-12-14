@@ -168,7 +168,8 @@ describe("qiCapPct / beastPct 接线(修复阵法 / 安抚灵兽语出必践)", 
   it("cave_garden_pet buff 放大灵兽效果(零级灵兽园:0.10 → 0.13)", () => {
     const player = usePlayerStore();
     const cultivation = useCultivationStore();
-    player.setPet("pet_qingyu"); // mods: explorationSpeed 0.1,此刻无其他来源
+    // 直写槽位：本条测的是 beastPct 放大面板读数，不测唤伴入口（B82 的拥有性守卫）
+    player.petId = "pet_qingyu"; // mods: explorationSpeed 0.1,此刻无其他来源
     expect(player.finalStats.mods.explorationSpeed).toBeCloseTo(0.1);
     cultivation.addBuff("cave_garden_pet", Date.now());
     expect(player.finalStats.mods.explorationSpeed).toBeCloseTo(0.13);

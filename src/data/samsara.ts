@@ -103,18 +103,37 @@ export const SAMSARA_STAGES: SamsaraStageDef[] = [
   ),
 ];
 
-/** 宿慧折算到该阶(取不超过宿慧的最高一阶) */
+/**
+ * 非有限宿慧折成 0 —— 两个阶段函数共用这一处口径。
+ *
+ * 坏档(手改档 / 旧 bug)里可能出现 NaN 或 ±Infinity。`insightOnSave` 与
+ * `clampMap` 会在读档时把它们夹回有限数，正常路径到不了这里；但两个纯函数
+ * 在同一个输入上必须说同一句话：`stageAt` 曾按第 0 阶读，而 `nextStageAfter`
+ * 返回 null(读作「已至顶阶」)—— 一低一高，同一个数被解释成两种阶段。
+ *
+ * 保守的一侧是第 0 阶，不是顶阶：阶位门控的全是**增给**玩家的东西
+ * (knownMaterialRank / enemyInsight / heavenInsight / themeFreeChoice /
+ * keepOneGongfa)，把 NaN 读成顶阶等于凭一个非法值白拿满阶见识与选择。
+ * 负无穷也落第 0 阶(它本来就低于首阶门槛)，故三种非有限值同一归属。
+ */
+function finiteInsight(insight: number): number {
+  return Number.isFinite(insight) ? insight : 0;
+}
+
+/** 宿慧折算到该阶(取不超过宿慧的最高一阶；非有限宿慧按第 0 阶) */
 export function stageAt(insight: number): SamsaraStageDef {
+  const at = finiteInsight(insight);
   let out = SAMSARA_STAGES[0]!;
   for (const st of SAMSARA_STAGES) {
-    if (insight >= st.insight) out = st;
+    if (at >= st.insight) out = st;
   }
   return out;
 }
 
-/** 下一阶(已在顶阶时返回 null) */
+/** 下一阶(已在顶阶时返回 null；非有限宿慧按第 0 阶之后的第 1 阶) */
 export function nextStageAfter(insight: number): SamsaraStageDef | null {
-  return SAMSARA_STAGES.find((st) => st.insight > insight) ?? null;
+  const at = finiteInsight(insight);
+  return SAMSARA_STAGES.find((st) => st.insight > at) ?? null;
 }
 
 // ============ 这一世的存根 ============

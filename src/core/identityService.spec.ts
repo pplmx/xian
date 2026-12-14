@@ -83,7 +83,8 @@ describe("修行身份(identityService)", () => {
 
   it("相伴灵兽带同源姓名、性格与说明,不再只写一个「随行」", () => {
     const player = usePlayerStore();
-    player.setPet("pet_qingyu");
+    // 直写槽位：本条测画像根因怎么念这只灵兽，不测唤伴入口（B82）
+    player.petId = "pet_qingyu";
     const def = petDef("pet_qingyu")!;
     const pet = buildIdentity().roots.pet;
 

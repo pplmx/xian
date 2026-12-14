@@ -39,7 +39,8 @@ describe("灵兽性格 · 掉落倾向(dropLuck 接入 afterWin)", () => {
   function seedPet(petId: string | null): void {
     const player = usePlayerStore();
     player.initCharacter("拾珍", { roots: [] } as never);
-    if (petId) player.setPet(petId);
+    // 直写槽位：本组测性格对掉落倾向的影响，不测唤伴入口（B82 的拥有性守卫）
+    if (petId) player.petId = petId;
   }
 
   /** 品质 luck 里还叠着命格等常驻底色 —— 这里钉的是「性格贡献了多少」 */

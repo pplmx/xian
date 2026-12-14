@@ -117,6 +117,25 @@ describe("轮回阶段(SAMSARA_STAGES)", () => {
     expect(nextStageAfter(1e9)).toBeNull();
   });
 
+  /**
+   * B80：非有限宿慧上两个阶段函数必须说同一句话。
+   *
+   * 修复前 `stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null ——
+   * 后者按「已至顶阶」读。坏档里一个 NaN 会被解释成满阶：阶位门控的全是
+   * **增给**玩家的东西（knownMaterialRank / enemyInsight / heavenInsight /
+   * themeFreeChoice / keepOneGongfa），一低一高不只是数字不一致，是把非法值
+   * 读成最高权限。故两个函数都先把非有限宿慧折成 0（保守侧：初入轮回），
+   * 再照常派生 —— `nextStageAfter` 因此给出第 0 阶之后的第 1 阶。
+   */
+  it("非有限宿慧按第 0 阶读,两个阶段函数同一套保守口径(B80)", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(stageAt(bad).index, `${bad} 没落回第 0 阶`).toBe(0);
+      expect(nextStageAfter(bad)?.index, `${bad} 的下一阶不是第 1 阶`).toBe(1);
+    }
+    // 两个函数首尾相接：非有限值上「当前阶 + 1 = 下一阶」
+    expect(nextStageAfter(Number.NaN)!.index).toBe(stageAt(Number.NaN).index + 1);
+  });
+
   it("能力只增不减 —— 高阶不该收回低阶已开的见识", () => {
     for (let i = 1; i < SAMSARA_STAGES.length; i += 1) {
       const prev = SAMSARA_STAGES[i - 1]!;

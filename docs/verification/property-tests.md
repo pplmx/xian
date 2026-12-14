@@ -6118,12 +6118,14 @@ src/core/fuzz/forgeBuildingPillAccountFuzz.spec.ts  装备连强 / 法宝下一�
 
 | 编号 | 类型 | 现状 |
 | --- | --- | --- |
-| B80 | `stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null（读作「已至顶阶」） | **不可达**：`player.reincarnation.insight` 由 `insightOnSave` 夹成有限数，lore 五个表也被 `clampMap` 修形；只登记，不替纯函数加第二套定义域 |
-| B81 | 末境（major = MAX_MAJOR）且小境满时，`tribulationTargetMajor` 仍返回 MAX_MAJOR+1，`currentTribulationPlan` 会按不存在的下一境算出计划（天时取混沌池、波次封顶） | **产品不可达**：`BreakthroughCard` 的 `tribPlan` 与 `TribulationPanel` 的渲染都在 `atMaxRealm` 处拦下；core 仍能算、不抛错，登记口径 |
-| B82 | `player.setPet` 不校验拥有性，`sanitize()` 才清幽灵 id | **正常入口不可达**：`TitlesView` 只给 `row.owned` 渲染「唤来」，事件发放先 `collect("pet")` 再 `setPet`；F75 的修形回归由 `petTalentFuzz` D1 组守 |
-| B83 | `planEquipmentUpgradeAll` 在 0 级时仍报 `ended: "broke"`，而 `upgradeEquipmentAll` 的返回值把 0 级归成 `"unchanged"`（末因只经 toast 说） | **口径边界**：UI 只读 count 与 `broke/max` 提示，不改返回值；spec 同时钉住两侧现状 |
+| B80 | `stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null（读作「已至顶阶」） | **已修（收尾轮）**：非有限宿慧先折成第 0 阶，两个阶段函数同一套保守口径（`nextStageAfter` 给第 1 阶）；产品本就不可达，修的是纯函数契约 |
+| B81 | 末境（major = MAX_MAJOR）且小境满时，`tribulationTargetMajor` 仍返回 MAX_MAJOR+1，`currentTribulationPlan` 会按不存在的下一境算出计划（天时取混沌池、波次封顶） | **已修（收尾轮）**：目标境夹回 `MAX_MAJOR`，末境大关退化为「打本境的劫」；`atMaxRealm` 仍是界面唯一的到顶判断 |
+| B82 | `player.setPet` 不校验拥有性，`sanitize()` 才清幽灵 id | **已修（收尾轮）**：与 sanitize 共用 `petOwnedState`，未拥有 / 未知 id 拒绝并返回原因，收录表缺栏的极老档放行；事件先 `collect("pet")` 再 `setPet` 由回归守住 |
+| B83 | `planEquipmentUpgradeAll` 在 0 级时仍报 `ended: "broke"`，而 `upgradeEquipmentAll` 的返回值把 0 级归成 `"unchanged"`（末因只经 toast 说） | **已修（收尾轮）**：一步都走不了时预演改报 `"unchanged"`，与真按同一末因；`"broke"` 只描述「走了几档之后料尽」 |
 
-没有找到可达的真缺陷。三组里各有一处**看起来像缺陷、实际不是**的对照，记录在此避免下一个人重复：
+没有找到可达的真缺陷。收尾轮把登记表里的四条（B80–B83）当**契约缺口**收掉：产品路径
+仍不可达，但两处说法不再一低一高（口径与回归见下）。三组里各有一处**看起来像缺陷、
+实际不是**的对照，记录在此避免下一个人重复：
 
 ```text
 灵兽 / 天赋的 critRate 增量比词条少     软阈值（SOFT_CAPS.critRate 0.75，diminish 0.5）
@@ -6149,6 +6151,9 @@ nextStageAfter(Number.NaN)     // null（按「已至顶阶」读）
 期望（如果把它当可达输入）：两者对同一输入的阶段判断应一致；实际一低一高。整档修形后
 `totalInsight()` 恒为有限数，故只登记。
 
+**修复后（收尾轮）**：`stageAt` / `nextStageAfter` 共用一个 `finiteInsight` 守卫 ——
+NaN 与 ±Infinity 一律折成第 0 阶，`nextStageAfter` 因此返回第 1 阶（阈值 90）。
+
 **B81**（真 store 之外的纯输入，`TribulationPlayer` 由测试直接构造）：
 
 ```text
@@ -6158,6 +6163,9 @@ nextStageAfter(Number.NaN)     // null（按「已至顶阶」读）
 产品侧：BreakthroughCard 的 tribPlan 与 TribulationPanel 都由 atMaxRealm 拦住。
 ```
 
+**修复后（收尾轮）**：`tribulationTargetMajor` = 20（夹回 `MAX_MAJOR`），
+`currentTribulationPlan` 的劫型 = `rollTribulation(20)`；产品侧仍是 `atMaxRealm` 拦截。
+
 **B82**：
 
 ```text
@@ -6165,12 +6173,17 @@ nextStageAfter(Number.NaN)     // null（按「已至顶阶」读）
 → player.petId === "pet_jinwu"；player.sanitize() → null
 ```
 
+**修复后（收尾轮）**：`setPet` 直接返回拒绝原因，`petId` 仍为 null；先
+`quests.collect("pet", id, moment)` 再 `setPet(id)` 则放行（事件发放的既有顺序）。
+
 **B83**：
 
 ```text
 装备 0 级、余额 0 → planEquipmentUpgradeAll("e") = { count: 0, ended: "broke" }
 → upgradeEquipmentAll("e") = { count: 0, ended: "unchanged" }，toast 说「强化不成 · 尚差 …」
 ```
+
+**修复后（收尾轮）**：计划也报 `{ count: 0, ended: "unchanged" }`，两侧同一末因。
 
 ### 故障注入（证明判据有判别力）
 
@@ -6182,6 +6195,18 @@ nextStageAfter(Number.NaN)     // null（按「已至顶阶」读）
 | 补认预告 ≠ 实得 | `core/samsaraService.ts` 的 `carryLore` 把 `advanceLore(m.id, 1)` 改成 `2` | `stage=4 all=false: 预告 13 味，实补 14 味` |
 | 连强预演不扣石 | `core/forge.ts` 的 `planEquipmentUpgradeAll` 去掉 `|| !gte(stoneLeft, c.stone)` | `#0: 预演 9 级，真按 0`（483 处分叉） |
 | 灵兽园倍率丢失 | `stores/player.ts` 的 `petMods` 删掉 `* dongfu.beastMult` | `青羽灵狐 兽园 3:explorationSpeed 增量 0.1 ≠ 词条 0.13` |
+
+#### 收尾轮故障注入（B80–B83）
+
+四条都以「整份产品文件回退到修复前」的方式注入，跑对应 spec 后立即恢复；
+注入前后 `git diff` 只含本轮本来就要提交的改动（无残留）。
+
+| 注入 | 改法 | 失败读数 |
+| --- | --- | --- |
+| B80 守卫回退 | `data/samsara.ts` 回退到无 `finiteInsight` 的版本 | `NaN 的下一阶不是第 1 阶: expected undefined to be 1`（2 条红） |
+| B81 夹取回退 | `core/tribulationDecision.ts` 回退到 `tribulationTargetMajor` 不夹 `MAX_MAJOR` | `目标境越出了境界表: expected 21 to be 20`；末境计划劫型 `counterflow ≠ heavyrush`（3 条红） |
+| B82 守卫回退 | `stores/player.ts` 回退到 `setPet` 只直写槽位 | `未拥有的灵兽没有被拒 —— 又是直写槽位: expected undefined to be truthy`（2 条红） |
+| B83 末因回退 | `core/forge.ts` 回退到 `count === 0` 仍报 `"broke"` | `预演把「一步都走不了」报成了料尽: expected 'broke' to be 'unchanged'`；240 组里 230 组零级末因分叉（2 条红） |
 
 ### 运行与范围
 
@@ -6205,6 +6230,22 @@ bun scripts/docs-check.mjs                                exit=1，仅 README/de
 本批只新增三个 `src/core/fuzz/*.spec.ts` 并更新本页与 `invariants.md`；未改产品源码、
 既有 spec、`package.json` / `vite.config.ts`；未提交 git。工作区里
 `docs/verification/copy-vs-settlement.md` 的 `M` 是并行任务的改动，不属于本交付。
+
+#### 收尾轮 · 运行与范围（B80–B83）
+
+```text
+bun run test -- <21 个相关 spec>         21 文件 / 525 条全绿（5.87s）
+bun run test（全量）                     1121 文件 / 8459 条全绿（79.14s，exit=0）
+bun run type-check                       exit=0
+bunx vp lint <19 个改动文件>             0 warning / 0 error
+bunx vp lint（全仓）                     12 warning / 0 error —— 全在未触碰的文件里（HEAD 既有）
+bunx vp fmt --check src docs             All matched files use the correct format
+bunx rumdl check <2 份文档>              Success: No issues found
+bun scripts/docs-check.mjs               exit=0
+```
+
+四条注入均在修复前红、修复后绿（读数见上表）；恢复后 `git diff` 只有本轮改动。
+未改 `package.json` / `vite.config.ts`，未提交 git。
 
 ## 没覆盖的 Bug 与原因
 

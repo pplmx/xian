@@ -122,7 +122,8 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
 
   it("谨慎灵兽败北时护住:不加重伤、不计败绩、历练继续", () => {
     player.initCharacter("护主", { roots: [] } as never);
-    player.setPet("pet_yueying"); // cautious → lossReduction 0.04
+    // 直写槽位：本组测历练败北保护，不测唤伴入口（B82 的拥有性守卫）
+    player.petId = "pet_yueying"; // cautious → lossReduction 0.04
     const now = Date.now();
     forgeSession(now);
 
@@ -151,7 +152,7 @@ describe("灵兽性格 · 败北保护(lossReduction 接入 runBattle)", () => {
 
   it("好战灵兽(lossReduction=0)败北不护:与无灵兽一致", () => {
     player.initCharacter("莽打", { roots: [] } as never);
-    player.setPet("pet_huoque"); // fierce → lossReduction 0
+    player.petId = "pet_huoque"; // fierce → lossReduction 0
     const now = Date.now();
     forgeSession(now);
 
@@ -181,7 +182,7 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
 
   it("真正的败北重置连胜(3→0);灵兽护住的那次不重置", () => {
     player.initCharacter("连胜测试", { roots: [] } as never);
-    player.setPet("pet_yueying"); // cautious → lossReduction 0.04
+    player.petId = "pet_yueying"; // cautious → lossReduction 0.04
     player.winStreak = 3;
     const now = Date.now();
     forgeSession(now);
@@ -192,7 +193,7 @@ describe("连胜(TASK-022 接线 · runBattle 胜负驱动 player.winStreak)", (
     expect(useAdventureStore().session).not.toBeNull();
 
     // 再来一场真正的败北(无灵兽保护):连胜清空
-    player.setPet("pet_huoque"); // fierce → lossReduction 0
+    player.petId = "pet_huoque"; // fierce → lossReduction 0
     protect.value = false;
     player.winStreak = 5;
     forgeSession(now);

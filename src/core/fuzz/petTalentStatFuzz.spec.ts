@@ -34,9 +34,9 @@
  *
  * ## 结论
  *
- * 未发现可达真缺陷。另登记一条边界（B82）：`player.setPet` 不校验拥有性，而
- * `sanitize()` 才清幽灵 id；`TitlesView` 只给 owned 行渲染按钮、事件发放先 collect 再
- * setPet，故正常路径不可达。本文件不复述 F75 的修形回归（`petTalentFuzz` 的 D1 组已守）。
+ * 未发现可达真缺陷。B82（`player.setPet` 不校验拥有性）已在本轮按 `sanitize()` 的
+ * 同一口径收紧：未拥有 / 未知 id 拒绝并返回原因，收录表缺栏的极老档放行；事件发放
+ * 仍是先 collect 再 setPet。本文件不复述 F75 的修形回归（`petTalentFuzz` 的 D1 组已守）。
  */
 import { describe, expect, it, vi } from "vite-plus/test";
 import { resetPinia, settleRewards } from "@/test/specKit";
@@ -287,14 +287,35 @@ describe("转世成交 · 预告里的可选与附赠，确认后必须一枚不
     expect(cases).toBe(16);
   });
 
-  it("B82 · setPet 不校验拥有性，sanitize 才清；正常入口不可达", () => {
+  it("B82 · setPet 与 sanitize 同一道拥有性守卫：未拥有拒绝，先 collect 再唤放行", () => {
     const player = initPlayer();
+    const quests = useQuestsStore();
     const pet = PETS[0]!;
-    player.setPet(pet.id);
-    expect(player.petId, "B82 现状变了：setPet 开始校验拥有性（若是主动收紧，请更新登记）").toBe(
-      pet.id,
-    );
-    player.sanitize();
-    expect(player.petId, "sanitize 没有清掉未拥有的伙伴 —— F75 的纪律回退了").toBeNull();
+    const rejected = player.setPet(pet.id);
+    expect(rejected, "未拥有的灵兽没有被拒 —— 又是直写槽位").toBeTruthy();
+    expect(player.petId, "未拥有的灵兽被写进槽位").toBeNull();
+    expect(quests.petCompanions, "被拒的唤伴不该入册").toEqual([]);
+    // 事件发放的顺序：先 collect 再 setPet —— 收进收录表才唤得动
+    quests.collect("pet", pet.id, { life: 1, age: 18 });
+    expect(player.setPet(pet.id), "已收录的灵兽仍被拒").toBeNull();
+    expect(player.petId).toBe(pet.id);
+    expect(quests.petCompanions).toEqual([pet.id]);
+    // 暂别永远放行：置空不需要拥有凭据
+    expect(player.setPet(null)).toBeNull();
+    expect(player.petId).toBeNull();
+  });
+
+  it("B82 · 未知灵兽 id 拒绝；收录表缺栏的极老档不替玩家做主", () => {
+    const player = initPlayer();
+    const quests = useQuestsStore();
+    expect(player.setPet("not-a-real-pet"), "未知 id 没有被拒").toBeTruthy();
+    expect(player.petId).toBeNull();
+    const pet = PETS[1]!;
+    // 键缺失（不是空数组）—— 极老档还没有收录表，与 sanitize 同一条放行口径
+    const collections = { ...quests.collections } as Record<string, unknown>;
+    delete collections.pet;
+    quests.collections = collections as never;
+    expect(player.setPet(pet.id), "缺栏老档的唤伴被误拒").toBeNull();
+    expect(player.petId).toBe(pet.id);
   });
 });

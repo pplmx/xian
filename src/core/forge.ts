@@ -74,7 +74,11 @@ export interface EquipmentUpgradePlan {
   count: number;
   dust: number;
   stone: GNum;
-  ended: "max" | "broke";
+  /**
+   * 本轮停下的原因。`"unchanged"` = 一步都走不了(料不够第一级)——
+   * 与 `upgradeEquipmentAll` 的返回值同一口径，见下方 B83 那段注释。
+   */
+  ended: "max" | "broke" | "unchanged";
 }
 
 /**
@@ -105,13 +109,21 @@ export function planEquipmentUpgradeAll(uid: string): EquipmentUpgradePlan | nul
     dustLeft -= c.dust;
     stoneLeft = sub(stoneLeft, c.stone);
   }
+  /*
+   * 一步都没走成时 `ended` 报 `"unchanged"`，而不是 `"broke"`（B83）。
+   *
+   * 「料尽」描述的是**走到哪一步停的**，可 `upgradeEquipmentAll` 在 `count === 0`
+   * 时返回的是 `"unchanged"`（它真的一级都没动）。同一个初态两份末因，界面/判据
+   * 各读一侧就会打架。取真按那一侧：先问「有没有发生」，再问「为什么停」——
+   * 没发生就是 unchanged，料尽只描述「走了几档之后停下」。
+   */
   return {
     fromLevel: inst.level,
     toLevel: inst.level + count,
     count,
     dust,
     stone,
-    ended: inst.level + count >= cap ? "max" : "broke",
+    ended: count === 0 ? "unchanged" : inst.level + count >= cap ? "max" : "broke",
   };
 }
 

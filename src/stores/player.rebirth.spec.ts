@@ -81,7 +81,8 @@ describe("player.rebirth 转世状态重置", () => {
     const p = usePlayerStore();
     const dongfu = useDongfuStore();
     p.initCharacter("测试道友", { roots: [] } as never);
-    p.setPet("pet_yueying");
+    // 直写槽位：本条测转世清不清外物，不测唤伴入口（B82 的拥有性守卫）
+    p.petId = "pet_yueying";
     dongfu.setLevel("field", 8);
     dongfu.setLevel("library", 6);
     dongfu.setVeinMain("gather");

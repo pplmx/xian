@@ -42,12 +42,12 @@
  *
  * ## 结论
  *
- * 未发现可达真缺陷。四条付账路径在本输入空间上逐字段一致；登记一条边界（B83），
+ * 未发现可达真缺陷。四条付账路径在本输入空间上逐字段一致。B83 已在本轮按真按侧收紧，
  * 另引既有 B26：
  *
- * - **B83**：`planEquipmentUpgradeAll` 的 `ended` 只在 `count > 0` 时有意义；
- *   count=0 时计划仍报 `broke`，而 `upgradeEquipmentAll` 的**返回**把 0 级归成
- *   `unchanged`（末因只经 toast 说）。UI 只读 count 与 `broke/max` 提示，故不改口径。
+ * - **B83（已修）**：`planEquipmentUpgradeAll` 的 `ended` 一步都走不了时改报
+ *   `unchanged`，与 `upgradeEquipmentAll` 的返回值同一口径。从前计划报 `broke`
+ *   （料尽）、真按报 `unchanged`（没发生），同一个初态两份末因。
  *
  * `craftPillBatch` / `usePillBatch` 的 `count ≤ 1`（含 0 / 负数）当一次，是既有 B26；
  * 本文件按现状只把 5 当作批量入口，不重复登记。
@@ -212,8 +212,10 @@ describe("装备连强 · 卡面预演 = 真按账", () => {
           drift.push(`#${trial}: 未到顶未报 broke`);
       } else {
         if (actual.ended !== "unchanged") drift.push(`#${trial}: 零级被报成 ${actual.ended}`);
-        // B83：计划层仍能区分「料尽」，真按的返回值把它折成 unchanged
-        if (plan.ended !== "broke") drift.push(`#${trial}: 零级计划末因 ${plan.ended}`);
+        // B83（已修）：预演与真按同一个末因 —— 一步都没走就是 unchanged
+        if (plan.ended !== "unchanged") drift.push(`#${trial}: 零级计划末因 ${plan.ended}`);
+        if (plan.ended !== actual.ended)
+          drift.push(`#${trial}: 零级预演 ${plan.ended} ≠ 真按 ${actual.ended}`);
         refused += 1;
       }
     }

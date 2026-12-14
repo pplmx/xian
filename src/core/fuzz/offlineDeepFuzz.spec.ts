@@ -152,7 +152,8 @@ describe("离线结算 · 120 组深层状态", () => {
         inventory.addArtifact("af_youming");
         inventory.toggleArtifact("af_youming", 2);
       }
-      if (rand() < 0.3) player.setPet("pet_qingyu");
+      // 直写槽位：本组测离线结算的范围，不测唤伴入口（B82 的拥有性守卫）
+      if (rand() < 0.3) player.petId = "pet_qingyu";
       if (rand() < 0.3) {
         player.setNemeses([
           {

@@ -613,7 +613,42 @@ export const usePlayerStore = defineStore(
       titleId.value = id;
     }
 
-    function setPet(id: string | null): void {
+    /**
+     * 灵兽槽的拥有凭据:`quests.collections.pet`。`sanitize` 与 `setPet` 共用这一处。
+     *
+     * 三态而不是布尔:收录表**缺栏**(undefined)是极老档 —— 那时还没有收录表，
+     * 不替玩家做主(放行);整栏坏形状(非对象 / pet 非数组)按「未拥有」读，
+     * 与 sanitize 原来的清空口径一致。目录里没有的 id 由调用方先过 `petDef`。
+     */
+    function petOwnedState(id: string): boolean | null {
+      const raw: unknown = useQuestsStore().collections;
+      if (raw === undefined) return null;
+      const ownedPet =
+        raw && typeof raw === "object" && !Array.isArray(raw)
+          ? (raw as { pet?: unknown }).pet
+          : null;
+      if (ownedPet === undefined) return null;
+      return asStringArray(ownedPet).includes(id);
+    }
+
+    /**
+     * 唤来 / 暂别灵兽;返回 null 表示已生效，否则是拒绝原因。
+     *
+     * 与 sanitize 同一道拥有性守卫(B82):`quests.collections.pet` 才是拥有凭据。
+     * 从前这里直写 petId，越权/坏档直写进来的 id 能白拿灵兽词条与性格，
+     * 直到下一次读档 sanitize 才被清掉 —— 中间那一整局都是白拿。
+     *
+     * 事件发放的顺序必须是**先 collect 再 setPet**(见 core/eventEngine)：
+     * 收进收录表才算结缘。收录表缺栏的极老档放行(与 sanitize 同一口径，
+     * 不替老档做决定)。暂别永远放行 —— 置空不需要拥有凭据。
+     */
+    function setPet(id: string | null): string | null {
+      if (id === null) {
+        petId.value = null;
+        return null;
+      }
+      if (!petDef(id)) return "此间没有这只灵兽";
+      if (petOwnedState(id) === false) return "尚未与它结缘 —— 先让它愿意追随你";
       petId.value = id;
       // 唤作伴便入册:灵兽册「相伴中/曾相伴」档从这里记(见 ui/codex 灵兽册)
       /*
@@ -623,7 +658,8 @@ export const usePlayerStore = defineStore(
        * 唯一定义处,手抄一遍等于埋一个分叉点 —— 它哪天改了算法(比如给寿命加个
        * 上限),这里不会跟着变,而两处的读数从此不一致。
        */
-      if (id) useQuestsStore().recordPetCompanion(id, codexMomentOfPlayer(usePlayerStore()));
+      useQuestsStore().recordPetCompanion(id, codexMomentOfPlayer(usePlayerStore()));
+      return null;
     }
 
     function addTalent(id: string): void {
@@ -1245,20 +1281,10 @@ export const usePlayerStore = defineStore(
        * 顺序同称号那条:`sanitizeOfflineInputs()` 先 player 后 quests，此刻读到的
        * 还是存档原值，故不能用 store 上已经修好的形状。
        */
-      const rawCollections: unknown = useQuestsStore().collections;
-      if (petId.value != null) {
-        if (!petDef(petId.value)) {
-          petId.value = null;
-        } else if (rawCollections !== undefined) {
-          const ownedPet =
-            rawCollections && typeof rawCollections === "object" && !Array.isArray(rawCollections)
-              ? (rawCollections as { pet?: unknown }).pet
-              : null;
-          if (ownedPet !== undefined && !asStringArray(ownedPet).includes(petId.value)) {
-            petId.value = null;
-          }
-        }
-      }
+      // 拥有性口径与 `setPet` 共用 `petOwnedState`(缺栏老档放行)——
+      // 两处各写一遍就会在坏形状上分叉。
+      if (petId.value != null && (!petDef(petId.value) || petOwnedState(petId.value) === false))
+        petId.value = null;
       // Ghost title: titleMods already fall back to {}, but the worn name
       // still shows and load/equip paths treat the id as real — wipe it.
       if (titleId.value != null && !titleDef(titleId.value)) titleId.value = null;
