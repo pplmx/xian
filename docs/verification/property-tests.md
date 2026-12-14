@@ -46,23 +46,29 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 只读收尾的完整性。
 第二十四批再补 3 个 fuzz spec（法宝与器魂 / 装备共鸣与词条 / 天劫与宿慧），
 见「反例搜猎（第十七组）」。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 49 个。
+第二十五批把第二十三、二十四批搜出的 F50–F55 六条从固定样例转成种子化属性
+（6 个 spec），见「第二十五批：反例搜猎缺陷属性化（F50–F55）」。
+第二十六批再补 3 个 fuzz spec（装备方案 / 战斗成长状态 / 法宝方案），
+见「反例搜猎（第十八组）」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 55 个。
 
 ## 结论
 
-- 本目录共 **49 个 spec + 1 个装置**；其中 **71 个历史缺陷在旧实现上会红**
-  （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8）。
+- 本目录共 **55 个 spec + 1 个装置**；其中 **77 个历史缺陷在旧实现上会红**
+  （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
+  第二十五批 6）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 88 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+- **历史 Bug 登记表共 94 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
-  第十八批 8 条（F31 / F33 / F34 / F37–F41）。
-  88 条里属性目录覆盖 75 条（71 条旧实现会红 + 4 条守卫），
+  第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55）。
+  94 条里属性目录覆盖 81 条（77 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **59 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
-  第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`）。
+- 累计覆盖 **61 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+  第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
+  第二十五批 2 个（`bd6d4150` / `489c1624`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -202,6 +208,20 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   另登记 2 条边界：**B42** 坏档法宝件数超过当前席位时修形层不截断（正常游玩不可达）、
   **B43** `traceTribulation.minHp` 不是跨坠劫波次可比的优劣量。四条都先按旧实现复现红、
   再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十七组）」。
+- 第二十五批把 F50–F55 六条已修缺陷从固定样例转成种子化属性，新增 6 个 spec：
+  离场页不回写目的页分册、输入法组字中的 Esc 不关浮层、器魂元素修形、法宝等级与
+  去重、共鸣件数与激活同源、濒危减伤跨阈值拆分。交互类（F50/F51）用参考模型 +
+  同步 flush 垫片把状态机摊开，坏档类（F52/F53）核「可消费 / 不补造 / 幂等」，
+  同源类（F53/F54）与公式类（F55）从产品公开口径现算期望值。六条都固定种子、带
+  shrink 与反空转断言；旧实现红点按 `bd6d4150^` / `489c1624^` 的父版本源码逐条核对
+  （共享工作区有并行任务，未做产品源码注入）。见「第二十五批：反例搜猎缺陷属性化」。
+- 第二十六批在 `src/core/fuzz/` 再补 3 个 spec（装备方案 / 战斗成长状态 / 法宝方案），
+  搜出并修复 **2 条坏档可达的缺陷**：套用构筑这条写入通路绕过了席位纪律 —— 主修被写进
+  辅修席（同一门功法词条双计）、同一件法宝在佩戴表里重复（被动双计）；buff 的 `endsAt`
+  是数字字符串或 `Infinity` 时过修形，变成永不结束的增益。另登记 2 条边界
+  （**B44** 换位计划在含假值名单上的下标错位、**B45** `buffStackCount` 的 NaN 传播，
+  两条都不可达）。两条都先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见
+  「反例搜猎（第十八组）」。
 
 ```bash
 cd /workspace/xian
@@ -211,8 +231,8 @@ bun run test -- src/core/property
 实测输出（两次均通过；此处只摘录文件级结果，时长随并行负载浮动）：
 
 ```text
-Test Files  49 passed (49)
-  Duration  ~3.2s / ~1.9s   （同一目录连续两次；首跑含 49 个 worker 启动）
+Test Files  55 passed (55)
+  Duration  ~2.5s / ~2.8s   （同一目录连续两次；首跑含 55 个 worker 启动，时长随并行负载浮动）
 ```
 
 类型与风格门槛：
@@ -323,7 +343,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -472,17 +492,18 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **49 个 spec**（7610 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **55 个 spec**（8918 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 49 个。
+> 另一套输入空间（见下一节），不并入这里的 55 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
 | `src/test/propertyHarness.ts` | 装置 | 145 |
 | `src/core/property/achievementQualityPeak.spec.ts` | 第二轮 | 125 |
 | `src/core/property/apprenticeSeek.spec.ts` | 首批 | 119 |
+| `src/core/property/artifactLevelDedupeResidual.spec.ts` | 第二十五批 | 346 |
 | `src/core/property/auditIdentity.spec.ts` | 首批 | 128 |
 | `src/core/property/badSaveResidual.spec.ts` | 第三批 | 75 |
 | `src/core/property/battleAnalysisHints.spec.ts` | 第二轮 | 128 |
@@ -499,13 +520,15 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/economyResidual.spec.ts` | 第三批 | 121 |
 | `src/core/property/engineSlotRoll.spec.ts` | 第四批 | 157 |
 | `src/core/property/equipResonance.spec.ts` | 第二轮 | 162 |
+| `src/core/property/equipSetCountResidual.spec.ts` | 第二十五批 | 172 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
+| `src/core/property/imeEscapeResidual.spec.ts` | 第二十五批 | 167 |
 | `src/core/property/legacyShapeResidual.spec.ts` | 第十三批 | 393 |
-| `src/core/property/lifeTrialTrialResidual.spec.ts` | 第十八批 | 206 |
+| `src/core/property/lifeTrialTrialResidual.spec.ts` | 第十八批 | 198 |
 | `src/core/property/linggenRootsResidual.spec.ts` | 第十三批 | 154 |
 | `src/core/property/lootExpectationResidual.spec.ts` | 第十八批 | 125 |
-| `src/core/property/markReplayResidual.spec.ts` | 第十八批 | 234 |
+| `src/core/property/markReplayResidual.spec.ts` | 第十八批 | 226 |
 | `src/core/property/marketExpiry.spec.ts` | 第二轮 | 80 |
 | `src/core/property/marketHerbs.spec.ts` | 首批 | 126 |
 | `src/core/property/marketPriceResidual.spec.ts` | 第十三批 | 118 |
@@ -515,22 +538,25 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/offlineTime.spec.ts` | 首批 | 152 |
 | `src/core/property/pactRules.spec.ts` | 第二轮 | 95 |
 | `src/core/property/petLadderBalance.spec.ts` | 第二轮 | 76 |
-| `src/core/property/pillBanBatchResidual.spec.ts` | 第十八批 | 207 |
+| `src/core/property/pillBanBatchResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/pillLadder.spec.ts` | 首批 | 167 |
 | `src/core/property/qimenRuleMergeResidual.spec.ts` | 第十三批 | 146 |
 | `src/core/property/realmCombatBoundary.spec.ts` | 首批 | 133 |
 | `src/core/property/reincarnationPreviewResidual.spec.ts` | 第十三批 | 312 |
+| `src/core/property/routeTabOffscreenResidual.spec.ts` | 第二十五批 | 230 |
 | `src/core/property/samsaraResidual.spec.ts` | 第三批 | 156 |
 | `src/core/property/saveImport.spec.ts` | 首批 | 168 |
 | `src/core/property/secretRealmCost.spec.ts` | 首批 | 123 |
 | `src/core/property/settingsBoolResidual.spec.ts` | 第十八批 | 162 |
+| `src/core/property/soulGradeResidual.spec.ts` | 第二十五批 | 247 |
 | `src/core/property/starFavorResidual.spec.ts` | 第十三批 | 157 |
 | `src/core/property/titleOwnership.spec.ts` | 第二轮 | 72 |
-| `src/core/property/titleOwnershipOrderResidual.spec.ts` | 第十八批 | 180 |
+| `src/core/property/titleOwnershipOrderResidual.spec.ts` | 第十八批 | 177 |
 | `src/core/property/trialResidual.spec.ts` | 第三批 | 168 |
+| `src/core/property/tribulationLowHpResidual.spec.ts` | 第二十五批 | 179 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **7610** |
+| **spec 合计** | | **8918** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -3960,6 +3986,259 @@ git show 6695fcf6^:src/core/loot.ts        → F39 的 chance 不含 doubleDropR
 git show 6695fcf6^:src/core/pillService.ts → F40 的 usePillBatch 无禁令分支
 git show 6695fcf6^:src/stores/settings.ts  → F41 只归一两项布尔
 ```
+
+## 第二十五批：反例搜猎缺陷属性化（F50–F55）
+
+第二十三、二十四批在 `src/core/fuzz/` 搜出并修复 F50–F55；那批用例仍以手挑样例为主。
+本批把六条转成固定种子的属性，新增 6 个 spec。每条都显式给 `seed` 与 `shrink`；
+失败信息由 `src/test/propertyHarness.ts` 统一给出种子、原始反例、最小反例与复现命令。
+这 6 条并入历史 Bug 登记表（#89–#94）：登记总数 88 → 94，属性目录覆盖 75 → 81
+（其中 77 条旧实现会红 + 4 条守卫），未属性覆盖仍是 13 条。
+
+| # | F | 缺陷 | 属性文件 | 随机输入空间 | 旧实现为什么红 |
+| --- | --- | --- | --- | --- | --- |
+| 89 | F50 | 离场页把旧默认册回写到目的页 `?tab=` | `routeTabOffscreenResidual.spec.ts` | 初始册（合法 / 非法 / 缺省）× 同页换册 0~2 次 × 1~2 次离场（目的页 ∈ celestial/home，tab ∈ 非来源页分册 / 空 / 坏值） | 旧两处 watch 都不核 `route.name`；离场时旧页把 `tab` 置回 fallback，第二处 watch 对目的页 `replace` |
+| 90 | F51 | 输入法组字中按 Esc 会关掉浮层 | `imeEscapeResidual.spec.ts` | 栈深 0~3 × 顶层可关性 × 按键（Esc / 非 Esc）× `isComposing` × `keyCode`（含 229） | 旧 keydown 只判 `e.key === "Escape"`；组字中的 Esc 被当成关窗命令并 `preventDefault` |
+| 91 | F52 | 器魂元素只修 `uid`，缺 / 非数 `grade` 让 `soulGradeDef` 取到 undefined | `soulGradeResidual.spec.ts` | 器魂 1~4 枚 × `grade`（合法 / 缺 / 字符串 / NaN / ±Infinity / 负数 / 超大 / 小数）× `fromName` 非字符串 × 未知 `type` × 悬空 `equippedSouls` | 旧 `sanitize` 只筛 `typeof uid === "string"`；`soulName` / `soulMods` / `soulOverview` 读 `undefined.name/.mult` |
+| 92 | F53 | 法宝 `level` 不修形、重复 `defId` 白拿两份被动 | `artifactLevelDedupeResidual.spec.ts` | `level`（0..9 / 小数 / 负 / 1e9 / NaN / ±Infinity / 对象 / 数组 / 字符串 / 布尔）× 持有 1~5 件（重复 / 未知 defId）× 随身表重复 / 幽灵 id | 旧 `Math.floor(level || 0)` 对对象与非数字串得 NaN；`sanitize` 不去重 `defId` / `equippedArtifacts` |
+| 93 | F54 | 只戴一件共鸣件时详情页把「1/2」读成「0/2」 | `equipSetCountResidual.spec.ts` | 任意 1~7 件模板（含未知 id）× 同槽重复 × 同套混排 × 每套 `required` | 旧 `setCounts` 从引擎 `resolveLoadout().sets` 投影，而库只报已达 required 的套 |
+| 94 | F55 | 濒危减伤按波前水位整击触发，加一点护持反而更凶 | `tribulationLowHpResidual.spec.ts` | 5 劫型 × 境界 0..20 × 波次 × 波前水位（阈值附近偏置）× `lowHpReduction` 0..0.6 × 减伤 / 抗性 / 天时 / 三维折算 | 旧 `if (hpLeft < TRIB_LOW_HP_TRIGGER) dmg *= 1 - lowHpRed` 是阶跃；过阈值整击吃满，拆分口径应对阈上与阈下分别计 |
+
+### 不变量的写法
+
+- **交互类（F50 / F51）**：契约用参考模型写，不从产品内部抄期望值。F50 的模型是
+  「离场页一律不许写目的页地址；同页内合法册跟随、非法 / 缺省退回默认册」；F51 的模型是
+  「组字中的键不关层、不 `preventDefault`；普通 Esc 只关可关的顶层」。F50 用 `vi.mock`
+  把 `watch` 垫成同步 flush、`vue-router` 垫成响应式 route + `replace` 记录：依赖仍由
+  真 `reactive` 追踪、回调仍是产品源码，只改 flush 时机。同页内「非法查询串退回默认册
+  → 第二处 watch 落地址」这一支被单独断言，证明第二处 watch 是活的 —— 否则「离场不写」
+  可能只是它没跑。
+- **坏档类（F52 / F53）**：只要求「修形跑得完、留下的值可消费、合法值不丢、坏值不补造」；
+  期望值按修形函数的公开口径从输入现算，并核幂等。
+- **同源类（F53 / F54）**：F53 要求 `equipMods` 等于「去重后的随身表 × `artifactValue`
+  被动」经 `mergeMods` 的合计；F54 要求件数表与激活集合指向同一份装配。
+- **公式类（F55）**：由拆分公式给出逐值期望，再核三条单调（水位↑伤害不降、
+  `lowHpReduction`↑伤害不增、护持后伤害不超过无护持）。
+- **shrink 只做确定性收缩**：删栈层 / 删器魂 / 删装配件 / 删离场步 / 收窄数字与组字状态。
+- **反空转**：每个属性都要求随机输入真的走到旧实现的红点分支 —— 离场、组字 Esc、
+  坏 `grade`、非数字 `level`、未达 required 的套、跨阈值；这些分支用单独的
+  `expect(...).toBe(true)` 断言，不让「随机没抽到」变成假绿。
+
+### 旧实现红点（按父版本源码核对）
+
+共享工作区里有并行任务，未临时 checkout 产品源码做故障注入；旧实现按对应修复提交的
+父版本逐条核对：
+
+```text
+git show bd6d4150^:src/composables/useRouteTab.ts      → 两处 watch 都不核 route.name
+git show bd6d4150^:src/components/common/BaseModal.vue → onWindowKey 只判 key === "Escape"
+git show 489c1624^:src/stores/endgame.ts               → souls 只筛 uid
+git show 489c1624^:src/stores/inventory.ts             → artifacts 只筛 defId、level 原样、equippedArtifacts 不去重
+git show 489c1624^:src/data/artifacts.ts               → Math.floor(level || 0)
+git show 489c1624^:src/core/equipSet.ts                → setCounts 从 resolveLoadout().sets 投影
+git show 489c1624^:src/core/tribulationDecision.ts     → if (hpLeft < TRIB_LOW_HP_TRIGGER) dmg *= 1 - lowHpRed
+```
+
+### 运行结果与范围（第二十五批）
+
+```text
+bun run test -- src/core/property          Test Files  55 passed (55)   （连续两次，结果一致）
+bun run type-check                         0 error
+bunx vp lint src/core/property             0 warning / 0 error
+bunx vp fmt --check src/core/property      All matched files use the correct format
+```
+
+本批只新增 `src/core/property/` 下 6 个 spec、修改本页；未改产品源码、旧 spec、
+`src/test/propertyHarness.ts`、`package.json`。未跑全量 test 与真浏览器门：F50/F51 的
+行为证据是 mock 下的产品源码（F50 的垫片只改 flush 时机，F51 仍由真 BaseModal 的
+模块级监听驱动），不是浏览器巡游。
+
+范围（`git status --short` 与本批相关的行，未提交 git）：
+
+```text
+ M docs/verification/property-tests.md
+?? src/core/property/artifactLevelDedupeResidual.spec.ts
+?? src/core/property/equipSetCountResidual.spec.ts
+?? src/core/property/imeEscapeResidual.spec.ts
+?? src/core/property/routeTabOffscreenResidual.spec.ts
+?? src/core/property/soulGradeResidual.spec.ts
+?? src/core/property/tribulationLowHpResidual.spec.ts
+```
+
+工作区里其它 `M src/core/loadoutService.ts` / `M src/stores/cultivation.ts`、
+`?? src/core/fuzz/*.spec.ts` 与 `M docs/verification/invariants.md` 是并行任务的改动，
+不属于本交付；本批未读、未改、未删。
+
+未覆盖项（由既有 fuzz/判据继续守，不在本批冒充属性）：
+
+- F50 的真 `<Transition>` 离场时序与真 router 的微任务 flush 没有在本批重跑
+  （`src/core/fuzz/routeTabStateFuzz.spec.ts` 仍守）；本批的同步 flush 垫片只改时机，
+  不证明 Vue 调度器的具体时序。
+- F51 的真浏览器输入法事件源没有巡游；本批用真 BaseModal 的模块级监听 + 合成事件覆盖
+  行为面。
+- F52 / F53 直接调 store 的 `sanitize()`，没有重走 `importSaveText → sanitizeOfflineInputs`
+  整链（`artifactSoulSaveFuzz.spec.ts` 仍守导入可达性）。
+- F55 没有把 `traceTribulation` 的「可渡 → 坠劫」翻转重写成属性，只守 `waveDamage`
+  的拆分与单调（`tribulationInsightFuzz.spec.ts` 的 5000 组扫描仍守端到端）。
+
+## 反例搜猎（第十八组：装备方案 / 战斗成长状态 / 法宝方案）
+
+### 为什么补这三块（与前十七组的分工）
+
+前十七组把「读档修形」与「两处读数同源」扫得很密，但留下三类**写入侧 / 输入侧**的状态没被问过：
+
+```text
+装备方案     读档修形守「形状可用」，而套用构筑是另一条写入通路 —— 直接赋值 subGongfa /
+             artifactIds / equipment；「主辅不交、法宝不重」这条纪律没有跟过来
+成长状态     endsAt 一直只当数字比较，没问「它是不是有限数字」；坏档里一个字符串就能
+             造出永不结束的增益
+法宝方案     计划说「让位谁」、store 真的让掉谁、卷首总账报几件 —— 三处此前只有手写样例
+```
+
+### 输入空间
+
+```text
+装备方案：合法态（境界 × 洞府辅修席 × 已学功法 × 已穿装备 × 已持法宝）的
+          捕获 → 打乱 → 套用；坏构筑（形状合法、内容越界）：
+          主修同时在 subGongfa / mainGongfa 为辅修类 / subGongfa 重复 / artifactIds 重复 /
+          条目数超过当前席位；读档侧直接写重复的 cultivation.subGongfa
+成长状态：{已知, 未知} defId × endsAt ∈ {有限未来/过去, ±Infinity, NaN, null,
+          "1e999"/"123" 数字字符串, 0, 负数} × 重复项 × 超上限存量；
+          随机施加序列（递增 now）× 可消耗/不可消耗两类；预演 remain ∈
+          {0, 单颗, 上限−0.25s, 上限, 超上限}；暂停顺延；清除负面分类边界
+法宝方案：去重非空 id 的随身名单（0..5 件）× 席位 0..4 × 候选（已随身/未随身/空串） ×
+          含假值的未修形名单；总账事实表（三布尔全组合）× 席位 {-3,0,1,2,2.7,5}
+```
+
+### F56 套用构筑绕过席位纪律（坏档可达，真缺陷，已修）
+
+**最小输入**：导入信封（通过导入门槛，只校验 JSON 与 `game`/`player` 是对象）：
+
+```json
+{
+  "game": "xuanshu", "version": 2, "exportedAt": 0,
+  "data": {
+    "game": { "started": true },
+    "player": { "major": 15 },
+    "cultivation": { "learned": { "m_taixuan": 3, "s_tuna": 2 }, "mainGongfa": "m_taixuan" },
+    "inventory": { "artifacts": [{ "defId": "af_lihuo", "level": 0 }] },
+    "loadouts": { "list": [{
+      "id": "bad", "name": "坏", "seal": "道", "mainGongfa": null,
+      "subGongfa": ["m_taixuan"], "artifactIds": ["af_lihuo", "af_lihuo"], "equipment": {}
+    }]}
+  }
+}
+```
+
+**期望**：套用后 `cultivation.subGongfa` 不含主修、不含 `main` 类功法、内部唯一且不超过
+当前辅修席；`inventory.equippedArtifacts` 唯一且不超过当前法宝位；`gongfaMods` /
+`equipMods` 与合法状态一致。
+
+**实际（修复前）**：`sanitizeOfflineInputs()` 原样保留这条构筑，`applyLoadout` 后
+`subGongfa=["m_taixuan"]`（主辅同席），`gongfaMods.cultivationSpeed` 0.14 → 0.28；
+`equippedArtifacts=["af_lihuo","af_lihuo"]`，`equipMods.attackPct` 0.05 → 0.10。
+读档侧同样有一份：直接写 `cultivation.subGongfa=["s_tuna","s_tuna"]` 且藏经阁 ≥ 6 级
+（3 席）时，`sanitize()` 后仍双计（0.06 → 0.12）。
+
+**可达性**：坏档/手改档 → 导入 → 启动修形 → 在构筑页点「换装」。修形只查外层形状
+（`stores/loadouts.spec` 的口径），`applyLoadout` 是第二条写入通路；同一个缺陷也可由
+旧版本/被改名后的内容写进存档触发。
+
+**影响**：坏档玩家白拿双份功法词条与法宝被动，直到重载（`inventory.sanitize` 会去重，
+但功法席位的双计不会自行消失），属性面板与战斗结算同时虚高。
+
+**修法（最小）**：`core/loadoutService.applyLoadout` 对 `subGongfa`/`artifactIds` 先去重；
+辅修表再滤掉「套用后的主修」与 `type==="main"` 的功法；主修席只接受已学的主修类功法
+（其余保留当前主修并计入缺失）。`stores/cultivation.sanitize` 的 `subGongfa` 去重。
+合法构筑的套用结果逐字段不变 —— 由往返与幂等两条守。
+
+### F57 非有限 endsAt 变成永不结束的状态（坏档可达，真缺陷，已修）
+
+**最小输入**：导入信封 `data.cultivation.buffs=[{"defId":"buff_juling","endsAt":"1e999"}]`。
+
+**期望**：修形只保留可消费的实例；`endsAt` 不是有限数字的整条丢弃（合法档恒为 number）。
+
+**实际（修复前）**：修形的钳制分支对 `!Number.isFinite(endsAt)` 直接原样返回；
+`activeBuffsOf` 判为生效、`remainingSec=Infinity`，`buffMods.cultivationSpeed` 永久 +0.5，
+状态胶囊倒计时走 `formatCountdown` 的非有限分支显示「—」。这是 `JSON.parse` 里合法的
+字符串写法（`1e999` 作为**数字字面量**在持久化写盘时会先变成 `null`，但字符串不会）。
+
+**可达性**：坏档/手改档 → 导入 → 启动修形；`sanitizeOfflineInputs()` 是唯一修形口。
+
+**影响**：坏档下丹药/祝福永久生效、属性虚高；不崩溃，属于 F53 同类的修形漏洞。
+
+**修法（最小）**：`stores/cultivation.sanitize` 的 buff 谓词要求 `endsAt` 是有限 number，
+不合则整条丢弃；随后的上限钳制只剩有限数字（旧分支的 `!Number.isFinite` 随之收掉）。
+
+### 边界（只登记，未改产品）
+
+- **B44 换位计划的下标口径**：`planArtifactPlacement` 的 `removedIndex` 是
+  `equipped.filter(Boolean)` 的下标，`inventory.toggleArtifact` 用它对**原始数组**
+  `slice(1)`。名单含假值（`""`/`null`）时计划说让位 `af_a`、实际留下 `af_a` 且名单超出席位
+  （`["","af_a","af_b"], slots=2, 候选 af_c` → 落库 `["af_a","af_b","af_c"]`）。
+  `inventory.sanitize` 已把佩戴表过滤 + 去重（F53），正常游玩与坏档启动都拿不到这种名单；
+  修点在计划或 store 任一侧都可，但属不可达输入的防御性收口，本批不改。
+  另：`slots=NaN` 时总账返回 `NaN`、计划返回 `blocked`（调用方只传有限席位）。
+- **B45 `buffStackCount` 的 NaN 传播**：`Math.max/min` 遇 `NaN` 整条变 `NaN`，不是
+  1..上限倍数。调用方只传有限剩余（或 `Math.max(0, …)` 后的值），修形丢弃非有限
+  `endsAt` 后也不再有 `NaN` 来源；本批只钉住现状。
+
+### 误报排除（本组不重开）
+
+- `applyBuff` 对未登记 `defId` 原样返回同一个数组是既有契约（内容改名后旧档不炸），
+  不是「施加成功」；`activeBuffsOf` 跳过未登记 id 是同一口径，不删未知残留。
+- 快照里没有的装备槽位不被剥下是 `aad0ce66` 的有意修法（旧快照按 uid 存，转世后整份
+  失效），不是「换装不彻底」。
+- 零席位时「已随身」仍可收回、未随身件 `blocked` 是计划语义（否则永远摘不下法宝），
+  不是容量判据的反例；候选已随身时动作是 `unequipped` 而不是 `replaced`，计划与 store
+  在这条上一致。
+- 可消耗增益贴着上限连服时实际可延长 ≤0.5 秒（预演按 0.5 秒容差报「白费」）是
+  `buffOverflowOf` 明写的容差，不是「预演与结算两套账」。
+
+### 故障注入验证（第十八组）
+
+两处都按「备份修复后文件 → `git show HEAD:<path>` 回旧实现 → 对应判据红 → 备份
+`cp` 回来 → `cmp` 逐字一致 → 全绿」跑过；注入的是真实旧实现，不是另写假函数。
+
+| 注入 | 命中判据（红） | 红点原文 |
+| --- | --- | --- |
+| `git show HEAD:src/core/loadoutService.ts` + `HEAD:src/stores/cultivation.ts` | `loadoutSeatFuzz` 的 F56 六条、`buffLifecycleFuzz` 的 F57 三条 | `主修功法被写进了辅修席 —— 同一门功法两处计词条（幽灵占席）: expected [ 'm_taixuan' ] to not include 'm_taixuan'` / `同一件法宝在佩戴表里出现了两次 —— 白拿两份被动: expected 1 to be 2` / `读档后辅修表仍有重复条目: expected 1 to be 2` / `坏 endsAt 的实例仍留在表里 —— 会永久生效: expected [ Array(5) ] to deeply equal [ 'buff_shihe' ]` |
+
+注入后两个文件均已恢复，`cmp` 与修复后副本逐字一致；产品源码没有留下注入痕迹。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 51 passed (51)
+相关既有 spec（25 个）                            Test Files 25 passed (25)
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error；格式正确
+```
+
+相关既有 spec 清单：`core/loadoutService`、`stores/loadouts`、`stores/cultivation`、
+`engineBuffs`、`engineBuffsParity`、`engineBuffAblation`、`consumableBuffCap`、
+`buffStackCount`、`buffModCoverage`、`ui/inventoryDesk`、`artifactActiveUnique`、
+`stores/inventoryArtifacts`、`storeResilience`、`earlyGameBuffs`、`engineTick`、
+`faceWall`、`faceWallReward`、`offlineScope`、`qiRepair`、`reincarnationConfirm`、
+`reincarnationLedgerCount`、`reincarnationViewFields`、`stores/player.rebirth`、
+`mechanismVisibility`、`importCorruption`。未跑全量 test；本批无 UI 结构改动，
+未跑真浏览器门（F56/F57 的证据都是 store 行为 + 导入链，不是截图）。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/core/loadoutService.ts               ← F56：辅修表去重/滤主修类、法宝件去重
+ M src/stores/cultivation.ts                ← F56/F57：subGongfa 去重；buff endsAt 有限数
+?? src/core/fuzz/loadoutSeatFuzz.spec.ts
+?? src/core/fuzz/buffLifecycleFuzz.spec.ts
+?? src/core/fuzz/artifactPlanFuzz.spec.ts
+ M docs/verification/property-tests.md      ← 本节 + 前言 / 结论
+ M docs/verification/invariants.md          ← §9 第十八组（I18 / F56–F57 / B44–B45）
+```
+
+共享工作区里其它 `?? src/core/property/*.spec.ts`、`M src/core/fuzz/*` 与
+`docs/verification/property-tests.md` 第二十五批段落是并行任务的改动，不属于本交付；
+本批未改、未删。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。
 
 ## 没覆盖的 Bug 与原因
 

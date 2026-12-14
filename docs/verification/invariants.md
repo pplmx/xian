@@ -1932,3 +1932,94 @@ bunx vp lint / vp fmt --check（本批 8 个改动文件）  0 warning / 0 error
 新增三个 fuzz spec；本页与 `docs/verification/property-tests.md` 同步；B42–B43 只登记。
 故障注入：把五处产品文件分别 `git checkout` 回 HEAD，对应判据当场红；恢复后逐字一致、
 全绿。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。
+
+### 第十八组（F56 / F57 / B44–B45）
+
+第十七组问「修形筛到元素字段了没有」。本组换的是**写入侧**：读档修形守住了
+「主/辅不交、法宝不重复」，但把同一份内容从**别的入口**写回 store 时，那条纪律没有跟着走。
+
+```text
+读档修形     cultivation.sanitize / inventory.sanitize 守「唯一、成形」
+套用构筑     applyLoadout 直接赋值 subGongfa / equippedArtifacts —— 绕过了上面那一步
+状态时钟     endsAt 只当数字比较，没问它是不是有限数字
+```
+
+#### 不变量（I18）
+
+- **I18-1 构筑落库后的席位状态必须满足装配规则**。定义域：合法态（境界 × 洞府辅修席 ×
+  已学功法 × 已穿装备 × 已持法宝）的捕获→打乱→套用；坏构筑（形状合法、内容越界）：
+  主修同时在 `subGongfa`、`mainGongfa` 是辅修类功法、`subGongfa` 自带重复、`artifactIds`
+  自带重复、列表超过当前席位。断言：套用后主修是 `type==="main"` 的已学功法（或保持当前
+  主修）、`subGongfa` 唯一且不含主修、全为已学且长度 ≤ `dongfu.subGongfaSlots`、
+  `equippedArtifacts` 唯一且都持有且长度 ≤ `artifactSeatCap()`、每个装备槽里的件模板槽位
+  与槽名一致；合法快照逐字段还原且连套两次幂等；快照没有的槽位不剥当前装备。
+  **F56 修复前：坏构筑把主修写进辅修席（`gongfaMods` 双计）、把同一件法宝写两次
+  （`equipMods` 双计）；`cultivation.subGongfa` 读档也不去重。**
+- **I18-2 持久化状态表每个实例的 `endsAt` 必须是有限数字、同一 `defId` 唯一**。定义域：
+  `defId` ∈ {已知, 未知} × `endsAt` ∈ {有限未来/过去, ±Infinity, NaN, null, 数字字符串
+  `"1e999"`/`"123"`, 0, 负数} × 重复项 × 超上限存量。断言：修形幂等；每项 `endsAt` 是有限
+  number、按 `defId` 唯一；生效集合 = `endsAt > now` 的已登记状态；可消耗增益任意施加序列后
+  剩余 ≤ 2×单颗；「白费 / 只延续到顶」预演与实际延长时间逐项对账；清除负面只按 `injury`
+  分类；过期名只收 `(start, now]` 内到期的已知状态且去重。
+  **F57 修复前：`"1e999"` 过修形，`activeBuffsOf` 报 `remainingSec=∞`、状态胶囊倒计时
+  显示「—」、`buffMods` 永久生效。**
+- **I18-3 法宝换位计划与 store 实动同源**。定义域：随身名单（去重非空 id 的任意子集 0..5）×
+  席位 0..4 × 候选（已随身 / 未随身 / 空串）；总账的事实表 × 席位（负 / 0 / 1 / 2 / 2.7 / 5）。
+  断言：`toggleArtifact` 的动作与 `planArtifactPlacement` 相同；落库名单 = 计划语义
+  （入位追加、收回摘除、换位让掉最早一件再加新件、blocked 不动）；换位时
+  `equipped[removedIndex] === removedId`；总账 `carried+stored = total`、
+  `ready+short+maxed = total`、`emptySlots = max(0, slots-carried)`、席位收成非负整数。
+
+#### 反例与最小复现
+
+- **F56** 导入信封（`data.player.major=15`、`data.cultivation={learned:{m_taixuan:3,
+  s_tuna:2},mainGongfa:"m_taixuan"}`、`data.inventory.artifacts=[{defId:"af_lihuo"}]`、
+  `data.loadouts.list=[{mainGongfa:null,subGongfa:["m_taixuan"],artifactIds:["af_lihuo",
+  "af_lihuo"],…}]`）→ 通过导入门槛 → `sanitizeOfflineInputs()` 原样保留 → `applyLoadout`：
+  `subGongfa=["m_taixuan"]`（主辅同席，`gongfaMods.cultivationSpeed` 0.14→0.28）、
+  `equippedArtifacts=["af_lihuo","af_lihuo"]`（`equipMods.attackPct` 0.05→0.10）。
+  修：`loadoutService.applyLoadout` 对 `subGongfa`/`artifactIds` 先去重、辅修表再滤掉
+  「套用后的主修」与 `type==="main"` 的功法（主修席只认主修类）；`cultivation.sanitize`
+  的 `subGongfa` 也去重。合法构筑的套用结果逐字段不变（往返/幂等两条守）。
+- **F57** 导入信封 `data.cultivation.buffs=[{defId:"buff_juling",endsAt:"1e999"}]` →
+  `sanitizeOfflineInputs()` 后该实例仍在；`activeBuffsOf` 判为生效、`remainingSec=∞`，
+  `buffMods.cultivationSpeed` 永久 +0.5，状态胶囊倒计时显示「—」。修：
+  `cultivation.sanitize` 的 buff 谓词要求 `endsAt` 是有限 number，不合则整条丢弃
+  （合法档恒为 number）；超上限钳制分支随之只剩有限数。
+
+#### 边界
+
+- **B44 换位计划的下标口径**（边界，不修）：`planArtifactPlacement` 的 `removedIndex`
+  是 `equipped.filter(Boolean)` 的下标，`inventory.toggleArtifact` 拿它对**原始数组**
+  `slice(1)`。名单含假值（`""`/`null`）时计划说让位 `af_a`、实际留下 `af_a` 且名单超出席位。
+  `inventory.sanitize` 已把佩戴表过滤 + 去重（F53），正常游玩与坏档启动都拿不到这种名单。
+  另：`slots=NaN` 时总账返回 `NaN`、计划返回 `blocked` —— 调用方只传有限席位。
+- **B45 `buffStackCount` 的 NaN 传播**（边界，不修）：`Math.max/min` 遇 `NaN` 整条变
+  `NaN`，不是 1..上限。调用方（状态胶囊 / BuffDialog / 丹药详情）只传有限剩余或
+  `Math.max(0, …)` 后的值；修形丢弃非有限 `endsAt` 后也不再有 `NaN` 来源。
+
+#### 误报排除（本组不重开）
+
+- `applyBuff` 对未登记 `defId` **原样返回同一个数组**是既有契约（内容改名后旧档不炸），
+  不是「施加成功」；`activeBuffsOf` 跳过未登记 id 也是同一口径，不删未知残留。
+- 快照里没有的装备槽位不被剥下是 `aad0ce66` 的有意修法（旧快照按 uid 存，转世后整份失效），
+  不是「换装不彻底」。
+- 零席位时「已随身」仍可收回、未随身件 `blocked` 是计划语义（否则玩家永远摘不下法宝），
+  不是容量判据的反例。
+- 候选已随身时动作是 `unequipped` 而不是 `replaced`（`toggleArtifact` 的语义），
+  计划与 store 在这条上一致。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 51 passed (51)
+相关既有 spec（25 个）                            Test Files 25 passed (25)
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error；格式正确
+```
+
+修复涉及 `src/core/loadoutService.ts`（F56）与 `src/stores/cultivation.ts`（F56/F57）；
+新增三个 fuzz spec；本页与 `docs/verification/property-tests.md` 同步；B44–B45 只登记。
+故障注入：把这两个产品文件分别 `git show HEAD:` 回旧实现（`loadoutService` 旧版 /
+`cultivation` 旧版）→ 9 条对应判据当场红 → 用备份恢复并 `cmp` 逐字一致 → 全绿。
+README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。

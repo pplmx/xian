@@ -58,26 +58,37 @@ export const useCultivationStore = defineStore(
       learned.value = fixedLearned;
       if (typeof mainGongfa.value !== "string" || !fixedLearned[mainGongfa.value])
         mainGongfa.value = null;
-      subGongfa.value = asStringArray(subGongfa.value)
-        .filter((id) => fixedLearned[id] !== undefined)
-        // 主/辅交集是幽灵占席:一门功法同时落主修与辅修为词条双计,读档须除掉
-        .filter((id) => id !== mainGongfa.value);
+      subGongfa.value = [
+        ...new Set(
+          asStringArray(subGongfa.value)
+            .filter((id) => fixedLearned[id] !== undefined)
+            // 主/辅交集是幽灵占席:一门功法同时落主修与辅修为词条双计,读档须除掉
+            .filter((id) => id !== mainGongfa.value),
+        ),
+      ];
       // 同一 defId 只留一条(留到期更晚的):引擎 apply 用 findIndex 只改首个,
       // 坏档带进来的重复实例会静默挂着,activeBuffs 词条双算
       const buffLatest = new Map<string, number>();
-      for (const b of asArray<BuffInstance>(
-        buffs.value,
-        [],
-        (b) => !!b && typeof (b as BuffInstance).defId === "string",
-      )) {
+      for (const b of asArray<BuffInstance>(buffs.value, [], (b) => {
+        // endsAt 必须是有限数字:JSON 里的 "1e999"(字符串)或 1e999(溢出成 Infinity)
+        // 会在比较里被当成永远不到期 —— 状态胶囊倒计时报「—」,词条永久生效(F57)。
+        const endsAt = (b as BuffInstance).endsAt;
+        return (
+          !!b &&
+          typeof (b as BuffInstance).defId === "string" &&
+          typeof endsAt === "number" &&
+          Number.isFinite(endsAt)
+        );
+      })) {
         const prev = buffLatest.get(b.defId);
         if (prev === undefined || b.endsAt > prev) buffLatest.set(b.defId, b.endsAt);
       }
       buffs.value = [...buffLatest].map(([defId, endsAt]) => ({ defId, endsAt }));
       // 读档钳回时长上限:封顶只在施加时生效,存量实例若 endsAt 超出当前 now+cap 政策,压回口径
+      // (非有限的 endsAt 在上一步已整条丢弃,这里只剩有限数字)
       buffs.value = buffs.value.map((b) => {
         const cap = buffCapSec(b.defId);
-        if (cap === undefined || !Number.isFinite(b.endsAt)) return b;
+        if (cap === undefined) return b;
         const lim = Date.now() + cap * 1000;
         return b.endsAt > lim ? { ...b, endsAt: lim } : b;
       });

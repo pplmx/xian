@@ -76,28 +76,39 @@ export function applyLoadout(id: string): boolean {
       missing += 1;
     }
   }
-  // 功法
+  // 功法 —— 先定「套用后的主修」:快照的主修若没学 / 不是主修类,保留当前主修。
+  // 主修席只有一格,而辅修席多格:坏构筑能把同一门 main 类功法同时写进两处,
+  // 若原样落库,gongfaMods 会把它算两遍(与 cultivation.sanitize 的「幽灵占席」同一纪律)。
+  const snapshotMain = loadout.mainGongfa;
   if (
-    loadout.mainGongfa &&
-    cultivation.learned[loadout.mainGongfa] &&
-    gongfaDef(loadout.mainGongfa)
+    snapshotMain &&
+    cultivation.learned[snapshotMain] &&
+    gongfaDef(snapshotMain)?.type === "main"
   ) {
-    cultivation.equipMain(loadout.mainGongfa);
-  } else if (loadout.mainGongfa) {
+    cultivation.equipMain(snapshotMain);
+  } else if (snapshotMain) {
     missing += 1;
   }
+  const effectiveMain = cultivation.mainGongfa;
   const subCap = dongfu.subGongfaSlots;
-  const learnedSubs = loadout.subGongfa.filter((g) => cultivation.learned[g]);
+  // 快照里的辅修表也按「一条 = 一件」读:重复条目只算一次;main 类功法不得占辅修席。
+  // 坏构筑(导入/手改档)可以带进这两种越界内容,原样赋值就是词条双计。
+  const wantedSubs = [...new Set(loadout.subGongfa)];
+  const validSubs = wantedSubs.filter((g) => gongfaDef(g)?.type !== "main");
+  const learnedSubs = validSubs.filter((g) => cultivation.learned[g]);
   // 缺失只算「没学/没了」:已习得但超装着上限的只是「装不下」,不是「缺失」——
   // 把超上限的也算成缺失,玩家会以为部件丢了。
-  missing += loadout.subGongfa.length - learnedSubs.length;
-  const subOverCap = Math.max(0, learnedSubs.length - subCap);
-  cultivation.subGongfa = learnedSubs.filter((g) => g !== loadout.mainGongfa).slice(0, subCap);
+  missing += validSubs.length - learnedSubs.length;
+  const seatedSubs = learnedSubs.filter((g) => g !== effectiveMain);
+  const subOverCap = Math.max(0, seatedSubs.length - subCap);
+  cultivation.subGongfa = seatedSubs.slice(0, subCap);
   // 法宝
   const artifactCap = artifactSeatCap();
   const owned = new Set(inventory.artifacts.map((a) => a.defId));
-  const ownedArts = loadout.artifactIds.filter((a) => owned.has(a));
-  missing += loadout.artifactIds.length - ownedArts.length;
+  // 同一件法宝重复写进快照 = 佩戴表重复 = 白拿多份被动(F53 在读档侧已按 defId 去重)
+  const wantedArts = [...new Set(loadout.artifactIds)];
+  const ownedArts = wantedArts.filter((a) => owned.has(a));
+  missing += wantedArts.length - ownedArts.length;
   const artOverCap = Math.max(0, ownedArts.length - artifactCap);
   inventory.equippedArtifacts = ownedArts.slice(0, artifactCap);
 

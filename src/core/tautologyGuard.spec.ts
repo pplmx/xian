@@ -177,6 +177,8 @@ const EXEMPT_SUBJECTS = [
   "plan.cost.dust",
   "bare.resist",
   "bare.guard",
+  // ㉑ buff 生命周期:剩余秒数下界 0
+  "actualSec",
 ] as const;
 
 /**
