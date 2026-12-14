@@ -39,7 +39,7 @@ import { toNum } from "@/utils/gnum";
 import { mulberry32, RandomService } from "@/utils/random";
 import { BUILDINGS } from "@/data/buildings";
 import { PILLS } from "@/data/pills";
-import { qualityDef } from "@/data/qualities";
+import { QUALITIES, qualityDef } from "@/data/qualities";
 import {
   ARTIFACT_MAX_LEVEL,
   ARTIFACT_SLOT_UNLOCK_MAJOR,
@@ -102,6 +102,13 @@ const GONGFA_UPS_PER_ERA = 6;
  * 玩家真能同时练几件。
  */
 const ARTIFACT_UPS_PER_ERA = 2;
+/**
+ * 品质表的最高序（凡品 0 … 神品 8）。
+ *
+ * 法宝祭炼价目里的 `rank` 是**品质序**，不是境界号 —— 下面 `artifactUpgradeWudaoToMax`
+ * 的调用处必须按它封顶，否则 m9 之后就会拿一个品质表里不存在的档去乘价。
+ */
+const ARTIFACT_MAX_QUALITY_RANK = Math.max(...QUALITIES.map((q) => q.rank));
 const REAL_TIME_FACTOR = 2; // 真实体感 ≈ 纯修炼估算 ×2
 /** 沉没成本摊销的最小时长:早期时期极短,玩家实际用数小时慢慢补齐建筑 */
 const MIN_AMORTIZE_HOURS = 2;
@@ -131,8 +138,8 @@ export interface ResourceFlow {
    * ## 曾经挂在这里的那一条，现在摘掉了
    *
    * 界外悟道点原本挂着「界外出口待补法宝炼化（功法进修已计入）」—— 那句话是准的:
-   * 功法进修一直算着，而法宝炼化没算。而量出来它**大一个量级**（一件法宝练满
-   * 160~398 点 vs 一期进修 24 点），于是 m19/m20 被误判成「瓶颈」。
+   * 功法进修一直算着，而法宝炼化没算。而量出来它不小（一件法宝练满
+   * 681~1698 点，凡品到神品全价；m3 起一期一件到两件），于是 m19/m20 的读数偏乐观。
    * 第 363 轮把它计进 `wudaoSinkEra`，牌子随之摘掉。
    *
    * 记账:一个"这里还缺东西"的牌子，补上之后必须摘 —— 否则下一个人会照着它再查一遍
@@ -200,6 +207,9 @@ export function reachableEventWudao(major: number): number {
 /**
  * 把一件法宝从 0 练到 `ARTIFACT_MAX_LEVEL` 要多少悟道点 —— 与 `core/forge` 的
  * `artifactUpCost` 同一个公式（等级指数 1.6、品质加成 0.3/rank）。
+ *
+ * 参数是**品质序**（0..`ARTIFACT_MAX_QUALITY_RANK`）；境界号只能用来推出这一档，
+ * 不能直接当 rank 传进来 —— 品质表没有 rank 9 以上的档。
  *
  * 为什么在这里重写一遍而不是调 `artifactUpCost`:那个函数要读**存档**
  * （`useInventoryStore()` 里有没有这件法宝），而审计是纯计算、不该建 Pinia。
@@ -280,17 +290,16 @@ export function auditEra(major: number): EraAudit {
   /*
    * 悟道点的两个出口。
    *
-   * 功法进修一直在模型里；**法宝炼化此前没算**，而它大一个量级:
+   * 功法进修一直在模型里；**法宝炼化此前没算**:
    *
    * ```text
    *   一件法宝练到 ARTIFACT_MAX_LEVEL(9 重)
-   *     凡品(rank0)  ≈ 160 悟道点
-   *     天品(rank5)  ≈ 398 悟道点
-   *   一期功法进修(6 次) ≈ 24 悟道点
+   *     凡品(rank0)  ≈ 681 悟道点
+   *     天品(rank5)  ≈ 1698 悟道点
    * ```
    *
-   * 不算它的后果不是"少算一点":m19/m20 的悟道点因此被判成「瓶颈」(0.56~0.58)，
-   * 而真相是"最大的那个出口没进账本"。审计里那条 `note` 已经明说了这件事
+   * 不算它的后果不是"少算一点":m19/m20 的悟道点读数因此偏高（0.56~0.58），
+   * 而真相是"这个出口没进账本"。审计里那条 `note` 已经明说了这件事
    * （「界外出口待补法宝炼化」）—— 本轮把它补上，并把牌子摘掉。
    *
    * 系数取自 `ARTIFACT_UP_WUDAO_BASE` 与 `artifactUpCost` 同一个公式；
@@ -308,7 +317,13 @@ export function auditEra(major: number): EraAudit {
     major < ARTIFACT_SLOT_UNLOCK_MAJOR
       ? 0
       : Math.min(ARTIFACT_UPS_PER_ERA, major - ARTIFACT_SLOT_UNLOCK_MAJOR + 1);
-  const artifactWudaoSinkEra = artifactUpsThisEra * artifactUpgradeWudaoToMax(major);
+  /*
+   * 品质序按「这一境的境界号」推，但必须钳到品质表的最高档：rank 是 0..8，
+   * 而 major 到 20。此前直接把 `major` 传进去，m9 起每件按 rank 9..20 计价 ——
+   * m20 报 4745 悟道点，而真实可达的神品全价只有 2307（高估 2.06×）。
+   */
+  const artifactQualityRank = Math.min(ARTIFACT_MAX_QUALITY_RANK, major);
+  const artifactWudaoSinkEra = artifactUpsThisEra * artifactUpgradeWudaoToMax(artifactQualityRank);
   // 功法进修
   const wudaoSinkEra = GONGFA_UPS_PER_ERA * gongfaUpCost(2, 3 + major) + artifactWudaoSinkEra + 8;
   const pageSinkEra = COMPREHEND_PAGE_COST + GONGFA_UPS_PER_ERA * (3 + major);

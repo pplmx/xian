@@ -56,12 +56,25 @@ export const useCultivationStore = defineStore(
         if (lv > 0 && def) fixedLearned[id] = Math.min(Math.floor(lv), def.maxLevel ?? 9);
       }
       learned.value = fixedLearned;
-      if (typeof mainGongfa.value !== "string" || !fixedLearned[mainGongfa.value])
-        mainGongfa.value = null;
+      /*
+       * 主修席只收「真实存在、已学、且 type==="main"」的功法。
+       *
+       * 门类就是席位（AGENTS.md「功法：主 / 辅 / 秘是装配规则」）：`toggleSub` 与
+       * `loadoutService.applyLoadout` 都拒绝 main 类占辅修席、拒绝非 main 类占主修席。
+       * 只有读档这一条口此前只查「已学 / 去重 / 主辅同 id」—— 坏档把辅修类写进
+       * `mainGongfa` 时，界面会给它盖「主修」印，而它又因 `id === mainGongfa` 被
+       * `toggleSub` 拒绝挪回辅修席，玩家只能先换一门主修才解得开。
+       */
+      const mainDef =
+        typeof mainGongfa.value === "string" ? gongfaDef(mainGongfa.value) : undefined;
+      if (!mainDef || mainDef.type !== "main" || !fixedLearned[mainDef.id]) mainGongfa.value = null;
       subGongfa.value = [
         ...new Set(
           asStringArray(subGongfa.value)
             .filter((id) => fixedLearned[id] !== undefined)
+            // main 类功法占辅修席 = 多出一条本不该有的功法来源（toggleSub / applyLoadout 都拒绝）。
+            // 与 F56 的「主修席只认主修类」是同一句话，写入口与读入口必须同一套判据。
+            .filter((id) => gongfaDef(id)?.type !== "main")
             // 主/辅交集是幽灵占席:一门功法同时落主修与辅修为词条双计,读档须除掉
             .filter((id) => id !== mainGongfa.value),
         ),

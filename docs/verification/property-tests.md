@@ -55,6 +55,11 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 阵亡的一侧仍能在同一记 `strike` 里追击、吸血复活并判胜（F58）；
 道侣意图的 `responses` 坏形状过修形，让每场历练在 `speakIntent` 抛错（F59）。
 另登记 Boss 变阵的 `shieldOnStart` 死字段（F60）与三条边界（B46–B48）。
+第二十八批再补 3 个 fuzz spec（功法修习与席位 / 建筑升级与离线产出 / 法宝祭炼与共鸣），
+见「反例搜猎（第二十组）」。这一批比的是三对「同一件事在两处各说一句话」：席位规则在
+写入口与读档修形之间、economySim 的祭炼模型与真实品质表之间、离线一次结算与在线逐拍
+之间。搜出并修复 **2 条缺陷**：读档修形不查功法门类（F61）、审计模型把境界序号当品质序
+传给祭炼价目（F62）；另登记 1 条浮点口径边界（B50）。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 55 个。
 
 ## 结论
@@ -236,6 +241,15 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   与 3 条边界（**B46** 同回合两次震慑只丢一手且多一条 proc 行、**B47**
   `achievedTiers` 不夹档位、**B48** 门庭坏档重复 `uid`）。两条都先按旧实现复现红、
   再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十九组）」。
+- 第二十八批在 `src/core/fuzz/` 再补 3 个 spec（功法修习与席位 / 建筑升级与离线产出 /
+  法宝祭炼与共鸣），搜出并修复 **2 条缺陷**：读档修形的辅修席只查「已学 / 去重 / 主辅
+  同 id」，不查门类 —— 坏档把主修类功法写进辅修席，`gongfaMods` 白给一份（乃至 34 份）
+  词条，满级分支也一并生效；反向「辅修类占主修席」则让界面盖「主修」印而写入口又拒绝
+  挪回辅修席（F61）。审计模型 `economySim` 把**境界序号**当**品质序**传给「练满一件
+  法宝」的公式，m9 起越过品质表（rank 0..8）—— m20 报 4745 悟道点/件，而真实可达的
+  神品全价只有 2307（高估 2.06×）（F62）。另登记 1 条浮点边界：离线一次性 accrue 与
+  在线逐拍 accrue 的整数件数可差 1，第 3601 拍补回、24 小时口径仍差 1（B50）。两条都
+  先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第二十组）」。
 
 ```bash
 cd /workspace/xian
@@ -4428,6 +4442,182 @@ store 行为 + 导入链，不是截图）。
 （并行任务 task-43）与本组无关；本组未碰 `package.json` / `vite.config.ts` /
 `scripts/test-report.mjs`。新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变，
 README / `docs/development.md` 按既有约定由 Lead 统一收口。
+
+## 反例搜猎（第二十组：功法修习与席位 / 建筑升级与离线产出 / 法宝祭炼与共鸣）
+
+前十九组多数是从「一个看起来显然的缺口」出发；本组换回档案里更有效的那条：
+**找两处对同一件事的说法不一致**。这一批比的三对是：
+
+```text
+   席位规则   写入口（toggleSub / applyLoadout）        vs  读档修形（cultivation.sanitize）
+   祭炼开销   economySim 的「一件练满」模型              vs  真实品质表与 artifactUpCost
+   产出算法   离线的一次 accrue                          vs  在线逐拍 accrue
+```
+
+### 输入空间
+
+```text
+功法    GONGFA 全 92 部 × 层数（含 0 / 满级 / 越界层）× 悟道点/残页 ∈ 升满总价 × {0.4~2.6 三档}
+        × 悟道脉折扣（insight 点数 0..25）
+席位    mainGongfa ∈ {null, 主修类, 辅修/秘术类, 未习得} × subGongfa ⊆ {已学主修类,
+        已学辅修/秘术类, 未学, 主修同 id, 重复} × 藏经阁 0..12 级
+分支    全 92 部 × 每条分支 × {未满级, 满级未装配, 满级主修席, 满级辅修席, 卸下}
+建筑    BUILDINGS 全 7 座 × 0..cap 级 × 余额 = 下一级成本 × {0, 0.5, 1, 1.5, 3}
+        × 连升 1..8 步（跨洞府辖限与自身上限）
+离线    洞府 0..4 级 × 灵田/藏经阁等级 × 离线 1/8/10/30/60 小时（跨 8/12/24/48/72h 五档封顶）
+祭炼    ARTIFACTS 全 49 件 × level 0..9 × 余额 = cost × {0.5, 1, 1.5}
+审计    major 0..20，每档用全部真实法宝实算「练满一件」的悟道点全价
+共鸣    随机 0..4 件不撞槽装配 × 逐件卸下
+```
+
+### 不变量（I20）
+
+- **I20-1 功法「修到顶」的计划 = 真扣**。任意「功法 × 当前层 × 悟道点 × 残页 ×
+  悟道脉折扣」下，`planGongfaUpgradeAll` 的级数 / 悟道点 / 残页 / 停因必须与
+  `upgradeGongfaAll` 实修、实扣逐值相同；报「料尽」时下一层真的付不起，报「圆满」
+  时真的到 `maxLevel`；单层进修与修到顶的首层同价。
+- **I20-2 悟道分支只在「满级 ∧ 已装配 ∧ 分支属于该功法」时生效**。全 92 部功法逐分支：
+  未满级不可选 / 满级才可选 / 选后不可改；未装配时分支差量为 0，装配后恰为分支表那一份
+  （递减词条按 `mergeMods` 打折，故只钉「有且不超过原值」），卸下后回到 0。
+- **I20-3 席位规则在三条写入通路是同一句话**。`mainGongfa` 只收「真实存在、已学、
+  `type==="main"`」；`subGongfa` 只收已学、非 main 类、唯一、不含主修。
+- **I20-4 建筑升级的代价 / 门槛 / 预览同一笔**。卡面 `stone/ore` = 数据复算 = 真扣；
+  不可升时一格不动且 `blockedBy` 按档归（realm / top / mansion / resources，不按文案认）；
+  `buildingUpgradePreview.rows` 严格等于 `effectText(level)` 与 `effectText(nextLevel)` 的
+  逐行差；越过往 `cap` 时不摆「将」行；连升预演 = 逐级真扣（F23 的全建筑随机重钉）。
+- **I20-5 离线建筑产出的口径 = 封顶小时 × 0.9 折上的那一次 `produce`**。卷轴的
+  herb/ore/wudao 增量、store 前后增量、`cappedSeconds / capped` 与「超出未计入」说明
+  必须同源；不足 1 秒不结算；封顶小时取自 `OFFLINE_CAP_HOURS` 同一张表。
+- **I20-6 祭炼价目与事务**。`artifactUpCost` = 数据常数独立复算（等级指数 1.6 × 品质
+  rank × 0.3；灵石 `stoneByTier(fromTier, 40×(1+level))`）；付得起 → 级 +1 且两笔扣足；
+  付不起 / 到顶 → 一格不动且到顶返回 null；卷首总账的 ready/short/maxed 是同一批
+  `artifactUpCost` 事实的归并。
+- **I20-7 审计模型的祭炼开销必须在品质表值域内**。economySim 的「一件法宝练满」全价
+  必须等于某个真实品质的全价 × 当期件数：m3..m8 恰为 rank=major 的全价（1292 / 1495 /
+  1698 / 1900 / 2104 / 2307），m9..m20 按神品（rank 8 = 2307）封顶，不得越过。
+- **I20-8 共鸣激活 = 件数达标；hook = 激活套的并集**。随机不撞槽装配下
+  `activeSets` 恰为 `setCounts ≥ required` 的套；`setHookMods` 恰为激活套常数逐键之和
+  （不能多出未激活套的键）；卸一件后该套按剩余件数重新判定。
+
+### 反例与最小复现
+
+**F61 · 读档修形的辅修席不查类型（坏档可达，真缺陷，已修）**
+
+```text
+输入    导入信封（通过导入门槛）：
+        data.cultivation = { learned:{ m_qingmu:9, s_tuna:1 },
+                             mainGongfa:"m_taixuan", subGongfa:["m_qingmu","s_tuna"] }
+期望    辅修席只收非 main 类：subGongfa=["s_tuna"]、mainGongfa=null；
+        cultivationSpeed 恰为 s_tuna 的一档（0.06）
+实际    subGongfa=["m_qingmu","s_tuna"]、mainGongfa=null；
+        gongfaMods.cultivationSpeed=0.34（主修类 m_qingmu 的 0.28 经辅修席混入）
+反向    mainGongfa:"s_tuna"（辅修类）过修形原样保留 —— 主修席被辅修类占住，
+        界面盖「主修」印，而 toggleSub 又因 id===mainGongfa 拒绝把它挪回辅修席
+根因    stores/cultivation.ts 的 sanitize 只做「已学 / 去重 / 主辅同 id 去交集」，
+        不查 type；toggleSub（第 187 行）与 loadoutService.applyLoadout（第 94-97 行）
+        都查。F56 只把读档侧补了「去重」；B47 只登记了「超席位不截断」。
+可达性  坏档 / 手改档导入 → sanitizeOfflineInputs()（与 F30/F31/F44/F53/F56 同一条路）；
+        正常游玩不可达（写入口都拦）。
+影响    坏档玩家白拿一份（乃至 34 份 main 类功法）辅修席词条，满级分支也一并生效；
+        属性面板与战斗结算同时虚高。
+修法    cultivate.sanitize：mainGongfa 只收存在且 type==="main"；subGongfa 过滤掉
+        type==="main"（保留现有去重 / 已学 / 主辅交集过滤）。席位上限 B47 仍只登记。
+回归    gongfaSeatMasteryFuzz.spec.ts 的两条最小复现 + 合法态逐字段守卫。
+```
+
+**F62 · 审计模型把境界序号当品质序（真缺陷，非玩家面，已修）**
+
+```text
+输入    src/core/economySim.ts:311
+        artifactWudaoSinkEra = artifactUpsThisEra * artifactUpgradeWudaoToMax(major)
+期望    第二参数是品质序（0..8，凡品..神品）；m3..m8 恰为 rank=major 的全价，
+        m9 起按神品封顶（2307/件）
+实际    m9..m20 按 rank 9..20 计价：m9 2509、m19 4542、m20 4745 悟道点/件
+        —— 比真实可达的神品全价 2307 高 8.8%..105.8%（m20 为 2.06×）
+旁证    源码注释与 artifactWudaoSink.spec 文件头写「凡品≈160 / 天品≈398」，
+        而 artifactUpCost 的全 49 件实算为 681 / 1698（提交信息里的 681 才是对的）
+影响    只影响 economySim 审计：m19/m20 的 wudao ratio 由 0.568/0.535 被压到
+        0.555/0.526（判词仍是「瓶颈」）；这是平衡判断的输入，不是玩家结算。
+修法    品质序按境界号推出后钳到品质表最高档（ARTIFACT_MAX_QUALITY_RANK）；
+        订正两处 160/398 注释（economySim 与 artifactWudaoSink.spec 文件头）。
+回归    artifactForgeResonanceFuzz.spec.ts 的「m3..m20 全价落在品质表值域内」，
+        期望值从真实法宝的 artifactUpCost 现算，m3..m8 逐档等式、m9+ 上界。
+```
+
+**B50 · 离线一次 accrue 与在线逐拍 accrue 可差 1 件（边界，不修）**
+
+```text
+输入    藏经阁 1 级（4 悟道点/小时），同一段 3600 秒
+实际    离线一次 produce(3600) → 发 4 点、零头 0；
+        在线 3600 拍 produce(1) → 发 3 点、零头 0.99999999999992；
+        第 3601 拍补发 1 点，总量追平；24 小时口径：离线 96、在线 95。
+解释    accrue 的整数入账是 floor(Σ)，一次性与逐拍累加的浮点路径不同；
+        单次边界差 ≤1 件，且下一拍补回，长期总量不漂。属浮点口径边界，不改产品。
+```
+
+### 线索查空（本组无新反例的面）
+
+- **建筑单级升级 / 预览 / 连升 / 门槛档位**：全 7 座 × 合法等级 × 余额档无新反例；
+  预览的 809 格（含 0 级首建与到顶）逐行与 `effectText` 对齐。F23 的修复在换成
+  全建筑随机格后仍然成立（预演 = 真扣、`track` 逐级记数）。
+- **离线封顶与 0.9 折**：洞府 0..4 × 1/8/10/30/60 小时共 25 格，卷轴材料增量 =
+  `produce(封顶秒数 × 0.9)`，超限时「洞府上限」说明与 `cappedSeconds` 同源。
+- **祭炼价目 / 事务**：49 件 × 9 重全部与数据常数复算逐字段相等；`升级` 的三种余额档
+  没有「扣多了 / 扣少了 / 到顶还能炼」。
+- **共鸣**：80 组随机装配下激活集合与件数一致，hook mods 恰为并集；卸一件后按剩余
+  件数重判（三件套卸一件仍激活是正确语义，不是漏）。
+- **`mainGongfa` 未学** 已经在旧 sanitize 里置 null（旧行为），本组没有重复登记。
+
+### 故障注入验证（第二十组）
+
+三处都按「备份修复后文件 → 改回旧实现 / 删掉修复行 → 对应判据红 → 备份 `cp` 回来 →
+`cmp` 逐字一致 → 全绿」跑过；注入的是真实旧行为，不是另写假函数。
+
+| 注入 | 命中判据（红） | 红点原文 |
+| --- | --- | --- |
+| `stores/cultivation.ts` 的 sanitize 改回旧口径（不查 type） | `gongfaSeatMasteryFuzz` 的 F61 两条 | `坏档把主修类功法写进了辅修席: expected [ 's_tuna', 'm_qingmu' ] to not include 'm_qingmu'` / `辅修类功法占住了主修席: expected 's_tuna' to be null` |
+| `core/economySim.ts` 的调用处改回 `artifactUpgradeWudaoToMax(major)` | `artifactForgeResonanceFuzz` 的 F62 | `m20: 每件 4745 悟道点 > 神品全价 2307（品质表只到 rank 8）` |
+| `core/offline.ts` 的 `produce(effSec)` 改回 `produce(dtSec)`（丢掉封顶与 0.9 折） | `buildingOfflineFuzz` 的 I20-5 | `灵草增量: expected 12 to be 10` |
+
+三处恢复后 `cmp` 与修复后副本逐字一致；产品源码没有留下注入痕迹。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 57 passed (57)
+相关既有 spec（29 个，见下清单）                   全部通过
+bun run type-check                               exit=0
+bunx vp lint <本批 6 个改动文件>                   0 warning / 0 error
+bunx vp fmt --check <本批 6 个改动文件>            All matched files use the correct format
+```
+
+相关既有 spec：`gongfaService`、`gongfaBranch`、`gongfaBranchUnique`、
+`gongfaStartupSelfHeal`、`fuzz/loadoutSeatFuzz`、`buildingService`、
+`fuzz/dongfuBuildFuzz`、`fuzz/dongfuVeinOfflineFuzz`、`economySim`、`artifactWudaoSink`、
+`artifactEffects`、`fuzz/artifactPlanFuzz`、`fuzz/artifactSoulSaveFuzz`、`equipSet`、
+`equipSetReachability`、`fuzz/equipSetAffixFuzz`、`formal/loadoutSeatLaws`、
+`formal/equipResonanceLaws`、`formal/economyLaws`、`offlineCap`、
+`fuzz/offlineDeepFuzz`、`offlineScope`、`offlineFuzz`、`offlineParity`、`offlineLedger`、
+`offlineModeReward`、`offlineWinnableLoot`、`offlineClockSkew`、`engineFacilitiesParity`。
+未跑全量 test；本批无 UI 结构改动，未跑真浏览器门（F61 的证据是导入链 + store 行为，
+F62 是纯计算审计，B50 是纯函数产线，都不是截图）。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/stores/cultivation.ts            ← F61：主修只认 main 类；辅修滤掉 main 类
+ M src/core/economySim.ts               ← F62：品质序钳到品质表上限；订正注释数字
+ M src/core/artifactWudaoSink.spec.ts   ← F62：订正文件头的 160/398
+?? src/core/fuzz/gongfaSeatMasteryFuzz.spec.ts
+?? src/core/fuzz/buildingOfflineFuzz.spec.ts
+?? src/core/fuzz/artifactForgeResonanceFuzz.spec.ts
+ M docs/verification/property-tests.md ← 本节 + 前言 / 结论
+ M docs/verification/invariants.md     ← §9 第二十组（I20 / F61–F62 / B50）
+```
+
+共享工作区里其它 `M src/core/buildSim.ts`、`M src/core/buildSearch.spec.ts`
+（Lead 的平衡改动）与本组无关，本组未碰。新增 3 个 spec 后 `docs-check` 的全局
+spec 计数会变，README / `docs/development.md` 按既有约定由 Lead 统一收口。
 
 ## 没覆盖的 Bug 与原因
 

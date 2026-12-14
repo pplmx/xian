@@ -2256,3 +2256,91 @@ fuzz spec；本页与 `docs/verification/property-tests.md` 同步；F60 与 B46
 故障注入：删掉 `combat.ts` 的两处阵亡检查 → F58 两条当场红；把 `player.ts` 的
 intent 修形改回旧判据 → F59 三条当场红；备份恢复后 `cmp` 逐字一致、全绿。
 README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。
+
+### 第二十组（F61 / F62 / B50）
+
+前十九组换过「被比的对象」：数据 vs 判据、文案 vs 结算、两处代码 vs 同一句话。
+本组把同一把尺伸向**三条写入/结算通路各自的另一半**：
+
+```text
+席位规则   toggleSub / applyLoadout   vs  cultivation.sanitize（读档）
+祭炼开销   economySim 的「练满一件」   vs  品质表与 artifactUpCost 的真实全价
+产出算法   离线的一次 accrue           vs  在线逐拍 accrue
+```
+
+#### 不变量（I20）
+
+- **I20-1 功法「修到顶」计划 = 真扣**。定义域：92 部功法 × 层数（含 0/满级/越界）×
+  悟道点/残页 ∈ 升满总价 ×{0.4~2.6 三档} × 悟道脉折扣 0..25 点。断言：计划与实修的
+  级数/悟道点/残页/停因逐值相同；「料尽」时下一层真的付不起、「圆满」时真的到顶；
+  单层进修与修到顶首层同价。
+- **I20-2 分支加成 = 满级 ∧ 已装配 ∧ 分支属于该功法**。92 部 × 每分支 × 5 种席位态：
+  未满级不可选、满级才可选、选后不可改；未装配差量 0、装配后为分支表那一份
+  （递减词条按合并规则打折），卸下回到 0。
+- **I20-3 席位规则在三条写入通路同口径**。`mainGongfa` 只收存在、已学、
+  `type==="main"`；`subGongfa` 只收已学、非 main、唯一、不含主修。修形后合法态
+  逐字段不变。
+- **I20-4 建筑升级的代价 / 门槛 / 预览同一笔**。7 座 × 0..cap 级 × 余额档：
+  卡面石/铁 = 数据复算 = 真扣；不可升不动一格且 `blockedBy` 按档归（不按文案认）；
+  `rows` 严格等于 `effectText(level)` 与 `effectText(nextLevel)` 的逐行差，越 cap
+  不摆「将」；连升预演 = 逐级真扣，`track` 按级记数。
+- **I20-5 离线建筑产出 = 封顶秒数 × 0.9 折上的 produce**。洞府 0..4 × 时长
+  1/8/10/30/60h：卷轴 herb/ore/wudao、store 增量、`cappedSeconds / capped` 与
+  超限说明同源；不足 1 秒不结算。
+- **I20-6 祭炼价目与事务**。49 件 × 10 重：`artifactUpCost` = 数据常数独立复算，
+  到顶 null；随机余额下付得起→级 +1 且扣足、付不起/到顶不动一格；卷首总账同源。
+- **I20-7 审计模型的祭炼全价在品质表值域内**。m3..m8 恰为 rank=major 全价
+  （1292/1495/1698/1900/2104/2307），m9..m20 按神品封顶，不得越过 2307/件。
+- **I20-8 共鸣激活 = 件数达标；hook = 激活套并集**。随机 0..4 件不撞槽装配 ×
+  逐件卸下：激活集合与 `setCounts ≥ required` 一致，`setHookMods` 无未激活套的键，
+  卸下后按剩余件数重判。
+
+#### 反例与最小复现
+
+- **F61**（坏档可达，真缺陷，已修）：导入
+  `cultivation={learned:{m_qingmu:9,s_tuna:1},mainGongfa:"m_taixuan",subGongfa:
+  ["m_qingmu","s_tuna"]}` → 旧修形后 `subGongfa=["m_qingmu","s_tuna"]`、
+  `gongfaMods.cultivationSpeed=0.34`（主修类 0.28 经辅修席混入；合法态只有 0.06）。
+  反向 `mainGongfa:"s_tuna"` 原样保留，主修席被辅修类占住。修：
+  `stores/cultivation.ts` 的 sanitize 加两道门（main 只认 main 类、sub 滤掉 main 类）；
+  席位上限 B47 仍只登记。回归 `fuzz/gongfaSeatMasteryFuzz.spec.ts`。
+- **F62**（真缺陷，非玩家面，已修）：`core/economySim.ts` 的
+  `artifactUpgradeWudaoToMax(major)` 把境界号当品质序；m9..m20 每件 2509..4745 悟道点，
+  越过品质表上限（神品全价 2307）。修：品质序按境界推后钳到
+  `ARTIFACT_MAX_QUALITY_RANK`；订正两处「160/398」注释为 681/1698。回归
+  `fuzz/artifactForgeResonanceFuzz.spec.ts`（期望值从真实 `artifactUpCost` 现算）。
+- 复现：`bun run test -- src/core/fuzz/gongfaSeatMasteryFuzz.spec.ts
+  src/core/fuzz/artifactForgeResonanceFuzz.spec.ts`。
+
+#### 边界
+
+- **B50 离线一次 accrue 与在线逐拍 accrue 的整数件数可差 1**（浮点口径，不修）：
+  藏经阁 1 级、3600 秒：离线 `produce(3600)` 发 4 点，逐拍发 3 点（零头
+  0.99999999999992），第 3601 拍补回；24 小时口径离线 96 / 在线 95。单次边界差
+  ≤1 件、下一拍追平，长期总量不漂。属 `floor(Σ)` 与逐拍累加的浮点路径差异。
+- **建筑/离线其余面查空**：单级升级、预览（809 格逐行）、连升、门槛档位、封顶与
+  0.9 折、`produce` 不足 1 秒不结算 —— 全部与数据/封顶表同源，无新反例。
+
+#### 误报排除
+
+- `mainGongfa` 指向未学功法在旧 sanitize 里已置 null，不是本组新发现。
+- 共鸣「三件套卸一件仍激活」是正确语义：判定按剩余件数，不是「卸一件必失活」。
+- `artifactWudaoSink.spec` 文件头里的「大一个量级 / 最大的出口 / 一期进修 ≈ 24」
+  是同一批旧概数，本组随 160/398 一并订正为真实值（681/1698、与一期进修同量级）；
+  判据本身没动，不据此算缺陷。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 57 passed (57)
+相关既有 spec（29 个，清单见 property-tests 本节）   全部通过
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批 6 个文件）     0 warning / 0 error；格式正确
+```
+
+修复涉及 `src/stores/cultivation.ts`（F61）、`src/core/economySim.ts`（F62）与
+`src/core/artifactWudaoSink.spec.ts`（文件头数字）；新增三个 fuzz spec；本页与
+`docs/verification/property-tests.md` 同步；B50 只登记。故障注入三处（撤掉 sanitize 的
+两道门 / 调用处改回传 major / 离线改回 `produce(dtSec)`）分别让对应判据红，备份恢复后
+`cmp` 逐字一致、全绿。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。
+未提交 git。
