@@ -165,6 +165,49 @@ function mergeAdd(base: StatMods, extra: StatMods): StatMods {
   return out;
 }
 
+/**
+ * 闪避判定的硬顶（0.95）—— 与库那一侧同一个数。
+ *
+ * 满闪避会让「谁先手」之外的整场战斗失去意义（敌方一次都打不中，战报读起来像坏了），
+ * 留 5% 窗口：堆闪避仍是强路，但不是无敌路。玩家侧实测可达 87%、扣掉命中约 20%
+ * 后净闪避约 67%，平时摸不到这道顶，它守的是极端堆叠。
+ *
+ * 宿主与库两处的一致性由 `core/dodgeCap.spec.ts` 钉着。
+ */
+export const DODGE_CAP = 0.95;
+
+/**
+ * 净闪避（0 ~ DODGE_CAP）—— 受方闪避减去攻方命中。
+ *
+ * 结算（strike）与天机预览（previewFight）共用这一处：预览曾经直接印数据表里的
+ * `dodgeRate` 裸值，带命中的玩家会看到偏高的闪避；现在两边同读这一个函数，
+ * 改公式时不会只改一处。
+ */
+export function netDodgeChance(defenderMods: StatMods, attackerMods: StatMods): number {
+  return Math.min(
+    DODGE_CAP,
+    Math.max(0, modOf(defenderMods, "dodgeRate") - modOf(attackerMods, "accuracy")),
+  );
+}
+
+/**
+ * 预览用：先把 CombatRules 的附加词条并进双方，再算净闪避 —— 与 resolveCombat
+ * 里 pEff/eEff 的合并口径一致（世界/契约可能给敌方加闪避，也可能给玩家加命中）。
+ */
+export function dodgeChanceWithRules(
+  defender: CombatantSnap,
+  attacker: CombatantSnap,
+  rules?: CombatRules,
+): number {
+  const dMods = rules?.enemyExtraMods
+    ? mergeAdd(defender.mods, rules.enemyExtraMods)
+    : defender.mods;
+  const aMods = rules?.playerExtraMods
+    ? mergeAdd(attacker.mods, rules.playerExtraMods)
+    : attacker.mods;
+  return netDodgeChance(dMods, aMods);
+}
+
 export function resolveCombat(
   pSnap: CombatantSnap,
   eSnap: CombatantSnap,
@@ -362,24 +405,10 @@ export function resolveCombat(
     const side = attacker.snap.isPlayer ? "p" : "e";
 
     /*
-     * 闪避判定 —— 命中先抵掉一部分闪避。
-     *
-     * 闪避型首领的幻境一度是**无解**的:蜃楼幻境 55%、冰魄化身 50%,
-     * 玩家没有命中这个属性,只能眼看一半的出手落空,而战后分析还会明说
-     * 「N 次出手落空,连击与暴击难以衔接」。故这里让攻击方的命中按百分点
-     * 相减(不为负)——堆命中的代价是一整条词条位,换的是「打得中」。
+     * 闪避判定 —— 命中先按百分点抵掉闪避，再封顶 0.95。
+     * 公式与天机预览共用 netDodgeChance，理由与封顶见那里的注释。
      */
-    /*
-     * 闪避封顶 0.95 —— 与库那一侧同一个数(`packages/engine/src/combat.ts` 里
-     * `Math.min(0.95, ...)`)。此前这里只有 `Math.max(0, ...)`,没有上限:
-     * 同一个概念在宿主与库得到不同结果,是两本账。
-     *
-     * 为什么是 95% 而不是 100%:满闪避会让「谁先手」之外的整场战斗失去意义 ——
-     * 敌方一次都打不中,战报读起来像坏了。留 5% 的窗口,堆闪避仍然是条强路,
-     * 但不是无敌路。玩家侧实测可达 87%(辅修 + 装备 + 丹药),净闪避(扣掉
-     * 命中)约 67%,所以这道顶平时摸不到,它守的是极端堆叠。
-     */
-    const dodge = Math.min(0.95, Math.max(0, modOf(tMods, "dodgeRate") - modOf(aMods, "accuracy")));
+    const dodge = netDodgeChance(tMods, aMods);
     if (rng.chance(dodge)) {
       target.stats.dodges += 1;
       attacker.stats.missedHits += 1;

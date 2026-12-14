@@ -958,3 +958,545 @@ ln -s /workspace/xian/node_modules /tmp/xian-fix-audit3/node_modules
   `astral` 的数值行同款（读 `PRIMORDIAL_SET_SHIELD` / `PRIMORDIAL_SET_SHIELD_POWER`）。
 - 上一轮遗留、仍不影响玩家可见数字的两处注释漂移（`TitlesView.vue:802` 的 0/42、
   `qualityPeak.ts` 的四类）维持原状。
+
+## 二十四、结论摘要（第四轮）
+
+第四轮只读审计：人物 / 装备 / 法宝 / 灵兽 / 洞府面板的 mods、百分比与来源明细是否与
+`finalStats` / 结算同源，战斗 / 历练 / 试炼的胜率、伤害、回合、概率读数，以及新修
+F77–F79 / B78 / B79 的界面是否有过时文案。HEAD `9dcf4aa2`。
+
+| 类别 | 数量 | 条目 |
+| --- | --- | --- |
+| 真缺陷（已修，见 §32） | 2 | 天机透视的敌方闪避读数不含命中抵扣；BuffDialog「现效合计」不是 `finalStats` 里那一份 |
+| 边界（只登记） | 3 | 灵兽册相伴 / 未相伴两种口径；天机推演「主要变化」是快照差量；修炼速度软阈值不在「软」标记机制内 |
+| 已修（F10 同族，见 §32） | 1 | 天机预览消耗实战 rng |
+| 误报排除 | 3 | 道果「另乘」在行藏可见；F77 文案与 hook 同源；F79 / B78 / B79 无过时界面文案 |
+| 复核确认 | 3 | 明细和 = 面板值；`softCapVisibility.spec` 契约；F77–F79 / B78 / B79 fuzz |
+
+§24–31 是先只读审计；26.1 / 26.2 / 27.1 经 Lead 授权修复，落地与验证见 §32。
+审计探针都跑在隔离副本里，修复后的判据已入库（§32）。
+
+## 二十五、审计表（第四轮）
+
+| # | 界面读数 | 读的哪一处 | 结算 / 真值 | 结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 天机 · 入界之敌「身法诡谲,闪避约 35%」 | `core/expedition.ts:487`（`foeShape.mods.dodgeRate`） | `core/combat.ts:382`：`max(0, 闪避 − 命中)`，本夹具 35%−24%≈11%；300 场实测 11.3% | 真缺陷 1 |
+| 2 | 丹药弹窗「现效合计 · 伤害减免 33%」 | `BuffDialog.vue:56` → `engineBuffs.ts:145`（`cultivation.buffMods`） | 人物页「丹药与增益」行 27.16%；`finalStats` 合计 64.2% | 真缺陷 2 |
+| 3 | 同上 · 修炼速度「365%」 | 同上 | 人物页「丹药与增益」行 308.7%；面板 611.6% | 真缺陷 2（同一机制的另一触发） |
+| 4 | 行藏「修炼速度 +611.6%」，无「软」标 / 无边界注 | `ui/characterDesk.ts:182`、`CharacterView.vue:992` | `CULT_SPEED_SOFT_CAP_T=5.0` 已在 `statsCalc.ts:117-127` 折算 | 边界 4 |
+| 5 | 打开天机预览后再打同一场 | `ExpeditionPanel.vue:603/640/644` → `expedition.ts:467` 默认 `rng` | 同一随机流：先预览的一战 12 回合、先打的一战 13 回合，stats 逐项不同 | 边界 1 |
+| 6 | 灵兽册：相伴那只 3.75%，未相伴那只 5% | `TitlesView.vue:721/758` | 相伴行读 `finalStats.breakdown` 的「灵兽」行（此处装备源 9% 使它只按 75% 计入） | 边界 2 |
+| 7 | 天机推演「主要变化：伤害减免 +2.0%」 | `EquipWhatIfPanel.vue:81` → `lab.ts:153-160` | 真换装后 `finalStats` 只 +0.8% | 边界 3 |
+| 8 | 行藏「攻击 +5% 另乘」+ 拆卷「道果(攻防血) +32%」 | `CharacterView.vue:381/398`；`statsCalc.ts:143-155` | onTop 行不并入百分比，明细里能点开 | 误报 |
+| 9 | F77 混沌共鸣「开战即凝一层本源盾,护体未破时攻势更盛」 | `data/equipSets.ts:98` | `setHookMods` = `shieldOnStart 0.1` + `shieldPower 0.15`（`core/equipSet.ts:40-56`） | 误报（一致） |
+| 10 | F79 技能（震慑 / 流血 / 汲血）战报与情报 | `ui/enemyLore.ts` 的 `EFFECT_NOTES` | 闪避后不再结算附加效果；界面未承诺「必中」 | 误报（无过时文案） |
+| 11 | B78 / B79 构筑韧性、对局胜率 | `BuildView.vue` 动态读数 | 每场都新建快照后重跑；界面无「只保第一场」类文案 | 误报（无过时文案） |
+
+## 二十六、真缺陷
+
+### 26.1 天机透视：敌方「闪避约 35%」没有扣掉玩家的命中
+
+`core/expedition.ts:487` 直接印数据表里的 `foeShape.mods.dodgeRate`：
+
+```ts
+if (foeShape.mods?.dodgeRate)
+  skillLines.push(`身法诡谲,闪避约 ${Math.round(foeShape.mods.dodgeRate * 100)}%`);
+```
+
+而结算用的是 `core/combat.ts:360-385`：
+
+```ts
+const dodge = Math.min(0.95, Math.max(0, modOf(tMods, "dodgeRate") - modOf(aMods, "accuracy")));
+if (rng.chance(dodge)) { ... }
+```
+
+两处说的不是同一件事。界面自己也是这么定义「命中」的：
+
+- `data/affixes.ts:27/:32`：「**无视目标闪避**」（词条说明里就缀着这句）；
+- `data/statNames.ts:189-190`：`dodge = dodgeRate - 对方 accuracy`，「对方命中会先抵掉一部分」。
+
+同一扇「天机透视」里，下方 `winText` 是 `sampleWinRate` 用**玩家快照**跑出来的
+（`expedition.ts:522`，含命中），所以会出现「胜算在握」配「闪避约 35%」——
+后者对带命中的玩家是虚报。实测夹具（灵照无方 + 玄虚戒 + 蜃光冠 + 周天星盘）：
+
+```text
+命中 24.03%
+预览行：身法诡谲,闪避约 35%
+按 combat.ts:382：有效闪避 10.97%
+300 场实测敌方闪避率 11.32%（敌方出手 4187 次）
+裸装对照：界面 35%，300 场实测 33.44%
+```
+
+影响：天机道玩家在无相天（敌方闪避 35%）或任何带闪避的敌人处会读到偏高的闪避；
+命中堆得越高，界面越失真。**已修（Lead 授权，见 §32）**。当时建议的两种改法：
+
+1. 用同一个公式现算：`max(0, dodgeRate - 玩家 accuracy)`，封顶 0.95；
+2. 若想保留「这一界先天多滑」的意思，就把单位写清：「基础闪避 35%（未计你的命中）」。
+
+实际采用第 1 种，并把「基础 X% / 你的命中抵掉 Y%」一起写进读数；
+同时补了一条「结算与预览共用净闪避函数」的判据。
+
+### 26.2 BuffDialog「现效合计」不是 `finalStats` 里那一份
+
+`BuffDialog.vue:51` 的注释写着「与人物页『丹药与增益』行同一个数（读 `cultivation.buffMods`）」，
+但 `cultivation.buffMods` 只是**在 buff 之间**先合一次（`stores/cultivation.ts:169-172`），
+进入 `finalStats` 时它又作为**一个来源**参与第二次合并（`stores/player.ts:390`），
+后者还会过软阈值（`core/statsCalc.ts:137` 的 `effective`、`data/constants.ts:345-354`）。
+
+`engineBuffs.buffStackHints` 把 `cultivation.buffMods` 当「合并真值」直接显示：
+
+```text
+两条减伤丹（护心 15% + 神威 18%）+ 两件减伤甲（装备源 43%）
+BuffDialog「现效合计」      0.33     → 33.0%
+人物页「丹药与增益」行      0.2716   → 27.2%
+finalStats.mods 合计        0.642    → 64.2%（减伤软顶 0.55，超出按 0.4 折算）
+```
+
+同一机制换到修炼速度（阈值 5.0）更明显：四味修速 + 200 道果时，
+弹窗「现效合计」365.0%，人物页「丹药与增益」行 308.7%——差 56.3pp。
+
+这不是「加错了」：`finalStats` 的总值、战斗里读到的 `damageReduction`，以及人物页
+明细三处是自洽的；不成立的是「弹窗这一份 = 人物页那一份」这条注释与
+`AGENTS.md` 的「buffMods / finalStats 同一套」说法。**已修（Lead 授权，见 §32）**。当时建议的两种改法：
+
+1. 弹窗直接读 `player.finalStats.breakdown` 的「丹药与增益」行，与人物页真正同源；
+2. 若 Lead 认为弹窗口径就该是「丹药内部合计」，则把标题改成
+   「丹药内部合计（未过跨来源软顶）」并删掉「同一个数」的注释——不能两个读数都叫「现效合计」。
+
+实际采用第 1 种：`buffContributionHints` 直接读 `finalStats.breakdown` 的
+「丹药与增益」行；读不到就不出这一段，不退回 `buffMods`。
+
+同一形状还出现在 `buildingMods` / `gongfaMods` / `equipMods` / `veinMods`（各自
+先在子来源间 `mergeMods`，再作为一个来源进 `finalStats`）。它们的卡面标题分别叫
+「合府加成」「每进一层」「器性」等**子账**，没有声称等于 `finalStats`，故本轮不列为缺陷；
+BuffDialog 这一处的问题在于**注释与标题都声称是合并真值**。
+
+## 二十七、边界（只登记）
+
+### 27.1 天机预览消耗实战随机流（已修，见 §32）
+
+`previewFight` 的随机源参数默认全局 `rng`（`core/expedition.ts:467`），而
+`ExpeditionPanel.vue:603/640/644` 三处都不传随机源；实战 `fightStep` 用的是**同一个**
+`rng`（`core/expedition.ts:264`）。于是「有没有渲染过预览」会改写下一场战斗。
+
+`core/secretRealm.ts:293-320` 已经为同一类问题写过裁决与修法：预览用按状态派生的局部
+随机流，理由是「同状态多次预览一致，预览不再改写后续战报」
+（`c89f943e fix(core): ... 秘境预览局部随机流`）。远征这条是同族，仍未收口。
+
+实测（把全局 rng 的内部流控成同一个种子，比较「先打一场」与「先看预览再打」）：
+
+```text
+先打一场      rounds 13 / win false / dealt 2.445e14 / taken 5.100e14 / 落空 6
+先看预览再打  rounds 12 / win false / dealt 3.828e14 / taken 5.382e14 / 落空 2
+```
+
+影响：同一局面读两次可能得到不同胜算档；开一次出行窗会改变后续战报。
+已按 `secretRealm.previewRngFor` 的同族修法落地为按状态派生的局部流，见 §32。
+
+### 27.2 灵兽册：相伴行是 effective，其余行是基础值
+
+`TitlesView.vue:721-723` 的 `activePetMods` 读 `finalStats.breakdown` 的「灵兽」行，
+其余灵兽读 `def.mods`（`:756-758`）。注释说相伴行是「放大后的真值（灵兽园 × 安抚）」，
+但这一行同样吃过**跨来源递减 / 软顶**：同一只闪避灵兽，相伴时因装备源更强，
+显示 3.75%，未相伴时显示基础值 5%。同一行在「唤来」前后数字反而变小，
+与「按表里数字决定该换哪只不会与实战打架」的注释只对了一半。
+
+### 27.3 天机推演「主要变化」是快照差量
+
+`lab.ts:153-160` 把 `after.mods - before.mods` 直接当变化量，而 `after` 是
+「已合并快照 + 原始增减量」，不是重跑一遍 `computeFinalStats`。函数头（`lab.ts:71`）
+自己写着「近似……忽略百分比乘区的二阶项」，但界面 `EquipWhatIfPanel.vue:81-88`
+只写「主要变化」并印出精确的 `+2.0%`，没有「近似」字样。
+
+实测：把当前道袍（`b_zifu`，夹具按 32 阶实例）换成混沌玄衣（`b_hundunyi`，31 阶），推演报「伤害减免 +2.0%」，
+真换装后 `finalStats.damageReduction` 只从 0.642 变到 0.650（+0.8%）——
+差值全被减伤软顶吃掉了。档位读数（四天局面）本来就是档，不受影响；
+这一条只影响「主要变化」那四个精确数。
+
+### 27.4 修炼速度软阈值不在「软」标记机制内
+
+`CULT_SPEED_SOFT_CAP_T=5.0`（`data/constants.ts:691`）在
+`core/statsCalc.ts:117-127` 把超出部分折半，但 `SOFT_CAPS` 里没有这个键，
+于是 `characterModifierDesk` 的 `capped: isSoftCapped(...)`（`ui/characterDesk.ts:182`）
+对它恒为 false，`CharacterView.vue:992` 的 `softCappedNotes` 也不会出。
+
+实测（200 道果 + 四味修速）：面板「修炼速度 +611.6%」，`isSoftCapped` 为 false，
+「注 · 这三项的算法边界」里也没有它。数字本身不假——来源明细已按系数摊回、
+`statBreakdown.spec` 的「明细和 = 面板值」仍成立；缺的是那句「5.0 以上超出按 50% 计入」。
+
+`core/softCapVisibility.spec.ts:10` 的契约原话是「**凡是被软阈值削的属性**，
+人物页必须能显示，且必须标出来」，而 `:34` 的 `CAPPED_KEYS` 只取 `SOFT_CAPS` 的键——
+这条契约对修炼速度是空的。是否补上，交 Lead 决定。
+
+## 二十八、误报排除（查过，不是缺陷）
+
+### 28.1 道果「另乘」在行藏里看得见
+
+起初怀疑「只有另乘来源、没有同键百分比时，人物页整行不出现」。
+实查不是：紫微十二宫总会给 `attackPct / defensePct / maxHpPct` 留底数
+（`data/ziwei.ts` 的星曜、`core/fate.ts:71` 的 `fateMods`），故这三行必然存在，
+行上带「另乘」标（`characterModifierDesk` 的 `hasOnTop`），拆卷里能点到
+「道果(攻防血)」那一笔；行值只含并入百分比的那一份，另乘不混入——与
+`CharacterView.vue:398` 那句注一致。
+
+```text
+30 道果：道果(攻防血) attackPct = 0.3203
+行藏：攻 / 防 / 血三行都在，hasOnTop 均为 true，行值 5%（只含命格）
+```
+
+### 28.2 F77 文案与 hook 同源
+
+`data/equipSets.ts:98` 的「开战即凝一层本源盾,护体未破时攻势更盛」与
+`core/equipSet.ts:40-56` 的 `PRIMORDIAL_SET_SHIELD=0.1`、`PRIMORDIAL_SET_SHIELD_POWER=0.15`
+逐项对上；文案里没有「回灵气」这类战斗里不存在的承诺。上一轮登记的
+19.2（只有 `astral` 有一条数值行，`primordial` 两条实装值在详情里零披露）
+仍在，本轮不重复登记。
+
+### 28.3 F79 / B78 / B79：没有过时的界面文案
+
+- F79（闪避后不结算 bleed / drain / stun）只改结算，界面没有「必中 / 必附加」的字样；
+  `enemyLore` 的招式门道（「摄神」「带毒，伤在事后」「噬血自补」）仍是命中之后的描述。
+- B78（不写回调用方快照）没有界面读数。
+- B79（每场浅克隆，铁壁逐场复位）只改 `measureResilience` 的采样；`BuildView.vue`
+  的「每类各打 60 场估算，读的是方向，不是精确胜率」与「构筑韧性」都没有
+  「一次性 / 只保第一场」类承诺。
+
+### 28.4 顺带复核
+
+- `core/statBreakdown.spec.ts`：「明细之和 = 面板值」在真存档与软阈值夹具上都成立。
+- `core/softCapVisibility.spec.ts` 的 `SOFT_CAPS` 部分 4/4 通过（修炼速度不在这张表，
+  见 27.4）。
+- 法宝祭炼规则「被动与神通各强 8%」对白值法宝成立：`artifactValue` 的 0→1 重被动倍率
+  实测均为 1.08；封顶项由 `artifactNextLevelGain` 的 `capped` 与「只涨被动」文案接管。
+
+**附注（代码注释，不是界面）**：`core/combat.ts:170-196` 新注释说「无论是否传 rules，
+都从浅拷贝开始……都拷贝顶层与 mods」，但 rules 分支里
+`mods: rules.playerExtraMods ? mergeAdd(...) : pSnap.mods` 在**没有** `playerExtraMods`
+时仍是入参引用。当前 combat 没有写 `mods` 的点，故不产生 B78 回归；只是注释比代码满，
+将来谁在战斗里写一次 `snap.mods` 就会重新漏出去。建议把该分支也改成
+`mergeAdd(pSnap.mods, rules.playerExtraMods ?? {})`，或把注释收窄。
+
+## 二十九、可执行最小复现
+
+以下探针按上一轮的隔离副本核法运行（`git archive HEAD` + 软链 `node_modules`），
+跑完即删。R1 / R2 / R3 已分别落成 `fatePreview.spec` 与 `consumableBuffCap.spec`
+里的判据（见 §32）；下面是各探针的**用例体**，共用 import 与
+`beforeEach(resetPinia)` 在前，每条只需外层补一个 `it(...)` 即可原样运行。
+
+```ts
+import { beforeEach, expect, it } from "vite-plus/test";
+import { resetPinia } from "@/test/specKit";
+import { usePlayerStore } from "@/stores/player";
+import { useCultivationStore } from "@/stores/cultivation";
+import { useInventoryStore } from "@/stores/inventory";
+import { useEndgameStore } from "@/stores/endgame";
+import { CELESTIAL_WORLDS } from "@/data/endgame";
+import { petDef } from "@/data/pets";
+import { previewFight } from "@/core/expedition";
+import { whatIfEquip } from "@/core/lab";
+import { buffStackHints } from "@/core/engineBuffs";
+import { characterModifierDesk } from "@/ui/characterDesk";
+import { buildPlayerSnap } from "@/core/playerSnap";
+import { modOf } from "@/core/statsCalc";
+import { celestialFoeCaliber, worldFoeSnap } from "@/core/gauntlet";
+import { resolveCombat } from "@/core/combat";
+import { rng, RandomService, mulberry32 } from "@/utils/random";
+beforeEach(resetPinia);
+```
+
+### R1（真缺陷 1）：天机报 35%，带命中的实战只剩 11%
+
+```ts
+const player = usePlayerStore();
+const cult = useCultivationStore();
+const inv = useInventoryStore();
+const endgame = useEndgameStore();
+player.major = 20;
+endgame.daoPath = "fate";
+cult.learn("x_lingzhao");
+cult.toggleSub("x_lingzhao", 3);
+inv.artifacts = [{ defId: "af_xingpan", level: 0 }] as never;
+inv.equippedArtifacts = ["af_xingpan"];
+inv.items = [
+  { uid: "acc-r", templateId: "r_xuanxu", quality: "divine", tier: 24, level: 0, affixes: [] },
+  { uid: "acc-h", templateId: "h_shenguang", quality: "divine", tier: 15, level: 0, affixes: [] },
+] as never;
+inv.equip("acc-r", "ring");
+inv.equip("acc-h", "head");
+
+const world = CELESTIAL_WORLDS.find((w) => w.id === "wuxiang")!;
+const pv = previewFight(world.foes[0]!, undefined, new RandomService(mulberry32(1)), {
+  worldId: "wuxiang", pactId: null, gateId: null,
+})!;
+expect(pv.skillLines.find((l) => l.includes("闪避"))).toContain("35%");
+
+const acc = modOf(player.celestialStats.mods, "accuracy");
+const { ref, judgement } = celestialFoeCaliber(player.major, player.celestialStats.mods, world.anchorTier);
+const foe = worldFoeSnap(world.foes[0]!, ref, 1, judgement);
+const snap = buildPlayerSnap(true);
+const rr = new RandomService(mulberry32(424242));
+let attacks = 0, dodges = 0;
+for (let i = 0; i < 300; i += 1) {
+  const res = resolveCombat({ ...snap }, { ...foe }, rr);
+  dodges += res.stats.enemy.dodges;
+  attacks += res.stats.enemy.hitsLanded + res.stats.enemy.missedHits;
+}
+expect(acc).toBeCloseTo(0.2403, 3);       // 实测
+expect(dodges / attacks).toBeLessThan(0.2); // 实测 0.1132
+```
+
+对照（把命中源全删）：界面仍 35%，300 场实测 33.44%——所以差的不是随机，是命中这一项。
+
+### R2（真缺陷 2）：弹窗 33%，人物页 27.2%
+
+```ts
+const player = usePlayerStore();
+const cult = useCultivationStore();
+const inv = useInventoryStore();
+player.major = 8;
+cult.addBuff("buff_huxin", Date.now());
+cult.addBuff("buff_shenwei", Date.now());
+inv.items = [
+  { uid: "dr-body", templateId: "b_zifu", quality: "divine", tier: 32, level: 0,
+    affixes: [{ id: "red3", roll: 1 }] },
+  { uid: "dr-head", templateId: "h_yunshenkui", quality: "divine", tier: 27, level: 0,
+    affixes: [{ id: "red3", roll: 1 }] },
+] as never;
+inv.equip("dr-body", "body");
+inv.equip("dr-head", "head");
+
+const dialog = buffStackHints({ damageReduction: 0.15 }, cult.buffMods)
+  .find((r) => r.key === "damageReduction")!;
+const page = player.finalStats.breakdown
+  .find((r) => r.name === "丹药与增益")!.mods.damageReduction!;
+expect(dialog.total).toBeCloseTo(0.33, 10);       // 实测
+expect(page).toBeCloseTo(0.2716, 3);              // 实测
+expect(player.finalStats.mods.damageReduction).toBeCloseTo(0.642, 6);
+```
+
+修速变体（200 道果 + `retreat` / `buff_hundun` / `buff_yufeng` / `buff_xingchi`）：
+弹窗 3.65、人物页 3.0867、面板 6.1161、`isSoftCapped` 为 false。
+
+### R3（边界 1）：预览推进全局 rng，改写下一战
+
+```ts
+const player = usePlayerStore();
+const endgame = useEndgameStore();
+player.major = 20;
+endgame.daoPath = "fate";
+const world = CELESTIAL_WORLDS.find((w) => w.id === "wuxiang")!;
+const { ref, judgement } = celestialFoeCaliber(player.major, player.celestialStats.mods, world.anchorTier);
+const foe = worldFoeSnap(world.foes[0]!, ref, 1, judgement);
+const snap = buildPlayerSnap(true);
+const rngMod = rng as unknown as { rand: () => number };
+const saved = rngMod.rand;
+const run = (preview: boolean): string => {
+  const stream = mulberry32(20261214);
+  rngMod.rand = () => stream();
+  try {
+    if (preview)
+      previewFight(world.foes[0]!, undefined, undefined, {
+        worldId: "wuxiang", pactId: null, gateId: null,
+      });
+    const r = resolveCombat({ ...snap }, { ...foe }, rng);
+    return JSON.stringify({ rounds: r.rounds, win: r.win, stats: r.stats.player });
+  } finally {
+    rngMod.rand = saved;
+  }
+};
+expect(run(true)).not.toBe(run(false));  // 实测 12 回合 vs 13 回合
+```
+
+### R4（边界 2）：同一只灵兽，相伴 3.75% / 未相伴 5%
+
+```ts
+player.major = 8;
+player.petId = "pet_yueying";
+inv.items = [
+  { uid: "d1", templateId: "bo_xuanxu", quality: "divine", tier: 24, level: 0, affixes: [] },
+  { uid: "d2", templateId: "b_shenying", quality: "divine", tier: 15, level: 0, affixes: [] },
+] as never;
+inv.equip("d1", "boots");
+inv.equip("d2", "body");
+const active = player.finalStats.breakdown.find((r) => r.name === "灵兽")!.mods.dodgeRate!;
+expect(active).toBeCloseTo(0.0375, 10);           // 实测
+expect(petDef("pet_yueying")!.mods.dodgeRate).toBe(0.05);
+```
+
+### R5（边界 3）：推演 +2.0%，真换装 +0.8%
+
+在 R2 的减伤夹具上再加一件候选：
+
+```ts
+const candidate = {
+  uid: "cand-body", templateId: "b_hundunyi", quality: "divine" as const,
+  tier: 31, level: 0, affixes: [{ id: "red3", roll: 1 }],
+};
+inv.items = [...inv.items, candidate] as never;
+const reported = whatIfEquip("cand-body")!
+  .modChanges.find((c) => c.label === "伤害减免")!.delta;
+const before = player.finalStats.mods.damageReduction!;
+inv.equip("cand-body", "body");
+const after = player.finalStats.mods.damageReduction!;
+expect(reported).toBeCloseTo(0.02, 10);   // 实测
+expect(after - before).toBeCloseTo(0.008, 10);
+```
+
+### R6（误报）：道果另乘可见
+
+```ts
+player.major = 8;
+player.reincarnation.daoFruit = 30;
+const stats = player.finalStats;
+const rows = characterModifierDesk(stats.mods, stats.breakdown).flatMap((g) => g.rows);
+for (const key of ["attackPct", "defensePct", "maxHpPct"] as const) {
+  expect(rows.find((r) => r.key === key)?.hasOnTop).toBe(true);
+}
+expect(stats.breakdown.some((r) => r.name === "道果(攻防血)" && r.onTop)).toBe(true);
+```
+
+这一条与 26.1 / 26.2 一样，跑在真 Pinia 上；不是构造「不存在的档」，只设了
+`daoFruit` 与真实装备模板（`b_zifu` / `h_yunshenkui` / `b_hundunyi` 都存在于
+`data/equipment.ts`）。
+
+## 三十、运行结果
+
+```text
+探针（隔离副本，真 Pinia + 纯函数）
+  audit4Probe.spec.ts            7 passed（A/B/C/D/E/F 六组）
+  audit4Probe2.spec.ts           3 passed（G/H/A 对照）
+相关 spec（隔离副本，13 文件）     99 passed
+  含 softCapVisibility / characterDesk / statBreakdown / fatePreview /
+  expeditionPrep / trialForecast / consumableBuffCap / mechanismVisibility /
+  artifactEffects / equipSet / resilience / playerMatchup / tripViability
+F77–F79/B78/B79 fuzz（4 文件）     33 passed
+  combatSkillHitFuzz 10 · equipSetHookFuzz 9 ·
+  pillBatchOverflowFuzz 8 · combatStateMachineFuzz 6
+type-check（隔离副本）             ./node_modules/.bin/vue-tsc -b → exit 0
+```
+
+隔离副本的核法（避共享工作区，也不写共享 `node_modules` 的增量缓存）：
+
+```bash
+rm -rf /tmp/xian-audit4 && mkdir -p /tmp/xian-audit4
+git archive HEAD | tar -x -C /tmp/xian-audit4
+ln -s /workspace/xian/node_modules /tmp/xian-audit4/node_modules
+cd /tmp/xian-audit4
+# 写入探针 → vp test run <探针> → 删除探针 → 跑上述 spec 与 vue-tsc
+```
+
+修复后的运行结果见 §32.3；未跑全量 `vp test`；未提交 git。
+
+## 三十一、范围证据
+
+- 审计阶段只读产品源码；修复阶段按 Lead 授权改了 7 个文件（§32），
+  写入均限于本轮授权范围；未提交 git。
+- 隔离副本取自 HEAD，并行任务在共享工作区里新增的 3 个未提交 fuzz spec
+  （`forgeBuildingPillAccountFuzz` / `petTalentStatFuzz` / `weatherTribulationCycleFuzz`）
+  未纳入副本、未改动——本轮 spec 计数以副本里的 HEAD 为准。
+- 新登记的真缺陷只有 2 条（26.1、26.2），都在隔离副本里用真 Pinia / 真实数据模板复现；
+  边界 4 条（27.1–27.4）与误报 3 条（28.1–28.3）均已写清依据。
+- F77–F79 / B78 / B79 的界面复核结论：无过时文案；F77 文案与 `setHookMods` 一致，
+  F79 只改结算、B78 无界面读数、B79 只改韧性采样。
+- 上一轮的边界 19.1–19.4 与两处注释漂移（`TitlesView.vue:802` 的 0/42、
+  `qualityPeak.ts` 的四类）维持原状，本轮未重复登记。
+- 文中 `foo.ts:123` 形式的引用已按当前 HEAD `9dcf4aa2` 核对；行号随提交会漂，
+  以函数名与注释原文为准。
+- 26.1 / 26.2 / 27.1 已修（§32）；灵兽册口径、天机推演差量、修炼速度 5.0 软阈值
+  三条仍只登记，未动产品。
+
+## 三十二、第四轮修复落地（Lead 授权）
+
+授权修复 26.1 / 26.2 / 27.1；27.2 / 27.3 / 27.4 三条边界维持只登记。判据先落、
+旧实现跑红，再改产品；没有新增 spec 文件（spec 计数不变）。
+
+### 32.1 改了什么
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/core/combat.ts` | 新增 `DODGE_CAP = 0.95`、`netDodgeChance(defenderMods, attackerMods)`、`dodgeChanceWithRules(defender, attacker, rules)`；`strike` 改读 `netDodgeChance`。封顶理由从 `strike` 挪到常量上，公式只剩一处。 |
+| `src/core/expedition.ts` | `previewFight` 的 `rand` 参数改为可选；新增 `previewRngFor(signature)`（`hashSeed` → `mulberry32`）与 `previewSignature`（玩家快照、敌人快照、规则、run 层数 / 携带气血 / 剑意层数 / 契约 / 门 / 封印词条、节点 id 都进签名）。闪避行改读 `dodgeChanceWithRules(foe, snap, fightRules)`，并印出「基础 X% / 你的命中抵掉 Y%」。 |
+| `src/core/engineBuffs.ts` | 新增 `buffContributionHints(own, breakdown)`：从 `finalStats.breakdown` 找「丹药与增益」行，再交给 `buffStackHints`；读不到就返回空，不退回 `buffMods`。 |
+| `src/components/cultivation/BuffDialog.vue` | 「现效合计」改读 `buffContributionHints`（`finalStats.breakdown`），不再读 `cultivation.buffMods`；注释同步改写。 |
+| `src/utils/random.ts` | 新增 `hashSeed(text)`（FNV-1a）；秘境与远征天机两处预览流共用这一份，免得两边哈希各演化一步。 |
+| `src/core/secretRealm.ts` | `previewRngFor` 改读 `hashSeed`；因 FNV-1a 逐字节处理，拼成一条再哈希与分次混入是同一串数，既有秘境预览读数不变（`secretPreviewFuzz` / `secretRealm.spec` 全绿）。 |
+
+### 32.2 玩家可见的读数变化
+
+```text
+天机透视（命中 24.03%）
+  修前：身法诡谲,闪避约 35%
+  修后：身法诡谲,闪避约 11%(基础 35%,你的命中抵掉 24%)
+  真实无相天原形 + 天机道规则(+6% 闪避)：基础 41% → 闪避约 17%
+  —— 规则加的那 6% 也进读数了，不再只读数据表裸值。
+
+丹药弹窗「现效合计」
+  两条减伤丹 + 两件减伤甲：33.0% → 27.16%（= 人物页「丹药与增益」行）
+  修速软顶（200 道果 + 四味）：365.0% → 308.7%（面板总值 611.6% 不变）
+
+天机预览
+  不再读/推进全局 rng：同状态两次预览同读数；
+  「先开出行窗 / 直接打」在同一实战种子下战报逐字一致。
+```
+
+### 32.3 RED → GREEN 与注入
+
+RED（HEAD `9dcf4aa2` 副本 + 新判据）：
+
+```text
+fatePreview.spec        2 failed / 4 passed
+  · 闪避行仍印 35%（应为 11%）
+  · 预览推进全局 rng：calls = 576（应 0）
+consumableBuffCap.spec  3 failed / 10 passed
+  · buffContributionHints is not a function
+```
+
+GREEN（修复后）：
+
+```text
+fatePreview.spec              6 passed
+consumableBuffCap.spec       13 passed
+dodgeCap.spec                 3 passed
+相关 spec（22 文件）         239 passed
+  含 combat / mechanismVisibility / buffLifecycleFuzz / statBreakdown /
+  softCapVisibility / characterDesk / artifactEffects / equipSet / resilience /
+  playerMatchup / trialForecast / engineParity / secretRealm / secretPreviewFuzz /
+  F77–F79 / B78–B79 fuzz
+预览消费方（5 文件）         124 passed
+  daoPathCoverage 9 · shapeFamilyLaws 13 · badSaveWorldResidual · saveEnvelopeShapeFuzz 13 ·
+  dataTextAudit 87
+导出/守卫（3 文件）           18 passed
+  deadExportAudit · tautologyGuard · dataIntegrity
+type-check（vue-tsc -b）      exit 0
+vp lint（9 文件）             0 warning / 0 error
+vp fmt --check（9 文件）      通过
+docs-check（干净副本）        通过（1118 / 1038；25 份文档 388 命令 / 804 路径 /
+                              434 spec 引用）
+```
+
+三次故障注入（在修复后的副本上逐次还原旧实现，跑相关判据）：
+
+```text
+BuffDialog 改回 buffStackHints(def.mods, cultivation.buffMods)  → 1 failed（源码判据）
+previewFight 的流改回 rand ?? rng                                → 1 failed（calls ≠ 0）
+闪避行改回裸 baseDodge                                            → 1 failed（期望 11%，实得 35%）
+```
+
+### 32.4 判据入库
+
+- `src/core/fatePreview.spec.ts` +2 条：净闪避 35%−24%→11%（含真实无相天 41%→17% 与
+  「天机道 +6% 也并入」）、预览不读不推进实战 rng（同状态两次一致 + 有/无预览同种子战报一致）。
+- `src/core/consumableBuffCap.spec.ts` +3 条：纯 `buffContributionHints`（含读不到不出）、
+  减伤丹 27.16%（不是 33%）、修速软顶 308.7%（不是 365%），并钉 BuffDialog 的接线源码。
+- `src/core/dodgeCap.spec.ts`：改读 `DODGE_CAP` 与 `netDodgeChance` 函数体（不再扫裸字面量），
+  另加净闪避的归零 / 95% 封顶两档。
+
+### 32.5 仍登记 / 范围
+
+- 27.2（灵兽册相伴行 effective / 未相伴 base）、27.3（天机推演「主要变化」是快照差量）、
+  27.4（修炼速度 5.0 软阈值不在「软」标记机制内）**未动产品**。
+- B78 注释与 rules 分支 `mods` 仍是入参引用（无写入点，非回归）维持附注，未改。
+- 产品改动 9 个文件（6 源码 + 3 判据），无新增 spec 文件；未提交 git；未跑全量 `vp test`。
+- 共享工作区此刻的 `docs-check` 会因并行任务新增的 3 个未提交 spec 报 README 计数不符
+  （1121/1041 vs 1118/1038）；干净副本（HEAD + 本轮 10 个文件）的 `docs-check` 通过。
+- 共享工作区里并行任务改的 `invariants.md` / `property-tests.md` 与本轮无关，未碰。

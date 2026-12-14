@@ -31,18 +31,29 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { DODGE_CAP, netDodgeChance } from "./combat";
 
 /** 库侧封顶写在 packages/engine/src/combat.ts */
 const ENGINE_CAP = 0.95;
 
 describe("闪避封顶", () => {
   it("宿主侧也有上限,且与库侧同一个数", () => {
+    expect(DODGE_CAP, `宿主侧封顶不是 ${ENGINE_CAP}`).toBe(ENGINE_CAP);
     const host = readFileSync(resolve(__dirname, "./combat.ts"), "utf8");
-    const line = host.split("\n").find((l) => l.includes("dodgeRate") && l.includes("accuracy"));
-    expect(line, "宿主侧找不到闪避算式(判据空转)").toBeTruthy();
-    expect(line, `宿主侧的闪避算式没有封顶 —— 库侧封在 ${ENGINE_CAP},两边不一致就是两本账`).toMatch(
-      /Math\.min\(\s*0\.95/,
+    const fn = host.match(/export function netDodgeChance[\s\S]*?\n}\n/)?.[0] ?? "";
+    expect(fn, "宿主侧找不到净闪避函数(判据空转)").toBeTruthy();
+    expect(fn).toContain('"dodgeRate"');
+    expect(fn).toContain('"accuracy"');
+    expect(fn, `宿主侧的闪避算式没有封顶 —— 库侧封在 ${ENGINE_CAP},两边不一致就是两本账`).toMatch(
+      /Math\.min\(\s*DODGE_CAP/,
     );
+  });
+
+  it("净闪避是唯一出口:命中按百分点抵扣,抵尽归零,封顶 95%", () => {
+    expect(netDodgeChance({ dodgeRate: 0.35 }, { accuracy: 0.2403 })).toBeCloseTo(0.1097, 4);
+    expect(netDodgeChance({ dodgeRate: 0.35 }, { accuracy: 0.9 })).toBe(0);
+    expect(netDodgeChance({ dodgeRate: 1.2 }, { accuracy: 0 })).toBe(DODGE_CAP);
+    expect(netDodgeChance({}, {})).toBe(0);
   });
 
   it("库侧封顶数与本文记录的一致(哪边改了都要回来确认)", () => {

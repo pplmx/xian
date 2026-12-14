@@ -6,6 +6,7 @@ import type {
   CelestialWorldDef,
   CombatantSnap,
   CombatRules,
+  GNum,
   MutatorDef,
   PactDef,
   StatMods,
@@ -13,7 +14,7 @@ import type {
   WorldRouteNode,
 } from "@/types";
 import { rng } from "@/utils/random";
-import { mulberry32, RandomService } from "@/utils/random";
+import { hashSeed, mulberry32, RandomService } from "@/utils/random";
 import { celestialWorldDef } from "@/data/endgame";
 import { NO_PACT_MULT, pactDef } from "@/data/pacts";
 import { MUTATORS } from "@/data/mutators";
@@ -38,7 +39,13 @@ import {
 } from "./gauntlet";
 import { VOID_ANCHOR_TIER } from "./worldGen";
 import { MAX_MAJOR } from "@/data/realms";
-import { resolveCombat, sampleWinRate, winTextForRate, clearRateText } from "./combat";
+import {
+  dodgeChanceWithRules,
+  resolveCombat,
+  sampleWinRate,
+  winTextForRate,
+  clearRateText,
+} from "./combat";
 import { modOf } from "./statsCalc";
 import { perRoundsLine } from "@/ui/perRoundsText";
 import { SLAUGHTER_PER_WIN, SWORD_PER_WIN, slaughterSpeedBonus, stackedMods } from "./daoDepth";
@@ -453,6 +460,85 @@ const EFFECT_WORDS: Record<string, string> = {
 };
 
 /**
+ * 预览专用的局部随机流 —— 按「这一场要跑的战斗」派生，**不读也不推进全局 rng**。
+ *
+ * 战前预览要跑 3 场 `sampleWinRate` 采样；从前它吃的是全局 `rng`，而实战
+ * `fightStep` 用的是同一条流。于是同一局面读两次可能得到两个胜算档，
+ * 且「玩家有没有打开过出行窗」会改写下一场战斗的战报 —— 与秘境预览
+ * (`core/secretRealm` 的 `previewRngFor`)同族的确定性漏洞（F10）。
+ */
+function previewRngFor(signature: string): RandomService {
+  return new RandomService(mulberry32(hashSeed(signature)));
+}
+
+/** 战报数值的稳定写法（`GNum` 的 m/e 都要进签名，否则大数只比有效位） */
+function gnumKey(v: GNum): string {
+  return `${v.m}e${v.e}`;
+}
+
+/** 词条表的稳定写法：排序后再拼，避免对象键序把同一状态算成两个签名 */
+function modsKey(mods: StatMods): string {
+  return Object.entries(mods)
+    .filter(([, v]) => typeof v === "number" && v !== 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(",");
+}
+
+/**
+ * 预览签名：凡参与这一场判定的输入都进来。
+ *
+ * 目的不是加密，而是「同一局面 → 同一局部流 → 同一读数」；换装、换敌、换契约、
+ * 换层数、换规则都会得到新流。它只喂 `sampleWinRate`，不碰任何 store。
+ */
+function previewSignature(input: {
+  worldId: string;
+  run: WorldRunState | null;
+  node?: WorldRouteNode;
+  snap: CombatantSnap;
+  foe: CombatantSnap;
+  rules: CombatRules | undefined;
+}): string {
+  const run = input.run;
+  const runKey = run
+    ? [
+        run.layer,
+        run.carriedHpPct,
+        run.winStacks,
+        run.pactId ?? "",
+        run.gateId ?? "",
+        modsKey(run.sealedMods ?? {}),
+      ].join(":")
+    : "prep";
+  const skills = (list: CombatantSnap["skills"]): string =>
+    list.map((s) => `${s.name}:${s.mult}:${s.rate}:${s.effect ?? ""}`).join(";");
+  const arts = (input.snap.artifacts ?? []).map((a) => `${a.def.id}:${a.level}`).join(",");
+  return [
+    input.worldId,
+    runKey,
+    input.node?.id ?? "",
+    gnumKey(input.snap.attack),
+    gnumKey(input.snap.defense),
+    gnumKey(input.snap.maxHp),
+    input.snap.speed,
+    modsKey(input.snap.mods),
+    skills(input.snap.skills),
+    arts,
+    input.snap.comboArt ?? "",
+    input.snap.ironwallBrace ? "1" : "0",
+    input.foe.name,
+    gnumKey(input.foe.attack),
+    gnumKey(input.foe.defense),
+    gnumKey(input.foe.maxHp),
+    input.foe.speed,
+    modsKey(input.foe.mods),
+    skills(input.foe.skills),
+    JSON.stringify(input.foe.phases ?? []),
+    JSON.stringify(input.rules ?? {}),
+  ].join("|");
+}
+
+/**
  * 天机道:窥见一场未来之战(招式明细 + 胜算)。
  *
  * 「所窥即所打」:算胜算用的规则必须与 fightStep 一模一样 —— 故走同一个
@@ -464,7 +550,8 @@ const EFFECT_WORDS: Record<string, string> = {
 export function previewFight(
   foeShape: WorldFoeShape,
   node?: WorldRouteNode,
-  rand: RandomService = rng,
+  /** 自检可注入；生产不传，走按状态派生的局部流（不读全局 rng） */
+  rand?: RandomService,
   prep?: { worldId: string; pactId: string | null; gateId: string | null },
 ): FightPreview | null {
   const endgame = useEndgameStore();
@@ -483,8 +570,6 @@ export function previewFight(
     const tag = sk.effect ? (EFFECT_WORDS[sk.effect] ?? sk.effect) : "重击";
     return `【${sk.name}】${tag} · ${RATE_WORDS(sk.rate)} · 威力 ${sk.mult.toFixed(1)} 倍`;
   });
-  if (foeShape.mods?.dodgeRate)
-    skillLines.push(`身法诡谲,闪避约 ${Math.round(foeShape.mods.dodgeRate * 100)}%`);
   // 实战(在途 run)吃 expeditionRules;出发前(run=null,带 prep)按首战那份规则合成:
   // 道途 × 世界 × 所择契约 × 所择之门 —— 「先算后战」算的就是那一场仗,不是另一场
   const rules =
@@ -519,7 +604,32 @@ export function previewFight(
     }
   }
   const fightRules = world && run ? withCarriedHp(rules, run) : rules;
-  const rate = sampleWinRate(snap, foe, rand, 3, fightRules);
+
+  /*
+   * 闪避读数与结算同源：受方闪避 − 攻方命中（含 CombatRules 的额外词条），
+   * 不是数据表里的裸 dodgeRate。命中抵掉多少也印出来，否则玩家会以为
+   * 「我堆了命中，界面怎么没变」。
+   */
+  const baseDodge = (foe.mods.dodgeRate ?? 0) + (fightRules?.enemyExtraMods?.dodgeRate ?? 0);
+  const netDodge = dodgeChanceWithRules(foe, snap, fightRules);
+  if (baseDodge > 0) {
+    const note =
+      netDodge < baseDodge - 1e-9
+        ? `(基础 ${Math.round(baseDodge * 100)}%,你的命中抵掉 ${Math.round((baseDodge - netDodge) * 100)}%)`
+        : "";
+    skillLines.push(`身法诡谲,闪避约 ${Math.round(netDodge * 100)}%${note}`);
+  }
+
+  /*
+   * 预览用局部流：同一局面两次预览一致，也不会因「打开过出行窗」改写后续实战。
+   * 显式注入 rand 的路径留给判据（要能钉住同种子），生产 UI 不传。
+   */
+  const stream =
+    rand ??
+    previewRngFor(
+      previewSignature({ worldId: world.id, run: run ?? null, node, snap, foe, rules: fightRules }),
+    );
+  const rate = sampleWinRate(snap, foe, stream, 3, fightRules);
   const winText = winTextForRate(rate);
   return { skillLines, riskLines, winText, rate };
 }

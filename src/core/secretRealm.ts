@@ -11,7 +11,7 @@ import type { CombatantSnap, CombatRules, GNum } from "@/types";
 import type { WorldFoeShape } from "@/types";
 import { cnNumber, formatGN } from "@/utils/format";
 import { toNum } from "@/utils/gnum";
-import { mulberry32, RandomService, rng } from "@/utils/random";
+import { hashSeed, mulberry32, RandomService, rng } from "@/utils/random";
 import { ENEMIES, enemyDef } from "@/data/enemies";
 import { maxTierForMajor } from "@/data/regions";
 import {
@@ -303,23 +303,16 @@ export interface SecretLayerPreview {
  * 状态相同则估算相同；反复预览也不消耗实战的骰子。
  */
 function previewRngFor(state: SecretRealmState): RandomService {
-  let hash = 2166136261;
-  const mix = (text: string): void => {
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-  };
-  mix(state.realmId);
-  mix(`|${state.layer}|${state.wins}|${state.losses}|${state.carriedHpPct}|${state.enteredAt}`);
   const foe = state.foe;
-  if (foe) {
-    mix(
-      `|${foe.name}|${foe.attack.m}e${foe.attack.e}|${foe.defense.m}e${foe.defense.e}` +
-        `|${foe.maxHp.m}e${foe.maxHp.e}|${foe.speed}`,
-    );
-  }
-  return new RandomService(mulberry32(hash >>> 0));
+  // FNV-1a 逐字节处理，故「拼成一条再哈希」与「分几次混入」是同一串数 —— 换写法不改既有流的读数
+  const key =
+    state.realmId +
+    `|${state.layer}|${state.wins}|${state.losses}|${state.carriedHpPct}|${state.enteredAt}` +
+    (foe
+      ? `|${foe.name}|${foe.attack.m}e${foe.attack.e}|${foe.defense.m}e${foe.defense.e}` +
+        `|${foe.maxHp.m}e${foe.maxHp.e}|${foe.speed}`
+      : "");
+  return new RandomService(mulberry32(hashSeed(key)));
 }
 
 /**

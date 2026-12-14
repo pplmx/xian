@@ -49,8 +49,11 @@
 
       <!--
         现效合计:修速四味可同刻叠加(聚灵+星驰+御风+本源 ≈ +265%,见 core/pillValue I2),
-        单颗弹窗只报各颗自己的数,叠加吃到几成得自己心算 —— 这里把引擎合并的真值摊开,
-        与人物页「丹药与增益」行同一个数(读 cultivation.buffMods,不在弹窗另算)。
+        单颗弹窗只报各颗自己的数,叠加吃到几成得自己心算 —— 这里把**结算里那一份**摊开。
+
+        读的是 finalStats.breakdown 的「丹药与增益」行(见 buffContributionHints),
+        与人物页同一行,过完跨来源递减/软顶;不读 cultivation.buffMods ——
+        那只是 buff 之间的半成品,过了软顶会比这里大(两条减伤丹就能差 5.8pp)。
       -->
       <p v-if="stackRows.length" class="mb-1 mt-3 text-note tracking-widest text-ink-faint">
         现效合计 · 所有状态同刻在效
@@ -110,13 +113,14 @@
 import { computed } from "vue";
 import { useUiStore } from "@/stores/ui";
 import { useCultivationStore } from "@/stores/cultivation";
+import { usePlayerStore } from "@/stores/player";
 import { gameNow } from "@/core/enginePause";
 import { useGameNow } from "@/composables/useGameNow";
 import { buffDef } from "@/data/buffs";
 import {
   buffCapSec,
+  buffContributionHints,
   buffStackCount,
-  buffStackHints,
   CONSUMABLE_BUFF_CAP_MULT,
 } from "@/core/engineBuffs";
 import { STAT_NAMES } from "@/data/statNames";
@@ -130,6 +134,7 @@ import GameIcon from "@/components/common/GameIcon.vue";
 
 const ui = useUiStore();
 const cultivation = useCultivationStore();
+const player = usePlayerStore();
 
 const def = computed(() => (ui.buffDetailId ? buffDef(ui.buffDetailId) : undefined));
 const isInjury = computed(() => def.value?.kind === "injury");
@@ -181,12 +186,12 @@ const modRows = computed(() =>
   }),
 );
 
-/** 现效合计行:词条里还有别的状态在供(叠加/对冲)的,给出合并后的真值 */
+/** 现效合计行:取结算里「丹药与增益」那一份,不是 buffMods 的半成品(见上方注释) */
 const stackRows = computed(() => {
   const id = ui.buffDetailId;
   const def = id ? buffDef(id) : undefined;
   if (!def) return [];
-  return buffStackHints(def.mods as StatMods, cultivation.buffMods).map((r) => ({
+  return buffContributionHints(def.mods as StatMods, player.finalStats.breakdown).map((r) => ({
     key: r.key,
     label: STAT_NAMES[r.key] ?? r.key,
     total: r.total,

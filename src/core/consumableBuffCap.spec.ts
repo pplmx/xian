@@ -21,11 +21,17 @@ import {
   applyBuff,
   activeBuffsOf,
   buffCapSec,
+  buffContributionHints,
   buffOverflowOf,
   buffStackHints,
   buffStackSize,
 } from "./engineBuffs";
 import type { BuffInstance } from "@/types";
+import { resetPinia } from "@/test/specKit";
+import { readSource } from "@/test/readSource";
+import { usePlayerStore } from "@/stores/player";
+import { useCultivationStore } from "@/stores/cultivation";
+import { useInventoryStore } from "@/stores/inventory";
 
 const MIN_MS = 60_000;
 
@@ -154,5 +160,100 @@ describe("buffStackSize:主屏「叠 N」角标", () => {
   it("自己没词条(空增益)不误报叠加", () => {
     expect(buffStackSize({}, [{ cultivationSpeed: 0.6 }])).toBe(1);
     expect(buffStackSize({}, [])).toBe(1);
+  });
+});
+
+/**
+ * 「现效合计」读的是 finalStats 的「丹药与增益」行 —— 不是 buff 之间的半成品。
+ *
+ * 两条减伤丹 + 两件减伤甲的夹具里，`cultivation.buffMods.damageReduction` 是 33%，
+ * 但它作为一个来源进 finalStats 后还要过一次减伤软顶；人物页「丹药与增益」行只有
+ * 27.16%。BuffDialog 若继续显示 33%，就是两个洞：一个叫「现效合计」、一个叫
+ * 「丹药与增益」，说的却不是同一个数。
+ */
+describe("buffContributionHints:现效合计读 finalStats 那一行", () => {
+  it("有那一行时取它的有效贡献；读不到就不出，不退回 buffMods", () => {
+    expect(
+      buffContributionHints({ damageReduction: 0.15 }, [
+        { name: "丹药与增益", mods: { damageReduction: 0.2716 } },
+      ]),
+    ).toEqual([{ key: "damageReduction", owned: 0.15, total: 0.2716 }]);
+    expect(buffContributionHints({ damageReduction: 0.15 }, [])).toEqual([]);
+  });
+
+  it("两条减伤丹 + 两件减伤甲：弹窗 = 人物页 27.16%，不是 buffMods 的 33%", () => {
+    resetPinia();
+    const player = usePlayerStore();
+    const cultivation = useCultivationStore();
+    const inventory = useInventoryStore();
+    player.major = 8;
+    const now = Date.now();
+    cultivation.addBuff("buff_huxin", now);
+    cultivation.addBuff("buff_shenwei", now);
+    inventory.items = [
+      {
+        uid: "dr-body",
+        templateId: "b_zifu",
+        quality: "divine",
+        tier: 32,
+        level: 0,
+        affixes: [{ id: "red3", roll: 1 }],
+      },
+      {
+        uid: "dr-head",
+        templateId: "h_yunshenkui",
+        quality: "divine",
+        tier: 27,
+        level: 0,
+        affixes: [{ id: "red3", roll: 1 }],
+      },
+    ] as never;
+    inventory.equip("dr-body", "body");
+    inventory.equip("dr-head", "head");
+
+    const rows = buffContributionHints({ damageReduction: 0.15 }, player.finalStats.breakdown);
+    const row = rows.find((r) => r.key === "damageReduction")!;
+    const page = player.finalStats.breakdown.find((r) => r.name === "丹药与增益")!.mods
+      .damageReduction!;
+    console.log({
+      buffMods: cultivation.buffMods.damageReduction,
+      弹窗现效合计: row.total,
+      人物页丹药与增益行: page,
+      "finalStats 总计": player.finalStats.mods.damageReduction,
+    });
+    expect(row.total).toBeCloseTo(page, 10);
+    expect(row.total).toBeCloseTo(0.2716, 3);
+    expect(row.total).toBeLessThan(0.3);
+    expect(readSource("src/components/cultivation/BuffDialog.vue")).toContain(
+      "buffContributionHints",
+    );
+    expect(readSource("src/components/cultivation/BuffDialog.vue")).not.toContain(
+      "buffStackHints(def.mods",
+    );
+  });
+
+  it("修速软顶：弹窗 = 人物页 308.7%，不是 buffMods 的 365%", () => {
+    resetPinia();
+    const player = usePlayerStore();
+    const cultivation = useCultivationStore();
+    player.major = 20;
+    player.reincarnation.daoFruit = 200;
+    const now = Date.now();
+    for (const id of ["retreat", "buff_hundun", "buff_yufeng", "buff_xingchi"]) {
+      cultivation.addBuff(id, now);
+    }
+    const rows = buffContributionHints({ cultivationSpeed: 1.5 }, player.finalStats.breakdown);
+    const row = rows.find((r) => r.key === "cultivationSpeed")!;
+    const page = player.finalStats.breakdown.find((r) => r.name === "丹药与增益")!.mods
+      .cultivationSpeed!;
+    console.log({
+      buffMods: cultivation.buffMods.cultivationSpeed,
+      弹窗现效合计: row.total,
+      人物页丹药与增益行: page,
+      面板修速: player.finalStats.mods.cultivationSpeed,
+    });
+    expect(row.total).toBeCloseTo(page, 10);
+    expect(row.total).toBeCloseTo(3.0867, 3);
+    expect(row.total).toBeLessThan(cultivation.buffMods.cultivationSpeed!);
   });
 });

@@ -18,6 +18,22 @@ export type RandFn = () => number;
  */
 export const mulberry32 = (seed: number): RandFn => engineMulberry32(seed);
 
+/**
+ * FNV-1a 32-bit —— 把一段**稳定**的文本签名摊成一个随机种子。
+ *
+ * 预览类随机流（秘境 / 远征天机）都要求「同一局面 → 同一条流」，故派生种子
+ * 只能从状态内容来，不能读全局 rng。算法收在这里一处，两处预览共用，
+ * 免得哪天一边改了哈希、另一边还在旧流上「同状态一致」。
+ */
+export function hashSeed(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
 export class RandomService {
   /** 显式声明 + 构造体内赋值:参数属性(`constructor(private rand)`)不是可擦除语法,过不了 erasableSyntaxOnly */
   private readonly rand: RandFn;

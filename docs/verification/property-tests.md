@@ -6088,6 +6088,124 @@ git status --short  本任务只有 1 个新 spec 与两页登记；工作区里
                     「形式化：战斗状态机」任务
 ```
 
+## 第四十批：反例搜猎（第三十组：天时 / 灵兽 / 炉府）
+
+Lead 给的三组候选里，前两组（天时/渡劫/宿慧、灵兽天赋）与第三组的「法宝祭炼/洞府建筑/丹药丹方」
+都已有若干固定样例判据；本批补的是它们**没有随机组合问过**的三段，输入空间与「与既有判据的分工」
+写在三个新 spec 的文件头：
+
+```text
+src/core/fuzz/weatherTribulationCycleFuzz.spec.ts   天时 × 渡劫 × 宿慧
+src/core/fuzz/petTalentStatFuzz.spec.ts             灵兽 × 转世天赋
+src/core/fuzz/forgeBuildingPillAccountFuzz.spec.ts  装备连强 / 法宝下一重 / 洞府连升 / 丹炉连炼
+```
+
+### 输入空间
+
+```text
+天时     major 0..20 × 游戏日 {0,1,2,3,7,30,200} × 日内偏移 {0,1,43200,86399}
+劫型     major 0..20 × 全部 18 条天时 id（人间 9 + 仙界/神界/混沌海 9）
+宿慧     阶段 0..4 × 灵材认知 {0,0.5,1,2,3} 的随机表 × 全带/按阶补认
+灵兽     44 只 × 兽园等级 {0,3,8} × beastPct {无, +30%}
+天赋     34 项逐项 × 随机 0..5 项叠加 × 任意已拥有子集 × 境界 2..20 × 通感 0/1
+装备     9 品质 × 层级 1..32 × 等级 0..4 × 炼器台 0..7 × 巧匠 0/1 × 余额
+法宝     49 件 × 0..9 重
+建筑     7 座 × major {0,1,2,5,20} × 洞府 0..4 × 步数 1..8 × 余额
+丹炉     77 张有方丹方 × 灵草成本的 0.5~5.5 倍 × 灵石 0/充裕 × 固定种子
+```
+
+### 发现列表
+
+| 编号 | 类型 | 现状 |
+| --- | --- | --- |
+| B80 | `stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null（读作「已至顶阶」） | **不可达**：`player.reincarnation.insight` 由 `insightOnSave` 夹成有限数，lore 五个表也被 `clampMap` 修形；只登记，不替纯函数加第二套定义域 |
+| B81 | 末境（major = MAX_MAJOR）且小境满时，`tribulationTargetMajor` 仍返回 MAX_MAJOR+1，`currentTribulationPlan` 会按不存在的下一境算出计划（天时取混沌池、波次封顶） | **产品不可达**：`BreakthroughCard` 的 `tribPlan` 与 `TribulationPanel` 的渲染都在 `atMaxRealm` 处拦下；core 仍能算、不抛错，登记口径 |
+| B82 | `player.setPet` 不校验拥有性，`sanitize()` 才清幽灵 id | **正常入口不可达**：`TitlesView` 只给 `row.owned` 渲染「唤来」，事件发放先 `collect("pet")` 再 `setPet`；F75 的修形回归由 `petTalentFuzz` D1 组守 |
+| B83 | `planEquipmentUpgradeAll` 在 0 级时仍报 `ended: "broke"`，而 `upgradeEquipmentAll` 的返回值把 0 级归成 `"unchanged"`（末因只经 toast 说） | **口径边界**：UI 只读 count 与 `broke/max` 提示，不改返回值；spec 同时钉住两侧现状 |
+
+没有找到可达的真缺陷。三组里各有一处**看起来像缺陷、实际不是**的对照，记录在此避免下一个人重复：
+
+```text
+灵兽 / 天赋的 critRate 增量比词条少     软阈值（SOFT_CAPS.critRate 0.75，diminish 0.5）
+                                       与递减键（DIMINISH_KEYS 按来源排队打折）共同摊回；
+                                       故判据对这两类只要求「>0 且不超过原值」
+装备连强的余额比计划多 12 尘 / 24 石     track("upgrades") 顺带结算成就 / 主线 / 日课；
+                                       夹具先用 settleRewards + 预推进计数领掉一次性赏，
+                                       再摆余额（与 salvage.spec 的 warmup 同纪律）
+洞府连升的余额多出 1.6e9 石              同上；洞府侧的赏格在测试夹具里 0 级洞府仍会触发，
+                                       故只核「预演 = 真按」与「不欠账」，不核绝对余额
+```
+
+### 最小复现（逐条）
+
+**B80**（纯函数，无 store）：
+
+```text
+const { stageAt, nextStageAfter } = await import("@/data/samsara");
+stageAt(Number.NaN).index      // 0（初入轮回）
+nextStageAfter(Number.NaN)     // null（按「已至顶阶」读）
+```
+
+期望（如果把它当可达输入）：两者对同一输入的阶段判断应一致；实际一低一高。整档修形后
+`totalInsight()` 恒为有限数，故只登记。
+
+**B81**（真 store 之外的纯输入，`TribulationPlayer` 由测试直接构造）：
+
+```text
+{ major: 20, sub: 9, isMajorStep: true, finalStats: { defense: gn(1e6), maxHp: gn(1e7), mods: {} }, linggen: null }
+→ tribulationTargetMajor = 21
+→ currentTribulationPlan 不抛错，按 m21 / 混沌天时 / tribulationWaves(21)=12 给出计划
+产品侧：BreakthroughCard 的 tribPlan 与 TribulationPanel 都由 atMaxRealm 拦住。
+```
+
+**B82**：
+
+```text
+干净 pinia → player.setPet("pet_jinwu")（collections.pet 仍为空）
+→ player.petId === "pet_jinwu"；player.sanitize() → null
+```
+
+**B83**：
+
+```text
+装备 0 级、余额 0 → planEquipmentUpgradeAll("e") = { count: 0, ended: "broke" }
+→ upgradeEquipmentAll("e") = { count: 0, ended: "unchanged" }，toast 说「强化不成 · 尚差 …」
+```
+
+### 故障注入（证明判据有判别力）
+
+每次注入后只跑对应 spec，随后用备份原样恢复；四个产品文件在注入前后 `git diff` 均为空。
+
+| 注入 | 改法 | 失败读数 |
+| --- | --- | --- |
+| 天时预告取错池 | `core/weather.ts` 的 `upcomingWeather` 把 `contextOf(major)` 改成 `contextOf(0)` | `m9 d0+0: 预告第一天 lingyu ≠ 今日 xianyu`（2,016 处分叉） |
+| 补认预告 ≠ 实得 | `core/samsaraService.ts` 的 `carryLore` 把 `advanceLore(m.id, 1)` 改成 `2` | `stage=4 all=false: 预告 13 味，实补 14 味` |
+| 连强预演不扣石 | `core/forge.ts` 的 `planEquipmentUpgradeAll` 去掉 `|| !gte(stoneLeft, c.stone)` | `#0: 预演 9 级，真按 0`（483 处分叉） |
+| 灵兽园倍率丢失 | `stores/player.ts` 的 `petMods` 删掉 `* dongfu.beastMult` | `青羽灵狐 兽园 3:explorationSpeed 增量 0.1 ≠ 词条 0.13` |
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/weatherTribulationCycleFuzz.spec.ts \
+  src/core/fuzz/petTalentStatFuzz.spec.ts \
+  src/core/fuzz/forgeBuildingPillAccountFuzz.spec.ts     全绿
+bun run test -- src/core/fuzz                             77 个文件全绿（复跑 28.1s，含本批 3 个）
+bun run type-check                                        00:09 exit=0；00:12 复跑被并行任务的
+                                                          `src/core/fatePreview.spec.ts:222` 挡住
+                                                          （TS18048，新增行，非本批文件）
+vue-tsc --noEmit -p <临时 scoped tsconfig，仅 3 个新 spec>  exit=0（随后删除临时配置）
+bunx vp lint <3 个新 spec>                                0 warning / 0 error
+bunx vp fmt --check <3 个新 spec>                         All matched files use the correct format
+bunx rumdl check <2 份文档>                               Success: No issues found
+bun scripts/docs-check.mjs                                exit=1，仅 README/development 的 spec 总数
+                                                          1118→1121、1038→1041（本批 3 个新 spec；
+                                                          按本页既有约定由 Lead 收口时一并更新）
+```
+
+本批只新增三个 `src/core/fuzz/*.spec.ts` 并更新本页与 `invariants.md`；未改产品源码、
+既有 spec、`package.json` / `vite.config.ts`；未提交 git。工作区里
+`docs/verification/copy-vs-settlement.md` 的 `M` 是并行任务的改动，不属于本交付。
+
 ## 没覆盖的 Bug 与原因
 
 登记表仍未属性覆盖的 13 条已逐条登记在 #50–#56 与 #62–#67：7 条已有非属性判据、

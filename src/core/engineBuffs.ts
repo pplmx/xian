@@ -9,7 +9,7 @@
  * 读取口径:**问的是"此刻还算不算数"**(库的 `active`,到期即散),而不是"列表里有没有" ——
  * 列表里那些已经过期、还没被心跳剪掉的,不该继续算进属性(见 ISS-231)。
  */
-import type { AnyStatKey, BuffDef, BuffInstance, StatMods } from "@/types";
+import type { AnyStatKey, BuffDef, BuffInstance, StatMods, StatSourceRow } from "@/types";
 import type { BuffInstance as EngineBuffInstance } from "wanxiang-engine";
 import { createBuffSystem } from "wanxiang-engine";
 import { BUFFS, buffDef } from "@/data/buffs";
@@ -156,6 +156,24 @@ export function buffStackHints(
     rows.push({ key, owned, total });
   }
   return rows;
+}
+
+/**
+ * 「现效合计」行的**有效**原料 —— 取 finalStats 里「丹药与增益」那一行。
+ *
+ * `buffStackHints` 拿到的 `merged` 若是 `cultivation.buffMods`，那只是 buff 之间的
+ * 第一次合并；它作为一个来源进 finalStats 后还要过跨来源递减与软顶，故
+ * `buffMods` 不等于人物页「丹药与增益」行。这里直接把那一行交给它，两处便同源。
+ *
+ * 读不到那一行就**不出这一段**（返回空），不退回 `buffMods` —— 宁可不显示，
+ * 也不在同一屏上留第二本账。
+ */
+export function buffContributionHints(
+  own: StatMods,
+  breakdown: readonly StatSourceRow[],
+): { key: AnyStatKey; owned: number; total: number }[] {
+  const row = breakdown.find((r) => r.name === "丹药与增益");
+  return row ? buffStackHints(own, row.mods) : [];
 }
 
 /**
