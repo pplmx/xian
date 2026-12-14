@@ -362,10 +362,20 @@ export interface SuppressCultTimeline {
   richRate: number;
 }
 
+/**
+ * 结算已镇压区域的被动收益(与 `SuppressedYield` 同一本账;在线每拍、离线整段
+ * 都从这个入口走,窗口只是长短不同)。
+ *
+ * @param windowEndMs 结算窗口的墙钟终点(毫秒);缺省 = 此刻。
+ *   离线结算在「寿元于缺席途中走尽」时传**油尽灯枯那一刻** —— 修行在那一刻停了,
+ *   窗口就不该按归来时刻再往前挪:同一份余寿,3 小时与 73 小时之后回来该结出
+ *   同一笔产出(见 property-tests 的 B86 残余)。未来时刻会被夹回此刻。
+ */
 export function settleSuppressedRegions(
   dt: number,
   service: RandomService = rng,
   cultTimeline?: SuppressCultTimeline,
+  windowEndMs?: number,
 ): SuppressedYield | null {
   const player = usePlayerStore();
   const resources = useResourcesStore();
@@ -380,6 +390,15 @@ export function settleSuppressedRegions(
     revived: [],
   };
   const now = Date.now();
+  /*
+   * 窗口终点:正常是「此刻」;寿尽在缺席途中时,调用方给的是寿尽那一刻。
+   * 夹回 `now` 是一道防御 —— 坏账给了未来时刻也不许凭空多发。
+   * 复聚仍按 `now` 判:妖气归来的钟属于世界,不随玩家寿终而停。
+   */
+  const windowEnd =
+    typeof windowEndMs === "number" && Number.isFinite(windowEndMs)
+      ? Math.min(now, windowEndMs)
+      : now;
 
   /*
    * 妖气复聚是**一个时刻**,不是「这一整段算不算」。离线结算会把最长 72 小时的
@@ -404,14 +423,14 @@ export function settleSuppressedRegions(
   }
 
   /**
-   * 结算窗口在**墙钟**上的起点:在线是上一拍,离线整段是「归来时刻 − 封顶时长」
-   * (与 core/offline 发收益用的 capSec 同一段)。
+   * 结算窗口在**墙钟**上的起点:在线是上一拍,离线整段是「窗口终点 − 封顶时长」
+   * (与 core/offline 发收益用的 capSec 同一段;窗口终点见上面的 `windowEnd`)。
    */
-  const segmentStart = now - dt * 1000;
-  /** 每处地界能算到哪一刻:复聚 deadline 与现在取早(没有 deadline 就是现在) */
+  const segmentStart = windowEnd - dt * 1000;
+  /** 每处地界能算到哪一刻:复聚 deadline 与窗口终点取早(没有 deadline 就是终点) */
   const endOf = new Map<string, number>();
   for (const regionId of active) {
-    endOf.set(regionId, Math.min(now, regionReviveAt(regionId) ?? now));
+    endOf.set(regionId, Math.min(windowEnd, regionReviveAt(regionId) ?? windowEnd));
   }
 
   // ---- 镇守道韵:同源挂机曲线(cultPerSec × 有效小时),每镇压一区 +8%,封顶 +40% ----
@@ -463,7 +482,7 @@ export function settleSuppressedRegions(
     // 这一段里该地界实际被镇压了多久(复聚之后到归来之间不再产出)
     const hours = Math.max(
       0,
-      ((endOf.get(regionId) ?? now) - segmentStart) / (SECS_PER_HOUR * MS_PER_SEC),
+      ((endOf.get(regionId) ?? windowEnd) - segmentStart) / (SECS_PER_HOUR * MS_PER_SEC),
     );
     if (hours <= 0) continue;
 
@@ -478,10 +497,10 @@ export function settleSuppressedRegions(
         totalWins: player.regionStats[regionId]?.totalFights ?? 0,
         hasSuppressed: true,
         suppressedAt: player.suppressedSince[regionId],
-        lastActivityAt: player.regionStats[regionId]?.lastUpdateAt ?? now,
+        lastActivityAt: player.regionStats[regionId]?.lastUpdateAt ?? windowEnd,
       },
       segmentStart,
-      endOf.get(regionId) ?? now,
+      endOf.get(regionId) ?? windowEnd,
     );
     const yieldMult =
       spans.length === 1
@@ -524,7 +543,7 @@ export function settleSuppressedRegions(
     const tenureSpans =
       sinceMs === undefined
         ? [{ hours, luck: 0 }]
-        : suppressionTenureSpans(sinceMs, segmentStart, endOf.get(regionId) ?? now);
+        : suppressionTenureSpans(sinceMs, segmentStart, endOf.get(regionId) ?? windowEnd);
     for (const span of tenureSpans) {
       // 次数期望结算(0.4件/h × 时长)。不能用 Math.random()<equipChance:
       // hours>2.5 时概率>1 恒真,离线一晚上每区只掉 1 件,与在线 0.4/h 的线性产出

@@ -320,8 +320,14 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   if (secToRich > 0) {
     // 满级之后这一笔走大道熔真(见 core/apexCultivation);回来时的「所得」照旧记
     routeCultGain(mulN(gn(player.cultPerSec), secToRich));
-    if (secToRich < passiveSec)
-      resources.setQi(qiBefore + qiRegenRate * secToRich, player.qiCapValue);
+    /*
+     * 探测点**直接落在充盈线上**,不走 `qiBefore + regen × secToRich` 的往返:
+     * 先除后乘不保证回到 `richAt` 之上 —— 默认 210 格里 146 格会落低 1 ulp,
+     * 于是 `player.qiRich` 仍读 false,后一截整段按低水位速率结算,白丢
+     * `QI_RICH_BONUS`(见 property-tests 的 B84 残余)。这里只为取速率,灵气本身
+     * 仍在下面统一入账;充盈线是标称容量的一半,永远在 `setQi` 的积余上限之内。
+     */
+    if (secToRich < passiveSec) resources.setQi(richAt, player.qiCapValue);
   }
   const cultRateRich = player.cultPerSec;
   if (secToRich < passiveSec) {
@@ -353,15 +359,27 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   // 之前误传完整 dtSec:镇压收益绕过 mansion 离线封顶,洞府离线等级对"镇压力"玩家几乎失效。
   // 折扣豁免只豁免 0.9 效率,不平白豁免洞府离线上限本身
   /*
-   * 镇压窗口是**归来前最后 capSec 秒**(它接在修炼段末尾,不是段首),而镇守道韵
-   * 的速率看灵气水位 —— 故把同一份充盈时间线按这个窗口折成低水位秒数传进去;
-   * 不传的话整段会按段末(此刻)的 `player.cultPerSec` 算(见 property-tests 的 TL-6)。
+   * 镇压窗口是可结算段的**最后 capSec 秒** —— 正常档就是「归来前最后 capSec 秒」,
+   * 寿尽时是「寿尽前最后 capSec 秒」。它接在修炼段末尾(不是段首),而镇守道韵的
+   * 速率看灵气水位,故把同一份充盈时间线按这个窗口折成低水位秒数传进去;不传的话
+   * 整段会按段末(此刻)的 `player.cultPerSec` 算(见 property-tests 的 TL-6)。
+   *
+   * 窗口的**终点**同样跟着可结算段走:寿元在缺席途中走尽时,能算的是
+   * `[寿尽 − capSec, 寿尽]` —— 若仍按归来时刻倒推,寿终之后的那几个小时也会被算
+   * 进去,且归来越晚、窗口在兴衰 / 复聚时间线上的位置越偏(见 property-tests 的
+   * B86 残余)。正常档不传终点,仍锚在归来时刻,读数逐位不变。
    */
-  const suppressYield = settleSuppressedRegions(capSec, rng, {
-    lowSec: lowSecInWindow(dtSec - capSec, capSec),
-    lowRate: cultRateLow,
-    richRate: cultRateRich,
-  });
+  const suppressEndMs = diedInAbsence ? game.lastActiveAt + settleSec * 1000 : undefined;
+  const suppressYield = settleSuppressedRegions(
+    capSec,
+    rng,
+    {
+      lowSec: lowSecInWindow(passiveSec - capSec, capSec),
+      lowRate: cultRateLow,
+      richRate: cultRateRich,
+    },
+    suppressEndMs,
+  );
   /**
    * 妖气复聚要写进**归来卷轴**的账目,不能只靠一条提示条。
    *

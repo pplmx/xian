@@ -113,32 +113,38 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 第四十三批留下的 TL-6 三条残余（镇守道韵 / 离线历练修为 / 镇守装备运气任期）已在
 「第四十四批：TL-6 残余收口」收掉：同一份「充盈时间线」折进三个窗口，任期运气按
 整日边界分段；正常档以 HEAD↔新实现的确定性对账证明逐位不变。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 78 个。
+第四十五批不搜新反例，把 B84/B85/B86 与 TL-6a/b/c 六条离线时间线从固定样例 /
+现状断言转成种子化属性（6 个 spec），见
+「第四十五批：B84–B86 / TL-6 离线时间线属性化」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 84 个。
 
 ## 结论
 
-- 本目录共 **78 个 spec + 1 个装置**；其中 **106 条历史问题在旧实现上会红**
+- 本目录共 **84 个 spec + 1 个装置**；其中 **112 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
   第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
-  最后一批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
-  B77 与 B80–B83 的旧实现红点见下）。
+  第三十八批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
+  B77 与 B80–B83 的旧实现红点见下；第四十五批再补 6 条，
+  B84/B85/B86 与 TL-6a/b/c 的红点见该批）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 123 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+- **历史 Bug 登记表共 129 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
   第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
   第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74），
-  第三十八批 6 条（F77–F79 / B73–B75），第四十一批 5 条（B77 / B80–B83）。
-  123 条里属性目录覆盖 110 条（106 条旧实现会红 + 4 条守卫），
+  第三十八批 6 条（F77–F79 / B73–B75），第四十一批 5 条（B77 / B80–B83），
+  第四十五批 6 条（B84 / B85 / B86 / TL-6a / TL-6b / TL-6c）。
+  129 条里属性目录覆盖 116 条（112 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **70 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **72 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
   第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
   （`67d020df` / `c5084cec` / `306c6af0`），第三十三批 3 个
   （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`），
-  第四十一批 2 个（`7e3ea169` / `e7959f58`）。
+  第四十一批 2 个（`7e3ea169` / `e7959f58`），第四十五批 2 个
+  （`cf448c45` / `2214edfb`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -473,7 +479,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条，第四十五批扩到 129 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -483,10 +489,13 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 登记总数        37（前两批，引用） + 30（本表） + 13（第十三批 F17–F21 / F23–F30）
                  + 8（第十八批 F31 / F33 / F34 / F37–F41）
                  + 6（第二十五批 F50–F55）+ 6（第二十九批 F56–F62）
-                 + 12（第三十三批 F63–F74）+ 6（第三十八批 F77–F79 / B73–B75）= 118
-属性目录覆盖    105 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+                 + 12（第三十三批 F63–F74）+ 6（第三十八批 F77–F79 / B73–B75）
+                 + 5（第四十一批 B77 / B80–B83）
+                 + 6（第四十五批 B84–B86 / TL-6a~6c）= 129
+属性目录覆盖    116 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
                    + 13（第十三批） + 8（第十八批） + 6（第二十五批） + 6（第二十九批）
-                   + 12（第三十三批） + 6（第三十八批）
+                   + 12（第三十三批） + 6（第三十八批） + 5（第四十一批）
+                   + 6（第四十五批）
 未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
@@ -6931,6 +6940,112 @@ M docs/verification/invariants.md               第三十三组 TL-6a~6c
 未提交 git。故障注入只临时回退过 `src/core/offline.ts`（HEAD）与 `suppress.ts` 的任期档，
 跑完从备份恢复（`git diff` 里只剩正式改动）。
 
+## 第四十五批：B84–B86 / TL-6 离线时间线属性化
+
+这一批不搜新反例，把第四十二~四十四批已修的 6 条从固定样例 / 现状断言转成
+**种子化属性**：随机输入 + 固定种子 + shrink，断言统一写成
+`expect(() => assertProperty(...)).not.toThrow()`。产品源码、旧 spec、
+`package.json` 均未改动；`src/core/fuzz/`、`offlineModeReward.spec`、
+`suppress.spec` 里的定向回归仍留着，两边职责见下。
+
+六条的共同形状是「整段结算只能取一个速率 / 一档状态，而在线是逐拍取真值」；
+属性这一侧换的是**时长、境界、档位位置与随机流**，定向回归那一侧守的是某个最小读数。
+
+### 属性清单与编号
+
+| 登记 | 属性文件 | 覆盖的性质（旧实现红点） |
+| --- | --- | --- |
+| #124 / B84 | `src/core/property/offlineQiRichCrossResidual.spec.ts` | ① 同初态、同时长：离线修为增量 = 在线 1 秒逐拍（相对差 ≤ 5e-3）；② 跨线后的充盈段必须真的提速：离线增量 − 低档全线 ≥ 0.9 ×（充盈档 − 低档）× 跨线后秒数；③ 归来灵气水位与在线同量。**旧实现红**：整段按开局水位 —— 最小反例 `major=0 / 跨线前 30s / 充盈段 30s`，离线 313,715.85 vs 在线 343,656.92（−8.71%） |
+| #125 / B85 | `src/core/property/offlineProsperityCrossResidual.spec.ts` | 一次整段结算 = 在跨档前一秒切一刀的两段合计（灵石相对差 ≤ 5e-5；差的只有跨档那一秒的档位归属）。**旧实现红**：整段按段末一档 —— 最小反例 `regionIndex=0 / durSec=9868 / splitFrac=0.3728`，整段 109,268,429.58 vs 切分 107,329,057.68（+1.77%） |
+| #126 / B86 | `src/core/property/offlineLifespanCutResidual.spec.ts` | ① 结算「缺席 A 秒」= 结算「min(A, 余寿) 秒」：修为 / 灵气 / 灵石 / 灵草 / 玄铁 / 残页 / 尘 / 悟道逐项相对差 ≤ 1e-5；② 寿尽 ⇔ A ≥ 余寿，年岁停在寿限，卷轴点名「寿元在途中走尽」；③ 余寿够长时不判死、年岁照加 A。**旧实现红**：整段发完再判死 —— 原始反例 `major=8 / 余寿 1152s / 缺席 46345s`，exp 316,933,455,915.66 vs 截到寿尽的 7,878,030,880.08，且 `dead=false`；收缩后 `major=0 / 余寿 1025s / 缺席 46218s` 仍红 |
+| #127 / TL-6a | `src/core/property/suppressCultTimelineResidual.spec.ts` | 末境一处镇压（修炼修为走大道熔真，exp 增量只剩镇守道韵）：离线 `summary.exp` = 在线 1 秒逐拍（相对差 ≤ 5e-3）。**旧实现红**：整段按段末水位 —— 原始反例 `arrayLevel=1 / 跨线前 29s / postFactor=2.4984`，离线 157,893,158,817.87 vs 在线 152,555,066,030.02（+3.38%） |
+| #128 / TL-6b | `src/core/property/offlineExploreExpTimelineResidual.spec.ts` | 差量法（低水位跨线 vs 开局已充盈，同一串固定随机）：差量 = 跨线前胜场按低档 + 其余按高档，相对差 ≤ 1e-6；且新旧口径至少差 1%（防「夹具分不出旧实现」）。**旧实现红**：整批胜场按段末速率 —— 原始反例 `major=5 / 跨线前 34s / ratio=0.3141 / 寻常游历 / 种子 699897274`，差量 539,737.64 vs 时间线期望 520,131.79（+3.63%） |
+| #129 / TL-6c | `src/core/property/suppressTenureLuckResidual.spec.ts` | 任期跨日那一刻切一刀：整段与两段的装备清单（名 / 品质 / 是否回收）逐件相等；清单 ≥ 2 件防空转。**旧实现红**：整段用段末任期档 —— 原始反例 `regionIndex=24 / durSec=36889 / splitFrac=0.4299 / 种子 235836702`，整段 4 件与切段 4 件在名字 / 品质上分叉（整段 碎玉仙绦·仙品 / 仙鳞腕甲·仙品，切段 御虚冠 / 仙篆） |
+
+### 输入空间与收缩
+
+```text
+B84   major 0..20 × 跨线前秒数 30..min(120, floor(跨线基准)−1) × 充盈段 = 跨线前秒数 × 1..4；12 组
+B85   44 地界 × 总时长 2h..8h × 切点 20%..80%（切点 + 1s 正好守满 6h）；12 组
+B86   major 0..20 × 余寿 600s..6h × 额外缺席 −3h..24h × 洞府 0..4 级 × 灵田 0..5 级；12 组
+TL-6a 聚灵阵 0..12 级 × 跨线前秒数 20..min(120, floor(跨线基准)−1) × postFactor 1.5..3；10 组
+TL-6b major 0..9 × 跨线前秒数 30..120 × ratio 0.3..0.7 × 寻常 / 深入 × 历练随机种子；12 组
+TL-6c 44 地界 × 总时长 8h..12h × 切点 40%..60%（切点正好守满 24h）× 随机源种子；12 组
+收缩   数值字段交给 shrinkNumbers，且候选必须仍在生成器定义域内 —— 越界候选先被
+       过滤，报出来的最小反例就是真正参与判定的那份输入（B86 的原始/最小反例并列，
+       因为装置记录的原因串来自原始反例）。
+```
+
+### 旧实现红点（两个修复提交的父版本）
+
+在 `7263d7a5`（B84/B85/B86 与 TL-6 都未修）与 `cf448c45`（B84–B86 已修、TL-6
+未修）两个 detached worktree 里各复制本批 spec、`node_modules` 软链回主工作区运行；
+没有临时改动共享工作区的产品文件：
+
+```text
+7263d7a5   6 个 spec 全红（六条时间线缺陷都在）
+cf448c45   3 绿（B84 / B85 / B86 已修）+ 3 红（TL-6a / TL-6b / TL-6c 未修）
+```
+
+红点读数见上表；删除 worktree 后主工作区 `git status` 只含本批新增与并行任务的改动。
+
+### 与 fuzz / 既有判据的分工
+
+```text
+B84   fuzz/productionChunkingFuzz 守 24h 道源差 ≤1 的定向读数；本属性换任意境界 /
+      跨线位置 / 充盈段长度，证明「离线 = 在线逐拍」在整段输入上成立。
+B85   同文件守 8h 跨稳定档 |差|<0.1 石；本属性换地界 / 总时长 / 档位位置，用
+      「一结 = 跨档前一秒切一刀」的拆法不变性来判，不依赖某个地界的手抄速率。
+B86   同文件守 10h / 余寿 2h 的 54 vs 60（0.9 折）；本属性用「整段 = 截到寿尽那一刻」
+      的变形性质，覆盖任意境界 / 余寿 / 洞府等级；0.9 折与往生卷说明仍由 fuzz 守。
+TL-6a 同文件守末境 12,625s 的 1e-3 相对差；本属性换聚灵阵等级与跨线位置。
+TL-6b offlineModeReward.spec 守 6 分钟定值夹具 + qi=0/满的差量；本属性把定值夹具
+      换成随机境界 / 窗口 / 模式 / 历练随机种子。
+TL-6c suppress.spec 守任期纯函数（跨日 / 不跨日 / 封顶 / NaN）与 8h 跨日 4 件；
+      本属性在真 settleSuppressedRegions 上比「一结 vs 跨日切一刀」的整份装备清单。
+```
+
+### 未覆盖项与疑点
+
+- **B84 任意比例起手水位的 1 ulp 回舍**：离线原先用 `setQi(qiBefore + regen ×
+  secToRich)` 把水位「推到」充盈线，先除后乘可能落在线下方 1 ulp（`qiRich` 读
+  false，后一截整段按低档）。本轮用「21 境界 × 200 个随机起手比例」的探针量到
+  82/4200 ≈ 2% 的组合会命中；已由并行修复把探测点直接落到 `richAt`。本属性的
+  三条速率线用「跨线前整秒数」参数化，避免与这条边界互相掩盖；该边界自己的
+  回归在并行任务追加的第四十六批里（定向用例落在
+  `src/core/fuzz/productionChunkingFuzz.spec.ts` 的 B84–B86 describe）。
+- **B86 寿尽时镇压窗口的锚点**：本属性的夹具没有镇压区，故只覆盖「修为 / 灵气 /
+  材料 / 钻研 / 历练」随寿尽截断；「镇压窗口应从 `settleSec` 回推、而不是从
+  归来时刻回推」由并行修复与它的定向回归守（见第四十六批；
+  用例落在 `src/core/fuzz/productionChunkingFuzz.spec.ts`）。
+- **B87 / B88 仍是设计边界**：天时不随缺席推进（DEC-120）与
+  `OFFLINE_MIN_SECONDS = 120` 两侧口径跳变，属性只登记不转（见第四十二批）。
+- **视图接线不在本目录**：后台跨寿限补开往生卷（`engine.tick` 的离线分支）由
+  `src/ui/deathExit.spec.ts` 的源码位置判据守；本目录执行不到 Vue 模板。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/property             Test Files 84 passed（连续两次一致）
+bun run type-check                            exit=0
+bunx vp lint <6 个新 spec>                    0 warning / 0 error
+bunx vp fmt --check <6 个新 spec>             All matched files use the correct format
+bunx rumdl check docs/verification/property-tests.md   Success: No issues found
+bun scripts/docs-check.mjs                    exit=0；仅 README / docs/development.md 的
+                                              全局 spec 总数 1136→1143、1056→1063
+                                              （本批 6 个 + 并行任务的 1 个），
+                                              按本页既有约定由 Lead 收口时一并更新
+```
+
+本批只新增 6 个文件（均在 `src/core/property/`）并更新本页；未改产品源码、旧
+spec、`package.json` / `vite.config.ts`，未提交 git。范围核对：
+
+```text
+git status --short   本批只有 6 个新 spec（??）与本页（M）；工作区里
+                     src/core/offline.ts / suppress.ts / productionChunkingFuzz.spec.ts
+                     与 src/core/formal/* 的改动属于并行任务
+```
+
 ## 没覆盖的 Bug 与原因
 
 登记表仍未属性覆盖的 13 条已逐条登记在 #50–#56 与 #62–#67：7 条已有非属性判据、
@@ -7016,3 +7131,129 @@ M docs/verification/invariants.md               第三十三组 TL-6a~6c
 `bun scripts/docs-check.mjs` 仍报 README/`docs/development.md` 的全量 spec 数
 （975 → 979、本作部分 895 → 899）：这正是上面 4 个新 spec 的规模数，按本页既有约定
 由 Lead 统一收口时更新，不属于本任务范围。
+
+## 第四十六批：离线残余收口（B84 充盈线 1 ulp / B86 镇压窗锚）
+
+第四十五批把 B84/B86 转成属性时，把两条边界留给「并行修复」：B84 的探测点 1 ulp
+回舍、B86 的镇压窗口锚点。本批收掉这两条。它们不是新的设计口径，而是第四十三批
+两处修复**没走完的最后一步**：B84 已经把速率时间线切开，但「把水位推到充盈线」
+用的是往返算式；B86 已经把可结算窗口截到寿尽，但镇压窗口仍从归来时刻倒推。
+
+### B84 残余：探测点落低 1 ulp → 后一截整段按低档（已修）
+
+`core/offline.ts` 跨线那一刻要先把水位推到充盈线（`richAt = qiCap × 50%`），让同一份
+`player.cultPerSec` 读到 +15%。旧写法是往返算式：
+
+```text
+resources.setQi(qiBefore + qiRegenRate × ((richAt − qiBefore) / qiRegenRate), qiCapValue)
+```
+
+先除后乘不保证回到 `richAt` 之上。默认状态（21 境 × 10 小境 = 210 格，天时取
+`totalPlaySec = 123 456` 那一日）里 **146 格**存在这样的落空点，共 **2 075 个**可达
+水位。落空时 `player.qiRich`（`qi >= qiCap × 50%`）仍读 false —— `cultRateRich`
+拿到的还是低水位速率，跨线之后的那一整段白丢 `QI_RICH_BONUS`（15%）。
+
+最小复现（炼气 `sub = 8`、`qiCap = 247`、`qiRegenPerSec = 0.927`（清和 × 灵根 1.03）、
+`qi0 = 1.854`、缺席 600s、跨线点 131.225s）：
+
+```text
+在线 600 × 1s（逐拍取当拍水位）：修为 1450.816148
+离线 1 次（旧：探测点落低 1 ulp）：1305.361573   → 相对差 10.03%
+离线 1 次（新：探测点直接取 richAt）：1451.056876 → 相对差 1.66e-4（≤1 拍量化）
+```
+
+修复：探测点直接 `resources.setQi(richAt, qiCapValue)`。它只为取速率 —— 灵气本身仍在
+下面统一入账（`setQi(qiBefore + qiRegen)`）；充盈线是标称容量的一半，永远落在
+`setQi` 的积余上限（`QI_BANK_MULT` 倍标称容量）之内。未跨线 / 开局已充盈 / 回复速率
+非正 / 坏档时分支不进入，读数逐位不变。
+
+### B86 残余：寿尽时镇压窗口仍锚在归来时刻（已修）
+
+第四十三批把离线可结算窗口截到「油尽灯枯那一刻」（`settleSec`），但镇压那一段只传了
+`capSec` —— `core/suppress` 内部按墙钟 `Date.now()` 倒推窗口
+`[归来 − capSec, 归来]`。于是同一份余寿 2h，**归来越晚窗口越偏**：会算进寿终之后的
+时间；窗口落在兴衰时间线上的档位也不同；甚至整段落在妖气复聚 deadline 之后（读到 0）。
+
+最小复现（`major = 3`、`age = lifespanMax − 2`（余寿 2h）、洞府 4 级、灵田 5 级、
+黑风林一处镇压、`suppressedSince = T0 − 2h`、5 胜）：
+
+```text
+旧：3h 归来 1299.6 石
+    10h 归来 1364.58 石（窗口漂到稳定档 ×1.05）
+    73h 归来 0 石（复聚 deadline 在 T0+70h，旧窗口 [T0+71h, T0+73h] 整段在其后）
+新：3h / 10h / 73h 归来同为 1299.6 石 —— 窗口 [寿尽 − capSec, 寿尽]
+    73h 的「妖气复聚」照旧写进归来卷轴（世界钟不随寿终而停）
+正常寿元（不判死）8h：直调 settleSuppressedRegions 与走 settleOffline 同为 5328.36 石（锚点未变）
+```
+
+修复：
+
+```text
+core/suppress.ts     settleSuppressedRegions 新增第四参 windowEndMs（缺省 = Date.now()，
+                     未来时刻夹回 now）；segmentStart / endOf / prosperitySpans /
+                     suppressionTenureSpans 全部改用 windowEnd，不再用 now
+core/offline.ts      寿尽（diedInAbsence）时传 game.lastActiveAt + settleSec × 1000；
+                     lowSec 窗口从 dtSec − capSec 改为 passiveSec − capSec（同一段可结算窗口）
+```
+
+口径三条（为什么这样，而不是更狠或更松）：
+
+```text
+一 窗口终点 = 修行停止的那一刻：产出接在修炼段末尾，修炼停在寿尽，镇压也该停在那里
+二 复聚仍按真实 now 判：妖气归来的钟是世界自己的节律，不随玩家寿终而停
+三 未来终点夹回 now：坏账给了未来时刻，也不许凭空多发
+```
+
+### 回归（判据住 fuzz，不新增 property spec）
+
+```text
+src/core/fuzz/productionChunkingFuzz.spec.ts  B84b 可达样例 + 默认 210 格落空点抽样
+                                              B86b 3h / 10h / 73h 同余寿 2h 同为 1299.6 石
+```
+
+- B84b：① 可达样例（在线 600 × 1s vs 离线 1 次，相对差 < 1e-3）；② 默认格田 210 格，
+  把每格「最近的一个落空点」重放（146 格全部抽样），离线读数必须等于
+  `low × t_rich + rich × (缺席 − t_rich)`（相对差 < 1e-9）。两个速率都由产品给
+  （起点读 `cultPerSec`，`setQi(richAt)` 之后再读一次），期望不是照着实现算的。
+  落空点的枚举只用旧算式的定义取域（210 格 / 146 格 / 2 075 点只作「前提」断言），
+  不作为判据 —— 判据是时间线本身。
+- B86b：同一份种子、三种归来时刻的灵石 `toBeCloseTo(…, 6)`；73h 的复聚仍在
+  （`adventure.revived` 含该地界、归来卷轴有「妖气复聚」）；正常寿元 8h 的窗口锚点
+  与直调 `settleSuppressedRegions(8h)` 逐位相同（差 < 1e-6）。
+
+### 故障注入（证明回归有判别力）
+
+```text
+B84 探测点     把 setQi(richAt) 换回往返算式：
+               可达样例 1305.361573 vs 在线 1450.816148 → 相对差 0.10026 > 1e-3 → B84b 红
+               格田侧单看一条：m=0 / sub=4 / qi0=17.613 得 165.43498，应为 172.89881
+               （相对差 0.0432 > 1e-9）→ 红
+B86 窗口锚点   把 windowEnd 换回 now：3h 1299.6 / 10h 1364.58 / 73h 0 → 10h、73h 两条断言红
+恢复修复后      productionChunkingFuzz 全绿
+```
+
+### 运行与范围
+
+```text
+npx vp test run src/core/fuzz/productionChunkingFuzz.spec.ts   全绿（约 15s）
+npx vp test run src/core/fuzz                                   78 文件全绿（约 28s）
+npx vp test run src/core/formal                                 41 文件全绿（约 8s）
+npx vp test run <offline / suppress / regionRevival / 相关 property 共 20 个 spec>
+                                                                20 文件全绿
+npx vue-tsc -b                                                   exit=0（改动文件 0 error）
+npx vp lint <3 个改动文件>                                        0 warning / 0 error
+npx vp fmt --check <3 个改动文件>                                 All matched files use the correct format
+```
+
+本批改动范围（未提交 git）：
+
+```text
+M src/core/offline.ts                           B84 探测点取 richAt；B86 传窗口终点 + lowSec 用 passiveSec
+M src/core/suppress.ts                          B86 settleSuppressedRegions 第四参 windowEndMs
+M src/core/fuzz/productionChunkingFuzz.spec.ts  B84b / B86b 回归
+M docs/verification/property-tests.md           本页
+M docs/verification/invariants.md               第三十三组 TL-7 / TL-8
+```
+
+`src/core/property/` 未新增文件（本批不新增 spec），页首「84 个 spec / 129 条登记」
+等统计不变；第四十五批新增的 6 个 property spec 由那一批自己维护。

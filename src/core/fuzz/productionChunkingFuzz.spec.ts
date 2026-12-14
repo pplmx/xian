@@ -836,6 +836,191 @@ describe("B84–B86 回归 · 离线整段按段内状态时间线结算(已修)
     ).toBeLessThanOrEqual(1);
     expect(summary!.notes.join("\n"), "寿终要让玩家看见,不能静默截断").toContain("寿元在途中走尽");
   });
+
+  it("B84b 充盈线探测点:推线那一趟往返会落空 1 ulp(可达样例 + 默认 210 格坏点抽样)", () => {
+    /**
+     * 形式化发现的残余:跨线那一刻把水位推到充盈线的写法是
+     * `qiBefore + regen × ((richAt − qiBefore) / regen)` —— 先除后乘不保证回到
+     * `richAt` 之上。默认 21 境 × 10 小境的 210 格里,146 格存在这样的落空点
+     * (共 2075 个可达水位)。落空时 `player.qiRich` 仍是 false,后一截整段按
+     * 低水位速率结算,丢掉 `QI_RICH_BONUS`(15%)。
+     *
+     * 下面两段:① 形式化给的可达样例(在线逐拍 vs 离线整段);② 默认格田上把那些
+     * 落空点逐个重放,离线读数必须等于「前截低速率 + 后截充盈速率」的时间线。
+     */
+    // ── ① 可达样例:炼气 sub=8、该游戏日清和(灵根 +3%)→ cap=247 / regen=0.927
+    const sampleSeed = (): void => {
+      freshWorld(T0);
+      useGameStore().totalPlaySec = 123_456; // 天时由它派生:在线逐拍与离线结算同读一份
+      startAt(T0);
+      const player = usePlayerStore();
+      player.major = 0;
+      player.sub = 8;
+      useResourcesStore().setQi(1.854, player.qiCapValue);
+    };
+    sampleSeed();
+    const player = usePlayerStore();
+    const cap = player.qiCapValue;
+    const regen = player.qiRegenPerSec;
+    const richAt = cap * QI_RICH_THRESHOLD_RATIO;
+    expect(cap, "前提:形式化反例那一格(炼气 sub=8)的标称容量").toBe(247);
+    expect(regen, "前提:清和 × 灵根 1.03 → 每秒 0.927").toBeCloseTo(0.927, 12);
+    expect(
+      1.854 + regen * ((richAt - 1.854) / regen),
+      "前提:这一格、这个起点确实落在「往返少 1 ulp」上 —— 否则本用例测不到那条路",
+    ).toBeLessThan(richAt);
+    const expBefore = toNum(player.exp);
+    onlineTicks(600, 1);
+    const on = toNum(player.exp) - expBefore;
+
+    sampleSeed();
+    const expBeforeOff = toNum(usePlayerStore().exp);
+    vi.setSystemTime(T0 + 600_000);
+    settleOffline(T0 + 600_000);
+    const off = toNum(usePlayerStore().exp) - expBeforeOff;
+
+    expect(on, "前提:这 600 秒有可观修为").toBeGreaterThan(1000);
+    expect(
+      Math.abs(off - on) / on,
+      `B84 残余 1 ulp:在线 ${on} vs 离线 ${off}(落空时后一截整段按低水位速率,旧读数差 10%)`,
+    ).toBeLessThan(1e-3);
+
+    // ── ② 默认格田:把落空点逐个重放,离线读数必须等于时间线
+    let cells = 0;
+    let badCells = 0;
+    let badPoints = 0;
+    let sampled = 0;
+    for (let major = 0; major <= MAX_MAJOR; major += 1) {
+      for (let sub = 0; sub < SUB_LEVELS; sub += 1) {
+        freshWorld(T0);
+        useGameStore().totalPlaySec = 123_456; // 与可达样例同一游戏日:天时决定每格的 qiRegen
+        const p = usePlayerStore();
+        p.major = major;
+        p.sub = sub;
+        const cellCap = p.qiCapValue;
+        const rate = p.qiRegenPerSec;
+        const cellRich = cellCap * QI_RICH_THRESHOLD_RATIO;
+        if (!(rate > 0) || !(cellRich > 0)) continue;
+        cells += 1;
+        let q = 0;
+        let bad = 0;
+        let pick: { qi0: number; tRich: number } | null = null;
+        for (let k = 0; k < 100_000; k += 1) {
+          q += rate;
+          if (q >= cellRich) break;
+          /*
+           * 落空点只用来取**域**(形式化读数里那 2075 个可达水位),不作为判据:
+           * 判据是下面那条时间线。每格取一个样本 —— 离线最近的那个落空点
+           * (跨线点越短,缺席越短;后截 30 秒的低/充盈速率之差就够判)。
+           */
+          if (!(q + rate * ((cellRich - q) / rate) >= cellRich)) {
+            bad += 1;
+            pick = { qi0: q, tRich: (cellRich - q) / rate };
+          }
+        }
+        if (bad > 0) badCells += 1;
+        badPoints += bad;
+        if (!pick) continue;
+        startAt(T0);
+        // 末境那一格修为走熔真、不进 exp —— 同类回归是本文件 B84(24h 末境,量道源)
+        if (p.atMaxRealm) continue;
+        // 两个速率的读数点都由产品给:起点读低水位,把水位推到线上读充盈
+        useResourcesStore().qi = pick.qi0;
+        const low = p.cultPerSec;
+        useResourcesStore().qi = cellRich;
+        const rich = p.cultPerSec;
+        useResourcesStore().qi = pick.qi0;
+        const seconds = Math.ceil(pick.tRich + 30);
+        const cellExp0 = toNum(p.exp);
+        vi.setSystemTime(T0 + seconds * 1000);
+        settleOffline(T0 + seconds * 1000);
+        const gained = toNum(p.exp) - cellExp0;
+        sampled += 1;
+        const expected = low * pick.tRich + rich * (seconds - pick.tRich);
+        expect(
+          Math.abs(gained - expected) / Math.abs(expected),
+          `B84 格 m=${major} sub=${sub} qi0=${pick.qi0}:落空点之后没有按充盈速率结算(得 ${gained},应为 ${expected})`,
+        ).toBeLessThan(1e-9);
+      }
+    }
+    expect(cells, "前提:默认格田 21 境 × 10 小境").toBeGreaterThan(190);
+    expect(badCells, "前提:形式化读数 146 格存在落空点").toBeGreaterThan(100);
+    expect(badPoints, "前提:形式化读数共 2075 个落空水位").toBeGreaterThan(1000);
+    expect(sampled, "前提:抽样覆盖每一格落空点").toBeGreaterThan(100);
+  });
+
+  it("B86b 寿尽:镇压窗口锚在寿尽那一刻,归来再晚也不多算一段", () => {
+    /**
+     * 形式化发现的残余:`settleOffline` 把 `capSec` 交给 `settleSuppressedRegions`,
+     * 而后者按墙钟 `Date.now()` 倒推窗口 —— 寿尽之后的那几个小时也照样算钱,
+     * 且归来时刻不同、窗口在兴衰/复聚时间线上的位置也不同。
+     * 同一份余寿 2h、三种归来时刻(3h / 10h / 73h)的旧读数是 1299.6 / 1364.58 / 0 石:
+     * 窗口应当是 `[寿尽 − capSec, 寿尽]`,与归来时刻无关。
+     */
+    const run = (absentSec: number) => {
+      freshWorld(T0);
+      const game = useGameStore();
+      const player = usePlayerStore();
+      game.totalPlaySec = 3600;
+      player.major = 3;
+      player.sub = 0;
+      player.age = player.lifespanMax - 2; // 余寿 2h
+      setLevels({ mansion: 4, field: 5 });
+      seedSuppressed("heifeng", T0 - 2 * H, 5); // 5 胜:兴衰只随时长换档
+      startAt(T0);
+      vi.setSystemTime(T0 + absentSec * 1000);
+      const summary = settleOffline(T0 + absentSec * 1000)!;
+      return {
+        stone: toNum(summary.stone),
+        dead: player.dead,
+        revived: useAdventureStore().revived.includes("heifeng"),
+        note: summary.notes.join("\n"),
+      };
+    };
+    const three = run(3 * 3600);
+    const ten = run(10 * 3600);
+    const seventy = run(73 * 3600);
+
+    expect(three.dead && ten.dead && seventy.dead, "前提:三种归来时刻寿元都已走尽").toBe(true);
+    expect(three.stone, "前提:这 2 小时确有镇压收益").toBeGreaterThan(1000);
+    expect(
+      ten.stone,
+      `B86 残余:余寿 2h、3h 归来 ${three.stone} 石 vs 10h 归来 ${ten.stone} 石(旧:1364.58)`,
+    ).toBeCloseTo(three.stone, 6);
+    expect(
+      seventy.stone,
+      `B86 残余:余寿 2h、3h 归来 ${three.stone} 石 vs 73h 归来 ${seventy.stone} 石(旧:0)`,
+    ).toBeCloseTo(three.stone, 6);
+    // 世界钟照走:73h 已过 72h 复聚 deadline,旧主归来 —— 只是不再抹掉寿尽前那段收益
+    expect(seventy.revived, "妖气复聚仍按世界钟判").toBe(true);
+    expect(seventy.note).toContain("妖气复聚");
+
+    /*
+     * 正常档(寿元够长)不变:窗口仍锚在归来时刻。同一份种子直调
+     * `settleSuppressedRegions(8h)` 与走 `settleOffline(8h)` 必须给出同一笔灵石。
+     */
+    const normalSeed = (): void => {
+      freshWorld(T0);
+      const game = useGameStore();
+      game.totalPlaySec = 3600;
+      const player = usePlayerStore();
+      player.major = 3;
+      player.sub = 0;
+      setLevels({ mansion: 4, field: 5 });
+      seedSuppressed("heifeng", T0 - 2 * H, 5);
+      startAt(T0);
+    };
+    normalSeed();
+    vi.setSystemTime(T0 + 8 * H);
+    const direct = toNum(settleSuppressedRegions(8 * 3600, NO_DROPS)!.stone);
+    normalSeed();
+    vi.setSystemTime(T0 + 8 * H);
+    const offline = toNum(settleOffline(T0 + 8 * H)!.stone);
+    expect(
+      Math.abs(offline - direct),
+      `正常寿元的窗口锚点不该变:直调 ${direct} vs 离线 ${offline}`,
+    ).toBeLessThan(1e-6);
+  });
 });
 
 describe("B87–B88 · 仍是整段结算的设计边界(只登记)", () => {
