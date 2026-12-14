@@ -200,6 +200,13 @@ const EXEMPT_SUBJECTS = [
   "out",
   "value",
   "out!.artifacts[0]!.level",
+  // ㉗ 灵兽/弟子/贡器 fuzz:进度、材料、计划场次均下界 0
+  "progress",
+  "res.herb",
+  "res.ore",
+  "res.dust",
+  "plan.battles",
+  "plan.events",
 ] as const;
 
 /**

@@ -1231,9 +1231,34 @@ export const usePlayerStore = defineStore(
          */
         peakMajor: Math.max(clampPeakMajor(r?.peakMajor), clampPeakMajor(major.value)),
       };
-      // Ghost pet id: personalityEffects / companion mods fall back to neutral
-      // and the character row shows "no companion" — wipe the dangling id.
-      if (petId.value != null && !petDef(petId.value)) petId.value = null;
+      /*
+       * 灵兽槽：**存在**还不够，还得**已拥有**。与下面称号那条同一纪律 ——
+       * `quests.collections.pet` 才是拥有凭据(发放事件先 collect 再 setPet)，
+       * 而词条、性格、名号页、历练掉落都只信 petId:越权/坏档直写进来的 id 会
+       * 白拿灵兽词条与性格(如金乌鸟 25% 攻击 + 疾行)，名号页还会同时出现
+       * 「相伴:金乌鸟」与本行「??? 尚未结缘」。
+       *
+       * 收录表**缺栏**(undefined)视为极老档:那时还没有收录表，不替玩家丢伙伴。
+       * 其余坏形状(整栏非对象 / pet 非数组)按「未拥有」清空 —— `asStringArray`
+       * 负责把值归一，不在坏值上直接调方法。
+       *
+       * 顺序同称号那条:`sanitizeOfflineInputs()` 先 player 后 quests，此刻读到的
+       * 还是存档原值，故不能用 store 上已经修好的形状。
+       */
+      const rawCollections: unknown = useQuestsStore().collections;
+      if (petId.value != null) {
+        if (!petDef(petId.value)) {
+          petId.value = null;
+        } else if (rawCollections !== undefined) {
+          const ownedPet =
+            rawCollections && typeof rawCollections === "object" && !Array.isArray(rawCollections)
+              ? (rawCollections as { pet?: unknown }).pet
+              : null;
+          if (ownedPet !== undefined && !asStringArray(ownedPet).includes(petId.value)) {
+            petId.value = null;
+          }
+        }
+      }
       // Ghost title: titleMods already fall back to {}, but the worn name
       // still shows and load/equip paths treat the id as real — wipe it.
       if (titleId.value != null && !titleDef(titleId.value)) titleId.value = null;

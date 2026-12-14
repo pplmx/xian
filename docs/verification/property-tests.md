@@ -85,6 +85,11 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
 第三十四批不搜新反例，而是把此前只登记不修的坏档边界逐条收尾：B51–B53、B55–B59
 八条收紧进读档修形（B54 仍登记），每条都先复现旧行为、再最小修形、再用旧实现注入
 证明判别力。见「第三十四批：坏档边界 B51–B59 收尾」。
+第三十五批再补 3 个 fuzz spec（灵兽性格与天赋 / 宗门弟子跨档 / 悬赏贡器），
+见「反例搜猎（第二十五组）」。这一批换的三对「被比对象」是：灵兽性格系数在出行
+时长/场次/敌势/掉落四处被乘的次数、弟子出发档与归来档的账、装备实例的实交之品
+与悬赏赏格/坊市价/共鸣件数。搜出并修复 **2 条缺陷**（F75/F76），另登记 3 条边界
+（B73–B75）、记 1 处注释与实现的口径出入。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 67 个。
 
 ## 结论
@@ -4923,6 +4928,176 @@ rumdl check（两份登记）                                   0 issue
 （falsy，消费方都有 `if (bond)` 守卫，未发现崩溃）、`worldClears.clears` 负计数与
 `player.exp/age` 负值（无资源套利或崩溃路径）。这些边界在第三十四批收尾，见
 「第三十四批：坏档边界 B51–B59 收尾」。未提交 git。
+
+## 反例搜猎（第二十五组：灵兽性格与天赋 / 宗门弟子跨档 / 悬赏贡器）
+
+> 计划树里本组标为「第二十一组（fuzz24）」；本页按既有组号顺延为第二十五组
+> （第二十二至二十四组记在 `docs/verification/invariants.md` §9），避免一个编号
+> 指两件事。
+
+### 为什么是这三块（与既有 61 份 fuzz 的分工）
+
+三个候选模块各已有一到数份判据，但它们都只钉一个点；本组补的是**输入空间**
+与**两处之间的同一句话**：
+
+```text
+灵兽/性格/天赋
+  已有  petPersonality.spec（三只灵兽的性格差）、petTraitBreadth.spec（六条/名字/
+        两两不同/每种有人用）、petQuality.spec（44 只的预算与同键跨阶）、
+        petFateOrder.spec（灵兽谱手写五行）、itemText.spec（三只性子文案）、
+        talentLadder.spec（四等的三条承诺）
+  缺口  任意伙伴 × 四个出行档的**时长/场次/敌势**；任意 44 行的**谱序**；
+        任意已拥有子集下的**转世抽牌**（含满池）；界面性子行与结算系数的逐项全等
+
+宗门/弟子跨档
+  已有  apprenticeService.spec、stores/apprentice.spec、apprenticeRosterFuzz（派活
+        编排/归来账/收徒价格/坏档值域，以 starter 为主）、apprenticeCrossSave（只守
+        rewardMajor 的数值域）
+  缺口  12 原型 × 5 门类 × 等级 × (出发档, 归来档) 的**跨档矩阵**；任意羁绊向量的
+        **转世凝缘**；任意在途/闲置组合的**卷首 × 值日簿**同源；坏了形状的队列边界
+
+悬赏/贡器
+  已有  bountyEconomics.spec（7 个境界 × 9 品质的价格带）、bountyFuzz（板生成/
+        原子性/四路账目/B16/B17/只读）、equipSetAffixFuzz（共鸣与词条转移）
+  缺口  交一柄**引擎生成的真实实例**（任意模板/品质/阶/词条/封存）的账；全部
+        31 阶 × 9 品质的价带；**面板 ready ⇒ 一定交得掉**；坏档贡器单的数量位
+```
+
+### 输入空间
+
+```text
+A  灵兽性格    {44 只 ∪ null ∪ 未知/尾空格 id} × 四个出行档 × 随机地界/事件系数
+   灵兽谱      固定种子 6 组 × 44 行 × 四档同行史 × 已知/未知/缺省命途
+   转世天赋    已拥有 {0,5,20,30,31,33,34} 项 × major {0,4,9,20} × 传承 {无, 通感}
+               + 24 组固定种子近满子集
+B  跨档矩阵    12 原型 × 5 门类 × 等级 {1,7,19,20} × (出发,归来) {(0,9),(9,0),
+               (2,14),(14,2),(20,1)} = 1,200 趟
+   转世凝缘    40 组随机羁绊向量（含 1e9）× 坏 karma（含 NaN/负/越界）
+   门庭队列    60 组随机在途/闲置组合，归期量化到少数几档以制造打平
+C  贡器账      60 组引擎真实实例（31 个阶、9 个品质、词条、封存）
+   价带        全部 31 阶 × 9 品质
+   面板×成交   60 组随机库存 × 随机板，逐单按 bountyStatus 的 ready 分流断言
+   坏档 target equip 单 target {2,999,NaN} + 对照材料单 target=5
+```
+
+### 搜出并修复的缺陷（先红后绿）
+
+#### F75 未拥有的灵兽 id 仍在槽里：凭空拿词条与性格，界面还自认「相伴」
+
+```text
+位置    src/stores/player.ts:1248（本轮修）
+最小输入  导入档 data.player.petId = "pet_jinwu"，data.quests.collections.pet = []
+期望    petId 清成 null：无伙伴 = 中性
+实际    petId 保留；finalStats.attackPct = 0.25（金乌鸟）、personalityEffects 返回
+        rapid（历练时长 0.88 / 敌势 1.08）；名号页顶部「相伴」卡显示金乌鸟，
+        同一只的谱行按 collections 写「??? 尚未结缘」
+根因    幽灵 id 只查 petDef(id) 是否存在，没查是否已拥有；相邻的 titleId 早已按
+        titlesOwned 做拥有性检查（同文件「佩戴未拥有的称号」那一段——同一纪律）
+可达性  导入闸只要求 player/game 是对象（F63–F74 同一条路径），手改/旧客户端档可
+        带进来；正常写入只有 eventEngine「先 collect 再 setPet」与名号页 owned 行的
+        换伴按钮，正常玩法不产生
+影响    坏档凭空拿灵兽词条（金乌鸟 25% 攻击）+ 性格四项系数；名册与相伴卡互相
+        矛盾。不崩、不直接产资源
+修法    存在性 + 拥有性两段：collections 整栏存在时读 pet；非数组按未拥有清空；
+        pet 栏**缺省（undefined）**按极老档保留（不替玩家丢伙伴）。用 asStringArray
+        归一，不在坏值上直接调方法；顺序约束与称号那条相同（先 player、后 quests）
+回归    src/core/fuzz/petTalentFuzz.spec.ts「D1 回归」六条：未拥有清空 / 已拥有保留 /
+        缺栏保留 / 坏形状清空且不抛（4 条直改 store）+ 真导入链两条（未拥有清空且
+        与无伙伴基线逐位相同 / 已拥有保留）
+残留风险  持久化插件会把「整片 quests 缺失」水合成默认 `collections`（含 `pet: []`），
+        故真正的「无收录表老档」在当前水合下会落进「未拥有」而被清空 —— 代码里的
+        `undefined` 保留分支只覆盖「collections 在、pet 键缺」。要彻底兼容需要一个
+        一次性迁移标记（与 B55 的 `insightSettled` 同类）；本轮按 Lead 的口径只做
+        防御分支，不新增持久化字段
+```
+
+#### F76 坏档贡器单的数量位不是 1：面板要两件、点下去只扣一件
+
+```text
+位置    src/stores/bounty.ts:70（本轮修）
+最小输入  导入档 bounty.orders 里一张 kind:"equip"、target:2 的贡器单
+期望    equip 单数量位恒为 1（deliverEquip 只交一柄，claimEquip 收完即盖已交）
+实际    target 保留 2：面板要「两件够格兵刃」才亮可交，玩家点选一件后
+        claimEquip 只扣一件就盖已交，账与货对不上
+可达性  导入（sanitize 原先只把 target 夹到 ≥1）；正常 generateBounty 恒为 1
+影响    坏档单的供求描述不自洽；玩家没多拿也没多扣，无资源套利
+修法    sanitize 里 equip 单 target 归一为 1，材料/丹药单保留各自定义域
+回归    src/core/fuzz/bountyEquipFuzz.spec.ts「B-C 回归」：2/999/NaN 都修成 1，
+        对照材料单 target=5 不动，一件够格件即可成交
+```
+
+### 登记边界（只登记，不改产品）
+
+| 编号 | 边界 | 最小输入 | 现状与为什么先不修 |
+| --- | --- | --- | --- |
+| B73 | 弟子队列不按 uid/archId 去重 | 导入两名 uid 同为 `dup` 的弟子 | 修形保留两行；`dispatch(uid)` 只命中第一个，第二人此后永远派不出去，且界面两行同 `:key`。无资源套利，只是队列不自洽；正常写入口（recruit 排除已收原型、nextUid 递增）不产生 |
+| B74 | 弟子任务不校验 `finishAt ≥ startAt` | `task:{spec:"adventure",startAt:9e15,finishAt:0}` | 修形保留；`taskDone` 立即为真、进度报 1，一趟账仍按 `rewardMajor`/level 现算（不是白拿更多）。反向的「归期远未来」会把一名弟子锁很久。属坏档时刻不自洽，未修 |
+| B75 | `bounty.claim()` 的贡器分支会顺手交走行囊第一件够格件 | 行囊先放 1 阶件、再放 31 阶神品件，对贡器单调 `claim()` | 现状：1 阶件被交走。视图已绕开它（`MarketView.claimBounty` 对贡器一律打开点选弹窗、`claimAllAuto` 排除贡器），故当前**不可达**；一旦出现第二个调用方就会重现「悄悄拿走心头好」。只登记，不动 store 旧路径 |
+
+另记一处**注释与实现的口径出入**（不编号）：`core/marketOverview.ts` 的
+「贡器按行囊里最高阶的够格件算」——实现只数「够格件数」，从不读最高阶；
+target 归一为 1 之后两者的结果等价（有至少一件即 ready），故只登记文字出入。
+
+### 误报与排除
+
+- **贡器赏按「实交之阶」现算，可高于订单境界**：不是套利。赏格只随阶与品质 rank
+  单调，而同阶同品质的坊市购入价更高——31 阶 × 9 品质的价带全绿；交更高阶的件
+  意味着放弃更贵的那件。
+- **「同一种命途必须挨着」在相伴置顶时被打破**：是文档四根排序键的第一根
+  （相伴中置顶）优先，不是排序缺陷。属性用例把相伴行摘掉后再核连续性；第一版
+  用例没摘，红了一次，属**判据写窄**而非产品问题。
+- **`PET_TRAITS[].name` 与 `PERSONALITY_NAMES` 两处各写一份名字**：引擎的
+  `TraitDef.name` 在本作没有消费者，界面只读 `PERSONALITY_NAMES`。本组加了一条
+  相等判据钉住两处（漂了会红）；要不要单源化是后续重构，不算缺陷。
+- **未拥有伙伴修复会误伤「极老档」**：修形只在 `collections` 整栏存在时判拥有；
+  `pet` 栏缺省（undefined）保留。持久化插件会把「整片 quests 缺失」补成默认
+  `pet: []`，故这条分支在当前水合下仅在「collections 对象在、pet 键被删」时可达；
+  保留它是给更老的水合方式留余量，第四条回归按这个语义写。
+- **`equipBountyReward` 在 1e-12 相对量级与「实交之阶」有舍入差**：大数库
+  `add`/`toNum` 的往返，不是定价错误；回归按相对误差比较，不按绝对小数位。
+
+### 故障注入验证（第二十五组）
+
+三处都先把产品源码**临时改回旧行为**，跑本组 spec 确认会红，再逐字恢复：
+
+```text
+F75  player.ts 拥有性检查退回「只判存在」        → petTalentFuzz「D1 回归」2 条红
+     未拥有/坏形状两条：expected null, received "pet_huoque"
+F76  bounty.ts 退回 equip target 不归一            → bountyEquipFuzz「B-C 回归」红
+     expected [1,1,1], received [2,999,1]
+跨档 apprentice.ts 收割改回 `const rewardMajor = major` → apprenticeRealmFuzz
+     「每一趟的到账 = …」红（19ms 内报第一处账目不等）
+```
+
+恢复后 `git diff` 只剩本批的修复与新增 spec；三次注入都没有改动用例本身。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                            Test Files 64 passed / Tests 554 passed（约 102s）
+bun run test -- src/stores/player.spec.ts src/stores/apprentice.spec.ts
+  src/stores/bounty.spec.ts src/core/petPersonality.spec.ts src/core/petTraitBreadth.spec.ts
+  src/core/petQuality.spec.ts src/core/petFateOrder.spec.ts src/core/talentLadder.spec.ts
+  src/core/property/petLadderBalance.spec.ts src/core/apprenticeService.spec.ts
+  src/core/apprenticeDispatch.spec.ts src/core/apprenticeSeekPill.spec.ts
+  src/core/bountyEconomics.spec.ts src/core/marketOverview.spec.ts
+  src/core/equipSet.spec.ts src/core/equipSetReachability.spec.ts src/ui/itemText.spec.ts
+  src/ui/petFateMark.spec.ts src/core/storeResilience.spec.ts
+  src/core/importCorruption.spec.ts src/core/saveRoundTrip.spec.ts
+                                                        Test Files 20 passed / Tests 400 passed
+bun run type-check                                       exit=0
+vp lint（本批 3 个 spec + 2 个源码）                      0 warning / 0 error
+vp fmt --check（同上）                                    格式正确
+rumdl check（本页与 invariants.md）                        0 issue
+```
+
+`bun scripts/docs-check.mjs` 另报 README 与 `docs/development.md` 的 spec 计数漂移
+（全量 1091 → 1094、本作 1011 → 1014，即本批三个新 spec）；那两个文件不在本任务
+范围，按本页既有约定由 Lead 在收口时统一更新。
+
+新增 `src/core/fuzz/{petTalentFuzz,apprenticeRealmFuzz,bountyEquipFuzz}.spec.ts`；
+产品改动只有 F75（`src/stores/player.ts`）与 F76（`src/stores/bounty.ts`）两处，
+其余是登记与判据。未改 `package.json` / `vite.config.ts`；未提交 git。
 
 ## 第三十一批：整档坏数字形状（F69/F70）
 

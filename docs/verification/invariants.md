@@ -3145,3 +3145,73 @@ rumdl check（本页与 property-tests.md）                           0 issue
 同步销账两条（`game.saveVersion` / `endgame.soulTutorialSeen` 已被 store 内部修形接上）；
 B54 维持登记（`collectedAt` 的 0 被消费方当「未收录」，影响低）。未改
 `package.json` / `vite.config.ts` / 其他产品层；未提交 git。
+
+### 第二十五组（F75 / F76 / B73–B75）
+
+本组换的三对「被比对象」是：灵兽性格系数在出行时长 / 场次 / 敌势 / 掉落四处被乘的
+次数、弟子**出发档**与**归来档**的账、装备实例的「实交之品」与赏格 / 坊市价 / 共鸣
+件数。完整最小复现、输入空间与旧实现注入记录在 `property-tests.md` 的
+「反例搜猎（第二十五组）」，这里只登记不变量编号与判定。
+
+#### 不变量（I25）
+
+| 编号 | 候选不变量 | 最小反例 / 规模 | 判定与修复 |
+| --- | --- | --- | --- |
+| I25-1 | 伙伴槽的 id 必须**存在且已拥有**；未拥有时词条与性格都回中性 | `player.petId="pet_jinwu"`、`quests.collections.pet=[]` → `attackPct=0.25`、`rapid` 性格、相伴卡与谱行互相矛盾 | 反例（坏档可达）。F75 修在 `stores/player.ts:1248`：整栏在时按 `pet` 判拥有，缺栏（undefined）按极老档保留，非数组按未拥有清空。回归 `petTalentFuzz` 的 D1 六条（4 条直改 store + 2 条真导入链） |
+| I25-2 | 面板 `bountyStatus.ready` ⇒ store 一定成交；不 ready ⇒ 一物不动 | 60 组随机库存 × 随机板，逐单按 ready 分流 | 守住了（无新反例）：成交后单盖已交、资源非负；失败路径快照逐字不变 |
+| I25-3 | 贡器账 = `equipBountyReward(实交之阶, 实交品质 rank)`；只扣点选那一件；已穿戴共鸣件数与 `setHookMods` 不动 | 60 组引擎真实实例（31 阶 × 9 品质 × 词条 × 封存） | 守住了：灵石相对误差 ≤1e-6（大数库往返）、器尘逐位相等、对照件与已装备件均不动 |
+| I25-4 | 全部 31 阶 × 9 品质：贡器赏 > 0、恒 < 同阶同品质坊市购入价、器尘 = base + rank、赏随阶单调 | 279 格 | 守住了：价带无套利；「按实交之阶可高于订单境界」不是套利（同阶同品质购入价更高） |
+| I25-5 | 弟子到账 = `apprenticeSpoils(原型, 门类, **出发档**, 出发等级)`，与归来档无关；灵草进出发档那一品 | 12 原型 × 5 门类 × 4 等级 × 5 组 (出发,归来) = 1,200 趟 | 守住了；旧实现注入（收割改读 `major`）当场红 |
+| I25-6 | 转世凝缘只在 `max(bond) ≥ BOND_TRUECODE_MIN` 时发生且封顶；新世 starter 一次带回；连续 `sync` 不复制 | 40 组随机羁绊向量（含 1e9）× 坏 karma（含 NaN/负/越界） | 守住了：无真传 → 0，有真传 → 100，starter 恰一名且 repeat sync 不动 |
+| I25-7 | 卷首读数与值日簿同一真值：候差在前、在途按归期升序（同归期原序）、最近归来同一人；进度 ∈[0,1] 且完工 = 1 | 60 组随机门庭（归期量化制造打平） | 守住了 |
+| I25-8 | 任意伙伴 × 四个出行档：实发时长 = round(基础 × 性格倍率)；敌势四项各乘一次（灵兽那份只一次）；`battles + events = encounters` | 44 只 × 4 档 + 240 组随机系数 | 守住了；未知/null 伙伴回中性 |
+| I25-9 | 任意已拥有子集：转世可选与附赠互不重复、不含已有、数量 = min(抽数, 剩余)；满池时确认门放行 | 7 个子集 × 4 境 × 2 传承 + 24 组近满 | 守住了：满池 0 可选时 `reincarnationConfirmGate` 不拦 |
+| I25-10 | 灵兽谱：相伴置顶 → 已契在前 → （摘掉相伴行后）同命途连续 → 热度降序 → 定序/深浅/品阶/id；不原地改入参、可复现 | 6 组 × 44 行（含未知/缺省命途） | 守住了（第一版把「同命途连续」写在相伴行未摘的集合上，属判据写宽，已修正） |
+| I25-11 | 坏档贡器单数量位恒为 1：面板一件即可交、点交只扣一件 | `target ∈ {2, 999, NaN}` | 反例（坏档可达）。F76 修在 `stores/bounty.ts:70`；材料/丹药单定义域不变 |
+
+#### 边界（只登记，不改产品）
+
+- **B73 弟子队列不按 uid/archId 去重**：导入两名同 uid 的弟子后，`dispatch(uid)`
+  只命中第一个，第二人永远派不出去，界面两行同 `:key`。无资源套利，只是队列
+  不自洽；正常写入口（recruit 排除已收原型、`nextUid` 递增）不产生。
+- **B74 弟子任务不校验 `finishAt ≥ startAt`**：倒序任务被 `taskDone` 立即判完工、
+  进度报 1，一趟账仍按 `rewardMajor`/level 现算（不是白拿更多）；反向的远未来归期
+  会长期锁住一名弟子。属坏档时刻不自洽。
+- **B75 `bounty.claim()` 的贡器分支会交走行囊第一件够格件**：视图已改走
+  `claimEquip` 点选（`claimAllAuto` 也排除贡器），当前**不可达**；只登记，避免
+  第二个调用方把它当成「一键交贡器」。
+- 另记口径出入（不编号）：`core/marketOverview.ts` 注释说「贡器按行囊里最高阶的
+  够格件算」，实现只数够格件数；`target` 归一为 1 后两者结果等价，只登记文字出入。
+- **F75 的「缺栏保留」在当前水合下只覆盖「collections 对象在、pet 键缺」**：
+  持久化插件会把整片 quests 缺失补成默认 `collections`（含 `pet: []`），故真正的
+  「无收录表老档」仍会被判未拥有。彻底兼容需要一次性迁移标记（与 B55 同类），
+  本轮按 Lead 口径只做防御分支，未新增持久化字段。
+
+#### 误报与排除
+
+- 「同命途在谱上必须挨着」在**相伴中的那只**身上不成立 —— 那是四根排序键的第一根
+  （相伴置顶）优先，不是排序缺陷；属性用例摘掉相伴行后再核连续性。
+- `PET_TRAITS[].name` 与 `PERSONALITY_NAMES` 是同一份名字的两处写法；引擎的
+  `TraitDef.name` 在本作没有消费者。本组加相等判据钉住漂移，单源化留给后续重构。
+- 贡器赏在 1e-12 相对量级与 `equipBountyReward` 有舍入差：大数库 `add`/`toNum`
+  往返，不是定价错误。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                            Test Files 64 passed / Tests 554 passed
+bun run test -- src/stores/{player,apprentice,bounty}.spec.ts
+  src/core/pet*.spec.ts src/core/talentLadder.spec.ts
+  src/core/property/petLadderBalance.spec.ts src/core/apprentice*.spec.ts
+  src/core/bountyEconomics.spec.ts src/core/marketOverview.spec.ts
+  src/core/equipSet*.spec.ts src/ui/{itemText,petFateMark}.spec.ts
+  src/core/storeResilience.spec.ts src/core/importCorruption.spec.ts
+  src/core/saveRoundTrip.spec.ts                         Test Files 20 passed / Tests 400 passed
+bun run type-check                                       exit=0
+vp lint / vp fmt（本批 3 个 spec + 2 个源码）             0 warning / 0 error；格式正确
+rumdl check（本页与 property-tests.md）                   0 issue
+```
+
+新增 `src/core/fuzz/{petTalentFuzz,apprenticeRealmFuzz,bountyEquipFuzz}.spec.ts`；
+产品改动只有 F75（`src/stores/player.ts`）与 F76（`src/stores/bounty.ts`）两处，
+其余为登记与判据。未改 `package.json` / `vite.config.ts`；未提交 git。

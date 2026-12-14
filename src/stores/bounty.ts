@@ -60,7 +60,16 @@ export const useBountyStore = defineStore(
           idx: clean.length,
           kind: raw.kind,
           kindId: "kindId" in raw && typeof raw.kindId === "string" ? raw.kindId : "",
-          target: Math.max(1, asNonNegInt("target" in raw ? raw.target : 1, 1)),
+          /*
+           * 贡器单只收**一件**:`deliverEquip` 的神职就是「一柄兵刃换灵石+器尘」,
+           * 且 `claimEquip` 收完立刻盖已交。坏档把 target 写成 2，面板会要求
+           * 两件够格兵刃才亮「可交」，而点下去只扣一件 —— 账与货对不上。
+           * 故 equip 单的数量位归一为 1（材料/丹药保留自己的定义域）。
+           */
+          target:
+            raw.kind === "equip"
+              ? 1
+              : Math.max(1, asNonNegInt("target" in raw ? raw.target : 1, 1)),
           tier: asNonNegInt("tier" in raw ? raw.tier : 0, 0),
           reward: asPrice("reward" in raw ? raw.reward : undefined),
           extra: Math.max(0, asNonNegInt("extra" in raw ? raw.extra : 0, 0)),
