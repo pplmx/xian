@@ -1938,10 +1938,10 @@ describe("整档新形状 fuzz · F71–F74", () => {
   const PROPERTY_SEEDS = [20261201, 20261202, 20261203, 20261204] as const;
   const PROPERTY_RUNS = 500; // 4 × 500 = 2,000 组
   /*
-   * 2,000 组按 2 个 shard 并行（每 shard 2 个种子 ×500）。单文件顺序跑
-   * 约 66s，是整套测试的最长尾；拆开后两个 worker 并发，断言与种子不变。
+   * 2,000 组按 4 个 shard 并行（每 shard 1 个种子 ×500）。单文件顺序跑
+   * 约 66s，是整套测试的最长尾；拆开后四个 worker 并发，断言与种子不变。
    */
-  const SHARDS = Math.max(1, Number(process.env.SHAPE_SHARDS ?? 2));
+  const SHARDS = Math.max(1, Number(process.env.SHAPE_SHARDS ?? 4));
   const SHARD = Math.min(SHARDS - 1, Math.max(0, Number(process.env.SHAPE_SHARD ?? 0)));
   const SEEDS = PROPERTY_SEEDS.filter((_, i) => i % SHARDS === SHARD);
 
