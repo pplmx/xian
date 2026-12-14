@@ -144,7 +144,7 @@ describe("存档往返 · 导出再导入一模一样", () => {
     const resources = useResourcesStore();
     const settings = useSettingsStore();
     const game = useGameStore();
-    // 真存档必带 game 分片(建号那刻起);导入校验也要求 player/game 俱在
+    // 真存档必带 game 分片(建号那刻起);导入校验要求 game 在(缺角色仍可修)
     game.markStarted();
     player.major = 7;
     player.reincarnation.daoFruit = 9;
@@ -372,7 +372,10 @@ describe("存档往返 · 导出再导入一模一样", () => {
         skipped: ["player"],
       }),
     );
-    expect(missingPlayer?.missingCritical, "缺角色分片的档无法通过导入校验").toBe(true);
+    expect(
+      missingPlayer?.missingCritical,
+      "缺角色分片仍可导入 —— 读档会把它修成默认角色,其余分片照收",
+    ).toBe(false);
 
     // tooNew:版本比当前大,确认前就该被标出来
     const tooNew = inspectImportText(

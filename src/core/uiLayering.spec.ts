@@ -3126,9 +3126,10 @@ describe("界面分层 · 浮层只有一个出处", () => {
     expect(s?.src, "残缺备份要在确认框点名缺片,不能导入后才少一块").toContain(
       "importInspect.skipped",
     );
-    expect(s?.src, "缺 player/game 的备份必须禁用导入按钮").toContain(
-      "importInspect?.missingCritical === true",
-    );
+    expect(
+      s?.src,
+      "缺 game 的备份必须禁用导入按钮 —— player 缺了可修,game 修不回 started",
+    ).toContain("importInspect?.missingCritical === true");
     expect(s?.src, "关键分片缺失要把原因摊在按钮上方,不能只留一个灰色按钮").toContain(
       "importInspect.skipped.length || importInspect.missingCritical",
     );

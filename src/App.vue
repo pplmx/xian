@@ -165,6 +165,7 @@ import { engine } from "@/core/engine";
 import { saveReader, saveWriterFree } from "@/core/singleWriter";
 import { settleReturn } from "@/composables/useReturnSettle";
 import { notify } from "@/core/notify";
+import { recordRuntimeDiagnostic, summarizeError } from "@/core/diagnostics";
 import { apprenticeReapText } from "@/core/apprenticeService";
 import { applyTheme, initTheme } from "@/core/theme";
 import { configureAudio, playSfx, stopBgm, unlockAudio } from "@/core/audio";
@@ -393,11 +394,35 @@ onMounted(() => {
    * 修形、离线结算与心跳全部停摆,页面在而游戏冻结,刷新也重演。
    * 先让引擎把档修成可用形状,这一拍才读得到能收割的状态。
    */
-  const settled = settleReturn(Date.now());
-  if (settled.sold.length) notify(`「${settled.sold.join("、")}」已自售,灵石到账`, "success");
-  // 归来即报一声 —— 玩家回来不该只知道数变了。与收徒页同一条通报格式化。
-  for (const r of settled.reaped) {
-    notify(`「${r.name}」归来,带回 ${apprenticeReapText(r.spoils)}`, "success");
+  /*
+   * 归来一拍**自己也要有兜底**。
+   *
+   * 上一段依赖的是「引擎先把档修成可用形状」,但 F46 之后,`sanitizeOfflineInputs()`
+   * 是**逐站隔离**的:某一站修形抛错时,它只记诊断、把它后面各站照跑 —— 而
+   * `settleReturn` 直接读 market / bounty / apprentice 的持久化状态。这三站里
+   * 任一站的修形失败(将来任何一种没料到的新形状),`settleReturn` 就会在这里抛
+   * `TypeError`,把同一个 onMounted 回调打断,engine.start 之后的浮层挂载、全局
+   * 键鼠监听、只读探测与 PWA 接管全部不再执行 —— 那正是 F42 的现场。
+   *
+   * 故兜一层:记入诊断、报一声,然后照常往下挂。少结算这一拍(集市自售/弟子归来
+   * 留在原处,下次再收)远好过整页停摆。诊断通道与 engine.start 的 engine.offline
+   * 同一个:设置页可查、随导出存档走。
+   */
+  try {
+    const settled = settleReturn(Date.now());
+    if (settled.sold.length) notify(`「${settled.sold.join("、")}」已自售,灵石到账`, "success");
+    // 归来即报一声 —— 玩家回来不该只知道数变了。与收徒页同一条通报格式化。
+    for (const r of settled.reaped) {
+      notify(`「${r.name}」归来,带回 ${apprenticeReapText(r.spoils)}`, "success");
+    }
+  } catch (err) {
+    console.error("[启动] 归来结算异常", err);
+    recordRuntimeDiagnostic({
+      info: "settle.return",
+      message: summarizeError(err),
+      route: typeof location === "undefined" ? "" : location.hash,
+    });
+    ui.toast("归来结算未能完成 —— 已记入设置页诊断;集市寄卖与弟子归来会在下次收取", "warn");
   }
   /*
    * 只读页要能看到「现在可以回来了」:另一处关掉之后,锁会自动释放,但这一页的心跳

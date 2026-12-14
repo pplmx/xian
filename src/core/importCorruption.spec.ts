@@ -91,6 +91,13 @@ const REJECTED: { name: string; data: Record<string, unknown> }[] = [
   { name: "player 是字符串", data: { game: { started: true }, player: "x" } },
   { name: "player 是数字", data: { game: { started: true }, player: 42 } },
   { name: "game 缺失", data: { player: { major: 3 } } },
+  /*
+   * game:null 是 F49 的最小反例:JSON.parse 成功,所以 preflightScan 不隔离;
+   * 而 `typeof null === "object"` 让旧门槛放行,导入后 `started` 仍是 false ——
+   * 角色在盘上,但重载回欢迎页,再建号还会把它覆盖。玩家可以手改/半损坏得到它,
+   * 本作自己导出的备份也可能带着它(skipped 为空)。
+   */
+  { name: "game 是 null", data: { game: null, player: { major: 3 } } },
 ];
 
 describe("半损坏档 · 进得了游戏,或者被明确拒绝", () => {
@@ -331,11 +338,15 @@ describe("导入 · 确认框与导入路径同源", () => {
     }
   });
 
-  it("本作的档缺关键分片仍进确认框 —— 摊开缺什么,但按钮不可导入", () => {
+  it("本作的档缺分片仍进确认框 —— game 禁用、player 可导入并点名", () => {
     /**
      * 这条与上一条是一对:`buildExportSnapshot` 只打包**存在**的分片,
      * 刚建号还没写过档时 data.player 可以缺席。它仍是本作的档,值得开框
-     * 把「缺哪一片」摊开;但缺关键分片过不了导入校验,按钮必须禁用。
+     * 把「缺哪一片」摊开。
+     *
+     * 口径:只有 `game` 是 critical —— 它决定 `started`,读档修形修不出来;
+     * `player` 缺栏/为 null 由读档修成默认角色,其余分片照收,故仍可导入,
+     * 但确认框要把这一块点名(否则玩家签完才发现角色回默认)。
      */
     const noPlayer = JSON.stringify({
       game: "xuanshu",
@@ -350,7 +361,10 @@ describe("导入 · 确认框与导入路径同源", () => {
     expect(info!.skipped, "检视要把实际缺的 player 点名,不能只给一个泛泛的禁用态").toContain(
       "player",
     );
-    expect(info!.missingCritical, "缺 player 的档过不了导入校验,按钮必须禁用").toBe(true);
+    expect(
+      info!.missingCritical,
+      "缺 player 的档仍可导入(读档修成默认角色),不许把整份档挡在门外",
+    ).toBe(false);
 
     const noGame = JSON.stringify({
       game: "xuanshu",
@@ -361,7 +375,9 @@ describe("导入 · 确认框与导入路径同源", () => {
     const noGameInfo = inspectImportText(noGame);
     expect(noGameInfo, "本作的档缺 game 分片,仍该开确认框").not.toBeNull();
     expect(noGameInfo!.skipped, "检视也要把实际缺的 game 点名").toContain("game");
-    expect(noGameInfo!.missingCritical, "缺 game 的档同样过不了导入校验").toBe(true);
+    expect(noGameInfo!.missingCritical, "缺 game 的档过不了导入校验 —— started 修不回来").toBe(
+      true,
+    );
   });
 
   it("版本更高的档仍进确认框 —— 它是本作的档,该让玩家看见版本号再决定", () => {

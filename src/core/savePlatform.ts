@@ -17,7 +17,12 @@ import { notify } from "./notify";
 function incompleteWarning(skipped: string[]): string | null {
   if (skipped.length === 0) return null;
   const names = skipped.map((id) => STORE_NAMES[id] ?? id).join("、");
-  return `存档分片「${names}」无法读取,这份备份不完整`;
+  /*
+   * 措辞覆盖两种缺片:读不出(坏 JSON)与关键分片形状不可用(game 缺失 /
+   * player 只剩 null)。后者仍会带进备份(player 由读档修成默认角色),
+   * 故不能说成「无法读取」—— 玩家该知道的是这份备份救不回那一块。
+   */
+  return `存档分片「${names}」不可用(读不出或形状不完整),这份备份不完整`;
 }
 
 /** 本机存档导出:按平台落到可被用户取走的地方,成功返回提示,失败返回 null */

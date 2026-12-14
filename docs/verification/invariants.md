@@ -99,6 +99,13 @@
   同一守卫又放过 `attack/maxHp/defense` 为 null 或空 GNum 的快照，让秘境卡
   渲染期抛错 / 实战白判胜。修法：`foeShapeOk` 整栏作废 + 17 站逐站 try/catch
   （链尾诊断统一报一次）。另登记 B31–B33 三条边界。详见 §9。
+- **§9 续**：第十五组（启动链隔离之后 / 导入两入口 / 只读页 / 可见性）再修
+  2 条缺陷：`settleReturn` 在 `App.vue` 的 onMounted 里没有兜底（F46 的逐站隔离
+  允许半修形档继续，market/bounty/apprentice 任一站 sanitize 抛错会让结算打断
+  同一个回调，F42 症状复发）；导入两入口对 `game:null` 结论相反 —— 设置页判
+  关键分片缺失并禁用，欢迎页却报导入成功，重载后 `started=false` 停在欢迎页，
+  导入的角色不可达，且本作自己就能导出这样一份 `skipped:[]` 的「完整」备份。
+  另登记 B34–B38 五条边界，并把 I14-3 的措辞收窄（逐站隔离只到链内）。详见 §9。
 
 ## 2. 方法与边界
 
@@ -1506,9 +1513,13 @@ bunx vp lint / vp fmt（本批 7 个文件）            0 warning / 0 error；�
   对象、mods 是非数组对象），要么是 `undefined`；`secretLayerPreview` /
   `fightSecretLayer` 对作废后的状态不抛，预览给「莫测」（rate 0），实战现掷。
   **F46 修复前 null/原始值让 `in` 抛错；坏 GNum 过检后预览渲染期抛错或白判胜。**
-- **I14-3 修形失败不得连坐离线结算**。定义域：I14-1 的任一失败 × 2h 离线归来。
-  断言：`settleOffline` 仍执行，修为与资源按离线账入账；`lastActiveAt` 的推平
-  只发生在结算之后。**F46 修复前修形抛错 → 结算跳过 → 这段离线收益永久丢失。**
+- **I14-3 修形失败的隔离只到链内，不覆盖结算消费者**（第十五组收窄）。
+  定义域：I14-1 的任一失败 × 2h 离线归来。断言（真实口径）：`sanitizeOfflineInputs()`
+  不抛、后续站照修；**但** `settleOffline` 若消费到仍未被修好的字段，仍会抛错，
+  `engine.start()` 吞掉后 `stampActive(now)` 照跑 —— 本次离线收益仍可能被存掉。
+  **F46 修复前修形抛错 → 结算跳过 → 这段离线收益永久丢失；第十五组用故障注入
+  证明这条后果对"任一被结算消费的站"仍成立（B36）。** 只有失败站恰好不被
+  `settleOffline` 消费时，结算才安然无恙。
 - **I14-4 修形链的静态覆盖不退化**。`storeResilience.spec` 的静态扫描要求每个持久化
   store 的 `sanitize()` 以 `useXxx().sanitize()` 形态出现在 `sanitizeOfflineInputs`
   体内；逐站兜底改造后 17 处仍逐个可扫出（不改成循环 / 表驱动）。**本组通过。**
@@ -1547,9 +1558,11 @@ bunx vp lint / vp fmt（本批 7 个文件）            0 warning / 0 error；�
 
 #### 误报排除（本组不重开）
 
-- `player: null` / `game: null` 被导入门槛接受：`importCorruption.spec` 明写这是
-  「接受半损坏档、由 sanitize 修成形」的设计口径（`typeof null === "object"`），
-  不翻案。F46 修的是**修形自己抛错**，不是「接受坏形状」。
+- `player: null` 被导入门槛接受：`importCorruption.spec` 明写这是「接受半损坏档、
+  由 sanitize 修成形」的设计口径，不翻案。F46 修的是**修形自己抛错**，不是
+  「接受坏形状」。**`game: null` 在第十五组改判为拒绝**（F49）：`started` 不是
+  sanitize 修得出来的字段，放行只会让导入成功却停在欢迎页、角色不可达 —— 见下
+  第十五组 I15-3。
 - F42 的五种坏切片（`market.consign` / `market.stock` / `bounty.orders` /
   `apprentice.apprentices` 为 null 或含 null 元素）已由 `startupOrderFuzz.spec.ts`
   覆盖，本组只补「修形链本身被打断」这一层。
@@ -1573,3 +1586,128 @@ spec 文件计数（新增一个 spec 的机械后果，由 `docs-check` 核对�
 撤回两处修法后，六个坏 foe 形状 / 秘境预览 / 实战现掷 / 2h 离线入账 /
 F42 组合 / 单站隔离共 11 处判据当场红，两条守卫（合法 foe 不丢、
 只抹掉 foe 后链路恢复）修复前后都绿；恢复后逐字 `cmp` 一致、全绿。未提交 git。
+
+### 第十五组（F48 / F49 / B34–B38）
+
+第十四组把「修形链本身跑不跑得完」修好了。本组问的是**链外还有谁**：结算消费者
+（`settleOffline` / `settleReturn`）是否也被隔离保护？导入导出的两道门是否说同一句话？
+只读页与可见性这两条旁路是否也走了修形/盖章？比的两端是：
+
+```text
+修形链的隔离   vs   结算消费者的前提   （sanitize 逐站兜底；settleOffline/settleReturn 仍在链外）
+导出的完整声明 vs   导入的两道门        （skipped=[]；validateImportPayload vs inspectImportText）
+```
+
+#### 不变量（I15）
+
+- **I15-1 修形隔离矩阵：一次只让一站失败，其余站与链尾诊断照常**。定义域：
+  `sanitizeOfflineInputs()` 的 17 站中任意一站 `sanitize` 抛错（故障注入）。
+  断言：不抛；其余 16 站全部被调用且顺序不乱；链尾恰好一条
+  `recordRuntimeDiagnostic`（info = `sanitize.store`），报文含失败站名与原始异常；
+  同一站连续失败两次只累计 `count`。**F46 修复前 player 首站抛错会让后 16 站全不修。**
+- **I15-2 归来结算自带兜底：`settleReturn` 抛错不得打断 onMounted**。定义域：
+  market / bounty / apprentice 任一站 sanitize 失败 × 各自坏切片
+  （`consign:null` / `orders:null` / `apprentices:null` 或 `[null]`）。
+  断言：`engine.start()` 正常；`App.vue` 的 `settleReturn(Date.now())` 在 try 内，
+  catch 里 `recordRuntimeDiagnostic({info:"settle.return"})` + 一次 `ui.toast`；
+  onMounted 继续挂浮层 / 监听 / PWA。**F48 修复前该调用无 try，抛
+  `TypeError: consign.value is not iterable` 打断同一回调（F42 症状）。**
+- **I15-3 导入两入口同一口径，导出不自相矛盾**。定义域：`data.game` ∈
+  {对象, null, 字符串, 缺失} × `data.player` ∈ {对象, null, 缺失, 字符串}。
+  断言：`validateImportPayload` 只把 `game` 的 null/非对象判无效（player 维持可修，
+  缺栏/null 由 sanitize 修成默认角色）；`inspectImportText.missingCritical` 只看
+  `game`（player 缺失仍列 skipped、不置灰）；`buildExportSnapshot` 对 `game`
+  解析为 null/非对象时不写进 data 并 `skipped.push("game")`，`player:null` 原样
+  带进备份但点名；同一份文件在设置页与欢迎页得到同一结论。
+  **F49 修复前 `typeof null === "object"` 让 game:null 通过校验；设置页
+  （missingCritical 含 player）拒收、欢迎页接受后 started=false —— 角色在盘上却
+  进不去，再建号还会覆盖它；且本作自己导出的备份 `skipped:[]`。**
+- **I15-4 只读页 / 可见性两条旁路有边界**。只读页不跑任何修形（B34），坏档在
+  渲染期仍会抛；`hidden`/`beforeunload` 的盖章不保证与同一拍 flush 同批落盘
+  （B37），盘上最多落后 `ACTIVE_STAMP_MS`，方向安全。两条都只登记、不改。
+  **不变量不是"任何页面都不会抛" —— 这句话只对 writer 页成立。**
+
+#### 反例与最小复现
+
+- **F48** valid 2h 离线档 + `market={stock:[],stockedAt:0,consign:null}` +
+  `vi.spyOn(useMarketStore(),"sanitize")` 抛错 → `engine.start()` 正常（异常被吞），
+  `settleReturn(Date.now())` 抛 `TypeError: consign.value is not iterable`；旧
+  `App.vue` 该调用在 try 之外 → onMounted 在 engine.start 之后中断，浮层/监听/PWA
+  全不执行。修：`App.vue` try/catch + `settle.return` 诊断 + 一次 toast；回归
+  `src/core/fuzz/startupChainFuzz.spec.ts`（行为 + 源码判据，旧实现红）。
+- **F49** 盘上 `xuanshu.game` 为合法 JSON `null`、`player` 正常 → `exportSaveSnapshot()`
+  旧：`skipped:[]`、`payload.data.game=null`；`inspectImportText` 判
+  `missingCritical:true`（设置页禁用）；`importSaveText` 返回 null（欢迎页接受）；
+  重载后 `game.started=false`，`player.major=7` 在盘上却不可达。修：game 严格、
+  player 可修；导出对不可用 game 进 skipped。回归 `startupChainFuzz.spec.ts` 的
+  F49 两条 + `importCorruption.spec`（game:null 归入 REJECTED、缺 player 不再禁用）。
+- **B36（原 F47）** valid 2h 离线档 + `cultivation.buffs:null` + mock
+  `cultivation.sanitize` 抛错 → `sanitizeOfflineInputs()` 正常（链内隔离生效，诊断
+  `sanitize.store: cultivation`），但 `settleOffline` 抛
+  `TypeError: list is not iterable`（`expiredBuffNames` → `toEngine(null).map`）；
+  `engine.start()` 吞掉后 `stampActive(now)` 照跑，2h 修为 **+0**（对照 +1,513,505）。
+  当前 17 站无自然触发（两套生成器各扫 1,445 / 2,436 个坏形状），故只收窄文档口径，
+  不改产品；`startupChainFuzz.spec.ts` 钉住现状。
+
+#### 边界
+
+- **B34 只读页整条修形链不跑**：`App.vue` 只在 `!saveReader` 时 `engine.start()`
+  （第一步才是 `sanitizeOfflineInputs()`），`main.ts` 也只给 writer 跑
+  `prepareLocalSave()`。盘上 `player.nemeses=null` / `lastBattle.loot:"x"` 时，
+  reader 页的真实消费侧（`.filter` / `.map`）在渲染期抛错、白屏；同一份档在
+  writer 页会被修好。可达：writer 的修形尚未 flush（5s 窗口）时开第二页，
+  或 writer 写盘失败 / B31 晚翻只读。修复落点：reader 也跑一次内存修形，
+  但需先给 `onBlockedSaveWrite` 一个静默开关，别把修形写入误报成玩家操作。
+- **B35 启动隔离的坏分片不进导出 skipped**：`prepareLocalSave()` 把坏 JSON
+  移进 `corrupt.*` 并删主键；`buildExportSnapshot()` 只读主键，于是
+  `skipped=[]`、`data` 缺该片，导出像完整备份；损坏原文只在本机、不随备份走。
+  可达：存储损坏（截断/半写）→ 启动隔离 → 玩家点掉常驻提示后导出。
+  修复落点：隔离时记下 id，导出并入 skipped（或打包 `corrupt.*` 原文）。
+- **B36 逐站隔离不覆盖结算消费者**（原 F47，潜在）：见上。若将来要修，需要
+  「结算失败不推平 `lastActiveAt`」的持久水位（只回滚本次 stamp 无效——tick
+  5s 后照盖），属设计改动；本轮只改文档口径。
+- **B37 可见性/卸载的盖章不同批落盘**（观测）：`stampActive` 之后同步
+  `flushSaveWrites()`，而 persist 订阅走 Vue 调度器（异步），刚 stamp 的那一枚
+  还没进待刷队列 —— 本次 flush 写的是上一版；盘上最多落后 `ACTIVE_STAMP_MS`（5s）。
+  方向安全（下次归来把这 ≤5s 算作离线，多给一点挂机收益），页面留在后台时
+  5s 的节流定时器会补上。登记不修。
+- **B38 `game:{}` / `game:[]` 仍被两个入口接受**（可达）：F49 只把 `game` 的
+  null/非对象判无效，空对象 / 数组仍过 `typeof === "object"` 的检查；导入后
+  `started=false`，同样停在欢迎页、角色不可达。与 F49 同因（门槛只看 typeof，
+  不看能否开局），彻底收口要判 `game.started === true`（或从 player 反推），
+  会改动「半损坏档不许挡在门外」的既有口径，登记不修；`startupChainFuzz.spec.ts`
+  钉住现状。
+
+#### 误报排除（本组不重开）
+
+- **当前 17 站的自然形状是稳的**：默认态 1,445 + 富状态 2,436 个坏形状（字段 /
+  嵌套路径 / 真实历练会话 / 弟子 / 坊市 / 悬赏 / 背包 / 法宝 / 称号计数）下，
+  `sanitizeOfflineInputs` / `settleOffline` / `settleReturn` 都没有自然抛错。
+  故 F48 / B36 是潜在的「下一个 F46」防线缺口，不是当前输入可达。
+- **`player:null` 维持可修**：`importCorruption.spec` 的既有设计，F49 只把
+  `game` 判 critical，不翻案 player。
+- **`settleReturn` 本身仍会抛**：兜底在 App 的调用点（页面生命周期），不下沉进
+  `settleReturn` —— 那里返回 `{sold,reaped}` 供界面通报，「吞错」会让「没结算」与
+  「结算了但没东西」混在一起。
+- **修形失败站保持原状**：坏档本来有一片没修，「少修一片」好过「一片都不修」；
+  本组只补「这一片没修时，外面的消费者要自己活着」。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 42 passed (42)
+相关既有 spec（20 个）                            Test Files 20 passed (20)
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error；格式正确
+bun scripts/docs-check.mjs                       exit=0
+```
+
+修复涉及 `src/App.vue`（F48：`settleReturn` 包 try/catch + `settle.return` 诊断）、
+`src/utils/storage.ts`（F49：`validateImportPayload` 只对 game 严格；
+`buildExportSnapshot` 对不可用 game 进 skipped、player:null 点名）、
+`src/core/save.ts`（F49：`inspectImportText.missingCritical` 只看 game + 注释）、
+`src/core/savePlatform.ts`（F49：不完整备份文案）；新增
+`src/core/fuzz/startupChainFuzz.spec.ts`；README / `docs/development.md` 只同步
+spec 文件计数。故障注入：把四处修法临时撤回后，F48 / F49 的判据当场红；恢复后
+逐字 `cmp` 一致、全绿。未改 `core/offline.ts` / `stores/*`（B36 按裁决只收窄
+文档），B34–B38 只登记；未提交 git。

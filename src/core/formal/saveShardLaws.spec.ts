@@ -293,14 +293,27 @@ describe("导入门槛 · 接受集与错误集都是全枚举", () => {
         for (const data of datas) {
           const payload = { game, version, data };
           const error = validateImportPayload(payload);
+          /*
+           * 关键分片只有 game(F49):它决定 started,sanitize 修不出来;
+           * player 缺栏 / null / 对象都能进(修成默认角色),字符串 / 数字不行。
+           */
+          const gameShard =
+            typeof data === "object" && data !== null
+              ? (data as Record<string, unknown>).game
+              : undefined;
+          const playerShard =
+            typeof data === "object" && data !== null
+              ? (data as Record<string, unknown>).player
+              : undefined;
           const accepted =
             (game === "xuanshu" || game === LEGACY_GAME_ID) &&
             typeof version === "number" &&
             version <= SAVE_VERSION &&
             typeof data === "object" &&
             data !== null &&
-            typeof (data as Record<string, unknown>).player === "object" &&
-            typeof (data as Record<string, unknown>).game === "object";
+            typeof gameShard === "object" &&
+            gameShard !== null &&
+            (playerShard === undefined || playerShard === null || typeof playerShard === "object");
           expect(
             error === null,
             `接受谓词不符：${JSON.stringify(payload)} → ${String(error)}`,
@@ -394,10 +407,14 @@ describe("导出快照 · 分片清单与缺片报告", () => {
     expect(Object.keys(snap.payload.data).length).toBeGreaterThanOrEqual(17);
   });
 
-  it("S13 空存储：data 为空、缺 player/game 时被导入门槛明确拒绝", () => {
+  it("S13 空存储：data 为空、缺 game 时被导入门槛明确拒绝", () => {
     const snap = buildExportSnapshot();
     expect(snap.payload.data).toEqual({});
     expect(snap.skipped).toEqual([]);
-    expect(validateImportPayload(snap.payload)).toContain("player/game");
+    /*
+     * 关键分片只有 game:缺 player 仍可导入(读档修成默认角色,见 F49),
+     * 缺 game 则永远停在欢迎页 —— started 不是修形修得出来的字段。
+     */
+    expect(validateImportPayload(snap.payload)).toContain("game");
   });
 });

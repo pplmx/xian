@@ -679,13 +679,21 @@ export interface ExportPayload {
   version: number;
   exportedAt: number;
   data: Record<string, unknown>;
-  /** 导出时未能装进备份的分片;缺省表示这份备份完整 */
+  /**
+   * 导出时读不出、或关键分片形状不可用(game 缺失 / player 只剩 null)的名字。
+   *
+   * `data` 里可能仍有该分片(player:null 会原样带进备份,由读档修形救成默认角色),
+   * 但它在这份备份里不是一份**可用**的进度 —— 缺省才表示这份备份完整。
+   */
   skipped?: string[];
 }
 
 export interface ExportSnapshot {
   payload: ExportPayload;
-  /** 键还在、但读或解析失败的分片 —— 这份备份明确少了它们 */
+  /**
+   * 键还在、但读不出/解析失败的分片,以及关键分片形状不可用的名字(game 缺失、
+   * player 只剩 null)。这份备份明确不是完整的一份。
+   */
   skipped: string[];
 }
 
@@ -712,13 +720,35 @@ export function buildExportSnapshot(): ExportSnapshot {
       continue;
     }
     const raw = read.value;
-    if (raw !== null) {
-      try {
-        data[id] = JSON.parse(readSaveText(raw));
-      } catch {
-        skipped.push(id);
-      }
+    if (raw === null) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readSaveText(raw));
+    } catch {
+      skipped.push(id);
+      continue;
     }
+    /*
+     * 关键分片的「读得出来」不等于「游戏读得进去」。
+     *
+     * `game` 分片解析成 null / 原始值是坏档里最要紧的一种:它管着 `started`,
+     * 而读档修形修不出 `started:true` —— 导进来的备份会回到欢迎页,角色在盘上
+     * 却进不去(再建号还会把它覆盖)。故这样一份备份不能算完整:不写进 data、
+     * 在 skipped 里点名(与 `inspectImportText` / `validateImportPayload` 同判)。
+     *
+     * `player` 的 null 仍原样带进备份:读档修形会把它救成默认角色,其余分片都在;
+     * 但它也点进 skipped —— 玩家签「整体替换」之前该知道角色那一块回默认了。
+     * 其余分片保持原口径:形状坏由各 store 的 sanitize 修,不算缺片。
+     */
+    if (id === "game") {
+      if (parsed === null || typeof parsed !== "object") {
+        skipped.push(id);
+        continue;
+      }
+    } else if (id === "player" && parsed === null) {
+      skipped.push(id);
+    }
+    data[id] = parsed;
   }
   return {
     payload: {
@@ -742,8 +772,18 @@ export function validateImportPayload(obj: unknown): string | null {
   if (p.version > SAVE_VERSION) return "存档版本高于当前游戏版本,无法导入";
   if (typeof p.data !== "object" || p.data === null) return "存档数据段缺失";
   const data = p.data as Record<string, unknown>;
-  if (typeof data.player !== "object" || typeof data.game !== "object") {
-    return "存档缺少关键数据(player/game)";
+  /*
+   * 关键分片只有 `game`:它决定 `started`,修形修不回来 —— 缺了 / 是 null /
+   * 不是对象时,导入成功也只会停在欢迎页,那不算一份能玩的存档。
+   * `player` 不设同一道门:缺栏或 null 都由读档修形成默认角色,其余分片照收,
+   * 这是「半损坏档不许把玩家挡在门外」的既有口径(见 importCorruption.spec)。
+   * 注意 string / number 之外的值仍按对象判 —— 认不出的原始值不是本作的分片。
+   */
+  if (typeof data.game !== "object" || data.game === null) {
+    return "存档缺少关键数据(game)";
+  }
+  if (data.player !== undefined && data.player !== null && typeof data.player !== "object") {
+    return "存档缺少关键数据(player)";
   }
   return null;
 }
