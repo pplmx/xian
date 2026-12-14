@@ -701,7 +701,12 @@ function bountyReady(o: BountySlot): boolean {
             </div>
             <div v-else-if="slot.kind === 'material'" class="market-good__body">
               <p class="market-good__name">
-                {{ slot.matId === "herb" ? "灵草" : "玄铁" }} ×{{ MARKET_MAT_COUNT }}
+                <!--
+                  件数读 slot.count，与 market.buy 的入账同源 ——
+                  F69 的修形保留 1..MARKET_MAT_COUNT 的合法件数（坏档一摞可能只有 3），
+                  印常数 12 会「界面说 12、真正到账 3」。丹格早已读 slot.count。
+                -->
+                {{ slot.matId === "herb" ? "灵草" : "玄铁" }} ×{{ slot.count }}
               </p>
               <p class="market-good__note">续洞府生产之料 · 当场入账</p>
             </div>

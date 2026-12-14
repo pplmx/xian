@@ -18,12 +18,13 @@ import { useResourcesStore } from "@/stores/resources";
 import {
   equipLevelCap,
   equipUpgradeCost,
+  forgeShortfall,
   planEquipmentUpgradeAll,
   upgradeEquipmentAll,
 } from "@/core/forge";
 import { EQUIP_LEVEL_BONUS } from "@/data/constants";
 import { formatGN, formatPercent } from "@/utils/format";
-import { toNum } from "@/utils/gnum";
+import { gnZero, isZero } from "@/utils/gnum";
 import BatchSpendLedger from "@/components/common/BatchSpendLedger.vue";
 
 const ui = useUiStore();
@@ -41,6 +42,15 @@ const upAffordable = computed(() => {
   if (!c) return false;
   return resources.hasSmall("dust", c.dust) && resources.hasStone(c.stone);
 });
+/** 两道账各差多少 —— 只列真短的那一样（不印「尚差 器灵尘×0」） */
+const short = computed(() =>
+  upCost.value
+    ? forgeShortfall(upCost.value, {
+        dust: resources.dust,
+        spiritStone: resources.spiritStone,
+      })
+    : { dust: 0, wudao: 0, stone: gnZero() },
+);
 /** 连强本轮总账:库存能连几档、吃多少、止于料尽还是满级。 */
 const upgradePlan = computed(() => (inst.value ? planEquipmentUpgradeAll(inst.value.uid) : null));
 const batchActionLabel = computed(() => {
@@ -77,8 +87,10 @@ function doUpgradeAll(): void {
     </p>
     <!-- 付不起就把缺摆出来:灰按钮只说不许,不告诉差多少等于没说完(与法宝炼化同款) -->
     <p v-if="!upAffordable" class="mt-1 text-note text-cinnabar tabular">
-      尚差 器灵尘×{{ formatGN(Math.max(0, upCost.dust - resources.dust)) }} · 灵石
-      {{ formatGN(Math.max(0, toNum(upCost.stone) - toNum(resources.spiritStone))) }}
+      <span v-if="short.dust > 0">尚差 器灵尘×{{ formatGN(short.dust) }}</span>
+      <span v-if="!isZero(short.stone)"
+        >{{ short.dust > 0 ? "· " : "尚差 " }}灵石 {{ formatGN(short.stone) }}</span
+      >
     </p>
     <!--
       连强不是「一路到满级」的承诺:材料只够几档时,本轮就只做几档。

@@ -249,14 +249,16 @@
                 class="artifact-row__shortfall tabular"
                 data-artifact-shortfall
               >
-                <span class="artifact-row__shortfall-segment"
-                  >尚差 悟道点 {{ Math.max(0, row.upCost.wudao - resources.wudao) }}</span
+                <!--
+                  只列真短的那一样：两段都无条件印会写出「尚差 悟道点 0」——
+                  一个并不存在的缺口（与 EquipmentDetailDialog.upShortText 同款）。
+                -->
+                <span v-if="row.short.wudao > 0" class="artifact-row__shortfall-segment"
+                  >尚差 悟道点 {{ row.short.wudao }}</span
                 >
-                <span class="artifact-row__shortfall-segment"
-                  >· 灵石
-                  {{
-                    formatGN(Math.max(0, toNum(row.upCost.stone) - toNum(resources.spiritStone)))
-                  }}</span
+                <span v-if="!isZero(row.short.stone)" class="artifact-row__shortfall-segment"
+                  >{{ row.short.wudao > 0 ? "· " : "尚差 " }}灵石
+                  {{ formatGN(row.short.stone) }}</span
                 >
               </p>
             </div>
@@ -321,7 +323,7 @@ import { artifactBeatText } from "@/ui/artifactBeat";
 import { artifactSlotBonus } from "@/core/heritageEffects";
 import { artifactDeskSummary, planArtifactPlacement } from "@/core/artifactDesk";
 import { REALMS } from "@/data/realms";
-import { artifactUpCost, upgradeArtifact } from "@/core/forge";
+import { artifactUpCost, forgeShortfall, upgradeArtifact } from "@/core/forge";
 import {
   firstNewVisibleIndex,
   listWindow,
@@ -333,7 +335,7 @@ import {
 import { codexMomentText } from "@/ui/codexMoment";
 import { useQuestsStore } from "@/stores/quests";
 import { cnNumber, formatGN, formatPercent, formatSignedPercent } from "@/utils/format";
-import { toNum } from "@/utils/gnum";
+import { gnZero, isZero } from "@/utils/gnum";
 import { STAT_NAMES } from "@/data/statNames";
 import { activeVowTaboo } from "@/core/samsaraService";
 import { activeLifeTrial, lifeTrialBansItem } from "@/core/lifeTrialService";
@@ -371,6 +373,12 @@ const artifactRows = computed(() =>
       const def = artifactDef(a.defId);
       if (!def) return null;
       const upCost = artifactUpCost(a.defId);
+      const short = upCost
+        ? forgeShortfall(upCost, {
+            wudao: resources.wudao,
+            spiritStone: resources.spiritStone,
+          })
+        : { dust: 0, wudao: 0, stone: gnZero() };
       const placement = planArtifactPlacement(
         inventory.equippedArtifacts,
         a.defId,
@@ -382,6 +390,7 @@ const artifactRows = computed(() =>
         owned: a,
         def,
         upCost,
+        short,
         // 炼化既花悟道也花灵石:按下之前就得看得出付不付得起(见 forge.artifactUpCost)
         upAffordable:
           !upCost || (resources.wudao >= upCost.wudao && resources.hasStone(upCost.stone)),

@@ -1,9 +1,16 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import { resetPinia } from "@/test/specKit";
+import { gn } from "@/utils/gnum";
 import { qualityDef } from "@/data/qualities";
 import { qualityTextColor } from "@/ui/qualityTier";
+import { useMarketStore } from "@/stores/market";
+import { useResourcesStore } from "@/stores/resources";
+import { useUiStore } from "@/stores/ui";
 
 const source = readSource;
+
+beforeEach(() => resetPinia());
 
 describe("坊市的倒计时不许在首屏报三遍", () => {
   /*
@@ -336,6 +343,44 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
     );
     expect(marketCss, "极窄档章首不再留横向内边").toMatch(
       /@media \(max-width: 220px\)\s*\{[\s\S]{0,1800}\.market-book\s*>\s*\.folio-ledger-head\s*\{[\s\S]{0,80}padding-inline:\s*0;/,
+    );
+  });
+});
+
+/**
+ * 一摞材料是几件 —— 界面与入账必须读同一个数。
+ *
+ * F69 的修形把材料/丹药的 `count` 收敛到 `1..MARKET_MAT_COUNT`（不是归一成
+ * 12）：坏档/手改档里一摞可以只有 3 件，而 `market.buy` 按 `slot.count` 入账。
+ * 材料格此前却印 `×MARKET_MAT_COUNT`（常数 12），丹格印 `slot.count` ——
+ * 同一排货架两种口径，坏档下就会「界面说 12、真正到账 3」。
+ */
+describe("坊市货架 · 材料一摞的件数与入账同源", () => {
+  it("坏档 count=3：界面读 slot.count，买入也只入账 3 件", () => {
+    useUiStore();
+    const res = useResourcesStore();
+    res.spiritStone = gn(1e6);
+    const market = useMarketStore();
+    market.stock = [
+      { kind: "material", idx: 0, matId: "herb", count: 3, price: gn(100), sold: false },
+    ] as never;
+    market.stockedAt = Date.now();
+    market.sanitize();
+    expect(
+      (market.stock[0] as { count: number }).count,
+      "sanitize 的合法域是 1..MARKET_MAT_COUNT —— 3 是会被保留的合法件数",
+    ).toBe(3);
+
+    const before = res.herb;
+    expect(market.buy(0)).toBe("ok");
+    expect(res.herb - before, "结算按 slot.count 只给 3 件").toBe(3);
+
+    const view = source("src/views/MarketView.vue");
+    expect(view, "材料格的件数必须读 slot.count（与 market.buy 的入账同源）").toContain(
+      '"灵草" : "玄铁" }} ×{{ slot.count }}',
+    );
+    expect(view, "材料格不许再印常数 12 —— 坏档下界面会多报九件").not.toContain(
+      '"灵草" : "玄铁" }} ×{{ MARKET_MAT_COUNT }}',
     );
   });
 });

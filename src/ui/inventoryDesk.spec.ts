@@ -1,9 +1,68 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import { resetPinia } from "@/test/specKit";
+import { gn, toNum } from "@/utils/gnum";
 import { artifactDeskSummary, planArtifactPlacement } from "@/core/artifactDesk";
+import { artifactUpCost, forgeShortfall } from "@/core/forge";
+import { ARTIFACTS } from "@/data/artifacts";
+import { useInventoryStore } from "@/stores/inventory";
+import { useResourcesStore } from "@/stores/resources";
 import { inventoryChapter, inventoryChapters } from "@/ui/inventoryDesk";
 
 const source = readSource;
+
+/**
+ * 「尚差」只列真短的那一样。
+ *
+ * 法宝炼化、装备强化与重铸都是「灵石 + 一样材料」两道账。此前三个面板都把两段
+ * 无条件印出来，用 `Math.max(0, 所需 - 持有)` 兜底：当其中一样并不缺时，界面会写
+ * 「尚差 悟道点 0」/「尚差 器灵尘×0」—— 一个并不存在的缺口。同仓
+ * `EquipmentDetailDialog.upShortText` 早就是「真短才列」的写法。
+ */
+describe("工坊短差 · 只列真短的那一样", () => {
+  it("悟道点充足、灵石为零：短差里不该出现悟道点 0", () => {
+    resetPinia();
+    const res = useResourcesStore();
+    res.wudao = 1_000_000;
+    res.spiritStone = gn(0);
+    const inv = useInventoryStore();
+    const def = ARTIFACTS[0]!;
+    inv.artifacts = [{ defId: def.id, level: 0 }];
+    const cost = artifactUpCost(def.id)!;
+    const gap = forgeShortfall(cost, { wudao: res.wudao, spiritStone: res.spiritStone });
+
+    expect(gap.wudao, "悟道点并不缺，不该出现在短差里").toBe(0);
+    expect(toNum(gap.stone), "灵石是唯一真短项").toBeGreaterThan(0);
+
+    const panel = source("src/components/inventory/ArtifactPanel.vue");
+    expect(panel, "法宝短差要按真短项分支").toContain("row.short.wudao > 0");
+    expect(panel, "旧的无条件两段已退场").not.toContain("尚差 悟道点 {{ Math.max(0");
+
+    const upgrade = source("src/components/equipment/EquipUpgradePanel.vue");
+    expect(upgrade, "强化短差要按真短项分支").toContain("short.dust > 0");
+    expect(upgrade, "旧的无条件两段已退场").not.toContain(
+      "尚差 器灵尘×{{ formatGN(Math.max(0, upCost.dust",
+    );
+
+    const reforge = source("src/components/equipment/EquipReforgePanel.vue");
+    expect(reforge, "重铸短差要按真短项分支").toContain("reforgeShort.dust > 0");
+    expect(reforge, "旧的无条件两段已退场").not.toContain(
+      "尚差 器灵尘×{{ formatGN(Math.max(0, reforgeCostVal.dust",
+    );
+  });
+
+  it("三样都够时短差全为零；真短时各报差额", () => {
+    const enough = forgeShortfall(
+      { dust: 12, stone: gn(800) },
+      { dust: 100, spiritStone: gn(800) },
+    );
+    expect([enough.dust, enough.wudao, toNum(enough.stone)]).toEqual([0, 0, 0]);
+
+    const short = forgeShortfall({ dust: 12, stone: gn(800) }, { dust: 5, spiritStone: gn(100) });
+    expect(short.dust).toBe(7);
+    expect(toNum(short.stone)).toBe(700);
+  });
+});
 
 describe("行囊案 · 先盘九佩,再问本批新得与可换", () => {
   it("行囊四册只由同一份装配表给出顺序与章名", () => {

@@ -38,6 +38,7 @@ import {
   reforgeAffixPool,
   type ReforgeTarget,
 } from "@/core/reforge";
+import { forgeShortfall } from "@/core/forge";
 import { formatGN, formatPercent } from "@/utils/format";
 import {
   clampReforgeRolls,
@@ -45,7 +46,7 @@ import {
   reforgeBudgetLine,
   REFORGE_BUDGET_MAX,
 } from "@/ui/reforgeBudget";
-import { toNum, subClamp } from "@/utils/gnum";
+import { gnZero, isZero, toNum, subClamp } from "@/utils/gnum";
 import { useLoreStore } from "@/stores/lore";
 import { blueprintReforgesUntilMastered } from "@/core/blueprintMastery";
 import { INSIGHT_PER_BLUEPRINT } from "@/data/samsara";
@@ -68,6 +69,15 @@ const reforgeAffordable = computed(() => {
   if (!c) return false;
   return resources.hasSmall("dust", c.dust) && resources.hasStone(c.stone);
 });
+/** 两道账各差多少 —— 只列真短的那一样（不印「尚差 器灵尘×0」） */
+const reforgeShort = computed(() =>
+  reforgeCostVal.value
+    ? forgeShortfall(reforgeCostVal.value, {
+        dust: resources.dust,
+        spiritStone: resources.spiritStone,
+      })
+    : { dust: 0, wudao: 0, stone: gnZero() },
+);
 const sealCostVal = computed(() => (inst.value ? sealCost(inst.value) : null));
 /** 封存付得起吗 —— 成本与 sealAffix 同源(sealCost),仅灵石一道账,缺则置灰 */
 const sealAffordable = computed(
@@ -278,8 +288,10 @@ function triesOf(id: string, minRoll = 0): number | null {
     </div>
     <!-- 付不起就把缺摆出来(与强化同款):重铸同样器灵尘+灵石两道账,缺谁明说谁 -->
     <p v-if="reforgeCostVal && !reforgeAffordable" class="mt-1 text-note text-cinnabar tabular">
-      尚差 器灵尘×{{ formatGN(Math.max(0, reforgeCostVal.dust - resources.dust)) }} · 灵石
-      {{ formatGN(Math.max(0, toNum(reforgeCostVal.stone) - toNum(resources.spiritStone))) }}
+      <span v-if="reforgeShort.dust > 0">尚差 器灵尘×{{ formatGN(reforgeShort.dust) }}</span>
+      <span v-if="!isZero(reforgeShort.stone)"
+        >{{ reforgeShort.dust > 0 ? "· " : "尚差 " }}灵石 {{ formatGN(reforgeShort.stone) }}</span
+      >
     </p>
     <!-- 封存只算灵石一道账:付不起同样置灰+列差,不许只有点了才听见 toast -->
     <p v-if="sealCostVal && !sealAffordable" class="mt-1 text-note text-cinnabar tabular">
@@ -455,8 +467,10 @@ function triesOf(id: string, minRoll = 0): number | null {
       </p>
       <!-- 首洗就付不起,预告就把它摆出来(与重铸/封存同款):灰钮不许只有 broke toast -->
       <p v-if="autoTargets.length && !autoAffordable" class="mt-1 text-note text-cinnabar tabular">
-        尚差 器灵尘×{{ formatGN(Math.max(0, reforgeCostVal.dust - resources.dust)) }} · 灵石
-        {{ formatGN(Math.max(0, toNum(reforgeCostVal.stone) - toNum(resources.spiritStone))) }}
+        <span v-if="reforgeShort.dust > 0">尚差 器灵尘×{{ formatGN(reforgeShort.dust) }}</span>
+        <span v-if="!isZero(reforgeShort.stone)"
+          >{{ reforgeShort.dust > 0 ? "· " : "尚差 " }}灵石 {{ formatGN(reforgeShort.stone) }}</span
+        >
       </p>
       <p v-if="autoTargets.length && !autoReachable" class="mt-1 text-note text-cinnabar">
         这些目标不会命中:封存词条不重掷,或阈值已到 {{ formatPercent(REFORGE_ROLL_MAX, 0) }}。

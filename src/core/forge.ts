@@ -14,6 +14,7 @@ import { EQUIP_MAX_LEVEL_BASE } from "@/data/constants";
 import { stoneByTier, upgradeCost } from "./formulas";
 import { add, gnZero, gte, isZero, sub, subClamp } from "@/utils/gnum";
 import { formatExact, formatGN } from "@/utils/format";
+import { hasStone } from "./engineResources";
 import { blockedBy, type Shortfall } from "@/ui/shortfallText";
 import { refundRateText, salvageOf } from "./salvage";
 import { modOf } from "./statsCalc";
@@ -37,6 +38,34 @@ export function equipUpgradeCost(uid: string): { dust: number; stone: GNum } | n
   if (!inst || inst.level >= equipLevelCap()) return null;
   const q = qualityDef(inst.quality);
   return upgradeCost(inst.level, inst.tier, q.rank, modOf(player.finalStats.mods, "forgeDiscount"));
+}
+
+/**
+ * 「灵石 + 一样材料」代价的**真缺口** —— 三样各给一个数，不缺就是 0。
+ *
+ * 法宝炼化（悟道点 + 灵石）、装备强化与重铸（器灵尘 + 灵石）面板此前都把两样
+ * 无条件印出来，用 `Math.max(0, 所需 - 持有)` 兜底 —— 当其中一样并不缺时，
+ * 界面会写「尚差 悟道点 0」/「尚差 器灵尘×0」，一个并不存在的缺口。
+ * 差额与置灰同源：代价取各自 cost 函数，持有取 resources；这里只回答「各差多少」，
+ * 由面板决定「真短才列」。
+ */
+export interface ForgeShortfall {
+  dust: number;
+  wudao: number;
+  stone: GNum;
+}
+
+export function forgeShortfall(
+  cost: { dust?: number; wudao?: number; stone: GNum },
+  held: { dust?: number; wudao?: number; spiritStone: GNum },
+): ForgeShortfall {
+  return {
+    dust: cost.dust === undefined ? 0 : Math.max(0, cost.dust - (held.dust ?? 0)),
+    wudao: cost.wudao === undefined ? 0 : Math.max(0, cost.wudao - (held.wudao ?? 0)),
+    stone: hasStone(held.spiritStone, cost.stone)
+      ? gnZero()
+      : subClamp(cost.stone, held.spiritStone),
+  };
 }
 
 export interface EquipmentUpgradePlan {
@@ -96,11 +125,13 @@ function upgradeShortfall(uid: string): Shortfall[] {
   const resources = useResourcesStore();
   const cost = equipUpgradeCost(uid);
   if (!cost) return [];
+  const gap = forgeShortfall(cost, {
+    dust: resources.dust,
+    spiritStone: resources.spiritStone,
+  });
   const rows: Shortfall[] = [];
-  if (resources.dust < cost.dust)
-    rows.push({ name: "器灵尘", amount: `×${formatExact(cost.dust - resources.dust)}` });
-  if (!resources.hasStone(cost.stone))
-    rows.push({ name: "灵石", amount: formatGN(subClamp(cost.stone, resources.spiritStone)) });
+  if (gap.dust > 0) rows.push({ name: "器灵尘", amount: `×${formatExact(gap.dust)}` });
+  if (!isZero(gap.stone)) rows.push({ name: "灵石", amount: formatGN(gap.stone) });
   return rows;
 }
 
