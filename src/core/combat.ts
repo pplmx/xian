@@ -343,7 +343,7 @@ export function resolveCombat(
       skipFollowups?: boolean;
       skipCounter?: boolean;
     } = {},
-  ): void => {
+  ): boolean => {
     const aMods = attacker.snap.mods;
     const tMods = target.snap.mods;
     const aName = attacker.snap.isPlayer ? "你" : `【${attacker.snap.name}】`;
@@ -373,7 +373,7 @@ export function resolveCombat(
       target.stats.dodges += 1;
       attacker.stats.missedHits += 1;
       push("dodge", side, `${aName}施展${label},却被${tName}身形一晃避开。`);
-      return;
+      return false;
     }
 
     let factor = mult * (1 + modOf(aMods, "damageBonus")) * (1 - attacker.weaken);
@@ -455,7 +455,7 @@ export function resolveCombat(
           skipCounter: true,
         },
       );
-      if (isZero(attacker.hp)) return;
+      if (isZero(attacker.hp)) return true;
     }
 
     // 吸血
@@ -483,8 +483,8 @@ export function resolveCombat(
      * 同一道门在玄罡反震分支里早就有(`if (isZero(attacker.hp)) return;`),
      * 这里漏了 —— 死不是可继续行动的状态,补上与那条同口径。
      */
-    if (isZero(attacker.hp)) return;
-    if (opts.skipFollowups) return;
+    if (isZero(attacker.hp)) return true;
+    if (opts.skipFollowups) return true;
     // 组合技·锋连诀:满血会心必接一记追击(每场限一次)
     if (
       isCrit &&
@@ -512,6 +512,7 @@ export function resolveCombat(
     if (!isZero(target.hp) && rng.chance(modOf(aMods, "stunRate"))) {
       if (tryStun(target)) push("proc", side, `${tName}被震得气血翻涌,一时难以动弹!`);
     }
+    return true;
   };
 
   const act = (self: Fighter, foe: Fighter, round: number): void => {
@@ -624,7 +625,20 @@ export function resolveCombat(
         break;
       }
     }
-    strike(self, foe, mult, label, round, { isSkill, pierce: effect === "pierce" });
+    /*
+     * 命中门：`strike` 返回「这一记有没有落在身上」。
+     *
+     * 接触类附加效果（bleed / drain / stun）必须跟着这一记走 —— 闪避只免主伤害
+     * 而不免暗伤，战报会先写「避开」又写「撕开裂口」，且闪避流凭空吃一段不可躲的
+     * 伤害。修复前的复现见 fuzz/combatSkillHitFuzz.spec（F79）。
+     *
+     * `shield` 是自身起盾，与是否命中无关；`multi` 是多段攻击，逐段各自掷闪避，
+     * 故这两条不看 `landed`（后者的「逐段独立」由同一文件的边界用例钉住）。
+     */
+    const landed = strike(self, foe, mult, label, round, {
+      isSkill,
+      pierce: effect === "pierce",
+    });
     /*
      * 技能命中后,出手方自己也可能已经不在了(反击 / 玄罡反震)。附加效果里的
      * drain 治疗会把 0 血救回、shield 会凭空多一层盾 —— 死亡之后不该再有这些。
@@ -638,18 +652,18 @@ export function resolveCombat(
         for (let i = 0; i < 2 && !isZero(foe.hp) && !isZero(self.hp); i += 1) {
           strike(self, foe, mult * 0.45, label, round, { isSkill: true, skipFollowups: true });
         }
-      } else if (effect === "stun" && rng.chance(0.5)) {
+      } else if (effect === "shield") {
+        gainShield(self, mulN(self.snap.maxHp, 0.1));
+        push("shield", side, `${name}的【${label}】灵光化盾,护体凝起。`);
+      } else if (landed && effect === "stun" && rng.chance(0.5)) {
         tryStun(foe);
-      } else if (effect === "drain") {
+      } else if (landed && effect === "drain") {
         healSelf(self, mulN(self.snap.maxHp, 0.06));
         // 与法宝段同一条纪律:改了气血/护盾就要有一行说得出发生了什么。
         // 此前 drain / shield / bleed 三种技能附加效果只结算不落字 —— 战报里
         // 气血与护盾会莫名增减(bleed 的伤害甚至不在任何一行里)。
         push("heal", side, `${name}的【${label}】反哺自身,伤势稍愈。`);
-      } else if (effect === "shield") {
-        gainShield(self, mulN(self.snap.maxHp, 0.1));
-        push("shield", side, `${name}的【${label}】灵光化盾,护体凝起。`);
-      } else if (effect === "bleed") {
+      } else if (landed && effect === "bleed") {
         const wound = mulN(self.snap.attack, 0.3);
         applyDamage(self, foe, wound);
         push(

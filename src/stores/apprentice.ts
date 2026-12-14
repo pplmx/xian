@@ -15,6 +15,7 @@ import { herbGradeOfMajor } from "@/data/herbGrades";
 import { acquirePill } from "@/core/progress";
 import {
   APPRENTICE_MAX_LEVEL,
+  APPRENTICE_TASKS,
   APPRENTICES,
   BOND_TRUECODE_MIN,
   STARTER_APPRENTICE,
@@ -66,6 +67,13 @@ function clampKarma(v: unknown): number {
   return Math.min(BOND_TRUECODE_MIN, Math.max(0, asNonNegInt(v, 0)));
 }
 
+/**
+ * 一趟任务的最长合法时长 —— 由数据表现算（改表不撒谎）。
+ * `dispatch` 只写 `startAt + 本门标准时长`，故归期超过 `startAt + MAX_TASK_MS`
+ * 的档必是坏档（给它补上限时也不用另抄一份数字）。
+ */
+const MAX_TASK_MS = Math.max(...APPRENTICE_TASKS.map((t) => t.seconds)) * 1000;
+
 /** 把一趟产出入账到资源/背包 */
 function applySpoils(spoils: TaskSpoils, originMajor?: number): void {
   const resources = useResourcesStore();
@@ -94,11 +102,27 @@ export const useApprenticeStore = defineStore(
     function sanitize(): void {
       rebirthKarma.value = clampKarma(rebirthKarma.value);
       const clean: OwnedApprentice[] = [];
+      /** 已收下的 uid —— dispatch 按 uid 认人、界面 `:key` 也用它，撞车就是坏档 */
+      const seen = new Set<string>();
       for (const raw of asArray<unknown>(apprentices.value)) {
         if (!raw || typeof raw !== "object" || !("archId" in raw)) continue;
         const archId = raw.archId;
         if (typeof archId !== "string" || !apprenticeDef(archId)) continue;
-        const uid = "uid" in raw && typeof raw.uid === "string" && raw.uid ? raw.uid : nextUid();
+        /*
+         * 同 uid 只留首条（B73）：`dispatch(uid)` 用 find 认人、界面 `:key="a.uid"`，
+         * 两行同 uid 时第二人此后永远派不出去、两张卡挤在同一个 key 上。
+         * 缺 uid 的位补一个新号（正常写入不会缺，只有手改/旧客户端档会）。
+         * **同 archId 不去重**：`recruit` 的池子排除已收原型、starter 只由 sync 送一次，
+         * 正常写入口不产生同原型第二人；但 uid 不同就是两份独立家业，修形不替玩家删。
+         */
+        let uid = "uid" in raw && typeof raw.uid === "string" && raw.uid ? raw.uid : "";
+        if (uid && seen.has(uid)) continue;
+        if (!uid) {
+          do {
+            uid = nextUid();
+          } while (seen.has(uid));
+        }
+        seen.add(uid);
         const level = clampLevel("level" in raw ? raw.level : 1);
         const bond = clampBond("bond" in raw ? raw.bond : 0);
         let task: OwnedApprentice["task"] = null;
@@ -111,10 +135,27 @@ export const useApprenticeStore = defineStore(
           };
           if (isSpec(t.spec) && Number.isFinite(t.startAt) && Number.isFinite(t.finishAt)) {
             const rm = "rewardMajor" in t ? t.rewardMajor : undefined;
+            const startAt = Math.max(0, Math.floor(t.startAt as number));
+            let finishAt = Math.max(0, Math.floor(t.finishAt as number));
+            /*
+             * 归期与出发时刻必须自洽（B74）。`dispatch` 写的永远是
+             * `startAt + 本门标准时长`，故坏档只有两种：
+             *
+             * · `finishAt ≤ startAt`（倒序/零时长）→ 按**本门标准时长**重排，而不是坍成
+             *   `finishAt = startAt` 的零时长任务 —— 后者一读档就判完工，坏档变成
+             *   白拿一趟。重排后它仍是一趟有头有尾的任务：startAt 在过去则本就该
+             *   跑完（下一拍收割正是这趟的账），startAt 在未来则照常等。
+             * · `finishAt > startAt + MAX_TASK_MS`（归期超长）→ 夹回「最长一趟」，
+             *   否则 `finishAt: 1e15` 会把一名弟子锁上数十年。
+             *
+             * 正常档是 `startAt + 现有标准时长 ≤ MAX_TASK_MS`，逐字段不变。
+             */
+            if (finishAt <= startAt) finishAt = startAt + apprenticeTaskSeconds(t.spec) * 1000;
+            else finishAt = Math.min(finishAt, startAt + MAX_TASK_MS);
             task = {
               spec: t.spec,
-              startAt: Math.max(0, Math.floor(t.startAt as number)),
-              finishAt: Math.max(0, Math.floor(t.finishAt as number)),
+              startAt,
+              finishAt,
               /*
                * 出发境界是**收割时的结算境界**（`apprenticeSpoils` 的
                * `stoneByTier(major, 3 + level)` 按它指数放大），合法值域就是

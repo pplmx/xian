@@ -88,9 +88,14 @@ const SET_DEFS: Map<string, EquipSetDef> = new Map([
       required: 2,
       /*
        * 原先也挂 astral(第三套共用)。混沌是终局那一档的开天意象,改挂 primordial:
-       * 开战即回本境灵气上限的一截 —— 终局连场时省掉的那几息,比一层护盾更值。
+       * 开战先凝一层本源盾,盾未破时攻势更盛 —— 与星斗的「纯守」相反,这一套是
+       * 「以守养攻」:护盾在,输出才抬得起来。两条数值见 core/equipSet 的
+       * PRIMORDIAL_SET_SHIELD / PRIMORDIAL_SET_SHIELD_POWER。
+       *
+       * 文案必须与那两条通道同源:战斗里**没有灵气这条资源**,写「回灵气」就是
+       * 玩家照着字面配装会落空的承诺(见 fuzz/equipSetHookFuzz 的 F77 回归)。
        */
-      effectDesc: "开战即回一口本源灵气,不必从枯处起手",
+      effectDesc: "开战即凝一层本源盾,护体未破时攻势更盛",
       hook: "primordial",
     },
   ],

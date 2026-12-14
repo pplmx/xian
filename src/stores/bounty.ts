@@ -21,7 +21,10 @@ export type BountyClaimResult =
   | "ok"
   | "claimed"
   | "insufficient"
+  /** 贡器单：行囊里一件够阶兵刃都没有 */
   | "nobag"
+  /** 贡器单：有可交兵刃，但必须由玩家点选（`claimEquip`），不许替他挑第一件 */
+  | "needsPick"
   | "missing"
   /**
    * 点下去的那一瞬正好跨过换版窗口:订单已整版换新,`idx` 指的是另一张单。
@@ -117,9 +120,13 @@ export const useBountyStore = defineStore(
         resources.addStone(slot.reward);
         if (slot.extra > 0) resources.addSmall("wudao", slot.extra);
       } else {
-        const eq = inventory.bagItems.find((e) => e.tier >= slot.tier);
-        if (!eq) return "nobag";
-        deliverEquip(eq);
+        /*
+         * 贡器单**不在自动轨上成交**（B75）：`claim(idx)` 没有「交哪一件」的输入，
+         * 先前它顺取行囊里第一件够格件 —— 玩家刚重铸的心头好会被无声交掉。视图
+         * 一律走 `claimEquip(idx, uid)` 点选；这里只如实回答能不能交，绝不替玩家挑。
+         */
+        if (!inventory.bagItems.some((e) => e.tier >= slot.tier)) return "nobag";
+        return "needsPick";
       }
       slot.claimed = true;
       return "ok";

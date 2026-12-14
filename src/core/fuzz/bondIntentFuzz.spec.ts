@@ -46,9 +46,9 @@
  * F59 是真缺陷（坏档可达，非正常游玩），已修并留回归；合法意图不被误杀。
  * 宗门（弟子/门庭）这条线复查：F43（`rewardMajor` 夹回境界域）已修，
  * `apprenticeRosterFuzz` 覆盖派活/归来/收徒/坏形状，无新的数值缺口；
- * 只剩一条坏档边界 **B48**：重复 `uid` 原样保留，`dispatch(uid)` 只命中第一位，
- * 第二位在界面列表里与第一位共用同一个 key（登记不修：正常写入口 `nextUid` 不会撞，
- * 且没有资源影响）。
+ * 另一条坏档边界 **B48/B73**（门庭重复 `uid`）在第三十六批收紧：修形只留首条，
+ * `dispatch(uid)` 不再留下「只命中第一位、第二位永远派不出去且共用 `:key`」的影子人
+ * （正常写入口 `nextUid` 不会撞，故这是坏档防御而非正常玩法改动）。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { bootFreshWorld, importSaveAndBoot } from "@/test/fuzzKit";
@@ -274,8 +274,8 @@ describe("F59 · 意图的坏形状必须在修形时整块作废", () => {
   });
 });
 
-describe("B48 边界 · 门庭坏档的重复 uid（未修）", () => {
-  it("两条弟子同 uid 都保留：dispatch(uid) 只派得动第一位，第二位没有任何入口", () => {
+describe("B48/B73 回归 · 门庭坏档的重复 uid（第三十六批已修）", () => {
+  it("两条弟子同 uid → 修形只留首条；不再有派不动的影子人", () => {
     const err = importSaveAndBoot({
       game: { started: true },
       player: { major: 5 },
@@ -290,16 +290,16 @@ describe("B48 边界 · 门庭坏档的重复 uid（未修）", () => {
     expect(err).toBeNull();
     sanitizeOfflineInputs();
     const store = useApprenticeStore();
-    expect(store.apprentices.length, "两条弟子应都还在（坏档不整份丢）").toBe(2);
+    expect(store.apprentices.length, "同 uid 的第二条应被去重").toBe(1);
     expect(
       store.apprentices.map((a) => a.uid),
-      "B48 的读数变了：uid 已被去重 —— 若已修，请更新本条边界",
-    ).toEqual(["dup", "dup"]);
+      "uid 撞车的行只留首条",
+    ).toEqual(["dup"]);
 
     expect(store.dispatch("dup", "herb", 1000)).toBe(true);
     const tasks = store.apprentices.map((a) => a.task?.spec ?? null);
-    expect(tasks, "dispatch 按 uid 只命中第一位 —— 第二位在界面上点不动").toEqual(["herb", null]);
-    // 正常写入口不会撞：uid 由 Date.now + 模块自增序号生成
+    expect(tasks, "剩下那一人应真的被派到活").toEqual(["herb"]);
+    // 正常写入口不会撞：uid 由 Date.now + 模块自增序号生成；同一人也不该被重复派活
     expect(store.dispatch("dup", "ore", 1000), "同一位弟子不该被重复派活").toBe(false);
   });
 });

@@ -184,17 +184,37 @@ export function usePillBatch(id: string, count: number): number {
   }
   if (def.buffId) return usePill(id) ? 1 : 0;
   if (count <= 1) return usePill(id) ? 1 : 0;
+  const resources = useResourcesStore();
+  const qiPill = Boolean(def.instant?.qiPct);
+  const qiBefore = resources.qi;
   let eaten = 0;
+  /** 实际一枚都没加进去的枚数（只对回气丹有意义） */
+  let wasted = 0;
   for (let i = 0; i < count; i += 1) {
+    const qiAtUse = resources.qi;
     if (!usePill(id, true)) break;
     eaten += 1;
+    /*
+     * F78：满积余时 `usePill` 仍返回 true（与单服「照吃、报白费」同口径），
+     * 逐枚记账才能知道哪几枚白费；否则最终只报「连服 N 枚」，玩家不知道
+     * 五枚回灵丹一颗灵气都没换到。
+     */
+    if (qiPill && resources.qi <= qiAtUse) wasted += 1;
   }
+  const gained = resources.qi - qiBefore;
   if (eaten > 0) {
     playSfx("success");
-    notify(
-      `连服 ${eaten} 枚「${def.name}」${eaten < count ? `(仅存 ${eaten} 枚)` : ""}`,
-      "success",
-    );
+    const parts = [`连服 ${eaten} 枚「${def.name}」`];
+    if (qiPill) {
+      if (gained <= 1e-9) {
+        notify(`灵气已至积余上限,连服 ${eaten} 枚「${def.name}」尽数白费`, "warn");
+        return eaten;
+      }
+      parts.push(`灵气 +${formatNum(gained)}`);
+      if (wasted > 0) parts.push(`其中 ${wasted} 枚因积余已满白费`);
+    }
+    if (eaten < count) parts.push(`(仅存 ${eaten} 枚)`);
+    notify(parts.join(" · "), wasted > 0 ? "warn" : "success");
   } else {
     notify("丹药不足", "warn");
   }

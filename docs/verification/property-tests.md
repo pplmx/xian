@@ -54,7 +54,8 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 战斗状态结算），见「反例搜猎（第十九组）」。这一批搜出并修复 **2 条缺陷**：
 阵亡的一侧仍能在同一记 `strike` 里追击、吸血复活并判胜（F58）；
 道侣意图的 `responses` 坏形状过修形，让每场历练在 `speakIntent` 抛错（F59）。
-另登记 Boss 变阵的 `shieldOnStart` 死字段（F60）与三条边界（B46–B48）。
+另登记 Boss 变阵的 `shieldOnStart` 死字段（F60）与三条边界（B46–B48；其中 B48
+门庭重复 uid 已在第三十六批按 B73 收紧）。
 第二十八批再补 3 个 fuzz spec（功法修习与席位 / 建筑升级与离线产出 / 法宝祭炼与共鸣），
 见「反例搜猎（第二十组）」。这一批比的是三对「同一件事在两处各说一句话」：席位规则在
 写入口与读档修形之间、economySim 的祭炼模型与真实品质表之间、离线一次结算与在线逐拍
@@ -89,7 +90,13 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
 见「反例搜猎（第二十五组）」。这一批换的三对「被比对象」是：灵兽性格系数在出行
 时长/场次/敌势/掉落四处被乘的次数、弟子出发档与归来档的账、装备实例的实交之品
 与悬赏赏格/坊市价/共鸣件数。搜出并修复 **2 条缺陷**（F75/F76），另登记 3 条边界
-（B73–B75）、记 1 处注释与实现的口径出入。
+（B73–B75，第三十六批已修）、记 1 处注释与实现的口径出入。
+第三十六批收掉 B73–B75 三条边界（见「第三十六批：坏档边界 B73–B75 收尾」）。
+第三十七批再补 3 个 fuzz spec（装备共鸣与词条组合 / 战斗技能命中门 / 批量服丹与丹方·建筑·天赋接线），
+见「反例搜猎（第二十六组）」。这一批换的三对「被比对象」是：共鸣 `effectDesc` 的
+**文字承诺** vs `setHookMods` / 战斗真正读的通道、`strike()` 的**命中结果** vs
+`act()` 结算附加效果的前提、批量服丹的**最终回执** vs 逐枚 `usePill` 的实收。
+搜出并修复 **3 条缺陷**（F77–F79），另登记 1 条边界（B76）。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 67 个。
 
 ## 结论
@@ -272,7 +279,8 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
   `responses:null` 过检后 `willSpeak` 的 `.filter` 在每场历练后抛 TypeError。
   另登记 1 条数据↔结算不一致（**F60** 七位 Boss 的变阵 `shieldOnStart` 是死字段）
   与 3 条边界（**B46** 同回合两次震慑只丢一手且多一条 proc 行、**B47**
-  `achievedTiers` 不夹档位、**B48** 门庭坏档重复 `uid`）。两条都先按旧实现复现红、
+  `achievedTiers` 不夹档位、**B48** 门庭坏档重复 `uid`，已在第三十六批按 B73 收紧）。
+  两条都先按旧实现复现红、
   再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十九组）」。
 - 第二十八批在 `src/core/fuzz/` 再补 3 个 spec（功法修习与席位 / 建筑升级与离线产出 /
   法宝祭炼与共鸣），搜出并修复 **2 条缺陷**：读档修形的辅修席只查「已学 / 去重 / 主辅
@@ -4400,7 +4408,7 @@ C 战斗状态结算
 | F60 | **数据↔结算不一致（只登记，未改）** | 七位 Boss 把 `shieldOnStart` 写进 `phase.modChanges`，而它只在**开战前**读一次；变阵时不补盾 | `data/enemies.ts` × `core/combat.ts` 的 `applyPhaseTransition` | `e_general / e_citylord / e_fuling / e_imm_gate / e_god_border / e_jinyuanzhu / e_pantheonlord` | `applyPhaseTransition` 只 `Object.assign` 进 mods；`shieldOnStart` 唯一读点在开战护盾循环（`combat.ts:267-273`）。同种子下把该字段从 phase 删掉，`JSON.stringify(result)` 逐字节相同 |
 | B46 | 边界（不修） | 同一回合两件震慑法宝同时命中：第二次只是重复写 `stunned` 并多打一行 proc，不延长/不叠加（只丢一手） | `core/combat.ts` 的 `tryStun` | 玩家戴 `af_xianqin` + `af_zhenshen`（都每 4 回合震慑）× 回合 8 | proc 4 条、真正跳过 2 手；`stunnedTurns=2`。界面没有「震慑可叠」承诺，语义上「打断下一手」没有可叠的定义 |
 | B47 | 边界（坏档显示，不修） | `achievedTiers` 修形只过滤 `t>0`，不夹档位：坏档写 `1e9` 让成就页印 `灵石 2.27e278753602` | `stores/quests.ts` 的 sanitize | 导入 `quests.achievedTiers={a_k1000:1e9,a_q4:1.7,a_r0:-3}` | 负值被丢、`1e9/1.7` 原样留；`rewardTextAtTier(reward,1e9)` 仍返回文案。只影响成就页「实发额」显示，无资源写入口 |
-| B48 | 边界（坏档，不修） | 门庭两条弟子同 `uid` 都保留：`dispatch(uid)` 只命中第一位，第二位没有可派入口 | `stores/apprentice.ts` 的 sanitize | 导入 `apprentice.apprentices=[{uid:"dup",…},{uid:"dup",…}]` | 修形后 `uids=["dup","dup"]`；`dispatch("dup","herb")` 只给第一位派活。正常写入口 `nextUid` 用 `Date.now()+模块自增`，不会撞 |
+| B48 | 边界（坏档，第三十六批按 B73 收紧） | 门庭两条弟子同 `uid`：旧读数两条都保留、`dispatch(uid)` 只命中第一位、第二位没有可派入口 | `stores/apprentice.ts` 的 sanitize | 导入 `apprentice.apprentices=[{uid:"dup",…},{uid:"dup",…}]` | 现修形后 `uids=["dup"]`，剩下那一人派得动；完整口径与故障注入见「第三十六批」。正常写入口 `nextUid` 用 `Date.now()+模块自增`，不会撞 |
 
 ### 最小复现
 
@@ -5026,13 +5034,16 @@ C  贡器账      60 组引擎真实实例（31 个阶、9 个品质、词条、
         对照材料单 target=5 不动，一件够格件即可成交
 ```
 
-### 登记边界（只登记，不改产品）
+### 边界（B73–B75，第三十六批已修）
 
-| 编号 | 边界 | 最小输入 | 现状与为什么先不修 |
-| --- | --- | --- | --- |
-| B73 | 弟子队列不按 uid/archId 去重 | 导入两名 uid 同为 `dup` 的弟子 | 修形保留两行；`dispatch(uid)` 只命中第一个，第二人此后永远派不出去，且界面两行同 `:key`。无资源套利，只是队列不自洽；正常写入口（recruit 排除已收原型、nextUid 递增）不产生 |
-| B74 | 弟子任务不校验 `finishAt ≥ startAt` | `task:{spec:"adventure",startAt:9e15,finishAt:0}` | 修形保留；`taskDone` 立即为真、进度报 1，一趟账仍按 `rewardMajor`/level 现算（不是白拿更多）。反向的「归期远未来」会把一名弟子锁很久。属坏档时刻不自洽，未修 |
-| B75 | `bounty.claim()` 的贡器分支会顺手交走行囊第一件够格件 | 行囊先放 1 阶件、再放 31 阶神品件，对贡器单调 `claim()` | 现状：1 阶件被交走。视图已绕开它（`MarketView.claimBounty` 对贡器一律打开点选弹窗、`claimAllAuto` 排除贡器），故当前**不可达**；一旦出现第二个调用方就会重现「悄悄拿走心头好」。只登记，不动 store 旧路径 |
+这三条的旧行为、修形口径、回归与故障注入见「第三十六批：坏档边界 B73–B75 收尾」。
+这里只留索引，避免同一件事维护两份正文：
+
+- **B73 弟子队列 duplicate uid**（已修）：同 uid 只留首条；同 archId 不同 uid 保留。
+- **B74 任务 `finishAt ≤ startAt`**（已修）：非正时长按本门标准时长重排，超长归期夹到
+  `startAt + MAX_TASK_MS`；不再读档即完工、也不再锁数十年。
+- **B75 `claim()` 的贡器分支**（已修）：自动轨返回 `needsPick` / `nobag`，绝不替玩家
+  交件；成交唯一入口是 `claimEquip(idx, uid)`。
 
 另记一处**注释与实现的口径出入**（不编号）：`core/marketOverview.ts` 的
 「贡器按行囊里最高阶的够格件算」——实现只数「够格件数」，从不读最高阶；
@@ -5555,6 +5566,284 @@ rumdl check（本页与 invariants.md）                              0 issue
 `deadExportAudit.spec.ts` 的白名单同步销账两条（`game.saveVersion` /
 `endgame.soulTutorialSeen` 已被 store 内部修形接上）。未改
 `package.json` / `vite.config.ts` / 其他产品层。未提交 git。
+
+## 第三十六批：坏档边界 B73–B75 收尾
+
+第二十五组登记的三条坏档边界（B73 duplicate uid / B74 `finishAt < startAt` /
+B75 `claim()` 顺取贡器）此前只证明「不崩、无资源套利」。本批把它们收进读档修形
+与 store 契约：每条都先复现旧行为、再最小修形、再用「旧实现原样装回」证明判据有
+判别力；正常档逐字段不变由定向正例与跨档矩阵同时钉住。
+
+### 修形清单（旧行为 → 新行为）
+
+| 边界 | 位置 | 旧行为 | 新行为 |
+| --- | --- | --- | --- |
+| B73 弟子队列 duplicate uid | `src/stores/apprentice.ts` 的 sanitize | 同 uid 两行原样保留：`dispatch(uid)` 的 find 只命中第一个，第二人永远派不出去；界面两行共用 `:key="a.uid"` | 按 uid 去重、保留首条（后续同 uid 整位丢弃）；缺 uid 的位补新号且不与已收 uid 相撞。**同 archId 不去重**（见下） |
+| B74 任务 `finishAt ≤ startAt` | `src/stores/apprentice.ts` 的 sanitize | 归期早于出发时刻：`taskDone` 立即为真、进度报 1；`finishAt: 1e15` 则把弟子锁上数十年 | 非正时长按**本门标准时长**重排：`finishAt = startAt + apprenticeTaskSeconds(spec) × 1000`；超长归期夹到 `startAt + MAX_TASK_MS`（`MAX_TASK_MS` 由 `APPRENTICE_TASKS` 现算，现为 study 的 5400 秒） |
+| B75 `claim()` 顺取贡器 | `src/stores/bounty.ts` 的 claim | 贡器分支用 `bagItems.find(e => e.tier >= slot.tier)` 自动交走行囊第一件够格件，玩家没点过任何一件 | 自动轨不再成交：有够格件返回 `needsPick`，一件没有返回 `nobag`；账、货、已交标记全不动。成交唯一入口是 `claimEquip(idx, uid)` |
+
+### 口径：为什么这样修
+
+**B73 只去重 uid，不去重 archId。** 正常写入口不产生重复：`recruit` 的池子先
+`APPRENTICES.filter(...)` 排除已收原型并排除 starter，`sync` 只在空队列时送一次
+starter，`nextUid` 是 `Date.now()` + 模块自增序号。同 archId 不同 uid 的档只可能
+来自手改/旧客户端，而 uid 不同就是两份独立家业（各自派活、各自收割），修形替玩家删
+一份等于吞资产；真正让队列不自洽的是**同一 uid**（`dispatch` 用 find 认人、界面
+`:key` 用 uid），所以只收这一种。
+
+**B74 的两种坏向、两条边。** `dispatch` 写的任务恒为 `startAt + 本门标准时长`，
+故合法的 `finishAt` 既有下界（`> startAt`）也有上界（`≤ startAt + MAX_TASK_MS`）：
+
+```text
+倒序 / 零时长   finishAt ≤ startAt
+                → 按本门标准时长重排，与 dispatch 写入的形状一致
+                不取 finishAt = startAt：零时长任务一读档就判完工，坏档白拿一趟
+                也不取 now + 时长：sanitize 不引入墙钟，保持幂等与可测
+超长归期        finishAt > startAt + MAX_TASK_MS
+                → 夹回 startAt + MAX_TASK_MS（最长一趟）
+```
+
+倒序档若 `startAt` 在过去，重排后的归期也在过去 —— 这不算「被修成立即完工」：
+那趟任务本来就已经跑完，下一拍收割的是一趟**正常时长**该有的账，而不是旧实现
+`finishAt < startAt` 那种「出发即归」。正常档（`startAt + 现行标准时长`）逐字段不变。
+
+**B75 拒绝，而不是换一条路自动成交。** `claim(idx)` 没有「交哪一件」的输入，任何
+自动选择都在替玩家挑心头好；`claimEquip(idx, uid)` 已是视图唯一入口
+（`MarketView.claimBounty` 对贡器单打开点选弹窗、`claimAllAuto` 排除贡器）。故
+`claim()` 对贡器单只回答「能不能交」：`needsPick` / `nobag`，绝不扣件。旧行为不再
+可达，且新返回值让未来调用方立刻发现走错了门。
+
+### 回归
+
+| 边界 | 回归 | 断言要点 |
+| --- | --- | --- |
+| B73 | `src/stores/apprentice.spec.ts` 两条（同 uid 去重 / 同 archId 保留）；`src/core/fuzz/apprenticeRealmFuzz.spec.ts` B-A；`src/core/fuzz/bondIntentFuzz.spec.ts` B48/B73 | 去重后 uids 唯一且保留首条；每个 uid 都派得动；同 archId 不同 uid 两行都在；真导入链 `importSaveText → sanitizeOfflineInputs` 后只剩首条且派得动 |
+| B74 | `src/stores/apprentice.spec.ts` 两条（倒序与零时长 / 超长归期）；`src/core/fuzz/apprenticeRealmFuzz.spec.ts` B-B | 重排后 `finishAt = startAt + 标准时长`；读档时刻与 `finishAt - 1` 都不收割、到点才收；超长档夹到 `startAt + MAX_TASK_MS`；走完仍是出发档那一份账 |
+| B75 | `src/stores/bounty.spec.ts` 一条；`src/core/fuzz/bountyEquipFuzz.spec.ts` E3；`src/core/formal/bountyGrantLaws.spec.ts` BT-3c | `claim()` 返回 `needsPick`，行囊两件都留守、资源账与已交标记不动；`claimEquip` 只交点到的那件；旧实现返回 `ok` 且第一件离包 |
+
+### 故障注入（确认判别力）
+
+三处都先把产品源码临时改回旧行为，跑本批回归确认会红，再逐字恢复（备份 `cmp` 一致，
+恢复后全绿）：
+
+```text
+B73  去掉 sanitize 的 `if (uid && seen.has(uid)) continue`
+     → apprentice.spec「同 uid 去重」红：
+       dup 派不动 —— 队列里还有同一 uid 的行: expected false to be true
+B74  去掉 `finishAt ≤ startAt` 重排与 `startAt + MAX_TASK_MS` 夹取
+     → apprentice.spec 两条红：
+       finishAt expected 1700001800000, received 1699999995000
+       finishAt expected 1700005400000, received 2015360000000
+B75  claim() 的贡器分支改回 `bagItems.find(...)` + `deliverEquip`
+     → bounty.spec / bountyEquipFuzz E3 / bountyGrantLaws BT-3c 三条红：
+       expected 'ok' to be 'needsPick'
+```
+
+### 运行与范围
+
+```text
+bun run test -- src/stores                                  Test Files 20 passed / Tests 179 passed
+bun run test -- src/core/formal                             Test Files 26 passed / Tests 221 passed
+bun run test -- src/core/fuzz                               Test Files 64 passed / Tests 554 passed
+bun run test -- src/core/property                           Test Files 67 passed / Tests 122 passed
+bun run type-check                                          exit=0
+vp lint（本批 2 个源码 + 6 个 spec）                          0 warning / 0 error
+vp fmt --check（同上）                                       格式正确
+rumdl check（本页与 invariants.md）                          0 issue
+```
+
+产品改动只有 `src/stores/apprentice.ts`（B73/B74）与 `src/stores/bounty.ts`（B75）；
+回归落在 `src/stores/apprentice.spec.ts` 与 `src/stores/bounty.spec.ts`，并同步更新
+四份既有判据里断言旧行为的用例（`src/core/formal/bountyGrantLaws.spec.ts` 的 BT-3 表头与
+BT-3c、`src/core/fuzz/bountyEquipFuzz.spec.ts` 的 E3、`src/core/fuzz/apprenticeRealmFuzz.spec.ts`
+的 B-A/B-B、`src/core/fuzz/bondIntentFuzz.spec.ts` 的 B48/B73）。未改 `package.json` /
+`vite.config.ts` / 视图层；未提交 git。
+
+## 第三十七批：反例搜猎（第二十六组）
+
+第三十七批再补 3 个 fuzz spec，落点与「被比对象」一一对应：
+
+| 模块 | 新 spec | 比的是哪两端 |
+| --- | --- | --- |
+| 装备套装 / 词条组合 | `src/core/fuzz/equipSetHookFuzz.spec.ts` | 共鸣文案承诺的机制 ↔ `setHookMods` 并进快照、`combat` 真正读的通道 |
+| 战斗技能 / 元素 | `src/core/fuzz/combatSkillHitFuzz.spec.ts` | `strike()` 有没有打中 ↔ `act()` 结算 bleed/drain/stun 的前提 |
+| 洞府建筑 / 丹药丹方 / 灵兽天赋 | `src/core/fuzz/pillBatchOverflowFuzz.spec.ts` | 批量服丹的最终回执 ↔ 逐枚 `usePill` 的实收；丹方外键与建筑/天赋接线 |
+
+与既有判据的分工（先读，避免重走）：
+
+```text
+equipSet.spec / equipSetReachability / formal/equipResonanceLaws / fuzz/equipSetAffixFuzz
+  守定义、可达、hook mods 全枚举与随机装配 —— 不问玩家读到的那句文案是否兑现
+combat.spec / combatFuzz / combatSkillLogFuzz / formal/combatStateLaws / elementNeutral
+  守效果存在、战报落字、复合构筑对账与五行中立 —— 默认「放出来就命中」
+pillBatch.spec / pillOverflowFuzz(F9) / pillBanBatchResidual(F40)
+  守批量=连点、单服满积余回执、禁令阻断 —— 批量在满积余时的最终回执没人问
+buildingCardSource / dongfuBuildFuzz / buildingOfflineFuzz / petTalentFuzz
+  守卡面数字、连升、离线与性格系数 —— 建筑来源列表与 34 个天赋是否真落进面板没逐个核
+```
+
+### 输入空间
+
+- 装备：5 套 × required 件数的随机装配（含跨套、同槽顶替）× 288 件模板随机合法件；
+  五个 hook 各一条最小战斗；随机词条转移前后件数与激活集合；一键换装 vs 共鸣。
+- 技能：六种 effect × 玩家/敌人两侧 × `dodgeRate ∈ {0, 0.6, 0.95}` ×
+  `rng ∈ {恒 0, 恒 0.99, 脚本序列, 60 个固定种子}`；真实敌人库 141 条技能全量；
+  34 式主修功法全量；11 系灵根 × 亲和表 × 功法 element 闭合。
+- 丹/建筑/天赋：99 味丹 × `recipeCraft` 阶位/材料/buff 外键 × 配方与掉落线互斥；
+  7 座建筑 × 0..cap 的 `buildingModSources`；34 个天赋逐个装进面板。
+
+### F77 · 混沌共鸣文案承诺「回本源灵气」，实际给的是护盾 + 增伤（真缺陷，已修）
+
+```text
+data/equipSets.ts   effectDesc =「开战即回一口本源灵气,不必从枯处起手」
+                     注释也写「开战即回本境灵气上限的一截……比一层护盾更值」
+core/equipSet.ts   primordial = { shieldOnStart: 0.10, shieldPower: 0.15 }
+core/combat.ts     只读作开战护盾与持盾增伤；战斗里没有灵气这条资源
+```
+
+最小复现（穿 `w_kaifu` + `h_hundunguan`，即混沌套任意两件）：
+
+```text
+buildPlayerSnap(true).mods → shieldOnStart:0.1, shieldPower:0.15
+战报首行 → 「无名散修灵光护体,凝起一层护盾。」
+灵气 → 一分未动（战斗根本不碰灵气）
+```
+
+期望：文案与实现同源；实际：文本说灵气、结算是护盾，且同文件注释自己说
+「比一层护盾更值」。可达性：31 阶三件套任意两件（区域/图鉴可获得）。
+影响：玩家按文案预期配装，拿到的机制不是文案说的那个；属数据↔结算不一致（与 F60 同族）。
+
+修复（Lead 裁决选项①，最小、只改 data）：`effectDesc` 改为
+「开战即凝一层本源盾,护体未破时攻势更盛」，注释同步说明两条数值通道，
+并注明「战斗里没有灵气，不许再写回灵气」。回归
+`equipSetHookFuzz.spec.ts`：① 每套共鸣 `effectDesc` 不许出现战斗里兑现不了的资源
+（灵气/修为/灵石/寿元/修炼速度/掉落）；② primordial 文案必须说「盾」、实际
+`setHookMods` 仍是盾；③ 随机装配下快照里的共鸣词条 = 面板差量 = `setHookMods`；
+④ 五个 hook 各有一条最小战斗证明机制真的可见（铁壁保命、星斗/混沌开盾、
+仙甲破甲、神铠反震）。
+
+### F78 · 行囊「连服×5」在灵气积余已满时静默吞五枚（真缺陷，已修）
+
+```text
+pillService.usePillBatch   逐枚 usePill(id,true)，满积余时每枚都成功但实际 +0
+                           提示被 quiet 吞掉，最终只报「连服 5 枚」
+InventoryView              currentPillOverflow 只算 buff 丹；即时回气丹
+                           的「服 用」/「连服×5」在满积余时仍可点
+CultivationView            快捷卡早已按 qiPillOverflow 置灰（F9）—— 两处口径不一致
+```
+
+最小复现（修前）：
+
+```text
+res.qi = qiCapValue × QI_BANK_MULT；包内 5 枚 p_huichun
+usePillBatch("p_huichun", 5)
+→ 返回 5、qi 不变、库存清空、toast「连服 5 枚「回灵丹」」
+单服同条件 → 「灵气已至积余上限,这一颗白费了」
+```
+
+期望：批量回执至少说清 0 实收 / 白费（或拒收）；实际：丹扣光、零收益、无提示。
+可达性：久挂必到积余上限；行囊丹药弹窗对即时丹始终挂批量按钮。
+
+修复：`usePillBatch` 逐枚记录「这一枚有没有真加进去」，最终回执报实际增量与
+白费枚数；全为 0 时直接报「灵气已至积余上限，连服 N 枚尽数白费」。行囊弹窗的
+`currentPillOverflow` 复用 `qiPillOverflow`，即时回气丹的「服 用」与「连服×5」
+同源置灰。回归 `pillBatchOverflowFuzz.spec.ts`：① 五枚全白费时丹照扣（与连点
+等价）但回执说清白费与枚数；② 只差十点时回执报实际入账并点名白费；
+③ 所有回气丹 × 四种水位 × 两种批量，出包数与灵气增量逐项等于逐枚连点；
+④ 行囊视图确实接了 `qiPillOverflow`，两个按钮都按 `full` 置灰。
+
+### F79 · 被闪避的技能仍结算 bleed / drain / stun（真缺陷，已修）
+
+```text
+combat.ts strike()  被闪避 → return（只免掉主伤害）
+combat.ts act()     在 strike() 返回后无条件结算 multi/stun/drain/shield/bleed
+```
+
+最小复现（`rng≡0`、玩家闪避 0.95、敌速更高）：
+
+```text
+战报  【e】施展尸毒,却被你身形一晃避开。
+战报  【e】的【尸毒】在你身上撕开裂口,暗伤迸发。   ← 同一回合、同一记
+      enemy.dealt = 60（真实扣血）
+敌 drain 被闪避两次，enemy.healed 仍 +135（每回合 +6% 最大气血）
+敌 stun 被闪避，玩家仍被定住 → 那一手被凭空掐掉
+```
+
+期望：接触类附加效果跟着命中走；实际：闪避只免主伤害，战报自相矛盾。
+可达性：玩家净闪避实测可达约 67%；数据里 11 个 bleed、13 个 drain 技能，敌人侧普遍。
+
+修复：`strike` 返回是否命中；`act` 只在命中后结算 **bleed / drain / stun**；
+`shield` 是自身起盾（与是否命中无关，保留）；`multi` 逐段独立（首段被闪避不取消
+后两段，作为边界钉住）。回归 `combatSkillHitFuzz.spec.ts`：闪避后三种接触类效果
+不生效、命中时仍照常；multi 的逐段独立性；六种效果在真实数据里都可观察；
+34 式主修功法全无 effect（玩家侧只有倍率/几率）；11 系五行闭合且不进 combat/statsCalc。
+
+平衡面：F79 会改变「闪避流对带技能敌人」的实际战损，故按 Lead 要求跑了
+`synergyScan` / `buildSearch` / `worldGen` 三份基线 —— **三份都绿**，阈值判据未红；
+只有「流派 × 道途」那张读数表出现 ±2~10 个百分点的漂移（例：剑道×锋芒 42→52、
+天机道×背水 72→70、连珠道×锋芒 40→36、血河道×锋芒 28→32）。没有改任何平衡数据
+或种子池；若后续要做平衡重基线，数字在这里。
+
+### B76 · 一键换装按单件战力，可能拆散已激活共鸣（边界，登记）
+
+```text
+setup: 星斗 2/2 已激活（h_xingchen + b_xingluo），另有一件更强的同槽非套头
+equipAllBest()  → 换上更强的头，星斗从 2/2 掉到 1/2，共鸣断开
+equipSetCombo("s_xingdou") → 0（其文档写「已穿更强的不动 —— 穿套装绝不降级」）
+```
+
+期望（可选）：一键换装把「同比战力 + 共鸣」一起算，或至少提示会拆散共鸣；
+实际：按单件 `equippablePower` 换件，不看跨件共鸣；「穿齐共鸣」又坚持不降级，
+于是没有一键恢复的路。可达性：两件套 2/2 时又拿到同槽更高战力的非套件（常见）。
+无资源套利、不崩，属设计取舍：要么一键换装认识共鸣，要么「穿齐共鸣」允许降级，
+两者都是产品决定。本批只登记，未改产品。
+
+### 故障注入验证
+
+```text
+F77  effectDesc 改回「开战即回一口本源灵气」
+     → equipSetHookFuzz 2 条红：文案承诺了战斗里没有的资源 / primordial 文案不含「盾」
+F78  usePillBatch 回执还原成「连服 N 枚」
+     → pillBatchOverflowFuzz 2 条红：满积余不说白费 / 部分入账不报实际增量
+F79  act 的 landed 条件去掉（恢复旧口径）
+     → combatSkillHitFuzz 3 条红：闪避后 bleed 仍扣血 / drain 仍回血 / stun 仍定身
+```
+
+每次注入都先备份源文件、跑完立即恢复；`git status --short` 里没有遗留注入。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/equipSetHookFuzz.spec.ts
+  src/core/fuzz/combatSkillHitFuzz.spec.ts
+  src/core/fuzz/pillBatchOverflowFuzz.spec.ts        Test Files 3 passed / Tests 27 passed
+bun run test -- src/core/{combat,combatLogEvents,ironwall,astral,engineCombatBounds,
+  comboArtValue,trialForecast,playerMatchup}.spec.ts
+  src/core/formal/combatStateLaws.spec.ts
+  src/core/fuzz/{combatFuzz,combatSkillLogFuzz,combatStatusFuzz}.spec.ts
+                                                       Test Files 12 passed / Tests 63 passed
+bun run test -- src/core/{equipSet,equipSetReachability,equipBest,affixTransfer}.spec.ts
+  src/core/formal/{equipResonanceLaws,equipAffixLaws}.spec.ts
+  src/core/fuzz/{equipSetAffixFuzz,reforgeSealFuzz}.spec.ts
+  src/core/playerLab.spec.ts                           Test Files 9 passed / Tests 70 passed
+bun run test -- src/core/{pillBatch,pillService,pillValue,buildingService}.spec.ts
+  src/core/fuzz/{pillOverflowFuzz,dongfuBuildFuzz}.spec.ts
+  src/core/property/pillBanBatchResidual.spec.ts
+  src/core/uiLayering.spec.ts src/ui/inventoryDesk.spec.ts
+  src/core/contentReachabilityAudit.spec.ts            Test Files 10 passed / Tests 390 passed
+bun run test -- src/core/synergyScan.spec.ts src/core/buildSearch.spec.ts
+  src/core/worldGen.spec.ts                            Test Files 3 passed / Tests 12 passed
+bun run test -- src/core/fuzz                           Test Files 67 passed / Tests 581 passed
+bun run type-check                                      exit=0
+vp lint（本批 4 个源码 + 3 个新 spec）                   0 warning / 0 error
+vp fmt --check（同上）                                  格式正确
+rumdl check（本页与 invariants.md）                     0 issue
+```
+
+本批产品改动：`src/data/equipSets.ts`（F77 文案与注释）、
+`src/core/pillService.ts`（F78 批量实收回执）、`src/core/combat.ts`（F79 命中门）、
+`src/views/InventoryView.vue`（F78 置灰与提示）。新增 3 个 fuzz spec（清单见上表）。
+未改 `package.json` / `vite.config.ts` / 平衡数据 / 种子池；未提交 git。
 
 ## 没覆盖的 Bug 与原因
 

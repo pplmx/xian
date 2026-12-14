@@ -19,7 +19,7 @@
  *     是本项目的明规（marketOverview 的注释：「避免亮着可交、点进去却缺货」），
  *     但既有判据是手写样例；这里用随机库存 × 随机板把它铺开。
  *   D 坏档 `target` 归一为 1（本轮修的 B-C）：面板不再要两件而只扣一件。
- *   E 三条登记边界：已装备件不进候选、`claim()` 的贡器分支是视图已绕开的旧路径、
+ *   E 三条登记边界：已装备件不进候选、`claim()` 的贡器分支只拒绝（B75 已修）、
  *     `bountyStatus` 注释说「最高阶」而实现数件数（不改变 target=1 后的结果）。
  *
  * 固定种子；真 store + 真引擎生成。
@@ -405,7 +405,7 @@ describe("登记边界（可达 = 导入/内部调用；不改产品）", () => 
     }
   });
 
-  it("E3 旧路径：store 的 claim() 对贡器单会顺手交走行囊第一件够格件 —— 视图已改走点选接口", () => {
+  it("E3 claim() 对贡器单只答「要挑一件」：不再顺手交走行囊第一件（B75 已修）", () => {
     freshBoard();
     const slot = slotOf("equip");
     slot.tier = 1;
@@ -413,11 +413,11 @@ describe("登记边界（可达 = 导入/内部调用；不改产品）", () => 
     const best = generateEquipment(31, rngOf(SEED + 6), { minQualityRank: 8 });
     inv.addEquipment(first);
     inv.addEquipment(best);
-    // 登记现状：MarketView.claimBounty 对 equip 单一律打开点选弹窗、绝不调 claim()，
-    // 故这条分支当前不可达；一旦出现第二个调用方，就会重现「悄悄拿走心头好」。
-    expect(bounty.claim(slot.idx), "旧路径行为变了 —— 视图的绕行理由需重看").toBe("ok");
-    expect(inv.findItem(first.uid), "被顺手交走的不是行囊第一件").toBeUndefined();
-    expect(inv.findItem(best.uid), "点选的那件反而还在").toBeDefined();
+    const before = snapshot();
+    // 旧实现在这里顺取行囊第一件（1 阶件）成交；现实现只答「要挑一件」，一物不动。
+    expect(bounty.claim(slot.idx), "有可交件时应答「要挑一件」").toBe("needsPick");
+    expect(snapshot(), "拒绝路径动了账/货").toBe(before);
+    expect(slot.claimed, "拒绝不得盖已交").toBe(false);
   });
 
   it("E4 bountyStatus 的注释说「最高阶」而实现数件数 —— 本批不修，记一笔", () => {

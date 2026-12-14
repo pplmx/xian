@@ -14,9 +14,11 @@
  *   BT-2 交货守恒（材料/丹药）：库存 × 已交的有限枚举。交得起时**恰好扣 target、
  *        恰好发 reward（丹药另加 extra 悟道）**；交不起 / 已交 / 单号不存在时账上
  *        一物不动。「发赏守恒」在这里是等式，不是「变多了」。
- *   BT-3 贡器守恒：claim 自动取件与 claimEquip 点选两条路。只按**实际交出的那件**
- *        （阶 + 品质）结算；不够门槛拒收且不动账；赏格严格低于同阶同档的坊市购入价、
- *        高于摆摊寄卖价 —— 这条价差是「交贡器无套利」的完整形式。
+ *   BT-3 贡器守恒：`claimEquip` 点选是唯一成交路径；`claim()` 对贡器单只答
+ *        「要挑一件（needsPick）」或「一件够格的都没有（nobag）」，绝不自动交件
+ *        （B75 之前它会顺走行囊第一件）。只按**实际交出的那件**（阶 + 品质）结算；
+ *        不够门槛拒收且不动账；赏格严格低于同阶同档的坊市购入价、高于摆摊寄卖价
+ *        —— 这条价差是「交贡器无套利」的完整形式。
  *   BT-4 换版边界：窗口内不换、正好到点换；换版后旧单号判 expired、账不动的**单次**
  *        原子性（批量的非原子性是 B16，边界，见 boundaryLaws.spec）。
  *   BT-5 坏档修形：坏单丢弃 / 字段夹回 / 单号重排连续 / 负赏归零 / 幂等；
@@ -314,7 +316,7 @@ describe("不变量 BT-2:材料/丹药交货守恒（库存 × 已交的有限�
   });
 });
 
-describe("不变量 BT-3:贡器守恒（自动取件 / 点选两条路）", () => {
+describe("不变量 BT-3:贡器守恒（点选成交 / 自动轨只拒绝）", () => {
   function equipItem(uid: string, tier: number, quality: (typeof QUALITIES)[number]["id"]) {
     return { uid, templateId: "w_zhuqing", quality, tier, level: 0, affixes: [] };
   }
@@ -408,7 +410,7 @@ describe("不变量 BT-3:贡器守恒（自动取件 / 点选两条路）", () =
     expect(checked).toBeGreaterThanOrEqual(50);
   });
 
-  it("BT-3c 自动取件：跳过不够格的，按背包顺序取第一件够格的", () => {
+  it("BT-3c 自动轨已关闭：claim() 只答「要挑一件」，两件够格件都留守", () => {
     freshStore(5);
     const bounty = useBountyStore();
     const inventory = useInventoryStore();
@@ -418,16 +420,23 @@ describe("不变量 BT-3:贡器守恒（自动取件 / 点选两条路）", () =
     inventory.addEquipment(equipItem("low", 3, "divine"));
     inventory.addEquipment(equipItem("ok1", 5, "fine"));
     inventory.addEquipment(equipItem("ok2", 6, "earth"));
+    const resBefore = resourcesState();
+    const invBefore = inventoryState();
+    expect(bounty.claim(equip.idx), "有可交件时应答「要挑一件」而不是顺手交").toBe("needsPick");
+    expect(resourcesState(), "拒绝不得改资源").toBe(resBefore);
+    expect(inventoryState(), "拒绝不得扣任何兵刃").toBe(invBefore);
+    expect(equip.claimed, "拒绝不得盖已交").toBe(false);
+    // 点选轨仍是唯一成交路径：只交点到的那件
     const want = equipBountyReward(5, qualityDef("fine").rank);
     const stoneBefore = resources.spiritStone;
     const dustBefore = resources.dust;
-    expect(bounty.claim(equip.idx), "自动取件应成交").toBe("ok");
+    expect(bounty.claimEquip(equip.idx, "ok1"), "点选够格件应成交").toBe("ok");
     expect(inventory.findItem("low"), "不够格的不得被取走").toBeDefined();
-    expect(inventory.findItem("ok1"), "应取第一件够格的").toBeUndefined();
-    expect(inventory.findItem("ok2"), "第二件够格的应留着").toBeDefined();
-    expectDelta(sub(resources.spiritStone, stoneBefore), want.stone, "自动取件的赏格");
-    expect(resources.dust - dustBefore, "自动取件的器尘").toBe(want.dust);
-    const checked = 5;
+    expect(inventory.findItem("ok1"), "点选件应离包").toBeUndefined();
+    expect(inventory.findItem("ok2"), "未点选的够格件应留着").toBeDefined();
+    expectDelta(sub(resources.spiritStone, stoneBefore), want.stone, "点选成交的赏格");
+    expect(resources.dust - dustBefore, "点选成交的器尘").toBe(want.dust);
+    const checked = 9;
     expect(checked).toBeGreaterThanOrEqual(5);
   });
 

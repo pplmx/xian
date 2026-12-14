@@ -2668,9 +2668,10 @@ README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 
 - **B47 `achievedTiers` 不夹档位**（坏档显示，不修）：修形只过滤 `t>0`；写
   `1e9` / `1.7` 时成就页按它折出 `2.27e278753602` 之类的灵石。只影响「实发额」
   显示；没有任何资源写入口会写回这个档位。
-- **B48 门庭重复 uid**（坏档，不修）：两条弟子同 `uid` 都保留，`dispatch(uid)` 只
-  命中第一位，第二位在列表上共用同一个 key。正常写入口 `nextUid` 用
-  `Date.now()+模块自增`，不会撞；无资源影响。
+- **B48 门庭重复 uid**（坏档，第三十六批按 B73 收紧）：旧行为两条弟子同 `uid` 都
+  保留，`dispatch(uid)` 只命中第一位，第二位在列表上共用同一个 key；现 sanitize 按
+  uid 去重、保留首条。正常写入口 `nextUid` 用 `Date.now()+模块自增`，不会撞；
+  完整口径与回归见第二十五组 I25-12 与 `property-tests.md` 的「第三十六批」。
 
 #### 误报排除
 
@@ -2693,7 +2694,8 @@ bunx vp lint / vp fmt --check（本批 5 个文件）     0 warning / 0 error；
 ```
 
 修复涉及 `src/core/combat.ts`（F58）与 `src/stores/player.ts`（F59）；新增三个
-fuzz spec；本页与 `docs/verification/property-tests.md` 同步；F60 与 B46–B48 只登记。
+fuzz spec；本页与 `docs/verification/property-tests.md` 同步；F60 与 B46/B47 只登记，
+B48 已在第三十六批按 B73 收紧。
 故障注入：删掉 `combat.ts` 的两处阵亡检查 → F58 两条当场红；把 `player.ts` 的
 intent 修形改回旧判据 → F59 三条当场红；备份恢复后 `cmp` 逐字一致、全绿。
 README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。
@@ -3168,18 +3170,21 @@ B54 维持登记（`collectedAt` 的 0 被消费方当「未收录」，影响�
 | I25-9 | 任意已拥有子集：转世可选与附赠互不重复、不含已有、数量 = min(抽数, 剩余)；满池时确认门放行 | 7 个子集 × 4 境 × 2 传承 + 24 组近满 | 守住了：满池 0 可选时 `reincarnationConfirmGate` 不拦 |
 | I25-10 | 灵兽谱：相伴置顶 → 已契在前 → （摘掉相伴行后）同命途连续 → 热度降序 → 定序/深浅/品阶/id；不原地改入参、可复现 | 6 组 × 44 行（含未知/缺省命途） | 守住了（第一版把「同命途连续」写在相伴行未摘的集合上，属判据写宽，已修正） |
 | I25-11 | 坏档贡器单数量位恒为 1：面板一件即可交、点交只扣一件 | `target ∈ {2, 999, NaN}` | 反例（坏档可达）。F76 修在 `stores/bounty.ts:70`；材料/丹药单定义域不变 |
+| I25-12 | 修形后弟子队列 uid 一一对应（`new Set(uid).size === length`），同 archId 不同 uid 不去重，每个 uid 都派得动 | 两条同 uid（`dup`）+ 一条同 archId 不同 uid（`twin`）；真导入链 `importSaveText → sanitizeOfflineInputs` | 反例（坏档可达）。B73 修在 `stores/apprentice.ts` 的 sanitize：同 uid 只留首条、缺 uid 补新号且不撞已收。回归 `apprentice.spec` 两条 + `apprenticeRealmFuzz` B-A + `bondIntentFuzz` B48/B73 |
+| I25-13 | 修形后任务时刻自洽：`finishAt > startAt` 且 `finishAt ≤ startAt + MAX_TASK_MS`；倒序/零时长按本门标准时长重排 | `finishAt < startAt`、`finishAt = startAt`、`finishAt = startAt + 10 年` | 反例（坏档可达）。B74 修在 `stores/apprentice.ts` 的 sanitize；`MAX_TASK_MS` 由 `APPRENTICE_TASKS` 现算（study 5400s）。回归 `apprentice.spec` 两条 + `apprenticeRealmFuzz` B-B |
+| I25-14 | 贡器单的自动轨 `claim()` 永不成交：只返回 `needsPick`（有够格件）或 `nobag`（一件没有），账/货/已交标记不动；成交唯一入口是 `claimEquip(idx, uid)` | 行囊两件够格件 + 贡器单；旧实现返回 `ok` 且交走行囊第一件 | 反例（旧行为可达）。B75 修在 `stores/bounty.ts` 的 claim；视图早已走 `claimEquip`。回归 `bounty.spec` + `bountyEquipFuzz` E3 + `bountyGrantLaws` BT-3c |
 
-#### 边界（只登记，不改产品）
+#### 边界（B73–B75 已在第三十六批收紧）
 
-- **B73 弟子队列不按 uid/archId 去重**：导入两名同 uid 的弟子后，`dispatch(uid)`
-  只命中第一个，第二人永远派不出去，界面两行同 `:key`。无资源套利，只是队列
-  不自洽；正常写入口（recruit 排除已收原型、`nextUid` 递增）不产生。
-- **B74 弟子任务不校验 `finishAt ≥ startAt`**：倒序任务被 `taskDone` 立即判完工、
-  进度报 1，一趟账仍按 `rewardMajor`/level 现算（不是白拿更多）；反向的远未来归期
-  会长期锁住一名弟子。属坏档时刻不自洽。
-- **B75 `bounty.claim()` 的贡器分支会交走行囊第一件够格件**：视图已改走
-  `claimEquip` 点选（`claimAllAuto` 也排除贡器），当前**不可达**；只登记，避免
-  第二个调用方把它当成「一键交贡器」。
+- **B73 弟子队列 duplicate uid**（已修）：旧实现两条同 uid 都保留，`dispatch(uid)`
+  只命中第一个、第二人永远派不出去，界面两行同 `:key`；现 sanitize 按 uid 去重、
+  保留首条，缺 uid 补新号且不撞已收。同 archId 不同 uid 不去重（正常写入口不产生，
+  且 uid 不同就是两份独立家业）。
+- **B74 弟子任务时刻不自洽**（已修）：旧实现倒序任务被 `taskDone` 立即判完工、
+  进度报 1，远未来归期则长期锁住弟子；现按本门标准时长重排非正时长（不坍成零时长），
+  并把超长归期夹到 `startAt + MAX_TASK_MS`。
+- **B75 `bounty.claim()` 的贡器分支**（已修）：旧实现会交走行囊第一件够格件；现自动轨
+  返回 `needsPick` / `nobag`，绝不扣件，成交唯一入口是 `claimEquip(idx, uid)`。
 - 另记口径出入（不编号）：`core/marketOverview.ts` 注释说「贡器按行囊里最高阶的
   够格件算」，实现只数够格件数；`target` 归一为 1 后两者结果等价，只登记文字出入。
 - **F75 的「缺栏保留」在当前水合下只覆盖「collections 对象在、pet 键缺」**：
@@ -3213,5 +3218,58 @@ rumdl check（本页与 property-tests.md）                   0 issue
 ```
 
 新增 `src/core/fuzz/{petTalentFuzz,apprenticeRealmFuzz,bountyEquipFuzz}.spec.ts`；
-产品改动只有 F75（`src/stores/player.ts`）与 F76（`src/stores/bounty.ts`）两处，
-其余为登记与判据。未改 `package.json` / `vite.config.ts`；未提交 git。
+本组产品改动只有 F75（`src/stores/player.ts`）与 F76（`src/stores/bounty.ts`）两处，
+其余为登记与判据。B73–B75 三条边界在第三十六批收紧，见下。未改 `package.json` /
+`vite.config.ts`；未提交 git。
+
+#### 第三十六批：B73–B75 收尾（本组边界的后续）
+
+B73/B74 修在 `src/stores/apprentice.ts` 的 sanitize：同 uid 只留首条；非正时长
+按本门标准时长重排，超长归期夹到 `startAt + MAX_TASK_MS`。B75 修在
+`src/stores/bounty.ts` 的 claim：贡器自动轨返回 `needsPick` / `nobag`，不再扣件。
+完整口径、回归与故障注入与 `property-tests.md` 的「第三十六批」同源。运行与范围：
+
+```text
+bun run test -- src/stores                    Test Files 20 passed / Tests 179 passed
+bun run test -- src/core/formal               Test Files 26 passed / Tests 221 passed
+bun run test -- src/core/fuzz                 Test Files 64 passed / Tests 554 passed
+bun run test -- src/core/property             Test Files 67 passed / Tests 122 passed
+bun run type-check                            exit=0
+vp lint（本批 2 个源码 + 6 个 spec）            0 warning / 0 error
+vp fmt --check（同上）                         格式正确
+rumdl check（本页与 property-tests.md）        0 issue
+```
+
+故障注入：三处分别改回旧实现 → `apprentice.spec` 三条、`bounty.spec` /
+`bountyEquipFuzz` E3 / `bountyGrantLaws` BT-3c 三条当场红；备份恢复后全绿。
+
+### 第二十六组（F77–F79 / B76）
+
+第三十七批的 3 个 fuzz spec 与 1 条边界，完整最小复现、输入空间与故障注入见
+`docs/verification/property-tests.md` 的「第三十七批」。本节只登记不变量编号与判定。
+
+| 编号 | 候选不变量 | 最小反例 | 判定与修复 |
+| --- | --- | --- | --- |
+| I26-1 | 共鸣文案承诺的机制，必须与 `setHookMods` 并进快照、`combat` 真正读的通道同源 | 混沌共鸣 `effectDesc` 写「开战即回一口本源灵气」，而 `primordial` 实际是 `shieldOnStart 0.10 + shieldPower 0.15`；战报首行是「灵光护体」、灵气未动 | 反例（数据↔结算）。F77 修在 `data/equipSets.ts`：文案改读「本源盾/护体未破时攻势更盛」；回归 `fuzz/equipSetHookFuzz` |
+| I26-2 | 技能被闪避时，接触类附加效果（bleed / drain / stun）不结算；命中时仍结算；`multi` 逐段独立 | `dodgeRate=0.95`、敌速更高、`rng≡0`：战报「避开」后仍出现「撕开裂口」并扣 60 血；drain 被闪避两次仍回 135；stun 被闪避仍定身 | 反例（真实可达）。F79 修在 `core/combat.ts`：`strike` 返回命中结果，`act` 以命中门结算 bleed/drain/stun；`shield` 自身起盾不看命中；`multi` 每段独立掷闪避。回归 `fuzz/combatSkillHitFuzz` |
+| I26-3 | 批量服丹的最终回执 = 逐枚 `usePill` 的实收；满积余不得静默吞丹 | 包内 5 枚回灵丹、`qi = 积余上限`：`usePillBatch` 返回 5、qi 不变、库存清空，回执只写「连服 5 枚」；单服同条件会写「白费」 | 反例（真实可达）。F78 修在 `core/pillService.ts`：逐枚记账实收，满时报「尽数白费」；`InventoryView` 复用 `qiPillOverflow` 置灰单服与连服。回归 `fuzz/pillBatchOverflowFuzz` |
+| I26-4 | 「一键换装」与「穿齐共鸣」两步合起来，应能恢复已激活共鸣 | 星斗 2/2 已激活 + 一件更强同槽非套头：`equipAllBest` 换头后共鸣断开；`equipSetCombo` 因「绝不降级」返回 0 | 边界（设计取舍，登记未修）。B76 见 `property-tests.md`；断言现状见 `fuzz/equipSetHookFuzz` 的 B76 组 |
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/equipSetHookFuzz.spec.ts
+  src/core/fuzz/combatSkillHitFuzz.spec.ts
+  src/core/fuzz/pillBatchOverflowFuzz.spec.ts      Test Files 3 passed / Tests 27 passed
+bun run test -- src/core/fuzz                        Test Files 67 passed / Tests 581 passed
+bun run test -- src/core/synergyScan.spec.ts src/core/buildSearch.spec.ts
+  src/core/worldGen.spec.ts                          Test Files 3 passed / Tests 12 passed
+bun run type-check                                    exit=0
+vp lint / vp fmt（本批 4 个源码 + 3 个新 spec）       0 warning / 0 error；格式正确
+rumdl check（本页与 property-tests.md）               0 issue
+```
+
+产品改动只有四处：`src/data/equipSets.ts`（F77）、`src/core/pillService.ts`（F78）、
+`src/core/combat.ts`（F79）、`src/views/InventoryView.vue`（F78 置灰与提示）。
+F79 后三份平衡基线仍绿；「流派 × 道途」读数表有 ±2~10 个百分点漂移（明细见
+`property-tests.md` 的 F79 节），未改任何平衡数据或种子池。未提交 git。

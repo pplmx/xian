@@ -80,9 +80,44 @@ describe("悬赏板 store", () => {
     const t = Date.now();
     b.sync(t);
     const equip = b.orders.find((o) => o.kind === "equip")!;
-    expect(b.claim(equip.idx)).toBe("ok");
+    // 贡器只能点选交付：claim(idx) 没有「交哪一件」的输入，贡器分支一律拒绝（B75）
+    expect(b.claimEquip(equip.idx, "e1")).toBe("ok");
     expect(inventory.findItem("e1")).toBeUndefined();
     expect(equip.claimed).toBe(true);
+  });
+
+  it("claim 不会交走未选中的第一件:贡器单必须点选（needsPick）", () => {
+    seedPlayerAndFunds();
+    const b = useBountyStore();
+    const inventory = useInventoryStore();
+    inventory.addEquipment({
+      uid: "first",
+      templateId: "w_zhuqing",
+      quality: "fine",
+      tier: 3,
+      level: 0,
+      affixes: [],
+    });
+    inventory.addEquipment({
+      uid: "treasure",
+      templateId: "w_zhuqing",
+      quality: "divine",
+      tier: 5,
+      level: 0,
+      affixes: [],
+    });
+    const t = Date.now();
+    b.sync(t);
+    const equip = b.orders.find((o) => o.kind === "equip")!;
+    // 旧实现在这里顺取行囊第一件（"first"）成交 —— 玩家没点过任何一件
+    expect(b.claim(equip.idx), "贡器单在自动轨上必须明确拒绝").toBe("needsPick");
+    expect(inventory.findItem("first"), "第一件被顺手交走了").not.toBeUndefined();
+    expect(inventory.findItem("treasure"), "未选中的件不许离开行囊").not.toBeUndefined();
+    expect(equip.claimed, "拒绝不得盖已交").toBe(false);
+    // 点选轨仍能交，且只交点到的那件
+    expect(b.claimEquip(equip.idx, "treasure")).toBe("ok");
+    expect(inventory.findItem("treasure")).toBeUndefined();
+    expect(inventory.findItem("first"), "点选交付仍顺走了另一件").not.toBeUndefined();
   });
 
   it("claimEquip 交玩家点选的那一件,不顺着取第一件", () => {

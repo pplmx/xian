@@ -609,7 +609,12 @@
       <template #footer>
         <div class="flex gap-2">
           <!-- 即时丹才许连服:增益丹药力一顶后面全白吃,不挂批量按钮(涉策 buffOverflowOf) -->
-          <button v-if="canBatchPill" class="btn-ghost flex-1" @click="onUsePillBatch()">
+          <button
+            v-if="canBatchPill"
+            class="btn-ghost flex-1"
+            :disabled="currentPillOverflow === 'full'"
+            @click="onUsePillBatch()"
+          >
             连服 ×{{ PILL_BATCH }}
           </button>
           <button
@@ -714,7 +719,7 @@ import { EQUIP_SLOT_NAMES, equipmentTemplate } from "@/data/equipment";
 import { cnNumber } from "@/utils/format";
 import { BAG_CAPACITY } from "@/data/constants";
 import { RESOURCE_LABELS } from "@/data/resourceNames";
-import { PILL_BATCH, usePill, usePillBatch } from "@/core/pillService";
+import { PILL_BATCH, qiPillOverflow, usePill, usePillBatch } from "@/core/pillService";
 import { equipAllBest, equipSetCombo, equipUpgrades, type EquipUpgrade } from "@/core/equipBest";
 import { equipSetDef, setCounts, type EquipSetDef } from "@/core/equipSet";
 import { sortInventoryForAttention } from "@/core/inventoryPriority";
@@ -1119,10 +1124,17 @@ const pillVerdictLine = computed(() =>
  */
 const currentPillOverflow = computed<BuffOverflow | null>(() => {
   const def = currentPill.value?.def;
-  if (!def || def.kind !== "buff" || !def.buffId) return null;
+  if (!def) return null;
   // 读响应式钟(useNow,与修行快捷卡同一把):药效到期后「服 用」自己亮回来,
   // 不许停在一次读出的灰里直到重开弹窗
-  return buffOverflowOf(cult.buffs, def.buffId, now.value);
+  if (def.kind === "buff" && def.buffId) return buffOverflowOf(cult.buffs, def.buffId, now.value);
+  /*
+   * 即时回气丹与修行页快捷卡同一条口径（F9 / F78）：灵气已至积余上限时
+   * 这一颗白费，按钮该灰、连服也不该点。此前这里只判 buff 丹，于是
+   * 行囊里满积余仍可连服五枚 —— 五枚全白费而回执只说「连服 5 枚」。
+   */
+  if (def.instant?.qiPct) return qiPillOverflow(resources.qi, player.qiCapValue, def.instant.qiPct);
+  return null;
 });
 
 const currentPillHint = computed<{ text: string; tone: "cinnabar" | "amber" | "faint" } | null>(
@@ -1142,6 +1154,12 @@ const currentPillHint = computed<{ text: string; tone: "cinnabar" | "amber" | "f
     const vowTaboo = activeVowTaboo();
     if (vowTaboo?.taboo === "pill") {
       return { text: `立誓「${vowTaboo.vow}」——服下即破题,此世所得落空`, tone: "cinnabar" };
+    }
+    if (def?.kind === "instant" && def.instant?.qiPct) {
+      const overflow = currentPillOverflow.value;
+      if (overflow === "full") return { text: "灵气已至积余上限——这一颗将白费", tone: "cinnabar" };
+      if (overflow === "partial") return { text: "灵气将满——这一颗只余一部分", tone: "amber" };
+      return null;
     }
     if (!def || def.kind !== "buff" || !def.buffId) return null;
     const overflow = currentPillOverflow.value;

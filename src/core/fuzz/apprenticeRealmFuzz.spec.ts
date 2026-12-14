@@ -18,7 +18,8 @@
  *   B **转世凝缘**：任意羁绊向量（含 1e9 级坏值）→ 只有真传才凝一缘，新世 starter
  *     一次性带回、连续 sync 不重复。既有 store 用例是手写两三个数。
  *   C **门庭队列**：任意在途/闲置组合（含归期打平）下，卷首读数与值日簿必须同一份真值；
- *     外加两条**登记边界**（duplicate uid、finishAt < startAt）—— 只登记，不改产品。
+ *     外加两条旧登记边界（duplicate uid、finishAt < startAt）—— 第三十六批已收紧进
+ *     读档修形，这里留下新口径回归。
  *
  * 固定种子；全部纯函数 + 真 store。
  */
@@ -42,6 +43,7 @@ import {
   apprenticeOverview,
   apprenticeRoster,
   apprenticeSpoils,
+  apprenticeTaskSeconds,
   apprenticeTaskProgress,
   taskDone,
   type OwnedApprentice,
@@ -297,27 +299,30 @@ describe("门庭队列 · 任意在途/闲置组合", () => {
   });
 });
 
-describe("坏档队列的两条登记边界（可达 = 导入；无资源套利，不修）", () => {
-  it("B-A duplicate uid/archId 保留：第二人永远派不出去 —— 只登记现状", () => {
+describe("坏档队列的两条边界（B73/B74，第三十六批已修）", () => {
+  it("B-A 同 uid 只留首条：去重后人人派得动；同 archId 不同 uid 保留", () => {
     a.apprentices = [
       { uid: "dup", archId: "ap_luanniao", level: 1, bond: 0, task: null },
       { uid: "dup", archId: "ap_yaotong", level: 1, bond: 0, task: null },
       { uid: "twin", archId: "ap_luanniao", level: 1, bond: 0, task: null },
     ] as never;
     a.sanitize();
-    // 现状：既不去重 uid，也不去重 archId（正常写入口不可能产生这两者）
-    expect(a.apprentices).toHaveLength(3);
-    expect(a.apprentices.filter((x) => x.uid === "dup")).toHaveLength(2);
+    // 只按 uid 去重（保留首条）；同 archId 不同 uid 是两份独立家业，不去重
+    expect(a.apprentices).toHaveLength(2);
+    expect(a.apprentices.map((x) => x.uid)).toEqual(["dup", "twin"]);
     expect(a.apprentices.filter((x) => x.archId === "ap_luanniao")).toHaveLength(2);
 
     expect(a.dispatch("dup", "herb", 1), "第一人派不出去").toBe(true);
     expect(a.apprentices[0]!.task).not.toBeNull();
-    expect(a.apprentices[1]!.task, "第二人被派了活").toBeNull();
-    // 登记：同一 uid 的第二人此后永远派不出去（dispatch 只找第一个）
-    expect(a.dispatch("dup", "ore", 2), "第二人竟派得出去了 —— 边界已变，需重看").toBe(false);
+    expect(a.dispatch("dup", "ore", 2), "同 uid 只该剩一条，已忙则派不动").toBe(false);
+    // 去重之后另一人（不同 uid）派得动 —— 旧实现下第二人永远只能看着
+    const twin = a.apprentices.find((x) => x.uid === "twin")!;
+    expect(twin.task, "第二人初始应闲置").toBeNull();
+    expect(a.dispatch("twin", "ore", 2)).toBe(true);
+    expect(twin.task?.spec).toBe("ore");
   });
 
-  it("B-B finishAt < startAt 的任务立即完工、进度报 1 —— 只登记现状（一趟账仍按出发档）", () => {
+  it("B-B 倒序归期按本门标准时长重排：不立即完工，走完仍是出发档那一份账", () => {
     a.apprentices = [
       {
         uid: "backwards",
@@ -330,15 +335,16 @@ describe("坏档队列的两条登记边界（可达 = 导入；无资源套利�
     a.sanitize();
     const row = a.apprentices[0]!;
     const task = row.task!;
-    expect(task.finishAt).toBe(0);
-    expect(taskDone(row, 0), "倒序任务没有立刻判定完工").toBe(true);
-    expect(apprenticeTaskProgress(task, 0), "倒序任务的进度不是 1").toBe(1);
+    const spanMs = apprenticeTaskSeconds("adventure") * 1000;
+    expect(task.finishAt, "倒序应重排成 startAt + 历练标准时长").toBe(9e15 + spanMs);
+    expect(taskDone(row, 9e15), "修形后出发时刻仍当场完工").toBe(false);
+    expect(apprenticeTaskProgress(task, 9e15), "修形后出发时刻进度应为 0").toBe(0);
 
     const before = toNum(res.spiritStone);
     const expected = apprenticeSpoils("ap_luanniao", "adventure", 2, 1);
-    const reaped = a.collectFinished(0, 2);
+    const reaped = a.collectFinished(9e15 + spanMs, 2);
     expect(reaped).toHaveLength(1);
-    // 结论：只是「不用等」，不是「白拿更多」——账仍是出发档那一份
+    // 走完这一趟仍是出发档那一份账 —— 修形没有把它变成白拿
     expect(toNum(res.spiritStone) - before).toBeCloseTo(toNum(expected.stone!), 6);
   });
 });
