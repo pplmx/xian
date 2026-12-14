@@ -3,16 +3,20 @@
 > 验证对象：`GameNumber` 大数代数、存档分片与导入门槛、持久化 store 的字段级往返、
 > `powN` 非整数指数的误差界、境界阶梯、品质阶梯、背包容量、经济造价与产出、
 > 事件效果全集、战斗状态、品质抽样分布、坊市价格与寄卖生命周期、悬赏发赏守恒、
-> 装备强化/洗练/词条边界、构筑落库后的席位、buff 生命周期、共鸣同源与天劫濒危减伤单调。
+> 装备强化/洗练/词条边界、构筑落库后的席位、buff 生命周期、共鸣同源、天劫濒危减伤单调、
+> 读档修形的全函数性/幂等（17 分片坏形状域与 F63–F68 的父版本差分）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
-> 真 Pinia 状态转移、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 23 个文件），不修改任何产品源码。
+> 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 24 个文件），不修改任何产品源码。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **120 条**：**112 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
-  此前累计 77 条（69 条已证 + 7 条 CX 反例 + PW-2 否证）；第四轮新增 16 条
+- 清单一共 **130 条**：**122 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
+  **第七轮新增 10 条**（SA-1~SA-10）：把「读档修形是全函数且幂等」扩成 17 分片 ×
+  140 个顶层字段 × 34 个坏值的 4,760 格、177 组整档坏形状（含 F63–F68 的字段路径）与
+  F63–F68 的父版本差分，全部通过、**未发现新反例**；详见 §3.20、§5.17、§6.14。
+  此前累计 120 条（112 条已证 + 8 条否证）；更早累计 77 条（69 条已证 + 7 条 CX 反例 + PW-2 否证）；第四轮新增 16 条
   （MK-1~5、BT-1~5、EQ-1~6），全部通过、**未发现新反例**；第五轮新增 12 条
   （GC-1~3、EV-1~4、ST-1~3、DP-1~2），全部通过、**未发现产品反例**；第六轮新增 15 条
   （LP-1~3、AL-1~2、BF-1~5、RS-1~2、TB-1~3），全部通过、**未发现产品反例**。
@@ -30,10 +34,11 @@
   claim/claimEquip 发赏守恒；连强预演=真扣 384 格、强化账本 3,168 格、封存 2^n 子集
   4,092 个、洗练两轮状态转移、1,024 件掉落词条域。详见 §3.13~§3.15、§5.12~§5.14。
 - 既有未证/边界项 **B13 / B15 / B16** 的可判定部分落成 `boundaryLaws.spec.ts`：
-  灵脉点数不取整导致的「折扣按 3.7、点数按 floor 3」两个读数、寄卖重号不吞钱、
-  一键交的单次原子与批量不原子。另登记两条本轮新发现的边界：空货架首购跳过
-  `expired` 守卫（界面不可达）、无账本老档在 `forgeDiscount > 20%` 时折算高于实付
-  （旧档口径）。均未改产品源码，见 §3.16、§6.11。
+  B13 的灵脉点数修形已随 F-new3 收紧为「按已知 `VeinId` 白名单重建、值取有限非负整数、
+  未知键丢弃」（修形后折扣与点数汇总同源），仍登记的是「修形不按容量 100 封顶」；
+  另两条是寄卖重号不吞钱、一键交的单次原子与批量不原子。另登记两条边界：空货架首购
+  跳过 `expired` 守卫（界面不可达）、无账本老档在 `forgeDiscount > 20%` 时折算高于实付
+  （旧档口径）。F-new3 的产品改动由对应任务负责，本页只登记收紧后的口径，见 §3.16、§6.11。
 - 第二轮把验证面扩到**经济、事件效果、战斗状态、品质抽样分布**四类（23 条新不变量）；
   9 个检查文件全绿；`bun run type-check` 退出码 0。
 - 第三轮把 **U-2/U-3** 结清：17 个持久化 store × 140 个顶层字段（286 个叶子、54 个非空
@@ -75,7 +80,7 @@
   战报），重铸/封存组无新反例、交付随机状态机守卫，另登记 1 条边界
   （重铸计入 `upgrades` 而成就 / 主线 / 日课写「强化装备」）。
   它们不属于
-  上面 120 条不变量清单（那 120 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
+  上面 130 条不变量清单（那 130 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 - **§9 续**：第十组（转世道果 / 闭关顿悟 / 平台暂停）搜出 1 条坏档可达的
   `reincarnation.trial` 未修形，另登记 2 条边界；第十一组（事件选项 / 道途 /
   神界规则）再搜出 5 条真实可达缺陷：事件「有门槛无扣款且 hint 永不显示」、
@@ -115,7 +120,7 @@
 
 ## 2. 方法与边界
 
-六类手段，按可判定的强弱排列：
+七类手段，按可判定的强弱排列：
 
 1. **有限域全枚举**：把定义域取成显式有限集（值域、组合、索引区间），逐项跑完并在用例里
    断言实际枚举数大于下限，防止「空集假绿」。适用于纯函数、数据表、笛卡尔积。
@@ -134,6 +139,10 @@
 6. **编译期映射类型**：用 `satisfies { [K in keyof Required<T>]: … }` 的键表把接口字段
    集合与判据表绑死；接口多一个字段而表没扩，`vue-tsc` 在跑测试之前就红。第五轮的
    GC-1/DP-1 用它守 `CombatRules` / `DaoPathId` 的完备性。
+7. **等价判据差分**：已修缺陷的回归不重放旧实现（spec 不依赖运行时 `git`），而是把父版本
+   的判据**逐字转录**成本地等价函数，同一份最小反例分别喂给旧判据与现实现：旧者必须违反
+   不变量、新者必须修回。差异只可能来自「父版本那几行源码与转录不一致」，故每条都注父版本
+   commit 与行号；见 SA-10（§5.17）。
 
 边界：
 
@@ -142,8 +151,9 @@
   而「N 次调用拼成一批」没有可判定的产品函数，故只登记。
 - 存档证到**字段级**：17 个持久化分片的 140 个顶层字段在「写入 → 序列化 → 拆旧 pinia
   重建 → 水合」后逐字段相等，且读档修形是幂等的不动点（RT-1~RT-3，§5.10）。
-  仍未覆盖：探针态里为空的容器（其**元素形状**没有样本）与 JSON 本身有损的
-  `undefined`/`NaN`/`Infinity`，见 §6.10。
+  **第七轮把「不抛」与幂等从合法规范态扩到坏形状域**：逐字段 4,760 格 + 177 组整档
+  （SA-1~SA-4，§5.17）。仍未覆盖：探针态里为空的容器（其**元素形状**没有样本）与
+  JSON 本身有损的 `undefined`/`NaN`/`Infinity`，见 §6.10 与 §6.14。
 - `powN` 的误差证明域是**二进制有理数指数**（分母 ≤8）：只有它能被 double 精确表示，
   `1/3`、`1/10` 这类指数给不出与实现无关的真值（§6.10）。参考值是 BigInt 精确有理数，
   不是第二个浮点实现。
@@ -299,7 +309,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 上一轮的 U-2、U-3 已结清（条目移入 §3.12），**当前没有未证项**。
 第四轮（坊市 / 悬赏 / 装备）16 条同样全部在定义域上通过，没有未证项；
-既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 120 条。
+既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 130 条。
 公共库 `packages/engine` 的内部实现仍只通过本仓入口（`gnumNumeric`）验，不单独展开（§2 边界）。
 
 ### 3.12 持久化 store 往返与 `powN` 误差界（第三轮）
@@ -348,12 +358,12 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.16 边界登记（B13 / B15 / B16 的可判定半边 + 两条新边界）
 
-这五条**不计入 120 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
+这五条**不计入 130 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
 可判定的一半在 `boundaryLaws.spec.ts` 里是机械判据，另一半是「为什么不可判定 / 为什么不可达」。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| BL-1（B13） | 灵脉点数修形不取整：持久化 `insight=3.7` 时折扣按 3.7 算（1.48%），而点数汇总与每点效果按 `floor(3.7)=3` 算（各 1.2% / 0.012） | `dongfu.ts:98-125`、`data/veins.ts:48-50`、`packages/engine/src/points.ts:108-111` | 3.7 单点存证 + 0..200 点纯函数扫描 | 两个读数不同源（坏档可达，正常投点写整数） | 边界（未修，登记口径） |
+| BL-1（B13，已被 F-new3 收紧） | 灵脉点数修形从「只清负数/非有限」收紧为「按已知 `VeinId` 白名单重建 + 值取有限非负整数（另有防溢上界）+ 未知键丢弃」：持久化 `insight=3.7` 修形后是 3，折扣与点数汇总同源。**仍登记的是「修形不按游容量 100 封顶」**；纯函数 `insightDiscountOf(3.7)` 仍按分数算，但读档链不再把小数带进内存 | `dongfu.ts:146-172`、`data/veins.ts:48-50`、`packages/engine/src/points.ts:108-111`、`data/constants.ts:358` | 3.7 + 未知键单点存证 + 0..200 点纯函数扫描 | 读档坏值已夹成整数且未知键不参与求和；剩余边界是「不封顶」，纯函数对分数入参的分歧只在运行期绕过修形时可达 | 边界（F-new3 收紧，剩余半边登记） |
 | BL-2（B15） | 坏档寄卖格号非连续（单笔 `slot=1`）时下一次寄卖重号；一次带回 ≥3 笔时修形自身也重号（货架那路会重排为唯一格号）；但 `collectConsign` 逐笔入账，不吞钱 | `market.ts:53-77,211-250` | 单笔 slot=1 + 3 笔同号 | 只影响柜面行（UI 以 slot 为 key） | 边界（坏档，未修） |
 | BL-3（B16） | 一键交在换版当刻：第一单 `expired`，第二单看到的就是新板并成交（扣的是玩家的货、赏的是新单面值）；单次调用只保证自己那一版 | `bounty.ts:75-118`、`MarketView.claimAllAuto` | 2 次连续 claim × 换版当刻 | 批量非原子；修复应在视图侧 | 边界（视图，未修） |
 | BL-4 | 换版守卫的 `before.length > 0` 缺口：空货架首购时 sync 在同一次 `buy` 内上货并成交——玩家没看过这架货。界面在空货架不渲染购买入口 | `market.ts:166-190` | 空板 + 首购 | 界面不可达 | 边界（不可达） |
@@ -378,7 +388,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.18 第五轮边界登记（B28~B30）
 
-这 3 条**不计入 120 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
+这 3 条**不计入 130 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -406,6 +416,21 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | TB-2 | 同一水位上 `lowHpRed` 越高伤害越低；天劫推演结果对低血减伤单调不变坏（B43 口径：先比幸存 / 坠劫波次，同波再比 hpLeft） | `core/tribulationDecision.ts:346-350,441-517` | 波级 5×21×全部波次×2×9×5 + 推演级 5×21×3×2×5 = 77,040 次相邻比较 | 全枚举 + 归纳 | 已证 |
 | TB-3 | 防御侧正增量不得让结果更凶：`stat.guard` 7 档、`shieldOnStart` 1 档；F55 的最小反例形状（雷鸣 / 第 2 境 / 抗性 18% + 三维护持 29.05% / 低血减伤 16%）在加 2% 护持后仍不变坏 | `core/tribulationDecision.ts:441-517` | 5×21×3 画像×3 档低血×7 档护持×2 天时 = 11,340 次相邻比较 + 1 组最小反例 | 归纳论证 + 全枚举 | 已证 |
 
+### 3.20 读档修形的全函数性与不动点（第七轮）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| SA-1 | 修形链覆盖全部分片：17 个持久化分片与 17 个 `sanitizeOfflineInputs` 站点一一对应（站点名 = 分片键、hook = 该 store 的 `useXxx` 导出）；`player` 站先于 `resources`（qi 上界读 `player.qiBankCapValue` 的前提） | `core/offline.ts:918-947`、`utils/storage.ts:31-66`、各 `stores/*.ts` 的 `persistConfig(...)` | 从源码倒推 17 分片 × 17 站点，再与产品清单 `PERSISTED_STORES` 做集合等式（17 对） | 源码双向扫描 + 集合等式 | 已证 |
+| SA-2 | 逐字段总函数：17 分片每个 `$state` 顶层字段被灌任意坏值后 `sanitize()` 不抛，`$state` 仍可按存档口径序列化（坏值域含 undefined / NaN / ±Infinity / ±1e308 / 字符串 / 数组 / 对象 / 半成品 GNum） | 各 `stores/*.ts` 的 `sanitize`（17 站，调用点见 `core/offline.ts:927-944`） | 17 分片 × 140 个顶层字段 × 34 个坏值 = 4,760 注入格 | 有限域全枚举 + 真 Pinia | 已证 |
+| SA-3 | 逐字段幂等：同一坏形状格连跑两次 `sanitize()`，`$state` 按**严格内存相等**（对象键序无关；NaN / ±Infinity / -0 / undefined 均编成哨兵）逐字相等 —— 修形输出是坏形状域上的不动点。与 RT-3 分工：RT-3 证合法规范态，这里证坏形状域 | 同上；`storeRoundTripLaws.spec.ts` 的 RT-3 | 同 SA-2 的 4,760 格 × 2 次修形 | 全枚举 + 不动点比对 | 已证 |
+| SA-4 | 整链总函数且幂等：坏档经真导入 → 真水合 → 17 站修形**零站失败**；再修一次 17 分片 `$state` 逐分片相等。导入门槛按契约只拒 `game` 非对象与 `player` 原始值 | `core/offline.ts:918-947`、`core/save.ts`、`utils/storage.ts:827-850`、`test/fuzzKit.ts` | 17 分片 × 6 种整片坏形 = 102 组 + 75 条嵌套坏路径 = 177 组；170 组过门槛、7 组被拒；170 × 17 = 2,890 次二次快照比较 | 真导入 + 真 Pinia / 持久化插件 + 逐分片快照 | 已证 |
+| SA-5 | 资源账后置条件：修形后 `spiritStone.m` 有限非负；`qi` 有限且 ∈ [0, `player.qiBankCapValue`]；五品灵草与 ore/page/dust/wudao 均有限非负（灵草为整数） | `stores/resources.ts:159-211`、`stores/player.ts:329-336`、`data/constants.ts:146` | 23 条坏路径（灵石 / 灵气 / 灵草 / 四小资源）× 12 项检查 = 276 | 真链 + 后置条件 | 已证 |
+| SA-6 | 境界号与世数后置条件：`major ∈ [0, MAX_MAJOR]`、`sub ∈ [0, SUB_LEVELS-1]` 且均为整数；`reincarnation.count` 为有限非负整数且 ≤1000、`insight` 有限；`realm/realmName/subName/expReq/finalStats/celestialStats` 六处 computed 不抛 | `stores/player.ts:955-976,1147`、`data/realms.ts:313-321`、`data/constants.ts:148` | 15 条单路径 + 1 条组合 = 16 格 × 10 项 = 160 | 真链 + 后置条件 | 已证 |
+| SA-7 | 钻研余数后置条件：`lore.studyFrac ∈ [0,1)`；`studyTick(3600)` 之后仍在域内；配方熟练 ∈ [0,1] | `stores/lore.ts:205-273`、`core/loreService.ts:368` | 12 组（8 个 studyFrac 坏值 + 4 组配方表坏形）× 4 项 = 40 | 真链 + 后置条件 + 消费调用 | 已证 |
+| SA-8 | 道痕与试炼记录后置条件：每枚道痕 `life/rounds/at` 为有限非负整数、`targetName/buildName/powerText` 为字符串、`cleared` 为布尔、`context.mutatorIds` 为字符串数组；`cultivatorProfile` / `markRules` 不抛；`trialRecords[*].clears/bestRounds` 为有限非负整数，`recordTrial` 写回有限数 | `stores/endgame.ts:161-231,398-411`、`core/identity.ts:101`、`core/endgameService.ts:262` | 9 组单字段坏值 × 5 枚 × 9 项 + 3 种整片坏形 × 画像 1 项 + 6 组试炼（8 条记录 + 6 次写回）= 437 | 真链 + 后置条件 + 消费调用 | 已证 |
+| SA-9 | buff 后置条件：修形后每项 `endsAt` 有限、同一 `defId` 唯一；`activeBuffs` / `buffMods` 不抛（非有限 `endsAt` 整条丢弃，已登记 id 另按上限压回） | `stores/cultivation.ts:51-112`、`core/engineBuffs.ts:200-224` | 12 组（含 46 条真实 buff 全表混排、未知 id、重复 id、6 种 `endsAt` 形状）× 逐条 2 项 + 2 条消费 = 102 | 真链 + 后置条件 + 消费调用 | 已证 |
+| SA-10 | F63–F68 差分：同一份最小反例在父版本判据上违反不变量（抛错 / 负资源 / 越界余数 / Infinity / NaN / 非整数境界号），在现实现上修回合法值；F63 的两个消费面、F64 的负灵石/负灵气/越界积余各有独立最小反例 | 父版本 `306c6af0b38d…` 的 `stores/endgame.ts:165-176,357`、`stores/resources.ts:158,170`、`stores/lore.ts:262`、`stores/player.ts:937-947`；现实现 `stores/endgame.ts:175-231,408`、`resources.ts:166,209`、`lore.ts:269`、`player.ts:955-976` | 6 条缺陷 / 10 个最小反例 × {旧判据, 新实现} 双向断言 | 等价判据差分（父版本源码逐字转录） | 已证 |
+
 ## 4. 枚举规模
 
 | 检查文件 | 主要枚举内容 | 实际规模 | 计数下限断言 |
@@ -424,7 +449,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `marketLifecycleLaws.spec.ts` | 货架全域（境 × 种子 × 格）、买入 3 货 × 6 结果、全部可售丹与材料售出、坏档 29 种、寄卖到期边界 | 1,512 格货架（451 个装备格）；231 个丹售出；22 味无丹方；252 个材料售出；29 个坏档形状；5 个时间边界 × 2 笔 | ≥1,512 / ≥30 / ≥231+22+252 / >14 / ≥6 |
 | `bountyGrantLaws.spec.ts` | 21 境 × 7 窗口 × 4 单、claim 三态 × 库存、贡器跨境与品质、换版边界、13 种坏单 | 588 个订单检查（147 版 × 4 单）；13 组库存×已交；3 境 × 5 背包 × 2 路；贡器 54 格 + 赏格 90 格；13 种坏单 + 21 境合法板 | ≥588 / ≥13 / ≥20 / ≥50 / ≥90 / >20 |
 | `equipAffixLaws.spec.ts` | 连强 384 格、账本 3,168、折算 396、封存 4,092、洗练两轮、词条 1,024 件 | 384 + 3,168 + 396 + 4,092 + 54 + 1,024 次检查；288 个模板池 | ≥384 / ≥3,168 / ≥396 / ≥4,092 / ≥36 / ≥1,024 |
-| `boundaryLaws.spec.ts` | B13 折扣点扫描、B15 重号寄卖、B16 换版批量、空板守卫、老档折算 | 0..200 点扫描；两笔/三笔寄卖；2 次连续 claim；1 次空板首购；1 组老档参数 | ≥201 / 各边界 1 组 |
+| `boundaryLaws.spec.ts` | B13 修形取整/白名单与折扣点扫描、B15 重号寄卖、B16 换版批量、空板守卫、老档折算 | 0..200 点扫描；两笔/三笔寄卖；2 次连续 claim；1 次空板首购；1 组老档参数 | ≥201 / 各边界 1 组 |
 | `gateRuleTextLaws.spec.ts` | CombatRules 10 字段隔离样本、3 态笛卡尔积、8 门 + 18 秘境真实规则表 | 10 个隔离样本；**3^10 = 59,049** 条规则；26 份规则表、56 个真实生效字段 | >9 / >50,000 / >20 / >50 |
 | `eventChoiceGateLaws.spec.ts` | 197 事件 × 433 选项 × 788 后果；门槛两侧 5 档；选项/后果签名对 | 7 个灵石门槛 × 16 个后果；门槛两侧 82 次；275 个选项对 / 460 个后果对；55 条 hint 检查 | >60 / >200 / >300 / >50 |
 | `settingsSanitizeLaws.spec.ts` | 7 布尔 × 14 坏值、音量 26 坏值、240 组坏档组合 | 98 次布尔逐字段 × 2 次修形 + 7 混合；52 次音量逐值 × 10 项 + 4 串扰；240 组 × 20 项闭合 + 幂等 | >200 / >250 / >4,000 |
@@ -433,6 +458,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `buffLifecycleLaws.spec.ts` | 46×10 endsAt 形状；46×5 生效判据；46+1,035 子集；2,451 清单×5 now；31 可消耗×27 格 | 516 + 248 + 1,123 + 2,451 + 927 次检查 | >500 / >230 / >1,100 / >2,400 / >900 |
 | `equipResonanceLaws.spec.ts` | 288 单件 + 41,616 二元组合的件数 / 激活集合 / hook 数值 | 41,904 / 41,915 次检查 | 两处均 >41,000 |
 | `tribulationLowHpLaws.spec.ts` | 波后水位网格、减伤单调、护持单调 | 145,800 格；77,040 次比较；11,340 次比较 | >130,000 / >75,000 / >11,000 |
+| `sanitizeTotalLaws.spec.ts` | 17 分片顶层字段 × 坏值域；整档坏形状链路；F63–F68 父版本差分 | 140 字段 × 33 坏值 = 4,760 格（全函数 / 幂等各一遍）；177 组整档（170 过门槛 / 7 被拒）+ 2,890 次二次快照；资源 276 / 境界 160 / 钻研 40 / 道痕 437 / buff 102 / 差分 10 组 | ≥4,000 ×2 / ≥150 / ≥250 / ≥120 / ≥30 / ≥200 / ≥60 / ≥10 |
 
 ## 5. 证明
 
@@ -944,6 +970,92 @@ BF-5 直接展开引擎的叠加式：第 k 次施加后剩余
 跳到 `D`，波后水位在 T 处凭空下降 `D·r`，恰好破坏 TB-1 的单调性，于是「多 2% 护持」
 可以把幸存翻成坠劫。修复后的拆分把这道悬崖改成斜率 `r` 的斜坡。
 
+### 5.17 P17：修形是全函数且幂等（坏形状域）
+
+RT-1~RT-3 证的是「**合法规范态**是读档链的不动点」。P17 换一个定义域：输入本身就是坏形状，
+要证的是两件事 —— **修形不抛**（总函数）与 **修形后再修形不变**（幂等），
+外加修形后的关键后置条件。
+
+记 17 个分片的 `sanitize` 为 `S_1 … S_17`（链序见 `core/offline.ts:927-944`），
+坏形状域 `D = 字段路径 × 坏值`，整链 `R = S_17 ∘ … ∘ S_1`，`S_i` 的值域记 `K_i`。
+
+**总函数（SA-1 / SA-2 / SA-4）。** `S_i` 是「判形状 → 写回规范值」的直写序列：
+没有递归、没有随机、数组遍历的长度由输入本身给出，故每次调用终止。可能抛出的位置只剩
+「判形状之前就默认输入是某个类型」的地方 —— 而这些正是 F46/F59/F63 的那一族。SA-2 在
+4,760 个（字段 × 坏值）格上逐格调用，机械地确认没有这种位置；SA-4 再把整档 177 组
+喂给真导入链，确认 17 站**零站失败**。
+
+注意整链的「总函数」比单店弱一档：`sanitizeOfflineInputs` 本身逐站 `try/catch`，
+即使某站抛错也不会向外抛（F46 的隔离口径）。故 SA-4 断言的不是「不向外抛」，
+而是「域内**没有站点失败**」—— 后者才会让坏档真的被修，前者只保证启动不被一片打断。
+两者的差别就是 B60。
+
+**逐店幂等（SA-3）。** 每个受保护字段第一次调用后都落在 `K_i` 里，而写回值本身是幂等
+规范形：`gn` 的输出再 `gn` 不变；`min(qi, bankCap)` 再夹不变；`v > 0 ? v % 1 : 0`
+再取余不变（`(v % 1) % 1 = v % 1`）；`asNonNegInt`/`typeof` 这类守卫在值已合法时
+不写回新值；`filter(endsAt finite) → dedupe → min(endsAt, now+cap)` 的第二轮
+`now+cap` 只会更大，已压回的 `endsAt` 不再触发写入。第二次调用时每一条判据都为假，
+状态原地不动。4,760 格 × 2 次是这条论证的机械核对；它按**全部顶层字段**枚举，
+而不是挑「读源码认为会被修的字段」—— 后者等于按实现写定义域。
+比较口径是**严格内存相等**（对象键序无关；NaN / ±Infinity / -0 / undefined 都编成
+显式哨兵），不是 JSON 落盘相等：`JSON.stringify(NaN)` 与 `JSON.stringify(Infinity)`
+都是 `null`，用落盘快照比较会把「第一次留 NaN、第二次换成 0」误判成幂等。
+
+与 RT-3 的关系：RT-3 已经证明合法态再过一遍修形无变化；P17 补的是**第一次**调用
+把坏形状推进 `K_i` 之后的那一次不动点。反过来说，如果某条 sanitize 的规范形本身
+不在它的守卫覆盖内（「修完还坏」），SA-3 会当场红。
+
+**整链幂等（SA-4）。** 第二轮里每站看到的都是自己上一轮的输出，单店幂等给出
+`S_i(K_i) = K_i`。唯一需要额外核的是**跨站读取**：`resources.sanitize` 的 qi 上界读
+`player.qiBankCapValue`，而 SA-1 断言 `player` 站先于 `resources`；`player` 第二轮
+已是不动点，故上界与第一轮相同。跨站写入（若有）会以「第二次逐分片快照变了」
+被整链枚举抓住：170 组 × 17 分片 = 2,890 次比较。
+
+**后置条件（SA-5~SA-9）。** 这几条不是从「修形不抛」推出来的，而是直接读修形的写回形式：
+
+```text
+资源    spiritStone := m < 0 ? {m:0,e:0} : gn(x)        ⇒ m 有限非负
+        qi := 非有限/负 ? 0 : min(qi, qiBankCapValue)    ⇒ 0 ≤ qi ≤ bank
+        灵草 := 有限 ≥0 ? floor(v) : 0                    ⇒ 非负整数
+境界    major/sub := floor 后夹 [0,MAX]/[0,SUB-1]         ⇒ 整数域
+        reincarnation.count := floor 后夹 [0,1000]        ⇒ 有限非负整数
+钻研    studyFrac := 有限 ∧ >0 ? v % 1 : 0                ⇒ [0,1)
+道痕    逐字段 asNonNegInt / typeof / asStringArray       ⇒ 整数 / 字符串 / 布尔 / 字符串数组
+buff    filter(endsAt finite) → dedupe → min(endsAt, now+cap) ⇒ 有限且同 id 唯一
+```
+
+链的最后状态才是断言对象：修形链里靠后的站可能把靠前的站写过的字段再读一遍，
+故 SA-5~SA-9 都在**整链跑完之后**读 store，而不是在单店调用后读。消费侧
+（`studyTick` / `cultivatorProfile` / `markRules` / `activeBuffs` / `buffMods`）
+另调一次，证明修形结果不仅「形状合法」，而且真能被渲染与结算读。
+
+**父版本差分（SA-10）。** 六条已修缺陷取 10 份最小反例（F63 两个消费面、F64 负灵石 /
+负灵气 / 越界积余各一份），同一输入喂给两边：
+
+```text
+F63  marks.buildName={} / context.mutatorIds={}
+     旧：cultivatorProfile 在 includes 处抛、markRules 在 for-of 处抛
+     新：buildName="" / mutatorIds=[]，两条消费不抛
+F64  spiritStone={m:-100,e:0}；qi=-50；qi=1e9（三例）
+     旧：负值原样保留、1e9 越过 qiBankCapValue
+     新：{m:0,e:0} / 0；qi ≤ qiBankCapValue
+F65  studyFrac=-1e9 / 1e9（两例）
+     旧：原样保留（永久停摆 / 下一拍喂满）
+     新：0（仍在 [0,1)）
+F66  reincarnation.count=1e308
+     旧：insightOnLoad 折出 Infinity
+     新：count=1000、insight=14000（有限）
+F67  trialRecords.qisha.bestRounds={}
+     旧：下一次 recordTrial 写 NaN
+     新：0 哨兵；recordTrial(8) 写回 8
+F68  major/sub=0.5
+     旧：realmDef(0.5)=undefined，realmLabel 抛
+     新：0/0，realmName/finalStats 不抛
+```
+
+旧判据逐字转录自父版本 `306c6af0b38d…` 的 `stores/{endgame,resources,lore,player}.ts`，
+每条注了父版本行号；不执行父版本源码，是因为 spec 不依赖运行时 `git`（B62）。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -1095,10 +1207,12 @@ BF-5 直接展开引擎的叠加式：第 k 次施加后剩余
 - 坊市 / 悬赏 / 装备三组共 16 条新不变量在定义域上全绿，**未发现产品反例**。也没有为了
   让检查变绿而放宽断言：预演 0 步与真扣的结果码差异、寄卖 ≥3 笔的重号、老档折算高于
   实付，都被写成**边界**（§3.16）而不是从断言里删掉。
-- **边界一（B13，灵脉修形不取整）**：持久化 `insight=3.7` 时 `dongfu.sanitize()` 不取整，
-  参悟折扣 = `3.7×0.004 = 1.48%`；而引擎 `pointsOf` 对点数汇总与每点效果都 `Math.floor`，
-  读数与 `cultivationSpeed` 按 3 点算（1.2% / 0.012）。两个读数不同源，但只有坏档可达
-  （正常投点只写整数），本轮只登记、不修（§3.16 BL-1）。
+- **边界一（B13，灵脉修形，已被 F-new3 收紧）**：从前 `dongfu.sanitize()` 不取整，
+  持久化 `insight=3.7` 时参悟折扣按 3.7 算（1.48%），而引擎按 `Math.floor` 汇总
+  （1.2% / 0.012），两个读数不同源。F-new3 把修形改为**按已知 `VeinId` 白名单重建、
+  值取有限非负整数、未知键丢弃**，修形后折扣与汇总同源；纯函数 `insightDiscountOf`
+  对分数入参仍按分数算，但读档链已不再把小数带进内存。**剩余边界是「修形不按游容量
+  100 封顶」**（见 `dongfuBuildFuzz` 的红线），本页只登记、不改产品（§3.16 BL-1）。
 - **边界二（B15，寄卖格号）**：坏档单笔 `slot=1` 时，下一次 `consignEquip` 算出的格号与
   既有格重号；一次带回 ≥3 笔时 `sanitize` 自身也把尾部夹成同号（货架那一路会重排为唯一
   格号，两处口径不同）。**但 `collectConsign` 仍逐笔入账**：一笔 10 石 + 一笔 44.4 石
@@ -1163,6 +1277,29 @@ BF-5 直接展开引擎的叠加式：第 k 次施加后剩余
 - 复现：`bun run test -- src/core/formal/loadoutSeatLaws.spec.ts`、
   `buffLifecycleLaws.spec.ts`、`equipResonanceLaws.spec.ts`、`tribulationLowHpLaws.spec.ts`。
 
+### 6.14 第七轮：无新增产品反例，四条边界登记
+
+- 10 条新不变量（SA-1~SA-10）在定义域上全绿，**未发现新产品反例**。F63–F68 的差分是
+  **已修缺陷的回归**（第二十一组已记录并修复），不是本轮新搜出的缺陷；本轮没有改动任何
+  产品源码（F-new3 的产品改动由并行任务负责，见 §3.16 BL-1），也没有为了让检查变绿而
+  放宽断言。
+- **B59 逐字段域只到 `$state` 顶层字段**：SA-2/SA-3 枚举的是 140 个顶层字段 × 34 个坏值，
+  不是任意深度的笛卡尔积；嵌套坏形由 F63–F68 的字段路径与 75 条显式路径覆盖（SA-4），
+  更深的容器元素组合仍属随机 fuzz 的领域（`core/fuzz/saveEnvelopeFuzz.spec.ts`）。
+- **B60 整链「总函数」的可判定形式是「零站失败」**：`sanitizeOfflineInputs` 逐站
+  `try/catch`，任何一站抛错都不会向外抛（F46 的隔离口径，启动不被一片打断）。SA-4
+  断言的是域内没有站点失败 —— 比「不向外抛」强，但**不是**对任意输入的数学全函数：
+  域外输入仍可能让某站抛错并落进诊断通道，这是产品有意的降级。
+- **B61 非有限数字的可达性分两路**：逐字段直注入（SA-2/SA-3）能构造 NaN / ±Infinity；
+  整档链域经 `JSON.stringify` 重编码会把它们变成 `null`（SA-4 的 177 组里没有非有限数字）。
+  手改原始 JSON 文本的 `1e999` 在解析时才变成 Infinity，这一路未纳入整链域；链上的
+  数值后置条件用有限边界（±1e308、1e15）覆盖。
+- **B62 父版本差分用等价判据，不执行父版本源码**：`spec` 不依赖运行时 `git`，故把
+  父版本 `306c6af0b38d…` 的判据逐字转录成本地函数，每条都注了文件与行号；等价性由
+  `git show 306c6af0b38d…:src/stores/{endgame,resources,lore,player}.ts` 逐字对照保证。
+  若父版本实现与转录不一致，需要重新对照，差分结论随之失效。
+- 复现：`bun run test -- src/core/formal/sanitizeTotalLaws.spec.ts`。
+
 ## 7. 复现与证据
 
 ```text
@@ -1174,31 +1311,30 @@ bun run type-check
 实测结果：
 
 ```text
-Test Files  23 passed (23)
+Test Files  24 passed (24)
 ```
 
-`src/core/formal` 现有 23 个 spec 文件：此前 19 个 + 第六轮 4 个
-（`loadoutSeatLaws` / `buffLifecycleLaws` / `equipResonanceLaws` / `tribulationLowHpLaws`）。
-类型检查：本轮 4 个文件加入后 `bun run type-check` 为 `exit=0`；交付时工作区里另有一个
-并行任务的 spec 类型错误（`src/core/fuzz/combatStatusFuzz.spec.ts`），排除该文件后全仓
-`exit=0`，`src/core/formal/` 没有任何一行诊断。新增 4 个文件 `bunx vp lint` 0 warning /
-0 error，`bunx vp fmt --check` 通过；`rumdl check docs/verification/invariants.md` 通过。
+`src/core/formal` 现有 24 个 spec 文件：此前 23 个（含第六轮的 4 个）+ 第七轮 1 个
+（`sanitizeTotalLaws`）。新增文件 `bunx vp lint` 0 warning / 0 error，
+`bunx vp fmt --check` 通过；`rumdl check docs/verification/invariants.md` 通过。
+类型检查：`bun run type-check` 对 `src/core/formal/` 没有任何一行诊断。并行协作任务
+留下的临时探针随后已删除；复核时整条 `bun run type-check` 为 exit 0。
 
 本轮改动的文件（范围证据）：
 
 ```text
 $ git status --short src/core/formal docs/verification/invariants.md
  M docs/verification/invariants.md
-?? src/core/formal/buffLifecycleLaws.spec.ts
-?? src/core/formal/equipResonanceLaws.spec.ts
-?? src/core/formal/loadoutSeatLaws.spec.ts
-?? src/core/formal/tribulationLowHpLaws.spec.ts
+ M src/core/formal/boundaryLaws.spec.ts
+?? src/core/formal/sanitizeTotalLaws.spec.ts
 ```
 
-全量 `git status --short` 里另有其他协作任务的改动（例如 `src/core/combat.ts`、
-`src/stores/player.ts` 与 `src/core/fuzz/` 下的新文件），不属于本轮；本轮未修改任何既有产品
-源码、既有 spec、`package.json`、`vite.config.ts` 或 `src/core/formal/` 下既有的 19 个
-spec。未提交 git。
+全量 `git status --short` 里另有其他协作任务的改动（`src/stores/dongfu.ts`、
+`src/stores/market.ts` 与 `src/core/fuzz/` 下的新文件），不属于本轮。本轮未修改任何
+产品源码；既有 spec 只按 Lead 裁决更新了 `boundaryLaws.spec.ts` 的 BL-1（B13 随 F-new3
+收紧），其余 22 个未动；`package.json`、`vite.config.ts` 未动。未提交 git。
+同一份 `invariants.md` 的 §9 第二十二组（F69/F70/B54–B58）由并行任务追加，不属于本轮；
+本轮的增量是 §3.20 / §5.17 / §6.14 与 §1、§2、§4、§7、§8 的对应更新。
 
 另：`bun scripts/docs-check.mjs` 的 spec 计数文案（README / `docs/development.md`）会随
 全仓新增判据文件漂移，属 Lead 维护范围；本轮按写作范围未改既有文档。
@@ -1216,7 +1352,7 @@ spec。未提交 git。
   （`base=10` 的非整数路径 ≤2u）与实数上界（整数指数量级 ≤4.56e-15）。
 - **第四轮（坊市 / 悬赏 / 装备）已结清**：16 条新不变量全部在定义域上通过，见
   §3.13~§3.15 与 §5.12~§5.14；B13/B15/B16 的可判定半边与两条新边界在 §3.16 / §6.11。
-  未证部分明确划在边界上：视图层批量（B16）、坏档灵脉取整（B13）、坏档寄卖格号（B15）、
+  未证部分明确划在边界上：视图层批量（B16）、坏档灵脉不封顶（B13 剩余半边）、坏档寄卖格号（B15）、
   无账本老档的折扣折算（BL-5）——这四处都不在本轮「只改 formal + 文档」的范围内。
 - **第五轮（规则披露 / 事件门槛 / 设置修形）已结清**：12 条新不变量全部在定义域上通过，
   见 §3.17 与 §5.15；B28~B30 在 §3.18 / §6.12。仍不在命题内的部分：`gateRuleSummary`
@@ -1230,13 +1366,20 @@ spec。未提交 git。
   结构给出）；BF-3 没有枚举 2^46 全部子集（合并算法逐键单调给出全域界，枚举只核边界
   与紧性）；RS 的任意 n 件装配未全枚举（按槽位去重后至多 9 件，单件 / 二元 / 阈值两侧
   覆盖判定分支）；TB-1 的 36 点网格配合分段线性证明，不是连续域的符号证明。
+- **第七轮（读档修形的全函数性与不动点）已结清**：10 条新不变量在定义域上通过，
+  见 §3.20 与 §5.17；B59~B62 在 §6.14。未证边界明确划在这四处：逐字段域只到
+  `$state` 顶层字段（嵌套由 75 条显式路径覆盖，不是任意深度的笛卡尔积）；整链的
+  「总函数」可判定形式是「零站失败」而非数学全函数（域外仍可能被逐站 `try/catch`
+  吞进诊断）；链域里的数值经 `JSON.stringify` 重编码，NaN/±Infinity 不可达，
+  非有限值只在逐字段直注入与手改原始文本里出现；F63–F68 的旧侧是等价判据转录，
+  不执行父版本源码。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
 ## 9. 反例搜猎（`src/core/fuzz/`，第二至十九组）
 
-> 本节不属于上面 120 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
+> 本节不属于上面 130 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
 > 处理，只登记项在各节「边界」里单列。完整最小复现、输入空间与旧实现注入记录在
 > `docs/verification/property-tests.md` 的「反例搜猎」各节，本节只登记不变量编号与
@@ -2420,4 +2563,70 @@ rumdl check（两份登记）                                   0 issue
 `src/stores/endgame.ts` / `resources.ts` / `lore.ts` / `player.ts`；本页与
 `docs/verification/property-tests.md` 同步。故障注入两处：把 `endgame.sanitize`
 换回旧修形验证 F63 两个消费仍红；用 `minimize()` 把三处改坏缩到一处。
+未提交 git。
+
+### 第二十二组（F69 / F70 / B54–B58）
+
+第二十一组把 17 片存档信封当成随机输入，但坏值只到「数」；本组把同一张信封的
+形状空间扩到数字类坏形（对象 `{"toString":null}`、字符串数字 `"1e999"`/`"Infinity"`、
+own `__proto__`、深嵌套、日期串、`2^53±1`、超长值），先跑 4 个种子 × 5,000 组
+搜出残留缺口，修复后在另 4 个种子 × 5,000 组上复验。入口仍是
+`importSaveText → bootStores → sanitizeOfflineInputs` 真链路。
+
+#### 不变量（I22）
+
+- **I22-1 坊市数值字段有限且在设计域内**：修形后 `market.stock[*]` 的
+  `count ∈ [1, MARKET_MAT_COUNT]`、`tier ∈ [0, max(EQUIPMENT_TEMPLATES.tier)]`、
+  `minQualityRank ∈ [0, QUALITIES.length-1]`，`consign[*]` 的
+  `slot/tier/qualityRank` 同为有限非负整数；所有 `price` 的 `toNum` 有限。
+  任何条目（含对象/字符串数字/own `__proto__`/超长串）都不得让 `sanitize()` 抛错。
+- **I22-2 灵脉点数只含已知键**：修形后 `dongfu.veinPoints` 的键集恒等于
+  `VEINS` 的 `VeinId` 集；每值是有限非负整数且 ≤ `MAX_SAFE_INTEGER / 脉数`，
+  七脉求和与 `veinTotal` 必然有限。正常存档（已知键、总和 ≤100）原样保留；
+  B13 的「不按游容量封顶」边界不变。
+
+#### 反例与最小复现
+
+- **F69**：
+  `market:{stockedAt:now, stock:[{kind:"pill",idx:0,pillId:"p_huichun",
+  count:{"toString":null}, price:{m:1,e:0}}]}` → 旧 `stores/market.ts` 的裸
+  `Number(count)` 抛 `Cannot convert object to primitive value`，整站修形失败；
+  坏 count 留在货架，点买时 `Math.floor(count)` 再抛且灵石已扣。另
+  `count:"1e999"`（及 `tier` / `minQualityRank` / consign 的 `slot,tier,qualityRank`）
+  被修成 Infinity：买丹扣钱无货，买材料把 Infinity 件写进 `resources.herbs`。
+  修：`stockCount/boundedRank/finitePrice` 走 `asNonNegInt` / `asPrice` + 上界。
+- **F70**：`dongfu:{veinPoints:{m:1e308,e:1e308}}` → 旧修形只夹现有键，
+  未知键 `m/e` 留下、已知键缺失；引擎 `totalOf` 求和得 `veinTotal=Infinity`，
+  `investInfo` 判「灵脉容量已尽」，投点永久不可用。修：按 `VEINS` 重建白名单，
+  未知键丢弃、缺失键补 0、值夹到防溢上界。
+
+#### 边界（只登记，不修）
+
+- **B54 `quests.collectedAt` 微小正数**：首修 `ts > 0` 通过、`floor(ts)=0` 留键，
+  二次修才删；消费方视 0 为未收录，玩家可见影响低。
+- **B55 `reincarnation.insight=-1`**：首修得 0，二次修/下次读档被
+  `insightOnLoad(0, count)` 当作旧档缺栏补账（`count × 14`）。0 与「旧档缺失」
+  在修形入口不可区分，最小修会改迁移信号，超本批口径。
+- **B56 `dongfu.frac` 整片写成数字**：`{...1e308}={}` 丢 herb/ore/wudao 键；
+  引擎 `accrue` 下一拍按 rates 补回键，无崩溃/套利。
+- **B57 floor-to-zero 的零值键**：`cultivation.learned[*]=0.5` 首修留 0 级、
+  二次修删键；`inventory.pills[*]=5e-324` 首修留 0 件、二次修删键（与 B54 同形）。
+- **B58 `linggen.growthMult=1e308`**：F30 契约要求合法灵根的 `growthMult`
+  原样保留，故有限大值不裁；软阈值后 `cultPerSec=Infinity`（面板读数），
+  而结算 `gn(Infinity)` 归零 → 修为不涨。属读数/结算不一致，改它会动 F30 契约。
+
+#### 运行与范围
+
+```text
+第一波 4 种子 × 5,000 = 20,000 组（20251215–18）    搜出 F69/F70 与 B54–B56
+第二波 4 种子 × 5,000 = 20,000 组（20251219–22）    复验补出 B57/B58（修复前）
+第二波复跑（同一批种子）                            修复后 failures=0（仅 B51–B58 命中）
+bun run test -- src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts   7 passed（含 1,200 组属性）
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts          9 passed（含既有 5,000 组）
+相关 18 个 spec                                              423 passed
+```
+
+修复落在 `src/stores/market.ts` / `dongfu.ts`；新增
+`src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts`（故障注入 + 1,200 组属性循环）。
+临时 probe 与最小复现文件只用于搜猎，交付前删除（不在商品目录留下路径）。
 未提交 git。

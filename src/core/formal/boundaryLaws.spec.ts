@@ -6,10 +6,14 @@
  *   ① 把其中可判定的那一半变成机械判据（现状是红的就保留红的事实，不修产品源码）；
  *   ② 把「不可判定的那一半为什么不可判定 / 为什么只影响坏档」写成前提。
  *
- *   BL-1（B13，灵脉修形）：`dongfu.sanitize()` 只把非有限/负数归零，不取整。于是
- *        持久化 `insightPoints=3.7` 时，**参悟折扣按 3.7 算**（0.0148），而引擎的
- *        点数汇总与每点效果按 `Math.floor(3.7)=3` 算（0.012）。两个读数不同源。
- *        可达面只有坏档：正常投点只写整数。
+ *   BL-1（B13，灵脉修形，已被 F-new3 收紧）：`dongfu.sanitize()` 从前只把非有限/
+ *        负数归零、不取整，于是持久化 `insightPoints=3.7` 时参悟折扣按 3.7 算
+ *        （0.0148），而点数汇总与每点效果按 `floor(3.7)=3` 算（0.012），两个读数不同源。
+ *        F-new3 把修形改为**按已知 `VeinId` 白名单重建、值取有限非负整数、未知键丢弃**
+ *        （单值另加防溢上界；不按游容量 100 封顶 —— 那半边仍是 B13），持久化坏值不再
+ *        能带着小数进内存 —— 下面断言的是收紧后的口径；纯函数 `insightDiscountOf`
+ *        对分数入参的 floor 分歧仍在（运行期直接喂分数时可达），故保留 0..200 点扫描
+ *        作为该纯函数的边界。
  *   BL-2（B15，寄卖格号）：坏档一笔 `slot=1` 时，下一次寄卖算出的格号与既有格重号；
  *        一次带回 ≥3 笔寄卖时修形本身也会把尾部夹成同号（货架那一路会重排成唯一格号，
  *        两处口径不同）。**但 `collectConsign` 仍逐笔入账**——重号只影响柜面行。
@@ -57,34 +61,40 @@ function freshStore(major = 0): void {
   useResourcesStore().addStone(gn(1e6));
 }
 
-describe("边界登记 BL-1（B13）：灵脉点数不取整 → 折扣与点数的 floor 口径不同源", () => {
-  it("BL-1 sanitize 保留 3.7；折扣按 3.7 算，点数汇总与每点效果按 floor 3 算", () => {
+describe("边界登记 BL-1（B13，已被 F-new3 收紧）：灵脉点数按白名单重建并取整", () => {
+  it("BL-1 sanitize 把坏值取整、丢弃未知键；修形后折扣与点数汇总同源", () => {
     setActivePinia(createPinia());
     resetSaveReader();
     const dongfu = useDongfuStore();
-    // 坏档形状：两点各写成 3.7
-    dongfu.$patch({ veinPoints: { ...dongfu.veinPoints, gather: 3.7, insight: 3.7 } });
+    // 坏档形状：两点各写成 3.7，另带一个白名单之外的键
+    dongfu.$patch({
+      veinPoints: { ...dongfu.veinPoints, gather: 3.7, insight: 3.7, ghost: 99 },
+    } as never);
     dongfu.sanitize();
-    // 修形只清负数/非有限，不取整 —— 这正是 B13 的可判定事实
-    expect(dongfu.veinPoints.insight, "修形不该把 3.7 取整（现状）").toBe(3.7);
-    expect(dongfu.veinPoints.gather).toBe(3.7);
+    // F-new3 的收紧：值取有限非负整数，未知键丢弃
+    expect(dongfu.veinPoints.insight, "小数应取整").toBe(3);
+    expect(dongfu.veinPoints.gather).toBe(3);
+    expect(Object.hasOwn(dongfu.veinPoints, "ghost"), "白名单外的键应丢弃").toBe(false);
 
-    // 折扣走原始值 3.7（1.48%）；点数汇总走 floor，每点效果也走 floor（各 3 点 → 1.2%）
-    expect(dongfu.insightDiscount, "参悟折扣 = 3.7 × 每点").toBeCloseTo(
-      3.7 * INSIGHT_DISCOUNT_PER_POINT,
-      12,
-    );
-    expect(dongfu.insightDiscount, "折扣不等于按 3 点算的值").not.toBeCloseTo(
+    // 修形后三个读数同源：折扣按 3、汇总 3+3、每点效果按 3
+    expect(dongfu.insightDiscount, "修形后折扣 = 3 × 每点").toBeCloseTo(
       3 * INSIGHT_DISCOUNT_PER_POINT,
       12,
     );
-    expect(dongfu.veinTotal, "已投总点数按 floor 汇总").toBe(3 + 3);
-    expect(dongfu.veinMods.cultivationSpeed, "每点效果按 floor 的点数缩放（3 × 0.4%）").toBeCloseTo(
+    expect(dongfu.veinTotal, "已投总点数").toBe(3 + 3);
+    expect(dongfu.veinMods.cultivationSpeed, "每点效果按 3 点缩放（3 × 0.4%）").toBeCloseTo(
       3 * 0.004,
       12,
     );
 
-    // 纯函数那一半：折扣单调、非负、封顶 0.5（坏点数值不会把它推成无穷）
+    /*
+     * 纯函数那一半的边界仍在：`insightDiscountOf` 对分数入参直接按分数算，而引擎的
+     * 汇总/每点效果按 floor 算 —— 运行期若绕过修形直接喂分数，两个读数仍会分家。
+     * 读档链已由 F-new3 把持久化小数夹成整数，故这只是纯函数入口的边界。
+     */
+    expect(insightDiscountOf(3.7), "分数入参按分数算").not.toBeCloseTo(insightDiscountOf(3), 12);
+
+    // 折扣单调、非负、封顶 0.5（坏点数值不会把它推成无穷）
     let checked = 0;
     let previous = -1;
     for (let points = 0; points <= 200; points += 1) {

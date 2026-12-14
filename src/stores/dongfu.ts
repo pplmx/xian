@@ -12,6 +12,7 @@ import {
   FORGE_LEVEL_PER_CAP,
   OFFLINE_CAP_HOURS,
 } from "@/data/constants";
+import { asNonNegInt, asRecord } from "@/utils/saveShape";
 import { mergeMods } from "@/core/statsCalc";
 import {
   allDongfuMaxed,
@@ -21,6 +22,12 @@ import {
   produceOf,
 } from "@/core/engineFacilities";
 import { veinModsOf, veinStateOf, veinTotalOf } from "@/core/engineVeins";
+
+/**
+ * 单脉点数的防溢上界。正常投点远小于它（游容量 100）；只有坏档才可能到这一档，
+ * 而上界保证七脉相加仍是有限数（不会把 veinTotal 顶成 Infinity）。
+ */
+const VEIN_VALUE_CEIL = Math.floor(Number.MAX_SAFE_INTEGER / VEINS.length);
 
 export const useDongfuStore = defineStore(
   "dongfu",
@@ -144,9 +151,23 @@ export const useDongfuStore = defineStore(
         nextFrac[key] = Number.isFinite(raw) && raw > 0 ? raw % 1 : 0;
       }
       frac.value = nextFrac;
-      const nextVein = { ...veinPoints.value };
-      for (const id of Object.keys(nextVein) as VeinId[]) {
-        if (!Number.isFinite(nextVein[id]) || nextVein[id] < 0) nextVein[id] = 0;
+      /*
+       * 灵脉点数按**已知 VeinId 白名单重建**，不是"遍历现有键夹一遍"。
+       *
+       * 只夹现有键会留下坏档塞进来的未知键：整片写成 `{m:1e308,e:1e308}` 时，
+       * 两个键都在（且「有限非负」），引擎 `totalOf` 会把它们一起求和 ——
+       * `veinTotal` 变成 Infinity，`investInfo` 判「灵脉容量已尽」，灵脉投点
+       * 从此永久不可用。重建同时补齐缺失的已知键（整片写成字符串/数字时，
+       * 展开只剩错键）。
+       *
+       * 每个值只加一道**防溢上界**（≈ MAX_SAFE_INTEGER / 脉数），保证逐脉求和
+       * 不可能 Infinity。这里不按游容量 100 裁剪 —— 「修形不封顶」是已登记的
+       * B13 边界（见 dongfuBuildFuzz 的红线），本批只修"未知键参与求和"。
+       */
+      const rawVein = asRecord<unknown>(veinPoints.value);
+      const nextVein = {} as Record<VeinId, number>;
+      for (const def of VEINS) {
+        nextVein[def.id] = Math.min(asNonNegInt(rawVein[def.id], 0), VEIN_VALUE_CEIL);
       }
       veinPoints.value = nextVein;
     }

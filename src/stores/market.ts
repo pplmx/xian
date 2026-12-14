@@ -15,8 +15,9 @@ import { acquirePill } from "@/core/progress";
 import { acquireEquipment } from "@/core/loot";
 import { useInventoryStore } from "@/stores/inventory";
 import { pillDef } from "@/data/pills";
-import { equipmentTemplate } from "@/data/equipment";
-import { qualityDef } from "@/data/qualities";
+import { EQUIPMENT_TEMPLATES, equipmentTemplate } from "@/data/equipment";
+import { QUALITIES, qualityDef } from "@/data/qualities";
+import { gnZero, toNum } from "@/utils/gnum";
 import {
   consignPrice,
   generateMarketStock,
@@ -34,6 +35,31 @@ import {
   type MarketSlot,
 } from "@/data/market";
 import { asArray, asFiniteNumber, asNonNegInt, asPrice } from "@/utils/saveShape";
+
+/** 货架/寄卖的数字字段只认数据表内的有限整数：坏档不许把阶位或件数修成天文数 */
+const MAX_STOCK_COUNT = MARKET_MAT_COUNT;
+const MAX_EQUIP_TIER = Math.max(...EQUIPMENT_TEMPLATES.map((t) => t.tier));
+const MAX_QUALITY_RANK = QUALITIES.length - 1;
+
+/** 一格的件数：有限非负整数，至少 1，至多本店一摞 */
+function stockCount(raw: unknown): number {
+  return Math.max(1, Math.min(MAX_STOCK_COUNT, asNonNegInt(raw, 1)));
+}
+
+/** 阶位/品相档：有限非负整数并夹到数据表上限（负值/NaN/对象回 0） */
+function boundedRank(raw: unknown, max: number): number {
+  return Math.min(max, asNonNegInt(raw, 0));
+}
+
+/**
+ * 标价：`asPrice` 只保证 m/e 是有限数，`{"m":1e308,"e":1e308}` 的指数仍能把
+ * `toNum` 顶成 Infinity（界面显示 ∞、余额比较失真）。超出 double 可表示范围的价
+ * 一律作废 —— 正常生成的价格远小于这个范围。
+ */
+function finitePrice(raw: unknown): ReturnType<typeof asPrice> {
+  const price = asPrice(raw);
+  return Number.isFinite(toNum(price)) ? price : gnZero();
+}
 
 /**
  * `expired` = 点下去的这一瞬正好跨过换货窗口:货架已整架换新,`idx` 指的是另一格货。
@@ -67,8 +93,8 @@ export const useMarketStore = defineStore(
             kind,
             idx,
             pillId: raw.pillId,
-            count: Math.max(1, Math.floor(Number("count" in raw ? raw.count : 1) || 1)),
-            price: asPrice("price" in raw ? raw.price : undefined),
+            count: stockCount("count" in raw ? raw.count : 1),
+            price: finitePrice("price" in raw ? raw.price : undefined),
             sold,
           });
         } else if (kind === "material") {
@@ -78,8 +104,8 @@ export const useMarketStore = defineStore(
             kind,
             idx,
             matId,
-            count: Math.max(1, Math.floor(Number("count" in raw ? raw.count : 1) || 1)),
-            price: asPrice("price" in raw ? raw.price : undefined),
+            count: stockCount("count" in raw ? raw.count : 1),
+            price: finitePrice("price" in raw ? raw.price : undefined),
             sold,
           });
         } else {
@@ -99,10 +125,10 @@ export const useMarketStore = defineStore(
           clean.push({
             kind,
             idx,
-            tier: Math.max(0, Math.floor(Number("tier" in raw ? raw.tier : 0) || 0)),
-            minQualityRank: Math.max(
-              0,
-              Math.floor(Number("minQualityRank" in raw ? raw.minQualityRank : 0) || 0),
+            tier: boundedRank("tier" in raw ? raw.tier : 0, MAX_EQUIP_TIER),
+            minQualityRank: boundedRank(
+              "minQualityRank" in raw ? raw.minQualityRank : 0,
+              MAX_QUALITY_RANK,
             ),
             ...(typeof seedShift === "number" &&
             Number.isInteger(seedShift) &&
@@ -110,7 +136,7 @@ export const useMarketStore = defineStore(
             seedShift < MARKET_SLOTS
               ? { seedShift }
               : {}),
-            price: asPrice("price" in raw ? raw.price : undefined),
+            price: finitePrice("price" in raw ? raw.price : undefined),
             sold,
           });
         }
@@ -137,13 +163,10 @@ export const useMarketStore = defineStore(
           : -1;
         if (finishAt < 0) continue;
         posts.push({
-          slot: Math.max(0, Math.floor(Number("slot" in raw ? raw.slot : posts.length) || 0)),
-          tier: Math.max(0, Math.floor(Number("tier" in raw ? raw.tier : 0) || 0)),
-          qualityRank: Math.max(
-            0,
-            Math.floor(Number("qualityRank" in raw ? raw.qualityRank : 0) || 0),
-          ),
-          price: asPrice("price" in raw ? raw.price : undefined),
+          slot: asNonNegInt("slot" in raw ? raw.slot : posts.length, posts.length),
+          tier: boundedRank("tier" in raw ? raw.tier : 0, MAX_EQUIP_TIER),
+          qualityRank: boundedRank("qualityRank" in raw ? raw.qualityRank : 0, MAX_QUALITY_RANK),
+          price: finitePrice("price" in raw ? raw.price : undefined),
           finishAt,
           name: "name" in raw && typeof raw.name === "string" ? raw.name : "",
         });

@@ -189,6 +189,8 @@ const EXEMPT_SUBJECTS = [
   "resources.qi",
   "lore.studyFrac",
   "player.reincarnation.insight",
+  // ㉔ 修形总函数:fuzz 后 studyFrac 下界 0
+  "fixedStudyFrac",
 ] as const;
 
 /**

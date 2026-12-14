@@ -67,6 +67,11 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 这一批不再按分片出题，而是把 17 片存档信封当成一个随机输入：先攒一份富状态
 基档，再固定种子改坏若干分片/嵌套字段，走真实导入链后读全部 store 的 computed
 与 views 使用的 core 纯函数。搜出并修复 **6 条坏档可达缺陷**（F63–F68）。
+第三十一批继续整档信封，但把坏形状从「数」扩到「数字类坏形」：对象
+（`{"toString":null}`）、字符串数字（`"1e999"` / `"Infinity"`）、own
+`__proto__`、深嵌套、日期串与 `2^53+1`。先用 4 个种子跑 20,000 组搜出 F69/F70
+与 B54–B56；修复后用另 4 个种子复验，又搜出 B57/B58 并补登记；再以同一批种子
+跑 20,000 组全绿。见「第三十一批：整档坏数字形状（F69/F70）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 61 个。
 
 ## 结论
@@ -273,9 +278,17 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   `object is not iterable`（F63）；负灵石/负灵气过修形后原样保留、灵气无上界（F64）；
   `lore.studyFrac` 负值让藏经阁永久停摆、1e9 一键喂满丹方（F65）；
   `reincarnation.count=1e308` 折出 Infinity 宿慧（F66）；`trialRecords.bestRounds`
-  未修形，下一次通关把 NaN 写进档（F67）；小数 `major/sub` 未取整，`realmDef(0.5)`
-  取到 undefined 后 `realmName` / `expReq` / `finalStats` 整片抛错（F68）。
+ 未修形，下一次通关把 NaN 写进档（F67）；小数 `major/sub` 未取整，`realmDef(0.5)`
+ 取到 undefined 后 `realmName` / `expReq` / `finalStats` 整片抛错（F68）。
   六条都先复现红、再修根因、再跑绿；故障注入与最小化见「反例搜猎（第二十一组）」。
+- 第三十一批在 `src/core/fuzz/` 补 1 个 spec（整档坏数字形状，含 1,200 组属性循环），
+  搜出并修复 **2 条缺陷**：`market.sanitize` 用裸 `Number(...)` 转货架/寄卖的件数、
+  阶位与品相档 —— 对象形态抛 `TypeError` 让整站修形失败（坏 `count` 原样留下，
+  点买时再抛且灵石已扣），`"1e999"` 则修成 `Infinity`（货架显示 ∞、买丹扣钱无货、
+  买材料把 Infinity 件写进资源账）（F69）；`dongfu.sanitize` 只夹 `veinPoints` 现有键、
+  不重建 VeinId 白名单，整片写成 `{m:1e308,e:1e308}` 时未知键被引擎求和成
+  `veinTotal=Infinity`，灵脉投点永久判「容量已尽」（F70）。另登记 5 条只修形状、不修
+  语义的边界（B54–B58）。见「第三十一批：整档坏数字形状（F69/F70）」。
 
 ```bash
 cd /workspace/xian
@@ -4871,6 +4884,126 @@ rumdl check（两份登记）                                   0 issue
 `endgame.*TutorialSeen` / `game.started` / `game.saveVersion`）、`player.bond=0/false`
 （falsy，消费方都有 `if (bond)` 守卫，未发现崩溃）、`worldClears.clears` 负计数与
 `player.exp/age` 负值（无资源套利或崩溃路径）。未提交 git。
+
+## 第三十一批：整档坏数字形状（F69/F70）
+
+第二十一组把一个坏值当成「数」或「字符串」；这一批把同一张 17 片信封的坏形状
+换成**数字类坏形**：对象（`{"toString":null}`、`{"toString":{},"valueOf":{}}`、
+own `__proto__`、`constructor.prototype`）、字符串数字（`"1e999"`、`"Infinity"`、
+`"0x10"`、`" 42 "`）、日期串、深嵌套、超长串、`2^53±1`、`±1e308`、`-0`。
+入口与第二十一组完全相同：富状态基档 → 固定种子改坏 → 真导入 → 17 站修形 →
+全部 store computed + views 使用的 core 纯函数。
+
+### 输入空间与规模
+
+```text
+分片        17 个持久化分片，轮转保证 17/17 覆盖
+路径        从富状态基档枚举：player 123 / resources 38 / lore 48 / dongfu 50 /
+            cultivation 38 / inventory 45 / quests 60 / adventure 78 / endgame 127 /
+            loadouts 37 / settings 51 / game 32 / diag 29 / pacing 31 / market 56 /
+            bounty 61 / apprentice 36
+每例        1~6 处改坏；整片替换只取能过导入门槛的形状（game 必须是对象）
+第一波      种子 20251215/16/17/18 × 5,000 = 20,000 组（搜猎）
+第二波      种子 20251219/20/21/22 × 5,000 = 20,000 组（修复前复验，补出 B57/B58）
+第二波复跑  种子 20251219/20/21/22 × 5,000 = 20,000 组（修复后全绿）
+探针        每次读全部 17 个 store 的 259 个 computed 取值；每例同一 pinia 连修两次
+            比 $state；每 20 组把修形后的 17 片重新导入再修一次比 $state
+根因确认    8 个种子；修复前 40,000 次、修复后 20,000 次（临时 probe，交付前删除）
+```
+
+第一波搜出 F69/F70 与 B54–B56；修复后第二波先复验、补出 B57/B58 并登记，
+再以同一批种子重跑 20,000 组：全部无失败，只剩已登记边界（B51–B58）被命中。
+8 个种子合计 60,000 次执行，17 片在每一波都全轮转。
+
+### F69：坊市修形用裸 `Number(...)`（真缺陷，已修）
+
+`stores/market.ts` 的 stock / consign 修形用
+`Math.max(1, Math.floor(Number("count" in raw ? raw.count : 1) || 1))` 这类写法
+转存档字段，同文件已有 `asNonNegInt` / `asPrice` 却绕开了它们。两处后果：
+
+- **对象形态抛错**。最小输入：
+  `data={game:{started:true}, player:{major:3}, resources:{spiritStone:{m:1000,e:0}},
+  market:{stockedAt:now, stock:[{kind:"pill", idx:0, pillId:"p_huichun",
+  count:{"toString":null}, price:{m:1,e:0}}]}}`。
+  旧实现 `Number(count)` 抛 `TypeError: Cannot convert object to primitive value`，
+  `sanitizeOfflineInputs` 记「1 个分片修形失败」，market 整片未修形；随后点买这一格，
+  `core/progress.ts` 的 `Math.floor(count)` 再抛一次，而 `spendStone` 已在前
+  —— **灵石扣了、货没给**（实测 1000 → 999）。
+- **字符串数字变 Infinity**。最小输入：同一格 `count:"1e999"`（或 `"Infinity"`、
+  `tier:"1e999"`、`minQualityRank:"1e999"`、consign 的 `slot/tier/qualityRank`）。
+  旧实现 `Math.max(1, Math.floor(Number(...)))` 不挡 Infinity：货架 count/tier 修成
+  `Infinity`；买丹药时 `acquirePill` 拒收非有限件数、格子照常置 sold（扣钱无货）；
+  买材料则 `addSmall("herb", Infinity)`，`resources.herbs[1]` 变成 Infinity。
+  再导入时 JSON 把 Infinity 变 null，又回落到 1/0 —— 同一份档跨读档漂移。
+
+**修法**（`src/stores/market.ts:40-62` 的 `stockCount/boundedRank/finitePrice`）：
+件数改 `asNonNegInt` 并夹到本店一摞（`MARKET_MAT_COUNT=12`）；阶位夹到
+`EQUIPMENT_TEMPLATES` 最大 tier，品相档夹到 `QUALITIES.length-1`；价格先 `asPrice`
+再要求 `toNum` 有限（否则归零）；consign 的 slot 同样改 `asNonNegInt`。
+修形不再抛错，所有数值字段都落回数据表内的有限整数。
+
+### F70：灵脉点数不重建已知键白名单（真缺陷，已修）
+
+最小输入：`data={game:{started:true}, player:{major:3},
+dongfu:{veinPoints:{m:1e308,e:1e308}}}`。
+
+旧 `stores/dongfu.ts` 只遍历 `veinPoints` 现有键做「有限非负」检查，未知键 `m/e`
+被留下、已知 VeinId 缺失；引擎 `totalOf` 把所有键求和 → `veinTotal=Infinity`，
+`investInfo` 判「灵脉容量已尽」，灵脉投点从此永久不可用（界面同时显示 ∞）。
+
+**修法**（`src/stores/dongfu.ts:30,167-172`）：按 `VEINS` 白名单重建
+`Record<VeinId, number>`，缺失键补 0、未知键丢弃、值取 `asNonNegInt` 并夹到
+`MAX_SAFE_INTEGER / 脉数` 的防溢上界。正常存档只含已知键且总和 ≤100，原样保留；
+「修形不按游容量 100 封顶」是既有 B13 边界，本批不动（`dongfuBuildFuzz` 的
+`veinPoints.gather=1e6` 红线仍绿）。
+
+### 故障注入（确认判别力）
+
+```text
+旧 market.sanitize（裸 Number）→ 同一最小输入
+  station failed: market: TypeError: Cannot convert object to primitive value
+旧 market.sanitize（"1e999"）  → market.stock[0].count === Infinity
+旧 dongfu.sanitize（只夹现有键）→ veinPoints 仍含 m/e，veinTotal === Infinity
+```
+
+新 spec 的 `F69 故障注入` / `F70 故障注入` 把两段旧实现原样装回 store，
+同一份输入重跑，断言旧实现仍会红、现实现修回；这是回归用例的判别力证明，
+不是口头承诺。
+
+### 边界（只登记，不修）
+
+- **B54 `quests.collectedAt` 微小正数**：`collectedAt[key]=0.5` 首修
+  `ts > 0` 通过、`Math.floor(ts)` 得 0 并留键；二次修 `ts > 0` 不成立才删。
+  消费方 `collectedAtOf` 把 0 当未收录，玩家可见影响低，未改。
+- **B55 `reincarnation.insight=-1`**：首修 `Math.max(0,-1)=0`；二次修/下次读档
+  `insightOnLoad(0, count)` 把合法 0 当「旧档缺栏」，按 `count × 14` 补账
+  （count=3 得 42）。0 与「旧档缺失」在修形入口不可区分，最小修要么改迁移信号、
+  要么把坏值也走补账；两者都超出本批口径，登记待决。
+- **B56 `dongfu.frac` 整片写成数字**：`{...1e308}` 得 `{}`，herb/ore/wudao 键
+  首修后缺失；引擎 `accrue` 下一拍会按 rates 补回键，再导入又回到默认 0，
+  无崩溃或资源套利，登记。
+- **B57 floor-to-zero 的零值键**：`cultivation.learned.m_taixuan=0.5` 首修留
+  0 级、二次修删键；`inventory.pills.p_huichun=5e-324` 首修留 0 件、二次修删键。
+  与 B54 同一形状（`if (n > 0) map[id] = Math.floor(n)`），本批只登记。
+- **B58 `linggen.growthMult=1e308`**：F30 的既有契约是「合法根、顺序、
+  `gradeName`、`growthMult` 一律原样」，故有限大值不被裁。结果：修炼速度软阈值
+  后 `cultPerSec=Infinity`（面板读数），而结算 `gn(Infinity)` 归零 →
+  实际修为不涨。属坏档可达的读数/结算不一致，未改（会动 F30 契约）。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts   7 passed（含 1,200 组属性，约 9s）
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts          9 passed（含既有 5,000 组，约 100s）
+bun run test -- src/core/fuzz/market* dongfu* marketStock veinService veinVisibility …
+  src/core/formal/sanitizeTotalLaws.spec.ts                     18 files / 423 tests passed
+```
+
+修复落在 `src/stores/market.ts`（F69）、`src/stores/dongfu.ts`（F70）；新增
+`src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts`（含故障注入与 1,200 组属性循环，
+正式套件 ≤5,000 组）；本页与 `docs/verification/invariants.md` 同步。
+临时 probe 与最小复现文件只用于搜猎，交付前删除（不在商品目录留下路径）；
+`/tmp` 下的种子摘要不入库。未提交 git。
 
 ## 没覆盖的 Bug 与原因
 
