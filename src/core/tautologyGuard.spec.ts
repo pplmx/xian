@@ -173,6 +173,10 @@ const EXEMPT_SUBJECTS = [
   // ⑮ 弟子境界与洞府零头:均下界 0
   "firstTask().rewardMajor",
   "dongfu.frac.herb",
+  // ⑯ 共鸣/天劫夹具:花费与三维折算都可为 0、不许为负
+  "plan.cost.dust",
+  "bare.resist",
+  "bare.guard",
 ] as const;
 
 /**

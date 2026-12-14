@@ -458,10 +458,26 @@ export function waveDamage(
     waveMultiplier(def, wave, waves, relief);
   // 裂魂:攻势足者可硬生生削去几分劫威(减免按 prep.burst 星级查表,UI 星级即结算输入)
   if (def.id === "soulrend") dmg *= 1 - SOULREND_BURST_RELIEF[effectiveBurstTier(mods, relief)]!;
-  // 濒危减伤(背水路数)在气血垂危时同样护持渡劫
-  if (hpLeft < TRIB_LOW_HP_TRIGGER) dmg *= 1 - lowHpRed;
   // 天时(雷鸣日渡劫更难,tribulationMult>1):预览与结算共用同一乘数,审计基线不传则默认 1
   dmg *= weatherMult;
+  /*
+   * 濒危减伤(背水路数)在气血垂危时同样护持渡劫。
+   *
+   * 按**跨阈值拆分**计,不是「波前水位低于 0.3 就整击打折」——
+   * 后者有个方向相反的副作用:多一点点护持/回血把波前水位抬到阈值以上,
+   * 这一击就吃满伤害,于是**加防御反而更凶**。实测最小反例:
+   * 雷鸣劫 5 波、`lowHpReduction: 0.16`,加 `shieldOnStart: 0.02` 后
+   * 从「活下来剩 1.9%」变成「第 5 波坠劫」（F55）。
+   *
+   * 拆分口径：阈值以上的那一段伤害全吃，只有打在阈值以下的那一段乘
+   * `1 - lowHpRed`。它对 hpLeft 与 lowHpRed 都单调（阈上斜率为 1，
+   * 阈下斜率为 0 或 1-lowHpRed），且完全落在阈值以下时与旧口径逐值相同；
+   * 只有「一击跨阈值」的少数场景略偏易，那是把旧口径的悬崖改成斜坡的必然代价。
+   */
+  if (lowHpRed > 0) {
+    const aboveThreshold = Math.max(0, hpLeft - TRIB_LOW_HP_TRIGGER);
+    dmg = Math.min(dmg, aboveThreshold) + Math.max(0, dmg - aboveThreshold) * (1 - lowHpRed);
+  }
   return dmg;
 }
 

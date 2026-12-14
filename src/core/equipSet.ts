@@ -99,11 +99,31 @@ function loadoutOf(equipped: EquipmentInstance[]): {
   return { loadout: { equipped: slots }, byUid };
 }
 
-/** 已装备件中,同 set 的件数统计 */
+/**
+ * 已装备件中,同 set 的件数统计。
+ *
+ * 这里**不能**从引擎的 `resolveLoadout().sets` 投影:库的 `sets` 只报
+ * 「已达 required 的套」（packages/engine/src/equipment.ts 里 `if (active.length > 0)`），
+ * 于是只戴 1 件两件套时读成 0，而装备详情页要照实显示「1/2」
+ * （`EquipmentDetailDialog.vue` 的 `setCounts(...).get(setId) ?? 0`）。F54 回归见
+ * `src/core/fuzz/equipSetAffixFuzz.spec.ts`。
+ *
+ * 计数按槽位去重（同槽后装顶掉前者），与 `loadoutOf` 交给库的装配表同一语义；
+ * 「哪些套真的激活」仍由库判（见 `activeSets`），本函数只回答件数。
+ */
 export function setCounts(equipped: EquipmentInstance[]): Map<string, number> {
-  const { loadout, byUid } = loadoutOf(equipped);
-  const stats = ENGINE_WORLD.equipment.resolveLoadout(loadout, byUid);
-  return new Map(stats.sets.map((s) => [s.id, s.pieces]));
+  const bySlot = new Map<string, EquipmentInstance>();
+  for (const it of equipped) {
+    const template = equipmentTemplate(it.templateId);
+    if (template) bySlot.set(template.slot, it);
+  }
+  const counts = new Map<string, number>();
+  for (const it of bySlot.values()) {
+    const set = equipmentTemplate(it.templateId)?.set;
+    if (!set) continue;
+    counts.set(set, (counts.get(set) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** 当前激活的共鸣(件数达标)列表 */

@@ -1839,3 +1839,96 @@ bun scripts/docs-check.mjs                       exit=0
 撤回两处修法 / 把取顶层改成 `[0]` / 删掉迟到分支的 `blockSaveWrites()`，对应判据
 当场红；恢复后逐字一致、全绿。README / `docs/development.md` 只同步 spec 文件计数
 （`docs-check` 核对 1048 / 968）。未提交 git。
+
+### 第十七组（F52–F55 / B42–B43）
+
+第十五组问「修形链外还有谁」，第十六组问「同一个事实两个消费者说的是不是同一句话」。
+本组换的是**定义域的边界**：修形筛到「这是哪一件」为止，而消费侧读的是元素字段、
+件数与阈值落差。
+
+```text
+修形层     数组形状对 + id 认得           vs  元素字段（法宝 level / 器魂 grade）
+引擎的 set 只报已达 required 的套          vs  详情页要的「同套件数」
+波前水位   低于 0.3 才打折                vs  一击跨阈值时那段伤害
+```
+
+#### 不变量（I17）
+
+- **I17-1 持久化法宝/器魂的每个元素都必须修成消费侧读得下去的形状**。定义域：
+  `inventory.artifacts[*].{defId, level}` × `defId` 重复 × `equippedArtifacts` 重复/幽灵 ×
+  `endgame.souls[*].{uid, type, grade, fromName}` × `equippedSouls` 幽灵/超槽。断言：
+  修形后 `level` 是 0..9 整数、`grade` 是 0..5 整数、`fromName` 是字符串；按 `defId`/`uid`
+  唯一；`artifactValue` / `artifactLevelLabel` / `soulName` / `soulMods` / `soulOverview`
+  对修形后的状态不抛且不出 NaN；合法记录过修形逐字不变。
+  **F52/F53 修复前缺 grade 让 `soulGradeDef(undefined)` 返回 undefined（器魂页与
+  `player.celestialStats` 抛 TypeError）；对象 level 印「祭炼 NaN/9 重」；重复 defId
+  让同一件法宝的被动计两遍。**
+- **I17-2 共鸣件数 = 装配表上的真实件数（含未达 required 的部分）**。定义域：
+  九槽不撞槽的随机装配 × 每套 required × 同槽先后换装。断言：`setCounts` 与按
+  `equipmentTemplate.set` 逐件计数一致（同槽只算后装）；达 required 的套由引擎判，
+  `activeSets` / `setHookMods` 与件数同源。**F54 修复前 `setCounts` 只投影引擎的
+  `sets`（只含已激活套），只戴一件时详情页把「1/2」读成「0/2」。**
+- **I17-3 天劫的防御性词条不得让结果更凶**。定义域：21 境 × 5 劫型 × 随机天时 ×
+  随机三维折算 × `shieldOnStart / regenPerRound / lifesteal / tribulationResist /
+  damageReduction`（压回现实词条上限）各加一份正增量。断言：幸存不得翻成坠劫；
+  坠劫不得更早；同一波坠劫时 `minHp` 不降（跨波次的 `minHp` 不可比，见 B43）。
+  **F55 修复前濒危减伤按波前水位触发，多 2% 护持把「活下来剩 1.9%」翻成第 5 波坠劫。**
+- **I17-4 宿慧的阶段与补认只有一条边界**。定义域：五项认知表 × 存量 × 阶阈值。
+  断言：`stageAt` 单调、每个阶段在自己阈值上落自己；`nextStageAfter` 的阈值大于输入；
+  `loreInsight` 非负且对每一项认知单调；`carryLorePreview ≥ carryLoreInsight/3`；
+  `all` 口径下预告恰为全表。（本组是对既有 `reincarnationPreviewFuzz` 的补边，无新反例。）
+
+#### 反例与最小复现
+
+- **F52** 导入 `endgame:{souls:[{uid:"s1",type:"fengmang"}],equippedSouls:["s1"]}` →
+  `sanitizeOfflineInputs()` → `soulName(soul)` / `soulMods(soul)` 抛
+  `TypeError: reading 'mult'`。修：`stores/endgame.ts` 的 `sanitize` 逐元素补
+  `grade = clamp(0..5)`（缺省 0）与 `fromName` 字符串兜底，未知 type 保留。
+- **F53** ① `artifacts:[{defId:"af_muyu",level:{}},{defId:"af_lihuo",level:"x"}]` →
+  `artifactLevelLabel` 印「祭炼 NaN/9 重」、被动行 NaN；② 同一 `defId` 两条且
+  `equippedArtifacts` 两个相同 id → `equipMods.maxHpPct=0.1`（正常 0.05）。修：
+  `stores/inventory.ts` 按 `defId` 去重、level 夹 0..9、随身表去重；
+  `data/artifacts.ts` 的等级钳制收成 `safeLevel`（合法 0..9 逐位等价）。
+- **F54** 只戴一件 `w_xuantie`：`setCounts(...).get("s_tiebi")` 是 undefined，
+  `EquipmentDetailDialog.vue:537` 的 `?? 0` 读成 0；同屏 `resonanceGap` 却按
+  wornIds 报「还差 1 件」。修：`core/equipSet.ts` 的 `setCounts` 改为按槽位去重后
+  直接数 `equipmentTemplate(...).set`；`activeSets`/`setHookMods` 仍走引擎。
+- **F55** `kind="thunder"`、`targetMajor=2`、`stat={resist:0.18, guard:0.2905}`、
+  `mods={lowHpReduction:0.16}` 时 `traceTribulation` 存活剩 1.94%；再加
+  `shieldOnStart:0.02` 变第 5 波坠劫。修：`waveDamage` 的濒危减伤改为跨阈值拆分
+  （阈上全吃、阈下那段乘 `1-lowHpRed`），预告与结算仍共用同一函数。
+
+#### 边界
+
+- **B42 坏档法宝件数超过当前席位**（坏档，不修）：`equippedArtifacts` 修形后只做
+  认得/去重/指向持有表，不按 `artifactSlotsFor(major) + artifactSlotBonus(heritage)`
+  截断。正常游玩不可达（转世清空、席位只增、`applyLoadout` 自己会截）；修点在
+  `sanitizeOfflineInputs`（player/inventory 都修完之后），不能让 inventory 单边读 major。
+- **B43 `traceTribulation.minHp` 跨坠劫波次不可比**（口径，不是缺陷）：撑得更久的
+  终值可能更深（第 4 波 -0.012 → 第 5 波 -0.336），`failedRate` 的注释明写「撑得更久
+  永远是更好的结果」。单调性判据按「不更早坠劫 + 同波/幸存时 minHp 不降」写。
+
+#### 误报排除（本组不重开）
+
+- 未知 `defId` 的法宝丢弃是既有口径；未知 `type` 的器魂保留是刻意 ——
+  `soulName` / `soulTypeDesc` / `soulModsFor` 三处都有兜底，不删玩家已凝形意。
+- `artifactLevelMult(-20)` / `(1e9)` 旧实现已钳到 0/9，不产生 NaN；漏的是对象与
+  非数字字符串。
+- 词条转移 500 组随机输入没有新反例（词条守恒 / 封存守恒 / 价非负 / 落位顺序 /
+  期望次数有限性全绿）；`expectedRollsToHit` 对不可落词条返回 Infinity 是接口约定。
+- 天劫「加防御后终值更深」若同时更晚坠劫，不是缺陷（见 B43），不要按全局 minHp 判红。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 48 passed (48)
+相关既有 spec（26 个）                            Test Files 26 passed (26)
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批 8 个改动文件）  0 warning / 0 error；格式正确
+```
+
+修复涉及 `core/equipSet.ts`（F54）、`core/tribulationDecision.ts`（F55）、
+`stores/endgame.ts`（F52）、`stores/inventory.ts` 与 `data/artifacts.ts`（F53）；
+新增三个 fuzz spec；本页与 `docs/verification/property-tests.md` 同步；B42–B43 只登记。
+故障注入：把五处产品文件分别 `git checkout` 回 HEAD，对应判据当场红；恢复后逐字一致、
+全绿。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。

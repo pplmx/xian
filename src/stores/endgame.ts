@@ -18,10 +18,11 @@ import {
   celestialWorldDef,
   daoPathDef,
 } from "@/data/endgame";
-import { SOUL_SLOTS, soulMods as soulModsOf, type SoulInstance } from "@/data/souls";
+import { SOUL_GRADES, SOUL_SLOTS, soulMods as soulModsOf, type SoulInstance } from "@/data/souls";
 import {
   asArray,
   asFiniteNumber,
+  asNonNegInt,
   asNumberRecord,
   asObjectOrNull,
   asRecordOf,
@@ -237,11 +238,25 @@ export const useEndgameStore = defineStore(
           typeof r === "object" &&
           Number.isFinite((r as { value?: unknown }).value as number),
       );
+      /*
+       * 器魂只筛到 uid 是不够的 —— `grade` 是**直接乘进结算与文案**的字段:
+       * `soulModsFor` 走 `soulGradeDef(grade).mult`,`soulName` 走 `.name`,
+       * SoulsView 排序、器魂页卷首深度、天界属性（endgame.soulMods）都会读它。
+       * 坏档里缺 `grade` / 写成字符串时,`soulGradeDef(NaN)` 返回 undefined,
+       * 于是打开器魂页或任意读天界属性的页面都抛 `reading 'mult'`（F52）。
+       * 修形口径与装备一致:数值字段修成定义域内的有限整数,不补造记录;
+       * 认不得的 `type` 保留 —— `soulName` / `soulTypeDesc` / `soulModsFor`
+       * 对未知类型都有兜底（空串 / {}），删掉它等于没收玩家已凝的形意。
+       */
       souls.value = asArray<SoulInstance>(
         souls.value,
         [],
         (s) => !!s && typeof (s as SoulInstance).uid === "string",
-      );
+      ).map((s) => ({
+        ...s,
+        grade: Math.min(SOUL_GRADES.length - 1, asNonNegInt(s.grade, 0)),
+        fromName: typeof s.fromName === "string" ? s.fromName : "",
+      }));
       // Ghost uids still count toward SOUL_SLOTS in equipSoul; drop them here.
       const ownedSoulUids = new Set(souls.value.map((s) => s.uid));
       equippedSouls.value = asStringArray(equippedSouls.value)

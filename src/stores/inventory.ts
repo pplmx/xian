@@ -8,7 +8,7 @@ import { asEquipSlots, asSlotMap, createBag } from "@/core/engineHolding";
 import { resolveEquipStats } from "@/core/equipGen";
 import { mergeMods } from "@/core/statsCalc";
 import { useLoreStore } from "@/stores/lore";
-import { artifactDef, artifactValue } from "@/data/artifacts";
+import { ARTIFACT_MAX_LEVEL, artifactDef, artifactValue } from "@/data/artifacts";
 import { planArtifactPlacement } from "@/core/artifactDesk";
 import { EQUIP_SLOT_NAMES, equipmentTemplate } from "@/data/equipment";
 import { pillDef } from "@/data/pills";
@@ -144,16 +144,31 @@ export const useInventoryStore = defineStore(
         if (n > 0 && pillDef(id)) nextPills[id] = Math.floor(n);
       }
       pills.value = nextPills;
+      /*
+       * 法宝的 `level` 直接乘进被动与神通（artifactValue）:坏档写成对象 / 字符串时
+       * 会算出 NaN —— 卡片印「祭炼 NaN/9 重」、被动行印 NaN,战斗里的法宝数值同样是
+       * NaN（F53）。同一件法宝在 `artifacts` 里出现两次时,`addArtifact` 的
+       * 「持有即唯一」在存档层失效:两条都进 equipMods,同一件法宝白拿两份被动。
+       * 故这里按 defId 去重（留首件）并把 level 夹回 0..9 的整数,与祭炼服务的
+       * `owned.level >= ARTIFACT_MAX_LEVEL` 同一上限。认不得的 defId 仍按既有口径丢掉。
+       */
+      const seenArtifactIds = new Set<string>();
       artifacts.value = asArray<ArtifactOwned>(artifacts.value, [], (a) => {
         const art = a as ArtifactOwned;
-        return !!art && typeof art.defId === "string" && !!artifactDef(art.defId);
-      });
+        if (!art || typeof art.defId !== "string" || !artifactDef(art.defId)) return false;
+        if (seenArtifactIds.has(art.defId)) return false;
+        seenArtifactIds.add(art.defId);
+        return true;
+      }).map((art) => ({
+        ...art,
+        level: Math.min(ARTIFACT_MAX_LEVEL, asNonNegInt(art.level, 0)),
+      }));
       // 佩戴表要先对过持有表:坏档可能让 equippedArtifacts 指向不存在的法宝,
       // 幽灵占位会把槽位占满(新法宝佩不上、也换不进来),见 inventory.spec 回归
       const ownedDefIds = new Set(artifacts.value.map((a) => a.defId));
-      equippedArtifacts.value = asStringArray(equippedArtifacts.value).filter((id) =>
-        ownedDefIds.has(id),
-      );
+      equippedArtifacts.value = [
+        ...new Set(asStringArray(equippedArtifacts.value).filter((id) => ownedDefIds.has(id))),
+      ];
       // 「新」角标的账:写坏就洗成纯字符串表;旧档首次清洗把当时行囊整批播种为
       // 已见 —— 不这样做,老玩家一开背包满屏假新。播种只一次(seenSeeded 落位),
       // 此后再清洗也不会把账上新入包的「新」顺手抹平。

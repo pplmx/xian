@@ -845,10 +845,22 @@ export function artifactQualityMult(quality: QualityId): number {
   return Math.pow(qualityDef(quality).mult, ARTIFACT_QUALITY_EXP);
 }
 
+/**
+ * 祭炼等级的形状收口:非有限值按 0、负数归 0、超过上限夹回、再取整。
+ *
+ * 以前是 `Math.floor(level || 0)` —— 对「坏档里被写成对象 / 字符串」的 level
+ * 会得到 NaN,于是卡片印「祭炼 NaN/9 重」、被动行印 NaN（F53）。
+ * 这是**纯函数的定义域守卫**,合法 0..9 与旧实现逐位等价（见 fuzz 的守卫）;
+ * 持久化那一侧仍由 `inventory.sanitize()` 把存档修成形。
+ */
+function safeLevel(level: number): number {
+  if (!Number.isFinite(level)) return 0;
+  return Math.max(0, Math.min(ARTIFACT_MAX_LEVEL, Math.floor(level)));
+}
+
 /** 祭炼等级带来的效果倍率(越界等级钳回 0..上限) */
 export function artifactLevelMult(level: number): number {
-  const lv = Math.max(0, Math.min(ARTIFACT_MAX_LEVEL, Math.floor(level || 0)));
-  return 1 + lv * ARTIFACT_LEVEL_BONUS;
+  return 1 + safeLevel(level) * ARTIFACT_LEVEL_BONUS;
 }
 
 export interface ArtifactValue {
@@ -950,8 +962,7 @@ export function artifactActiveText(def: ArtifactDef, level = 0): string {
 
 /** 法宝祭炼等级的说法 —— 「阶」是区域层级与装备层级的词,这里另立一名免得两件事混作一件 */
 export function artifactLevelLabel(level: number): string {
-  const lv = Math.max(0, Math.min(ARTIFACT_MAX_LEVEL, Math.floor(level || 0)));
-  return `祭炼 ${lv}/${ARTIFACT_MAX_LEVEL} 重`;
+  return `祭炼 ${safeLevel(level)}/${ARTIFACT_MAX_LEVEL} 重`;
 }
 
 /** 某类效果的封顶(没有封顶的返回 undefined)—— 与 effectValuesAt 用的是同一批常数 */
@@ -988,7 +999,7 @@ export interface ArtifactNextLevelGain {
  * 已至满重返回 null。
  */
 export function artifactNextLevelGain(def: ArtifactDef, level = 0): ArtifactNextLevelGain | null {
-  const lv = Math.max(0, Math.min(ARTIFACT_MAX_LEVEL, Math.floor(level || 0)));
+  const lv = safeLevel(level);
   if (lv >= ARTIFACT_MAX_LEVEL) return null;
   const next = lv + 1;
   const now = artifactValue(def, lv);
