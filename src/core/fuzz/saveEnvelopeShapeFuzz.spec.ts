@@ -45,12 +45,14 @@
  *   `chooseRouteNode` 经 `runSnap → stackedMods` 抛同一 TypeError；非对象值还会
  *   退化成 NaN 词条。
  *
- * ## 只登记不修（B59）
+ * ## 已修（B59）
  *
  * `sanitizeMarkReplay` 只验 m/e 有限、artifact level 有限：`{m:1e308,e:1e308}` 与
- * `level:1e308` 过修形后，`replayMark` 会打出 `dmg:"4.66e1e+308"`、`hpLeftPct:1e-308`
- * 这类量级失真的读数（不抛、忆战无奖励）。改它会动「忆战快照按当年原样重打」的
- * 既有口径，本批只登记。
+ * `level:1e308` 过修形后，`replayMark` 会打出 `dmg:"4.27e1e+308"` 这类量级失真的
+ * 读数（不抛、忆战无奖励）。现修形只在坏档域收：三维 GNum 归一并把指数夹到
+ * `[-300,300]`、法宝等级夹回 `0..ARTIFACT_MAX_LEVEL`，正常快照（尾数 `[1,10)`、
+ * 整数指数、等级已由持有表夹过）逐字段不变。`replayMark` 的格式化随输入落回
+ * `"1.83e299"` 这类有限读数。
  *
  * ## 故障注入
  *
@@ -99,6 +101,7 @@ import { legacyComparisons } from "@/core/compare";
 import { lifeEpitaph } from "@/core/lifeEpitaph";
 import { choiceUnavailableReason } from "@/core/eventEngine";
 import { toNum } from "@/utils/gnum";
+import { ARTIFACT_MAX_LEVEL } from "@/data/artifacts";
 import { asArray } from "@/utils/saveShape";
 import { heritageDef, type HeritageId } from "@/data/heritage";
 import { craftGuaranteeCrafts } from "@/core/heritageEffects";
@@ -1911,10 +1914,10 @@ describe("整档新形状 fuzz · F71–F74", () => {
   });
 
   // -------------------------------------------------------------------------
-  // B59：只登记不修
+  // B59：坏档域夹回，正常快照不动
   // -------------------------------------------------------------------------
 
-  it("B59 登记：忆战快照的非归一 GNum / 超大法宝等级仍被接受（只守现状）", () => {
+  it("B59：极端 GNum / 超大法宝等级在修形时夹回，replayMark 输出有限格式化", () => {
     const data = clone(makeBase());
     const endgamePart = data.endgame as Record<string, unknown>;
     const marks = clone(endgamePart.marks as unknown[]);
@@ -1929,15 +1932,74 @@ describe("整档新形状 fuzz · F71–F74", () => {
     const errors = loadEnvelope(data);
     expect(errors, "修形不把这类值当坏值丢掉").toEqual([]);
     const mark = useEndgameStore().marks[0]!;
-    expect(mark.replay?.attack, "B59：非归一 GNum 原样保留").toEqual({ m: 1e308, e: 1e308 });
-    expect(mark.replay?.artifacts[0]?.level, "B59：法宝等级只验有限，不夹上限").toBe(1e308);
-    expect(
-      Number.isFinite(toNum(mark.replay!.attack)),
-      "B59：忆战读数会失真（这是登记的现状，不是期望契约）",
-    ).toBe(false);
+    expect(mark.replay?.attack, "非归一 GNum 归一并夹到 e300").toEqual({ m: 1, e: 300 });
+    expect(mark.replay?.defense).toEqual({ m: 1, e: 300 });
+    expect(mark.replay?.maxHp).toEqual({ m: 1, e: 300 });
+    expect(mark.replay?.artifacts[0]?.level, "法宝等级夹回持有表上限").toBe(ARTIFACT_MAX_LEVEL);
+    expect(Number.isFinite(toNum(mark.replay!.attack)), "toNum 应有限").toBe(true);
     const snap = snapFromReplay("忆战", mark.replay!);
-    expect(snap.attack).toEqual({ m: 1e308, e: 1e308 });
-    expect(() => replayMark(mark), "读数失真但不抛错").not.toThrow();
+    expect(snap.attack).toEqual({ m: 1, e: 300 });
+    // 正常快照（第二枚道痕仍是 gn(10)）逐字段不变
+    expect(useEndgameStore().marks[1]!.replay?.attack, "正常快照不该被改").toEqual({
+      m: 1,
+      e: 1,
+    });
+    const result = replayMark(mark);
+    expect(result, "反例世界应在，忆战应能重打").not.toBeNull();
+    expect(
+      result!.report.rows.every((row) => Number.isFinite(row.hpLeftPct)),
+      "血量比应有限",
+    ).toBe(true);
+    const dmgs = result!.report.rows
+      .flatMap((row) => (row.logs ?? []).map((log) => log.dmg))
+      .filter((dmg): dmg is string => dmg !== undefined);
+    expect(dmgs.length, "忆战战报应有伤害读数").toBeGreaterThan(0);
+    for (const dmg of dmgs) {
+      expect(dmg, `dmg="${dmg}" 不是有限格式化（旧实现会拼出 e1e+308）`).toMatch(
+        /^-?\d+(?:\.\d+)?(?:[万亿兆京垓秭穰沟涧正载极]|e\d+)?$/,
+      );
+    }
+  });
+
+  it("B59 故障注入：旧实现原样保留极端 GNum，replayMark 打出 e1e+308", () => {
+    const data = clone(makeBase());
+    const endgamePart = data.endgame as Record<string, unknown>;
+    const marks = clone(endgamePart.marks as unknown[]);
+    const first = marks[0] as Record<string, unknown>;
+    const replay = first.replay as Record<string, unknown>;
+    replay.attack = { m: 1e308, e: 1e308 };
+    replay.defense = { m: 1e308, e: 1e308 };
+    replay.maxHp = { m: 1e308, e: 1e308 };
+    replay.artifacts = [{ defId: "af_muyu", level: 1e308 }];
+    first.replay = replay;
+    endgamePart.marks = marks;
+    let rawReplay: unknown;
+    const errors = loadEnvelope(data, () => {
+      const endgame = useEndgameStore();
+      rawReplay = clone(endgame.marks[0]!.replay);
+      const original = endgame.sanitize.bind(endgame);
+      endgame.sanitize = (): void => {
+        original();
+        if (rawReplay) {
+          endgame.marks = endgame.marks.map((m, i) =>
+            i === 0 ? { ...m, replay: clone(rawReplay) as never } : m,
+          );
+        }
+      };
+    });
+    expect(errors).toEqual([]);
+    const mark = useEndgameStore().marks[0]!;
+    expect(mark.replay?.attack, "旧实现：非归一 GNum 原样").toEqual({ m: 1e308, e: 1e308 });
+    expect(mark.replay?.artifacts[0]?.level, "旧实现：法宝等级不夹上限").toBe(1e308);
+    expect(Number.isFinite(toNum(mark.replay!.attack)), "旧实现：toNum 溢出").toBe(false);
+    const dmgs =
+      replayMark(mark)
+        ?.report.rows.flatMap((row) => (row.logs ?? []).map((log) => log.dmg))
+        .filter((dmg): dmg is string => dmg !== undefined) ?? [];
+    expect(
+      dmgs.some((dmg) => /e\d+e\+?\d+/.test(dmg)),
+      `旧实现应打出量级失真的读数：${JSON.stringify(dmgs)}`,
+    ).toBe(true);
   });
 
   // -------------------------------------------------------------------------

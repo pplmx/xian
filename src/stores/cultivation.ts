@@ -51,9 +51,14 @@ export const useCultivationStore = defineStore(
     function sanitize(): void {
       const fixedLearned: Record<string, number> = {};
       for (const [id, lv] of Object.entries(asNumberRecord(learned.value, 0))) {
-        // 读档一并钳上界:超 maxLevel 的存量等级会线性放大词条(引擎 modsAt 只钳下界),面板虚高
+        /*
+         * 读档一并钳上界:超 maxLevel 的存量等级会线性放大词条(引擎 modsAt 只钳下界),面板虚高。
+         * 另先 floor 再判 >0（B57）：`learned.m_taixuan=0.5` 若先判后 floor，会留下一个
+         * 0 级键 —— 首修留 0、二次修才删，两次修形不同；0 级本来就不该占「已习得」。
+         */
         const def = gongfaDef(id);
-        if (lv > 0 && def) fixedLearned[id] = Math.min(Math.floor(lv), def.maxLevel ?? 9);
+        const level = Math.min(Math.floor(lv), def?.maxLevel ?? 9);
+        if (level > 0 && def) fixedLearned[id] = level;
       }
       learned.value = fixedLearned;
       /*

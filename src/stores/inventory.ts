@@ -141,7 +141,13 @@ export const useInventoryStore = defineStore(
       equipped.value = nextEquipped;
       const nextPills: Record<string, number> = {};
       for (const [id, n] of Object.entries(asNumberRecord(pills.value, 0))) {
-        if (n > 0 && pillDef(id)) nextPills[id] = Math.floor(n);
+        /*
+         * 先 floor 再判 >0（B57）：`5e-324` 这类「大于 0、floor 成 0」的坏值若先判后 floor，
+         * 会留下一个「有这味药、但一件也没有」的键 —— 首修留 0、二次修才删，两次修形不同。
+         * 0 件本来就不该占一个键。
+         */
+        const count = Math.floor(n);
+        if (count > 0 && pillDef(id)) nextPills[id] = count;
       }
       pills.value = nextPills;
       /*
@@ -172,6 +178,9 @@ export const useInventoryStore = defineStore(
       // 「新」角标的账:写坏就洗成纯字符串表;旧档首次清洗把当时行囊整批播种为
       // 已见 —— 不这样做,老玩家一开背包满屏假新。播种只一次(seenSeeded 落位),
       // 此后再清洗也不会把账上新入包的「新」顺手抹平。
+      // 播种标记只认真布尔（B51）：1 / "true" 原先会被留下，消费方按 truthy 读的写法
+      // 与存档里的类型不是一回事；收成 boolean 后，坏 truthy 走「未播种」这条路重新播种。
+      seenSeeded.value = seenSeeded.value === true;
       seenUids.value = asStringArray(seenUids.value);
       if (!seenSeeded.value) {
         seenUids.value = items.value.map((i) => i.uid);

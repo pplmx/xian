@@ -607,9 +607,6 @@ describe("死导出审计 · store 暴露的字段", () => {
       "丹方总数:界面显示的是分母(总方数)与已通晓数,这个聚合暂无人读",
     "stores/pacingTelemetry.ts → buildReport":
       "遥测报告:供将来的诊断面板/外部分析读取,运行时不接(本仓遥测从来不摆到玩家面前)",
-    "stores/game.ts → saveVersion": "存档版本号:读档判定走的是 store 内部,这个出口留给迁移脚本",
-    "stores/endgame.ts → soulTutorialSeen":
-      "器魂引导已看标记:引导判定走 core,这个出口留着给将来的「重看引导」",
     "stores/player.ts → setRegionEvent": "危地事件注入:只有测试用(与 dongfu 那两条同类)",
     "stores/quests.ts → advanceMain":
       "主线推进:运行时的推进走 questService,这个出口是给测试用的快捷方式",

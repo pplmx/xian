@@ -77,11 +77,14 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
 半成品 GNum、跨分片交叉坏值、强制转原始值的对象与重复 JSON 键。搜猎阶段先用
 1 个种子 × 2,000 组复现 F71、用定向用例复现 F72–F74；修复后以 8 个种子
 × 10,000 = 80,000 组复跑全绿，再落 4 个种子 × 500 = 2,000 组的正式属性。
-搜出并修复 **4 条缺陷**（F71–F74），另登记 1 条边界（B59）。见
+搜出并修复 **4 条缺陷**（F71–F74），另登记 1 条边界（B59，第三十四批已修）。见
 「第三十二批：整档新形状族（F71–F74）」。
 第三十三批不再搜新反例，而是把第三十至三十二批搜出并修复的 F63–F74 共 **12 条**
 整档坏形缺陷从固定样例转成种子化属性，新增 6 个 spec，见
 「第三十三批：整档坏形缺陷属性化（F63–F74）」。
+第三十四批不搜新反例，而是把此前只登记不修的坏档边界逐条收尾：B51–B53、B55–B59
+八条收紧进读档修形（B54 仍登记），每条都先复现旧行为、再最小修形、再用旧实现注入
+证明判别力。见「第三十四批：坏档边界 B51–B59 收尾」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 67 个。
 
 ## 结论
@@ -308,8 +311,14 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
   `foes[].name`，半截虚界让天界远征预估/进层在 `shape.skills.map` 抛
   `Cannot read properties of undefined`（F73）；`worldRun.sealedMods` 被 `{...run}`
   原样透传，fate 在途远征下一步经 `runSnap → stackedMods` 抛 ToPrimitive（F74）。
-  另登记 1 条边界（B59：忆战快照的非归一 GNum / 超大法宝等级）。见
+  另登记 1 条边界（B59：忆战快照的非归一 GNum / 超大法宝等级；第三十四批已修）。见
   「第三十二批：整档新形状族（F71–F74）」。
+- 第三十四批把前几批只登记、不修的八条坏档边界收进读档修形（B51–B53、B55–B59；
+  B54 仍登记）：布尔开关收成严格 boolean、`game.saveVersion` 落整数域、falsy `bond`
+  归 null、负 `exp/age` 归 0、`insight` 迁移信号落成一次性标记、`dongfu.frac` 按白名单
+  重建、floor 后为 0 的键丢弃、`linggen.growthMult` 夹回合法域、忆战快照 GNum 归一
+  并把指数夹进 `[-300,300]`（法宝等级夹回持有表上限）。正常档逐字段不变；每条都配
+  「旧实现原样装回」的故障注入。见「第三十四批：坏档边界 B51–B59 收尾」。
 
 ```bash
 cd /workspace/xian
@@ -4912,7 +4921,8 @@ rumdl check（两份登记）                                   0 issue
 同步。F63–F68 之外仍只登记、不修：布尔开关坏形（`lore.seeded` / `inventory.seenSeeded` /
 `endgame.*TutorialSeen` / `game.started` / `game.saveVersion`）、`player.bond=0/false`
 （falsy，消费方都有 `if (bond)` 守卫，未发现崩溃）、`worldClears.clears` 负计数与
-`player.exp/age` 负值（无资源套利或崩溃路径）。未提交 git。
+`player.exp/age` 负值（无资源套利或崩溃路径）。这些边界在第三十四批收尾，见
+「第三十四批：坏档边界 B51–B59 收尾」。未提交 git。
 
 ## 第三十一批：整档坏数字形状（F69/F70）
 
@@ -4999,25 +5009,26 @@ dongfu:{veinPoints:{m:1e308,e:1e308}}}`。
 同一份输入重跑，断言旧实现仍会红、现实现修回；这是回归用例的判别力证明，
 不是口头承诺。
 
-### 边界（只登记，不修）
+### 边界（本批登记；B55–B58 已在第三十四批收紧）
 
-- **B54 `quests.collectedAt` 微小正数**：`collectedAt[key]=0.5` 首修
+- **B54 `quests.collectedAt` 微小正数**（仍登记）：`collectedAt[key]=0.5` 首修
   `ts > 0` 通过、`Math.floor(ts)` 得 0 并留键；二次修 `ts > 0` 不成立才删。
-  消费方 `collectedAtOf` 把 0 当未收录，玩家可见影响低，未改。
-- **B55 `reincarnation.insight=-1`**：首修 `Math.max(0,-1)=0`；二次修/下次读档
-  `insightOnLoad(0, count)` 把合法 0 当「旧档缺栏」，按 `count × 14` 补账
-  （count=3 得 42）。0 与「旧档缺失」在修形入口不可区分，最小修要么改迁移信号、
-  要么把坏值也走补账；两者都超出本批口径，登记待决。
-- **B56 `dongfu.frac` 整片写成数字**：`{...1e308}` 得 `{}`，herb/ore/wudao 键
-  首修后缺失；引擎 `accrue` 下一拍会按 rates 补回键，再导入又回到默认 0，
-  无崩溃或资源套利，登记。
-- **B57 floor-to-zero 的零值键**：`cultivation.learned.m_taixuan=0.5` 首修留
-  0 级、二次修删键；`inventory.pills.p_huichun=5e-324` 首修留 0 件、二次修删键。
-  与 B54 同一形状（`if (n > 0) map[id] = Math.floor(n)`），本批只登记。
-- **B58 `linggen.growthMult=1e308`**：F30 的既有契约是「合法根、顺序、
-  `gradeName`、`growthMult` 一律原样」，故有限大值不被裁。结果：修炼速度软阈值
-  后 `cultPerSec=Infinity`（面板读数），而结算 `gn(Infinity)` 归零 →
-  实际修为不涨。属坏档可达的读数/结算不一致，未改（会动 F30 契约）。
+  消费方 `collectedAtOf` 把 0 当未收录，玩家可见影响低，第三十四批未动。
+- **B55 `reincarnation.insight=-1`**（已修）：把「0 与旧档缺栏不可区分」落成一个
+  持久化迁移标记 `reincarnation.insightSettled`。旧口径首修 `Math.max(0,-1)=0`，
+  二次修/下次读档被 `insightOnLoad(0, count)` 补成 `count × 14`（count=3 得 42）；
+  现口径只有**未决**档的 0 / 缺栏补一次，坏值首修 0 后标记落定，二次修仍是 0。
+  见「第三十四批：坏档边界 B51–B59 收尾」。
+- **B56 `dongfu.frac` 整片写成数字**（已修）：旧实现 `{...1e308}` 得 `{}`，
+  herb/ore/wudao 键一起丢；现按三键白名单重建，整片坏形 → `{herb:0,ore:0,wudao:0}`，
+  部分缺键补 0。
+- **B57 floor-to-zero 的零值键**（已修）：`if (n > 0) map[id] = Math.floor(n)` 的
+  首修留 0 键、二次修才删（与 B54 同形）。现改为**先 floor 再判 >0**：
+  `cultivation.learned.m_taixuan=0.5` 与 `inventory.pills.p_huichun=5e-324`
+  首修即丢键。
+- **B58 `linggen.growthMult=1e308`**（已修）：F30 的「合法灵根 no-op」契约仍守
+  （2.14 等正常值原样），只把坏档域夹回 `[0.5,4.5]`（`rollLinggen` 的真实产出域
+  `[0.6,4.0]` 之外留出旧版余量）。修形后 `cultPerSec` 有限，面板与结算不再各说一套。
 
 ### 运行与范围
 
@@ -5149,12 +5160,15 @@ F74  旧 worldRun（{...run} 透传）          → chooseRouteNode 抛 Cannot c
 新实现下同一批输入不抛且形状被修回；注入用例与属性循环都在
 `src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts` 里可执行。
 
-### 边界（只登记，不修）
+### 边界（本批登记；B59 已在第三十四批收紧）
 
-- **B59 忆战快照不归一 GNum / 不夹法宝等级**：`sanitizeMarkReplay` 只验 m/e 有限、
-  artifact `level` 有限，`{m:1e308,e:1e308}` 与 `level:1e308` 原样保留；
-  `replayMark` 会打出 `dmg:"4.66e1e+308"`、`hpLeftPct:1e-308` 这类量级失真的读数
-  （不抛、忆战无奖励）。改它会动「忆战按当年快照原样重打」的既有口径，本批只登记。
+- **B59 忆战快照不归一 GNum / 不夹法宝等级**（已修）：旧 `sanitizeMarkReplay`
+  只验 m/e 有限、artifact `level` 有限，`{m:1e308,e:1e308}` 与 `level:1e308`
+  原样保留；`replayMark` 打出 `dmg:"4.27e1e+308"` 这类量级失真读数（不抛、忆战无奖励）。
+  现修形只在**坏档域**收：三维 GNum 用 `gn()` 归一、指数夹到 `[-300,300]`，
+  法宝等级夹回 `0..ARTIFACT_MAX_LEVEL`；正常快照（尾数 `[1,10)`、整数指数、
+  等级已由持有表夹过）逐字段不变。`replayMark` 的 `dmg` 落回 `"1.83e299"` 这类
+  有限格式化，`hpLeftPct` 仍是 `[0,1]` 内的有限数。
 
 ### 运行与范围
 
@@ -5250,8 +5264,8 @@ F71–F74  src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts 的故障注入分别装�
 ### 未覆盖项与边界
 
 - 12 条全部被本批属性覆盖，登记表里没有新增「可转未做」。
-- **B59**（忆战快照不归一 GNum / 不夹法宝等级）仍只登记不修：`replayMark` 会打出
-  量级失真的读数但不抛，改它会动「忆战按当年快照原样重打」的既有口径。
+- **B59**（忆战快照不归一 GNum / 不夹法宝等级）在本批只登记；第三十四批已在坏档域
+  收紧（GNum 归一 + 指数夹 `[-300,300]`、法宝等级夹回持有表上限），正常快照不变。
 - `{m:1,e:Infinity}` 这类**指数**非有限的 GNum 仍穿 `gn()`（CX-2，反例只在内存路径
   可达）；`loadouts.sanitize` 的 `asStringArray` 保留空串 id（消费侧按「缺失」跳过，
   不崩），故 F72 的属性只要求「字符串」而不额外要求非空 —— 两处都写进了属性文件头。
@@ -5273,6 +5287,99 @@ rumdl check（本页）                                     0 issue
 产品源码、既有 spec、`package.json` 均无改动（`git status --short` 里没有这些路径）。
 工作区里 `src/core/formal/shapeFamilyLaws.spec.ts` 等其他组的未跟踪文件本批未碰。
 未提交 git。
+
+## 第三十四批：坏档边界 B51–B59 收尾
+
+第三十一/三十二批登记的六条坏档边界（B54–B59）与第三十批登记的三条
+（B51–B53），此前只证明「不崩、不产 NaN」，坏值本身仍留在 `$state` 里。本批把能
+安全收紧的**八条**收进读档修形，B54（`quests.collectedAt` 微小正数）维持登记。
+每条都先复现旧行为，再最小修形，再用「旧实现原样装回」证明判据有判别力；
+正常档逐字段不变由定向正例 + `storeRoundTripLaws.spec.ts` 的 RT-3 同时钉住。
+
+### 修形清单（旧行为 → 新行为）
+
+| 边界 | 位置 | 旧行为 | 新行为 |
+| --- | --- | --- | --- |
+| B51 `game.started` | `stores/game.ts` | `1` / `"x"` 原样留，消费方 truthy 读 | `=== true`，坏值归 false |
+| B51 `game.saveVersion` | 同上 | `1.5` / `"x"` / `-1` / `1e308` 原样留 | 取整并夹进 `[0, SAVE_VERSION]` |
+| B51 `lore.seeded` | `stores/lore.ts` | `"true"` / `1` 原样留 | `=== true` |
+| B51 `inventory.seenSeeded` | `stores/inventory.ts` | `1` / `"true"` 原样留 | `=== true`；坏 truthy 走「未播种」重新播种 |
+| B51 `endgame.*TutorialSeen` | `stores/endgame.ts` | `"yes"` / `1` / `[]` / `{}` 原样留 | 四个标记（含 `resourceDialogSeen` / `soulTutorialSeen`）`=== true` |
+| B52 `player.bond` | `stores/player.ts` | `0` / `false` / `""` 原样留 | `asObjectOrNull` → `null` |
+| B53 `player.exp / age` | 同上 | 负 GNum 尾数 / 负年龄原样留 | 负尾数归零；负年龄 → 0；非有限年龄仍回 `START_AGE` |
+| B53 `worldClears` 负计数 | `stores/endgame.ts` | —— | 既有 `asNumberRecord(..., 0)` 已在夹 0；本批只补回归，无源码改动 |
+| B55 `insight` 迁移 | `stores/player.ts` | `-1` 首修 0，二次修被 `insightOnLoad(0,count)` 补 `count×14` | 新增落盘标记 `reincarnation.insightSettled`：只有未决档的 0/缺栏补一次，坏值首修 0 后二次修仍是 0 |
+| B56 `dongfu.frac` | `stores/dongfu.ts` | `{...1e308}` 得 `{}`，三键一起丢 | 按 `herb/ore/wudao` 白名单重建；坏值回 0，正常 `[0,1)` 原样 |
+| B57 `cultivation.learned` / `inventory.pills` | `stores/cultivation.ts` / `stores/inventory.ts` | 先判 `>0` 后 floor，留 0 级 / 0 件的键，二次修才删 | 先 floor 再判 `>0`：0 键首修即丢 |
+| B58 `linggen.growthMult` | `stores/player.ts` | `1e308` 原样留，`cultPerSec=Infinity`（面板无穷、结算归零） | 夹进 `[0.5,4.5]`（`rollLinggen` 真实域 `[0.6,4.0]` + 旧版余量），`cultPerSec` 有限 |
+| B59 忆战快照 | `stores/endgame.ts` | 非归一 GNum / 超大法宝等级原样留，`replayMark` 打出 `dmg:"4.27e1e+308"` | 三维 GNum 归一并夹指数 `[-300,300]`，法宝等级夹 `0..ARTIFACT_MAX_LEVEL`；正常快照不变 |
+
+### B55 为什么落成一个持久化标记
+
+「只有字段缺失才补」在 store 这一层不能直接判：持久化插件把缺栏深合并成默认值，
+旧档的 `insight` 和水合默认的 `0` 到达 `sanitize()` 时**一模一样**（实测水合后
+`hasOwnProperty("insight") === true`）。若把迁移信号收窄成 `raw === undefined`，
+缺栏旧档永远不会补账。故信号落成 `reincarnation.insightSettled`（默认 false，
+第一次修形后 true）：
+
+- 缺栏 / 中途版本「字段已建、值 0」的未决档：仍按 `count × 14` 补一次（老玩家不掉档）；
+- 坏值 `-1` / 非数字：首修归 0，同一次修形落定标记，二次修不再补（旧实现会补 42）；
+- 正常档（宿慧已攒）：`insight` 原样，只补一个 `insightSettled: true`。
+
+代价是「未决档的显式 0」仍会被当旧档补一次 —— 它与缺栏在修形入口不可区分，
+而现版本的 `rebirth()` 每次都会 `addInsight(lifeInsight(major)) > 0`，正常玩法
+不会产出「count>0 且 insight=0」。这条取舍写在这里，不写成期望契约。
+
+### 旧实现故障注入
+
+`src/core/fuzz/saveBoundaryB51B59.spec.ts`（新增，14 条）逐条把父实现的字段还原包在
+store 的 `sanitize` 外面，仍走 `importSaveText → bootStores → sanitizeOfflineInputs`
+真链路：
+
+```text
+B51  旧 game/lore/inventory/endgame sanitize  → started=1、saveVersion=1.5、seeded="true"、
+                                                 seenSeeded=1、endgameTutorialSeen="yes" 都留下
+B52  旧 player sanitize                        → bond 仍是 0
+B53  旧 player sanitize                        → exp={m:-5,e:0}、age=-3 原样
+B55  旧读档入口 insightOnLoad(0, count)        → 二次修补成 42
+B56  旧 dongfu `{...frac}`                     → frac 展开成 `{}`，三键全丢
+B57  旧「先判 >0 后 floor」                     → learned={m_taixuan:0}、pills={p_huichun:0}
+B58  旧 player sanitize                        → growthMult=1e308，cultPerSec=Infinity
+```
+
+B59 的两条（已修 + 旧实现注入）放在 `saveEnvelopeShapeFuzz.spec.ts`：旧实现下
+`toNum(attack)=Infinity`、`dmg` 匹配 `/e\d+e\+?\d+/`；现实现下 `dmg` 全部落进
+`/^-?\d+(\.\d+)?(万|亿|…|e\d+)?$/`，`hpLeftPct` 有限。B54 的登记用例与 B55 的
+旧口径对照留在 `saveEnvelopeNumericFuzz.spec.ts`。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/saveBoundaryB51B59.spec.ts          14 passed
+bun run test -- src/core/fuzz                                 Test Files 61 passed / Tests 522 passed
+bun run test -- src/core/formal                               Test Files 25 passed / Tests 202 passed
+bun run test -- src/core/samsara.spec.ts src/stores/game.spec.ts
+  src/stores/inventorySeen.spec.ts src/stores/cultivation.spec.ts src/stores/dongfu.spec.ts
+  src/stores/endgame.spec.ts src/stores/player.rebirth.spec.ts    8 files / 117 passed
+bun run test -- src/core/importCorruption.spec.ts src/core/storeResilience.spec.ts
+  src/core/saveRoundTrip.spec.ts src/core/offlineCap.spec.ts    4 files / 281 passed
+bun run test -- src/stores                                  Test Files 20 passed / Tests 174 passed
+bun run test -- src/core/property                           Test Files 67 passed / Tests 122 passed
+bun run test -- src/core/deadExportAudit.spec.ts             10 passed
+bun run type-check                                             exit=0
+vp lint（本批 7 个源码 + 3 个 spec）                              0 error
+  （另有 2 条既有 warning：player.ts:348 / deadExportAudit.spec.ts:639 的
+   no-meaningless-void-operator，均非本批引入）
+vp fmt --check（同上）                                           格式正确
+rumdl check（本页与 invariants.md）                              0 issue
+```
+
+修复落在 `src/stores/{game,lore,inventory,endgame,player,cultivation,dongfu}.ts`；
+新增 `src/core/fuzz/saveBoundaryB51B59.spec.ts`；`saveEnvelopeNumericFuzz.spec.ts` 与
+`saveEnvelopeShapeFuzz.spec.ts` 的 B54/B55 与 B59 登记用例改成本轮口径；
+`deadExportAudit.spec.ts` 的白名单同步销账两条（`game.saveVersion` /
+`endgame.soulTutorialSeen` 已被 store 内部修形接上）。未改
+`package.json` / `vite.config.ts` / 其他产品层。未提交 git。
 
 ## 没覆盖的 Bug 与原因
 

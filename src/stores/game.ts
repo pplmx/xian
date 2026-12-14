@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { persistConfig, SAVE_VERSION } from "@/utils/storage";
 import { CREATE_REROLL_QUOTA } from "@/data/constants";
 import type { LinggenProfile } from "@/types";
-import { asFiniteNumber, asObjectOrNull } from "@/utils/saveShape";
+import { asFiniteNumber, asNonNegInt, asObjectOrNull } from "@/utils/saveShape";
 
 export const useGameStore = defineStore(
   "game",
@@ -26,6 +26,18 @@ export const useGameStore = defineStore(
 
     /** 存档修复:时间戳/时长被写坏会让离线结算与展示算出 NaN */
     function sanitize(): void {
+      /*
+       * 开局标记只认真布尔（B51）：`started:"x"` / `started:1` 都是 truthy 的温床，
+       * 消费方一部分按 `=== true` 读、一部分按 truthy 读，同一份档会出现两种说法。
+       * 与设置页七个开关同一条纪律（见 settings.ts 的 F41）。
+       */
+      started.value = started.value === true;
+      /*
+       * 存档版本号是整数纪元，不是任意数：小数 / 负数 / 未来版本 / 字符串都收进
+       * `[0, SAVE_VERSION]`。旧档的 0/1 原样保留（迁移脚本据此判代），正常档写的就是
+       * `SAVE_VERSION`，这里不动它。
+       */
+      saveVersion.value = Math.min(SAVE_VERSION, asNonNegInt(saveVersion.value, SAVE_VERSION));
       createdAt.value = asFiniteNumber(createdAt.value, 0, 0);
       lastActiveAt.value = asFiniteNumber(lastActiveAt.value, 0, 0);
       totalPlaySec.value = asFiniteNumber(totalPlaySec.value, 0, 0);

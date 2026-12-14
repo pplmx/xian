@@ -268,6 +268,9 @@ export const useLoreStore = defineStore(
        */
       studyFrac.value =
         Number.isFinite(studyFrac.value) && studyFrac.value > 0 ? studyFrac.value % 1 : 0;
+      // 播种标记只认真布尔（B51）：`seedStarter` 按 truthy 只补一次，
+      // 字符串 "false" / 数字 0 都曾能冒充「已播种」或「未播种」，收成一种写法。
+      seeded.value = seeded.value === true;
     }
 
     return {

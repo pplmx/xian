@@ -135,7 +135,6 @@ export const useDongfuStore = defineStore(
       if (veinMain.value !== null && !VEINS.some((v) => v.id === veinMain.value)) {
         veinMain.value = null;
       }
-      const nextFrac = { ...frac.value };
       /*
        * 产出零头的合法值域是 `[0, 1)`：库的 `accrue` 只把 `floor(total)` 入账，
        * 余数必然落在这一段。负余数会被一直背着 —— `frac.herb = -1e9` 时灵田
@@ -145,10 +144,16 @@ export const useDongfuStore = defineStore(
        * 修形口径与其余字段一致（坏值回安全默认、不删玩家的东西）：
        * 非有限或负值 → 0；≥1 的坏值取小数部分（整数部分本来早该入账，
        * 留在零头里等于下次产出多给一笔）。正常存档的 [0,1) 原样保留。
+       *
+       * 三键按白名单**重建**（B56）：`frac` 整片写成数字 / 字符串时，`{...frac}` 展开
+       * 成 `{}`，herb/ore/wudao 三个键一起消失；引擎下一拍虽然会按 rates 补回，
+       * 但那之前任何读 `frac.herb` 的展示都是 undefined。重建同时保证键集恒为三键。
        */
-      for (const key of Object.keys(nextFrac) as (keyof typeof frac.value)[]) {
-        const raw = nextFrac[key];
-        nextFrac[key] = Number.isFinite(raw) && raw > 0 ? raw % 1 : 0;
+      const rawFrac = asRecord<unknown>(frac.value);
+      const nextFrac = { herb: 0, ore: 0, wudao: 0 };
+      for (const key of Object.keys(nextFrac) as (keyof typeof nextFrac)[]) {
+        const raw = rawFrac[key];
+        nextFrac[key] = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw % 1 : 0;
       }
       frac.value = nextFrac;
       /*

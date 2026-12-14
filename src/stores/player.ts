@@ -35,6 +35,7 @@ import {
   asArray,
   asFiniteNumber,
   asNumberRecord,
+  asObjectOrNull,
   asRecord,
   asStringArray,
 } from "@/utils/saveShape";
@@ -111,6 +112,41 @@ function intentShapeOk(raw: unknown): boolean {
  */
 const MAX_REINCARNATION_COUNT = 1000;
 
+/**
+ * 灵根成长倍率的合法域（B58）。
+ *
+ * `rollLinggen` 的真实产出域是 `[0.6, 4.0]`（单根 40 资质 0.6；混沌满资质 4.0），
+ * 而 `linggenGen.spec` 对随机产出的上界断言是 4.5。正常档的倍率一律落在这里，
+ * 修形只在坏档域夹：`1e308` 会把 `computeFinalStats` 的修炼项顶成 Infinity
+ * （软阈值之后仍约 5e307），`cultPerSec` 随即变 Infinity —— 面板读数与结算
+ * （`gn(Infinity)` 归零）各说一套，修为永远不涨。
+ */
+const LINGGEN_GROWTH_MIN = 0.5;
+const LINGGEN_GROWTH_MAX = 4.5;
+
+/**
+ * 读档宿慧的迁移信号 —— 「旧档补折算」只发生一次（B55）。
+ *
+ * `insightOnLoad` 把「字段已建但值为 0」也当成跨版本老档，按 `count × 14` 补账；
+ * 坏档 `insight:-1` 首修被写成 0，二次读档就凭空多出 `count × 14` 宿慧（42/14000
+ * 这类数）。但「字段缺失」在 store 这一层已经看不出来：持久化插件把缺栏深合并成
+ * 默认值，旧档的 `insight` 与显式的 `insight: 0` 到达 sanitize 时一模一样。
+ *
+ * 故迁移信号落成一个持久化标记 `reincarnation.insightSettled`：第一次修形无论
+ * 补没补账都把它置 true，此后读档只认「已决」——坏值（含被修成 0 的坏值）不再被
+ * 二次补账；未决档里的 0 / 缺栏则仍按旧口径补一次，老玩家不掉档。
+ */
+function insightOnSave(raw: unknown, count: number, settled: boolean): number {
+  const numeric = typeof raw === "number" && Number.isFinite(raw);
+  if (numeric && (raw !== 0 || settled || count === 0)) return Math.max(0, raw);
+  /*
+   * 未决 + 旧档的 0 / 缺栏：按历世次数折一次。非数字 / 负数 / 非有限是坏值，
+   * 归 0 且**不补账**（同一次修形里标记已落定，二次读档也补不出来）。
+   */
+  if (!settled && count > 0 && (raw === undefined || raw === 0)) return insightOnLoad(0, count);
+  return 0;
+}
+
 /** 留白时的默认道号 —— 建号页承诺的就是这一个名字（只在本模块内用，故不导出） */
 const DEFAULT_PLAYER_NAME = "无名散修";
 
@@ -159,6 +195,14 @@ export const usePlayerStore = defineStore(
        */
       heritageUses: {} as Record<string, number>,
       insight: 0,
+      /**
+       * 宿慧迁移是否已决（B55）。
+       *
+       * 缺栏老档的 `insight` 会被持久化插件补成 0，与「真的是 0」不可分辨；
+       * 修形据这个标记决定「还要不要按历世次数补一次」，并在第一次修形后置 true。
+       * 默认 false：旧档水合时拿到 false，于是补一次；此后永远不再补。
+       */
+      insightSettled: false,
       lives: [] as import("@/data/samsara").LifeRecord[],
       vow: null as import("@/data/samsara").LifeVow | null,
       /** 这一世签下的逆旅契(道果的第一个非效率出口);转世时清空 */
@@ -955,8 +999,15 @@ export const usePlayerStore = defineStore(
         const text = typeof raw === "string" ? raw.trim() : "";
         name.value = text ? text.slice(0, PLAYER_NAME_MAX) : DEFAULT_PLAYER_NAME;
       }
-      exp.value = gn(exp.value);
-      if (!Number.isFinite(age.value)) age.value = START_AGE;
+      /*
+       * 修为是累计量，负值不是「欠修为」而是坏值（B53）：负尾数归零，正常档的
+       * 正 GNum 经 gn 归一后逐字段不变。寿元同理 —— 负数会让「油尽灯枯」判定
+       * 提前；非有限值仍回出生年龄（既有口径，坏档不应从负岁数开始）。
+       */
+      const fixedExp = gn(exp.value);
+      exp.value = fixedExp.m < 0 ? gnZero() : fixedExp;
+      if (Number.isFinite(age.value)) age.value = Math.max(0, age.value);
+      else age.value = START_AGE;
       /*
        * 境界只从下界兜,不上限会怎样:手改档/旧 bug 把 major 推过 MAX_MAJOR,下游
        * qiCap/expReq/power 全按它 powN 指数化 → Infinity → 战斗双方 hp 变 NaN、
@@ -1042,7 +1093,12 @@ export const usePlayerStore = defineStore(
       /**
        * 道侣状态修形(Phase 34.10):三维是 0~100 的钳制量(advanceBond 里夹过),
        * 但坏档能绕过写入口。若 trust 被改成 NaN,门槛判定(nextGateHint)与履历都会跟着算歪。
+       *
+       * 道侣态要么是一个完整对象，要么是「无道侣」的 null（B52）：
+       * `bond:0` / `false` / `""` 过修形曾是原值：消费方一部分 `if (bond)` 守卫、
+       * 一部分直接读 `bond.stage`，falsy 非对象正是「两种读法都成立」的坏形状。
        */
+      bond.value = asObjectOrNull<import("@/core/daoluService").BondState>(bond.value);
       if (bond.value) {
         const b = bond.value;
         const known = DAOLU.some((d) => d.id === b.daoluId);
@@ -1159,7 +1215,9 @@ export const usePlayerStore = defineStore(
               (id): id is string => typeof id === "string" && !!heritageDef(id),
             )
           : [],
-        insight: insightOnLoad(r?.insight, count),
+        insight: insightOnSave(r?.insight, count, r?.insightSettled === true),
+        // 第一次修形落定迁移信号：补过 / 判断过之后，二次读档不再补（B55）
+        insightSettled: true,
         lives: sanitizeLives(r?.lives),
         vow: sanitizeVow(r?.vow),
         trial: sanitizeLifeTrial(r?.trial),
@@ -1234,7 +1292,13 @@ export const usePlayerStore = defineStore(
               );
             }),
             gradeName: typeof rawLinggen.gradeName === "string" ? rawLinggen.gradeName : "凡灵根",
-            growthMult: Number.isFinite(rawLinggen.growthMult) ? rawLinggen.growthMult : 1,
+            /*
+             * 成长倍率只夹坏档域（B58）：正常灵根落在 [0.6,4.0]（`rollLinggen`），
+             * `1e308` 会把 `cultPerSec` 顶成 Infinity —— 面板报无穷、结算归零。
+             */
+            growthMult: Number.isFinite(rawLinggen.growthMult)
+              ? Math.min(LINGGEN_GROWTH_MAX, Math.max(LINGGEN_GROWTH_MIN, rawLinggen.growthMult))
+              : 1,
           };
         }
       }

@@ -12,10 +12,13 @@ import type {
   WorldFoeShape,
   WorldRunState,
   WorldRouteNode,
+  GNum,
 } from "@/types";
 import { persistConfig } from "@/utils/storage";
 import { mergeMods } from "@/core/statsCalc";
 import { STAR_FAVOR_REWARD_MULT } from "@/core/astronomy";
+import { gn } from "@/utils/gnum";
+import { ARTIFACT_MAX_LEVEL } from "@/data/artifacts";
 import {
   EXPEDITION_GUARDIAN_LAYER,
   EXPEDITION_ROUTE_LAYERS,
@@ -194,6 +197,37 @@ function sanitizeWorldRouteNode(raw: unknown): WorldRouteNode | null {
 }
 
 /**
+ * 忆战快照 GNum 的指数合法域（B59）。
+ *
+ * 正常快照由 `buildPlayerSnap` 产出，尾数恒在 `[1,10)`、指数是整数，量级远小于此
+ * （终局玩家的攻防血也不过 e2x）；只有坏档能把 `{m:1e308,e:1e308}` 写进来 ——
+ * 这种非归一 GNum 过修形后在 `formatGN` 里拼成 `"4.27e1e+308"` 这类读数，
+ * `toNum` 直接是 Infinity。夹到 `[-300,300]` 后 `toNum` 有限、格式化落在
+ * `"1.00e300"` 这种正常科学计数形式；**只夹坏档域，正常快照逐字段不变**。
+ */
+const REPLAY_EXP_MIN = -300;
+const REPLAY_EXP_MAX = 300;
+
+/** 忆战快照的一个三维 GNum：形状不对返回 undefined，否则收成归一且指数有界的值 */
+function replayGNum(raw: unknown): GNum | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const g = raw as { m?: unknown; e?: unknown };
+  if (
+    typeof g.m !== "number" ||
+    !Number.isFinite(g.m) ||
+    typeof g.e !== "number" ||
+    !Number.isFinite(g.e)
+  )
+    return undefined;
+  const norm = gn({ m: g.m, e: g.e });
+  if (norm.m === 0) return norm;
+  return {
+    m: norm.m,
+    e: Math.min(REPLAY_EXP_MAX, Math.max(REPLAY_EXP_MIN, Math.trunc(norm.e))),
+  };
+}
+
+/**
  * 道痕的忆战快照 —— 只收**消费侧读得下去**的形状。
  *
  * `replayMark` 直接进 `snapFromReplay`：它按 `r.artifacts.map(...)` 取法宝、按
@@ -205,18 +239,11 @@ function sanitizeWorldRouteNode(raw: unknown): WorldRouteNode | null {
 function sanitizeMarkReplay(raw: unknown): MarkReplay | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const r = raw as Partial<MarkReplay>;
-  const gnumLike = (v: unknown): boolean => {
-    if (!v || typeof v !== "object") return false;
-    const g = v as { m?: unknown; e?: unknown };
-    return (
-      typeof g.m === "number" &&
-      Number.isFinite(g.m) &&
-      typeof g.e === "number" &&
-      Number.isFinite(g.e)
-    );
-  };
   if (!r.mods || typeof r.mods !== "object" || Array.isArray(r.mods)) return undefined;
-  if (!gnumLike(r.attack) || !gnumLike(r.defense) || !gnumLike(r.maxHp)) return undefined;
+  const attack = replayGNum(r.attack);
+  const defense = replayGNum(r.defense);
+  const maxHp = replayGNum(r.maxHp);
+  if (!attack || !defense || !maxHp) return undefined;
   if (typeof r.speed !== "number" || !Number.isFinite(r.speed)) return undefined;
   if (!Array.isArray(r.skills) || r.skills.some((s) => !s || typeof s !== "object"))
     return undefined;
@@ -232,7 +259,21 @@ function sanitizeMarkReplay(raw: unknown): MarkReplay | undefined {
     )
   )
     return undefined;
-  return raw as MarkReplay;
+  /*
+   * 法宝等级同样只在坏档域夹（B59）：正常忆战快照的 level 来自持有表，已被
+   * `inventory.sanitize` 夹在 `0..ARTIFACT_MAX_LEVEL`；`level:1e308` 是坏档，
+   * 乘进法宝被动后会让整场忆战的三维失真。夹回与持有表同一个上限。
+   */
+  return {
+    ...(raw as MarkReplay),
+    attack,
+    defense,
+    maxHp,
+    artifacts: r.artifacts.map((a) => ({
+      ...a,
+      level: Math.min(ARTIFACT_MAX_LEVEL, asNonNegInt(a.level, 0)),
+    })),
+  };
 }
 
 /**
@@ -329,6 +370,15 @@ export const useEndgameStore = defineStore(
       const dp = typeof daoPath.value === "string" ? daoPath.value : null;
       daoPath.value = dp && daoPathDef(dp) ? dp : null;
       daoSource.value = asFiniteNumber(daoSource.value, 0, 0);
+      /*
+       * 一次性教学标记只认真布尔（B51）：`"yes"` / `1` / `[]` 都曾原样留在档里，
+       * 而 `resourceGuidance` / `condenseDaoFruit` 按 truthy 只读一次 ——
+       * 类型与含义不是一回事。与设置页七个开关同一条纪律（settings.ts 的 F41）。
+       */
+      endgameTutorialSeen.value = endgameTutorialSeen.value === true;
+      daoFruitTutorialSeen.value = daoFruitTutorialSeen.value === true;
+      resourceDialogSeen.value = resourceDialogSeen.value === true;
+      soulTutorialSeen.value = soulTutorialSeen.value === true;
       worldClears.value = asNumberRecord(worldClears.value, 0);
       /*
        * 试炼记录只有两个字段，但两个都会被直接读写：`clears` 参与「首通」判定，

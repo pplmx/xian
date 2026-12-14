@@ -20,10 +20,11 @@
  *   引擎 `totalOf` 把 1e308 + 1e308 求和成 `Infinity`，`investInfo` 判「灵脉容量已尽」
  *   —— 灵脉投点永久不可用。
  *
- * 另登记五条只修形状不修语义的边界（B54–B58，见
- * `docs/verification/property-tests.md` 的第三十一批），不改产品。
- * 其中 B54/B55 的当前口径在本文件末尾有一条登记用例（与 dongfuBuildFuzz 的
- * B13 红线同一写法：只守现状，不把它写成期望契约）。
+ * B54–B58 见 `docs/verification/property-tests.md` 的第三十一批。其中 B55–B58
+ * 已在后续轮次收紧（见 `saveBoundaryB51B59.spec.ts` 的定向回归）；本文件末尾只留
+ * B54 的登记用例（`collectedAt` 微小正数首修留 0 键、二次修才删，与 dongfuBuildFuzz
+ * 的 B13 红线同一写法：只守现状，不把它写成期望契约）。B55 的旧口径也在该用例里
+ * 留了一条对照 —— 旧实现会把首修的 0 补成 `count × 14`，现实现不再补。
  *
  * ## 形状空间
  *
@@ -44,6 +45,7 @@ import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { mulberry32 } from "@/utils/random";
 import { toNum } from "@/utils/gnum";
+import { insightOnLoad } from "@/data/samsara";
 import { useMarketStore } from "@/stores/market";
 import { useDongfuStore } from "@/stores/dongfu";
 import { useDiagStore } from "@/stores/diag";
@@ -479,7 +481,7 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
     expect(failures, `坏数字形状 fuzz 失败:\n${failures.join("\n")}`).toEqual([]);
   }, 120_000);
 
-  it("B54/B55 登记：collectedAt 微小正数与 insight=-1 的二次修形差异（只守现状，不改）", () => {
+  it("B54 登记 / B55 已修：collectedAt 首修留 0 键；insight=-1 二次修不再补账", () => {
     loadEnvelope({
       game: { started: true },
       player: { major: 3 },
@@ -494,13 +496,20 @@ describe("整档坏数字形状 fuzz · F69/F70", () => {
     sanitizeOfflineInputs();
     expect(quests.collectedAt[key], "B54：二次修才删").toBeUndefined();
 
+    /*
+     * B55 的旧口径仍可从 `insightOnLoad` 直接读到：0 + 3 世 = 42。旧实现把坏值
+     * 首修成的 0 当成「跨版本老档」，二次修就补出这 42 点；现实现用落盘标记
+     * `insightSettled` 把迁移判定钉在第一次修形，二次修不再补。
+     */
+    expect(insightOnLoad(0, 3), "B55 旧口径：0 + count>0 补 3×14").toBe(42);
     loadEnvelope({
       game: { started: true },
       player: { major: 3, reincarnation: { count: 3, insight: -1 } },
     });
     const player = usePlayerStore();
     expect(player.reincarnation.insight, "B55：首修 0").toBe(0);
+    expect(player.reincarnation.insightSettled, "B55：迁移已决").toBe(true);
     sanitizeOfflineInputs();
-    expect(player.reincarnation.insight, "B55：二次修按旧档补账 3×14").toBe(42);
+    expect(player.reincarnation.insight, "B55：二次修仍是 0（旧实现会是 42）").toBe(0);
   });
 });
