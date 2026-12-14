@@ -100,30 +100,36 @@ own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同�
 第三十八批不搜新反例，而是把第三十七批修掉的 F77–F79 与第三十六批收掉的
 B73–B75 共 **6 条**从固定样例转成种子化属性（新增 6 个 spec），
 见「第三十八批：F77–F79 / B73–B75 属性化」。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 73 个。
+第四十一批不搜新反例，而是把第三十九、四十批已修的 **5 条边界**（B77 连击追打
+死亡门、B80 非有限宿慧、B81 末境目标、B82 `setPet` 拥有性、B83 连强末因）
+从固定样例 / 现状断言转成种子化属性（5 个 spec；B77 与 B83 各两侧镜像 /
+两个面），见「第四十一批：B77 / B80–B83 属性化」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 78 个。
 
 ## 结论
 
-- 本目录共 **73 个 spec + 1 个装置**；其中 **101 条历史问题在旧实现上会红**
+- 本目录共 **78 个 spec + 1 个装置**；其中 **106 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
   第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
-  最后一批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界）。
+  最后一批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
+  B77 与 B80–B83 的旧实现红点见下）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 118 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+- **历史 Bug 登记表共 123 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
   第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
   第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74），
-  第三十八批 6 条（F77–F79 / B73–B75）。
-  118 条里属性目录覆盖 105 条（101 条旧实现会红 + 4 条守卫），
+  第三十八批 6 条（F77–F79 / B73–B75），第四十一批 5 条（B77 / B80–B83）。
+  123 条里属性目录覆盖 110 条（106 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **68 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **70 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
   第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
   （`67d020df` / `c5084cec` / `306c6af0`），第三十三批 3 个
-  （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`）。
+  （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`），
+  第四十一批 2 个（`7e3ea169` / `e7959f58`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -458,7 +464,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -610,11 +616,11 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **73 个 spec**（13881 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **78 个 spec**（14863 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 73 个。
+> 另一套输入空间（见下一节），不并入这里的 78 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
@@ -643,6 +649,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/combatComboRules.spec.ts` | 第二轮 | 174 |
 | `src/core/property/combatDeathTerminalResidual.spec.ts` | 第二十九批 | 266 |
 | `src/core/property/combatDodgeAndSpeed.spec.ts` | 第二轮 | 166 |
+| `src/core/property/combatPursuitDeathGateResidual.spec.ts` | 第四十一批 | 194 |
 | `src/core/property/combatSkillDodgeEffectResidual.spec.ts` | 第三十八批 | 292 |
 | `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
 | `src/core/property/determinism.spec.ts` | 首批 | 115 |
@@ -656,6 +663,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/equipSetPromiseHonestyResidual.spec.ts` | 第三十八批 | 284 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
+| `src/core/property/forgeUpgradeEndReasonResidual.spec.ts` | 第四十一批 | 278 |
 | `src/core/property/gongfaSeatCategoryResidual.spec.ts` | 第二十九批 | 225 |
 | `src/core/property/imeEscapeResidual.spec.ts` | 第二十五批 | 167 |
 | `src/core/property/legacyShapeResidual.spec.ts` | 第十三批 | 393 |
@@ -673,6 +681,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/offlineTime.spec.ts` | 首批 | 152 |
 | `src/core/property/pactRules.spec.ts` | 第二轮 | 95 |
 | `src/core/property/petLadderBalance.spec.ts` | 第二轮 | 76 |
+| `src/core/property/petSetOwnershipResidual.spec.ts` | 第四十一批 | 195 |
 | `src/core/property/pillBanBatchResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/pillBatchActualGainResidual.spec.ts` | 第三十八批 | 242 |
 | `src/core/property/pillLadder.spec.ts` | 首批 | 167 |
@@ -681,6 +690,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/reincarnationPreviewResidual.spec.ts` | 第十三批 | 312 |
 | `src/core/property/routeTabOffscreenResidual.spec.ts` | 第二十五批 | 230 |
 | `src/core/property/samsaraResidual.spec.ts` | 第三批 | 156 |
+| `src/core/property/samsaraStageNonFiniteResidual.spec.ts` | 第四十一批 | 146 |
 | `src/core/property/saveImport.spec.ts` | 首批 | 168 |
 | `src/core/property/secretRealmCost.spec.ts` | 首批 | 123 |
 | `src/core/property/settingsBoolResidual.spec.ts` | 第十八批 | 162 |
@@ -690,9 +700,10 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/titleOwnershipOrderResidual.spec.ts` | 第十八批 | 177 |
 | `src/core/property/trialResidual.spec.ts` | 第三批 | 168 |
 | `src/core/property/tribulationLowHpResidual.spec.ts` | 第二十五批 | 179 |
+| `src/core/property/tribulationTopTargetResidual.spec.ts` | 第四十一批 | 169 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **13881** |
+| **spec 合计** | | **14863** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -6243,6 +6254,131 @@ bun scripts/docs-check.mjs               exit=0
 
 四条注入均在修复前红、修复后绿（读数见上表）；恢复后 `git diff` 只有本轮改动。
 未改 `package.json` / `vite.config.ts`，未提交 git。
+
+## 第四十一批：B77 / B80–B83 属性化
+
+这一批不搜新反例，把第三十九、四十批已修的五条边界从固定样例 / 现状断言转成
+**种子化属性**：随机输入 + 固定种子 + shrink，断言统一写成
+`expect(() => assertProperty(...)).not.toThrow()`。产品源码、旧 spec、
+`package.json`、`vite.config.ts` 均未改动；fuzz 侧的定向回归仍留在
+`src/core/fuzz/`，两边分工见下。
+
+五条边界的修复分别是 `7e3ea169`（B77）与 `e7959f58`（B80–B83）。旧实现红点用
+**修复前的独立 git worktree** 验证（不临时改共享工作区的产品文件）：在
+`125d497f`（两次修复的共同父提交）上复制这 5 个 spec 全部跑红，回到 HEAD
+全部跑绿；读数见下「旧实现红点」。
+
+### 属性清单与编号
+
+| 编号 | 属性文件 | 覆盖的性质（旧实现红点） |
+| --- | --- | --- |
+| B77-① | `src/core/property/combatPursuitDeathGateResidual.spec.ts` | 敌方在自己的连击追击里被玩家玄罡反震打死之后，0 血那行之后不再出现任何敌方行；本场必须真的发生连击 + 两记反震（反空转）。**旧实现红**：0 血之后多一行「你被震得气血翻涌」 |
+| B77-② | 同上 | 同一形状的玩家侧镜像：玩家在自己的追击里被敌方玄罡震死之后，不再出现玩家行。**旧实现红**：0 血之后多一行「【罡盾靶子】被震得气血翻涌」 |
+| B80 | `src/core/property/samsaraStageNonFiniteResidual.spec.ts` | NaN / ±Infinity 折第 0 阶且 `nextStageAfter` 给第 1 阶；有限宿慧上两个函数仍与阶表逐项一致（最高不超过门槛的阶 / 严格大于宿慧的下一阶 / 顶阶 null / 同级单调）。**旧实现红**：`nextStageAfter(Infinity)` 被读成「已至顶阶」返回 null |
+| B81 | `src/core/property/tribulationTopTargetResidual.spec.ts` | 目标境恒在 `0..MAX_MAJOR`（末境大关不越界）；计划劫型必须等于「同一天时 + 夹后目标境」的 `rollTribulation(target)`；期望渡过率落在声明的 `[0.25, 0.95]`，四维准备度与决策档在合法域。**旧实现红**：末境大关目标境 21 |
+| B82 | `src/core/property/petSetOwnershipResidual.spec.ts` | `setPet` 的六种拥有凭据形状：已收录 / 未收录 / `pet` 缺键 / `pet` 非数组 / 整栏非对象 / 整栏缺失；接受 ⇔ 已知灵兽且（已收录或极老缺栏）；接受返回 null + 入册，拒绝返回原因 + 槽位与灵兽册不动；`sanitize()` 与 `setPet` 同口径；暂别永远放行且不除名。**旧实现红**：未拥有照写槽位、接受时返回 undefined |
+| B83-① | `src/core/property/forgeUpgradeEndReasonResidual.spec.ts` | 任意（9 品质 × 层级 1..32 × 0..12 级 × 炼器台 0..7 × 余额）下预演 = 真按：步数 / 尘 / 石 / 末因 / 等级增量 / `invested` / 余额增量逐字段相等，预演只读；`max` / `broke` / `unchanged` 三种末因按「先问有没有发生」派生。**旧实现红**：零余额时预演报 broke、真按报 unchanged |
+| B83-② | 同上 | 零余额专项：任意品质 / 层级 / 等级 / 炼器台下，一步都走不了时预演与真按都报 unchanged，且余额一分不动。**旧实现红**：预演报 broke |
+
+### 输入空间与收缩
+
+```text
+B77-①/②  追击方攻击 20~120 × 反震方攻击 20~120 × hpScale 3.04~3.08 × 战斗种子；
+          固定形状：追击方 comboRate/stunRate = 1（critRate 抵消 CRIT_BASE，
+          收掉与 B77 无关的会心支路），反震方 shieldOnStart = 1 + comboArt = xuangang。
+          两侧镜像各 24 组。hpScale 落在 (2.97, 3.24)：第一记反震（含会心）绝不提前
+          打死追击方，两记反震最少 3.24 倍必定打死；护盾 ≥1.52 倍追击方攻击，
+          普攻 + 追击都能被吸收，第二记反震因此必然触发。
+B80       NaN / ±Infinity（45%）× 阶表门槛 ±{0,0.5,1}（30%）× -500..5000 随机整数（25%），
+          80 组；非有限与门槛两侧都走到。
+B81       50% 末境 + 50% 0..MAX_MAJOR-1 × 小境 0..SUB_LEVELS-1 × 大关随机
+          × 随机 totalPlaySec（跨游戏日与四个界域）× 随机三维 / 天劫抗性 / 气血词条，48 组。
+B82       44 只灵兽 × 10% 未知 id × 六种拥有凭据形状，60 组（真 pinia 的 player/quests store）。
+B83       9 品质 × 层级 1..32 × 0..12 级 × 炼器台 0..7 × 余额三档（25% 零 /
+          40% 充裕 / 其余随机），① 48 组、② 36 组（真 store；夹具先 track + settleRewards
+          领掉一次性赏，余额增量才与本次强化同账）。
+收缩       数值字段各自向「更小的攻击 / 阶表门槛 / 末境大关 / 第一只灵兽 + 未收录 /
+          0 级 + 零余额」走；失败信息统一带种子、原始反例与最小反例（见
+          `src/test/propertyHarness.ts`）。
+```
+
+### 与既有判据、fuzz 的分工
+
+```text
+B77  combatDeathTerminalResidual.spec（F58）守「反击打死出手方之后」的死亡门；
+     本批守它旁边漏掉的一处：追击里被玄罡反震打死之后的震慑，且两侧镜像都测。
+     fuzz/combatStateMachineFuzz 的 B77 回归只跑一个定向最小形状；属性侧换随机
+     攻击 / 气血比 / 种子，证明「0 血之后该侧不再行动」在整段形状上成立。
+B80  samsara.spec 的固定断言（B80 收尾时新增）守同一条契约；属性侧补非有限
+     哨兵与门槛两侧的整段输入。
+B81  tribTargetMajorSingleSource.spec 守「目标境只有一处来源」；本批守「来源本身
+     不越界」，并核计划劫型确实按夹后目标境派生（只夹目标境、天时仍取旧境会红）。
+B82  petTalentStatFuzz 的 B82 回归是一个定向夹具；属性侧把六种凭据形状 × 44 只
+     灵兽 × 未知 id 都扫过一遍，补的是「任意坏档形状」的域约束。
+B83  fuzz/forgeBuildingPillAccountFuzz 的连强对账在 240 组随机品质 / 层级 / 余额上
+     跑；本批把它收成属性（含 shrink），并把零余额红点做成第二条专项属性。
+```
+
+### 旧实现红点（修复前 worktree 上的读数）
+
+在 `125d497f` 的 detached worktree 里复制 5 个 spec（`node_modules` 软链回主
+工作区），只跑这 5 个文件；全部失败，收缩后的最小反例如下。没有临时改动
+共享工作区的任何产品文件：
+
+| 属性 | 最小反例 | 失败读数 |
+| --- | --- | --- |
+| B77-① | `attack=63 reflectAttack=33 hpScale=3.04 seed=3939610209` | `0 血的追击方仍在行动：1 行，首行「你被震得气血翻涌,一时难以动弹!」` |
+| B77-② | `attack=114 reflectAttack=32 hpScale=3.04 seed=2437503786` | `0 血的追击方仍在行动：1 行，首行「【罡盾靶子】被震得气血翻涌,一时难以动弹!」` |
+| B80 | `insight=+Infinity`（JSON 序列化显示 null） | `非有限宿慧 Infinity 没落回第 0 阶（得到第 4 阶）` |
+| B81 | `major=20 isMajorStep=true totalPlaySec=0` | `目标境 21 ≠ 20（major=20，isMajorStep=true）—— 末境越出了境界表` |
+| B82 | `petIndex=0 shape=missingKey` | `已拥有的「pet_qilin」唤伴没有返回 null（返回「undefined」）` |
+| B83-① | `mortal / tier=1 / level=0 / forge=0 / 零余额` | `一步都走不了时预演末因是「broke」，应为「unchanged」` |
+| B83-② | 同上（零余额由专项夹具强制） | `零余额时预演末因「broke」—— 与真按的 unchanged 打架` |
+
+### 运行与范围
+
+```text
+bun run test -- src/core/property            Test Files 78 passed
+                                             （连续两次：3.69s、2.69s；两次结果一致）
+bun run type-check                            exit=0
+bunx vp lint <5 个新 spec>                    0 warning / 0 error
+bunx vp fmt --check <5 个新 spec>             All matched files use the correct format
+旧实现 worktree（125d497f）                   5 文件全红；HEAD 上全绿
+bun scripts/docs-check.mjs                   exit=1，仅 README / docs/development.md 的
+                                             全局 spec 总数（本批 + 并行任务）；
+                                             本任务范围不含这两个文件
+```
+
+本批只新增 5 个文件（均在 `src/core/property/`）并更新本页；未改产品源码、旧
+spec、`package.json` / `vite.config.ts`，未提交 git。范围核对：
+
+```text
+git status --short  本批只有 5 个新 spec（??）与本页（M）；工作区里并行的
+                    src/core/formal/*Laws.spec.ts 属于其他任务
+```
+
+### 未覆盖项
+
+- **B78 / B79 不在本批候选**：B78（不传 rules 时快照别名）与 B79
+  （`measureResilience` 共用一个快照、铁壁只保第一场）仍由
+  `combatStateMachineFuzz` / `resilience.spec` 的 fuzz 固定回归守；两者要的
+  输入空间与 B77 不同（B78 问入参是否被改写，B79 问 60 次采样是否逐场克隆），
+  不塞进本批。
+- **B77 的敌方震慑在数据面不可达**：`data/enemies.ts` 与全部
+  `enemyExtraMods` 来源都没有敌方 `stunRate`。属性构造的是快照形状，守的是
+  `strike()` 的契约；产品可达性仍以 `docs/verification/invariants.md` 的登记
+  口径为准，本批不把「不可达形状」写成「玩家会遇到」。
+- **B82 只驱动 core 入口**：属性覆盖 `player.setPet` / `player.sanitize` 与
+  quests 灵兽册；事件发放「先 collect 再 setPet」的顺序由 `core/eventEngine`、
+  `quests.spec` 与 `loot.petLuck.spec` 的既有判据守，`TitlesView` 的按钮渲染
+  不在本目录。
+- **B81 的视图闸不在属性里**：破境卡与渡劫面板的 `atMaxRealm` 拦截属视图接线，
+  由视图 / 门禁判据守；本批只核 core 纯函数与计划同源。
+- **B83 的回执文案不在属性里**：toast 与按钮置灰属界面判据；本批只核
+  `core/forge` 的预演 / 真按账。
+- **全局 spec 总数的文档漂移**：`bun scripts/docs-check.mjs` 的规模数（README /
+  `docs/development.md`）会因新增 5 个 spec（以及并行任务的若干 spec）漂移；
+  本任务范围只允许改本页，按既有约定由 Lead 收口时一并更新。
 
 ## 没覆盖的 Bug 与原因
 

@@ -215,6 +215,11 @@ const EXEMPT_SUBJECTS = [
   "report.normal",
   // ㉛ 天时/宿慧 fuzz:补认味数下界 0
   "recognized",
+  // ㉜ 连强/末境形式化:计数、尘、目标境、准备度均下界 0
+  "count",
+  "plan.dust",
+  "target",
+  "tier",
 ] as const;
 
 /**
