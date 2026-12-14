@@ -38,11 +38,8 @@
  * - `collectedAt` 的系统时钟回拨/坏档里落在未来时，`isEntryNew` 会一直为真，直到墙上时钟
  *   追上那个值。它只影响「新得」标记，不改变收录数；属于时钟类边界，未写成缺陷。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { installStorage, bootStores } from "@/test/specKit";
-import { importSaveText } from "@/core/save";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
-import { resetSaveReader } from "@/core/singleWriter";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootFreshWorld, importSaveAndBoot, resetSaveWorld } from "@/test/fuzzKit";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useInventoryStore } from "@/stores/inventory";
@@ -67,14 +64,9 @@ import {
 import { searchCodex } from "@/ui/codexSearch";
 import { collectionCabinetCells, COLLECTION_CATEGORY_MARKS } from "@/ui/collectionDesk";
 
-function envelope(data: Record<string, unknown>): string {
-  return JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data });
-}
-
 function importAndSanitize(data: Record<string, unknown>): void {
-  const err = importSaveText(envelope(data));
+  const err = importSaveAndBoot(data);
   expect(err, `导入被拒绝：${err ?? ""}`).toBeNull();
-  bootStores();
   usePlayerStore().sanitize();
   useInventoryStore().sanitize();
   useLoreStore().sanitize();
@@ -255,12 +247,7 @@ function assertNineCabinetContracts(): void {
 
 describe("藏珍九柜 · 合法态", () => {
   beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
-    bootStores();
+    bootFreshWorld();
     for (const store of [
       usePlayerStore(),
       useInventoryStore(),
@@ -322,13 +309,7 @@ describe("藏珍九柜 · 合法态", () => {
 });
 
 describe("藏珍九柜 · 坏档形状", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
-  });
+  beforeEach(resetSaveWorld);
 
   const NASTY: { name: string; data: Record<string, unknown> }[] = [
     {

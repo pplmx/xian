@@ -49,9 +49,8 @@
  * 预估时抛 `reading '0'` / `reading 'map'`。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { gn } from "@/utils/gnum";
-import { resetSaveReader } from "@/core/singleWriter";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { usePlayerStore } from "@/stores/player";
 import { useEndgameStore } from "@/stores/endgame";
 import type { CelestialWorldDef, DaoMark } from "@/types";
@@ -77,6 +76,8 @@ function claimsOf(world: CelestialWorldDef): { maxRounds: number[]; shieldCap: n
   }
   return { maxRounds, shieldCap };
 }
+
+beforeEach(resetSaveWorldAndPinia);
 
 describe("神界 · 五天与虚界的结构定义域", () => {
   it("五天：规则/文案/敌池/路线/界主/价目都成形，且规则预算不超顶", () => {
@@ -224,11 +225,6 @@ describe("神界 · 虚界规则列表与合并真值同一句话（F36）", () 
 });
 
 describe("神界 · 坏档道痕 replay（F37）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-  });
-
   function validReplay() {
     return {
       mods: {},
@@ -281,11 +277,6 @@ describe("神界 · 坏档道痕 replay（F37）", () => {
 });
 
 describe("神界 · 坏档虚界 voidWorld（F38）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-  });
-
   it("形状不全的虚界修形成 null；天界页的取景/预估读不到半截世界", () => {
     const player = usePlayerStore();
     player.initCharacter("测界者", { roots: [], gradeName: "凡灵根", growthMult: 1 });

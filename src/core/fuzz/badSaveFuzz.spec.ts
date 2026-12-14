@@ -41,9 +41,9 @@
  * 导入返回 null（通过），之后 `sanitizeOfflineInputs()` 原样保留坏值 —— 这是
  * 玩家真实路径：导入 → 重载 → `engine.start()` 里先修形、再渲染/结算。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs, settleOffline } from "@/core/offline";
 import { choiceUnavailableReason } from "@/core/eventEngine";
@@ -53,7 +53,6 @@ import { usePlayerStore } from "@/stores/player";
 import { chainLedger } from "@/ui/chainLedger";
 import { CHAINS } from "@/data/chains";
 import { REGIONS } from "@/data/regions";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { gn } from "@/utils/gnum";
 
 /** 一份包着坏 player 的合法信封（导入门槛只看 player 是不是对象） */
@@ -98,13 +97,7 @@ function consumerErrors(): string[] {
 }
 
 describe("坏档修形 · player.sanitize 的九个持久化字段", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetSaveWorldAndPinia);
 
   it("回归 F2-A：九个字段烂形时，修形后消费侧可读且形状可用", () => {
     const err = importSaveText(

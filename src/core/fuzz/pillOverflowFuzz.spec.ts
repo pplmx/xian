@@ -36,17 +36,22 @@ function lastToast(): string {
   return useUiStore().toasts.at(-1)?.text ?? "";
 }
 
-beforeEach(() => {
+let player: ReturnType<typeof usePlayerStore>;
+let res: ReturnType<typeof useResourcesStore>;
+let inv: ReturnType<typeof useInventoryStore>;
+
+/** 通知端口由 ui store 在 setup 时接上；不先取它，core 的 notify 会被静默丢弃。 */
+function fresh(): void {
   resetPinia();
-  // 通知端口由 ui store 在 setup 时接上；不先取它，core 的 notify 会被静默丢弃。
   useUiStore();
-});
+  player = usePlayerStore();
+  res = useResourcesStore();
+  inv = useInventoryStore();
+}
+beforeEach(fresh);
 
 describe("F9 灵气已至积余上限：回执必须报实际增量", () => {
   it("满：扣丹、实际 +0，回执不许再报「+上限的 N%」", () => {
-    const player = usePlayerStore();
-    const res = useResourcesStore();
-    const inv = useInventoryStore();
     const cap = player.qiCapValue;
     res.setQi(cap * QI_BANK_MULT, cap);
     inv.addPill(QI_PILL.id, 1);
@@ -60,9 +65,6 @@ describe("F9 灵气已至积余上限：回执必须报实际增量", () => {
   });
 
   it("近满：实际只余 10 点，回执金额 = 实际增量（不是承诺的 50 点）", () => {
-    const player = usePlayerStore();
-    const res = useResourcesStore();
-    const inv = useInventoryStore();
     const cap = player.qiCapValue;
     const bankCap = cap * QI_BANK_MULT;
     res.setQi(bankCap - 10, cap);
@@ -79,9 +81,6 @@ describe("F9 灵气已至积余上限：回执必须报实际增量", () => {
   });
 
   it("（守卫）灵气见底：足额兑现，回执可写名义比例", () => {
-    const player = usePlayerStore();
-    const res = useResourcesStore();
-    const inv = useInventoryStore();
     res.setQi(0, player.qiCapValue);
     inv.addPill(QI_PILL.id, 1);
     expect(usePill(QI_PILL.id)).toBe(true);
@@ -90,9 +89,6 @@ describe("F9 灵气已至积余上限：回执必须报实际增量", () => {
   });
 
   it("（守卫）批量连服与逐枚等价：满时第二枚不再虚报收益", () => {
-    const player = usePlayerStore();
-    const res = useResourcesStore();
-    const inv = useInventoryStore();
     const cap = player.qiCapValue;
     // 只差一颗半：第一颗只补 10，第二颗白费
     res.setQi(cap * QI_BANK_MULT - 10, cap);

@@ -24,8 +24,8 @@
  * （旧实现：收割忽略 `rewardMajor`，改用收割时的当前境界）。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
 import { resetSaveReader } from "@/core/singleWriter";
+import { resetPinia } from "@/test/specKit";
 import { useApprenticeStore } from "@/stores/apprentice";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
@@ -60,8 +60,13 @@ const SEED = 0x4a11;
 const SPECS = ["herb", "ore", "adventure", "seek", "study"] as const;
 const QUALITY_RANK = (id: string): number => QUALITIES.findIndex((q) => q.id === id);
 
+let a: ReturnType<typeof useApprenticeStore>;
+let res: ReturnType<typeof useResourcesStore>;
+let player: ReturnType<typeof usePlayerStore>;
+
 function seed(): void {
-  usePlayerStore().initCharacter("门庭", { roots: [] } as never);
+  player = usePlayerStore();
+  player.initCharacter("门庭", { roots: [] } as never);
 }
 
 function makeApprentice(over: Partial<OwnedApprentice> = {}): OwnedApprentice {
@@ -90,14 +95,14 @@ function snapshot(): Snapshot {
 
 beforeEach(() => {
   resetSaveReader();
-  setActivePinia(createPinia());
+  resetPinia();
   seed();
+  a = useApprenticeStore();
+  res = useResourcesStore();
 });
 
 describe("派活 → 归来：一趟的账按出发档结算", () => {
   it("收割的产出逐项等于 `apprenticeSpoils(archId, spec, 出发 major, 出发等级)`", () => {
-    const a = useApprenticeStore();
-    const player = usePlayerStore();
     player.major = 3;
     a.sync();
     const appr = a.apprentices[0]!;
@@ -147,9 +152,6 @@ describe("派活 → 归来：一趟的账按出发档结算", () => {
   });
 
   it("出发之后升境：灵草进旧品、灵石按旧档 —— 产出仍按出发档", () => {
-    const a = useApprenticeStore();
-    const player = usePlayerStore();
-    const res = useResourcesStore();
     player.major = 0;
     a.sync();
     const appr = a.apprentices[0]!;
@@ -189,7 +191,6 @@ describe("派活 → 归来：一趟的账按出发档结算", () => {
   });
 
   it("收割幂等：同一趟收两次，第二次不许再入账", () => {
-    const a = useApprenticeStore();
     a.sync();
     const appr = a.apprentices[0]!;
     const now = 3_000_000;
@@ -204,7 +205,6 @@ describe("派活 → 归来：一趟的账按出发档结算", () => {
   });
 
   it("门庭读数与值日簿：最近归来是同一人；进度按墙钟夹在 0~1", () => {
-    const a = useApprenticeStore();
     const t0 = 5_000_000;
     a.apprentices = [
       makeApprentice({ uid: "idle" }),
@@ -224,9 +224,6 @@ describe("派活 → 归来：一趟的账按出发档结算", () => {
 
 describe("收徒：价格、槽位与不重复", () => {
   it("成功一次：扣的正是 `apprenticeRecruitCost`，新弟子 1 级、未在途、原型不重复", () => {
-    const a = useApprenticeStore();
-    const player = usePlayerStore();
-    const res = useResourcesStore();
     player.major = 20;
     res.spiritStone = gn(1e12);
     a.sync();
@@ -250,8 +247,6 @@ describe("收徒：价格、槽位与不重复", () => {
   });
 
   it("付不起：一分不扣、门庭不变", () => {
-    const a = useApprenticeStore();
-    const res = useResourcesStore();
     usePlayerStore().major = 20;
     res.spiritStone = gn(0);
     a.sync();
@@ -262,8 +257,6 @@ describe("收徒：价格、槽位与不重复", () => {
   });
 
   it("槽位随境界：0 境只有 1 席（starter 占满后收不下）", () => {
-    const a = useApprenticeStore();
-    const res = useResourcesStore();
     usePlayerStore().major = 0;
     res.spiritStone = gn(1e12);
     a.sync();
@@ -275,7 +268,6 @@ describe("收徒：价格、槽位与不重复", () => {
 
 describe("「各尽其长」：按钮、卷首与落库读同一份计划", () => {
   it("随机库存 × 随机门庭：派发数与目标门类必须与 `apprenticeDispatchPlan` 一致", () => {
-    const a = useApprenticeStore();
     const rand = new RandomService(mulberry32(SEED));
     const players = [
       { herb: 0, ore: 0, wudao: 0, dust: 0 },
@@ -317,7 +309,6 @@ describe("「各尽其长」：按钮、卷首与落库读同一份计划", () =
 
 describe("坏档修形：任意形状不许抛错，修出来的值必须合法", () => {
   it("随机坏形状 → sanitize 不抛错，且等级/羁绊/任务/跨世之缘全在合法区间", () => {
-    const a = useApprenticeStore();
     const rand = new RandomService(mulberry32(SEED + 1));
     const junk = [null, 0, 1, Number.NaN, Number.POSITIVE_INFINITY, "x", "", {}, [], true, -5, 1e9];
     const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rand.next() * arr.length)]!;

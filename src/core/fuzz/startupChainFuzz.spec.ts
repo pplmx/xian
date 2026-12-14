@@ -68,13 +68,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { nextTick } from "vue";
-import { bootStores, installStorage } from "@/test/specKit";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorld, seedSlice } from "@/test/fuzzKit";
 import { readSource } from "@/test/readSource";
 import { stripComments } from "@/test/stripComments";
 import {
   blockSaveWrites,
   buildExportSnapshot,
-  clearAllSave,
   dropPendingWrites,
   onBlockedSaveWrite,
   PERSISTED_STORES,
@@ -115,11 +115,6 @@ import { flushSaveWrites } from "@/utils/storage";
 import { ACTIVE_STAMP_MS } from "@/data/constants";
 
 const OFFLINE_HOURS = 2;
-
-/** 把一份分片按导入路径的形态写进存储(persist 插件随后会水合它) */
-function seedSlice(id: string, slice: unknown): void {
-  localStorage.setItem(persistConfig(id).key, JSON.stringify(slice));
-}
 
 /** 2 小时前离开、已开局的档 —— 回来这一拍本应走 settleOffline */
 function seedOffline(hours = OFFLINE_HOURS): void {
@@ -177,11 +172,7 @@ function consumerErrors(): string[] {
 }
 
 beforeEach(() => {
-  vi.unstubAllGlobals();
-  installStorage();
-  dropPendingWrites();
-  clearAllSave();
-  resetSaveReader();
+  resetSaveWorld();
   /*
    * engine.start() 需要的浏览器面:只桩到能跑,不模拟时序。
    * setInterval 返回 1 只为让 engine.stop() 有东西可清。
@@ -532,9 +523,7 @@ describe("可见性 / 卸载 · 盖章必须落在刷盘之前", () => {
   }
 
   it("hidden 时先 stampActive 再 flush —— 盘上的 lastActiveAt 不落后于内存", async () => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
+    resetSaveWorld();
     const env = captureHandlers();
     seedSlice("game", { started: true, lastActiveAt: Date.now(), totalPlaySec: 0 });
     seedSlice("player", { major: 3, sub: 0, exp: { m: 1, e: 3 } });
@@ -579,9 +568,7 @@ describe("可见性 / 卸载 · 盖章必须落在刷盘之前", () => {
   });
 
   it("beforeunload 同样先盖章再刷盘", async () => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
+    resetSaveWorld();
     const env = captureHandlers();
     seedSlice("game", { started: true, lastActiveAt: Date.now(), totalPlaySec: 0 });
     seedSlice("player", { major: 3, sub: 0, exp: { m: 1, e: 3 } });

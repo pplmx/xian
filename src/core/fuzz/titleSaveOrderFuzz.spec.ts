@@ -34,11 +34,10 @@
  * 修复方向：读取前先把 `titlesOwned` 归一成字符串数组（与 quests.sanitize 同一口径），
  * 或调整 `sanitizeOfflineInputs` 的调用顺序。最小复现见下方两条用例。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores, resetPinia } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
@@ -67,7 +66,6 @@ function importAndSanitize(
   titleId: string | null,
   titlesOwned: unknown,
 ): { player: ReturnType<typeof usePlayerStore>; quests: ReturnType<typeof useQuestsStore> } {
-  installStorage();
   const err = importSaveText(envelope(titleId, titlesOwned));
   expect(err, "合法信封应当通过导入门槛").toBeNull();
   bootStores();
@@ -76,13 +74,7 @@ function importAndSanitize(
 }
 
 describe("称号 · 坏档 titlesOwned 的修形顺序（F31）", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetSaveWorldAndPinia);
 
   it("字符串 titlesOwned 不被当成拥有凭据：佩戴中的称号必须真的是已拥有", () => {
     const { player, quests } = importAndSanitize("ti_daozu", "ti_daozu");
@@ -124,7 +116,7 @@ describe("称号 · 坏档 titlesOwned 的修形顺序（F31）", () => {
 
   it("null / 数字形状同样不阻断修形链（非数组都不是拥有凭据）", () => {
     for (const bad of [null, 5, true]) {
-      setActivePinia(createPinia());
+      resetPinia();
       let thrown: string | null = null;
       let titleId: string | null | undefined;
       try {

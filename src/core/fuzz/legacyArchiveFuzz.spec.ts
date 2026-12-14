@@ -47,11 +47,8 @@
  * `heritageUses`：任意键值（未知 id、负数、小数、字符串、1e9）；
  * `peakMajor`：越界 / 负 / 非数。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { installStorage, bootStores } from "@/test/specKit";
-import { importSaveText } from "@/core/save";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
-import { resetSaveReader } from "@/core/singleWriter";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { importSaveAndBoot, resetSaveWorld } from "@/test/fuzzKit";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { useInventoryStore } from "@/stores/inventory";
@@ -78,22 +75,13 @@ import {
 import { activeLifeTrial, lifeTrialRules } from "@/core/lifeTrialService";
 import { lifeForge } from "@/core/heritageForge";
 
-/** 一份包着导入数据的合法信封（门槛只要求 data.player / data.game 是对象） */
-function envelope(data: Record<string, unknown>): string {
-  return JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data });
-}
-
 /**
- * 走真实导入链路：envelope → importSaveText 落盘 → 重建 store 水合 → 启动那套 sanitize。
- *
- * 与 `importCorruption.spec` 同一条夹具：不是直接给 store 赋值，而是让
- * 「导入 → 落盘 → 水合 → 修形」四个环节都真的跑一遍。
+ * 走真实导入链路（与 `importCorruption.spec` 同一条夹具）：导入 → 落盘 → 水合 →
+ * 逐店修形（与 `core/offline.ts` 的 `sanitizeOfflineInputs` 同口径，只取本组相关的那几店）。
  */
 function importAndBoot(data: Record<string, unknown>): void {
-  const err = importSaveText(envelope(data));
+  const err = importSaveAndBoot(data);
   expect(err, `导入被拒绝：${err ?? ""}`).toBeNull();
-  bootStores();
-  /** 与 `core/offline.ts` 的 sanitizeOfflineInputs 同口径、同顺序里与本组有关的那几个 */
   usePlayerStore().sanitize();
   useInventoryStore().sanitize();
   useLoreStore().sanitize();
@@ -156,13 +144,7 @@ function readLegacySurfaces(): void {
 }
 
 describe("历世 · 坏档归档的形状与消费面", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
-  });
+  beforeEach(resetSaveWorld);
 
   it("F26 坏档 lives:留下的一律是可消费对象,历世履历/行年/足迹不抛", () => {
     const goodLife = {
@@ -414,13 +396,7 @@ describe("历世 · 坏档归档的形状与消费面", () => {
 });
 
 describe("传承 · 坏值只修形，八个轴仍然有界平直", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
-  });
+  beforeEach(resetSaveWorld);
 
   it("heritageUses / peakMajor / trial 的坏值不放大也不锁死", () => {
     importAndBoot({

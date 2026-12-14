@@ -38,10 +38,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { useGameStore } from "@/stores/game";
 import { useUiStore } from "@/stores/ui";
 import { usePlayerStore } from "@/stores/player";
@@ -150,10 +150,7 @@ describe("转世 / 道果 · 预告与交割", () => {
   });
 
   it("F19 导入链：缺 base 的 vow 在启动修形后变成 null，转世准备不再抛错", () => {
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    setActivePinia(createPinia());
+    resetSaveWorldAndPinia();
     const err = importSaveText(
       envelope({
         major: 3,

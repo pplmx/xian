@@ -81,11 +81,17 @@ function signTrial(trialId: string): void {
   usePlayerStore().setLifeTrial({ trialId, at: 0, paid: 36 } as never);
 }
 
+/** 每个用例一份干净 pinia + 确定随机流 + 隔离成就赏（三个 describe 原先各自抄了同一段） */
+function resetAlchemy(): void {
+  setActivePinia(createPinia());
+  mockRand = 0;
+  settleRewards();
+}
+beforeEach(resetAlchemy);
+
 describe("F40 · 禁丹契下的批量服丹,理由必须与单服同源", () => {
   beforeEach(() => {
-    setActivePinia(createPinia());
-    mockRand = 0;
-    settleRewards();
+    resetAlchemy();
     useInventoryStore().addPill(XP, 5);
   });
 
@@ -124,17 +130,10 @@ describe("F40 · 禁丹契下的批量服丹,理由必须与单服同源", () =>
 });
 
 describe("批量服丹 · 存量 × 批量数的账（与连点等价）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    mockRand = 0;
-    settleRewards();
-  });
-
   it("即时丹：吃下的枚数 = min(存量, 批量数)，修为增量 = 枚数 × 单枚", () => {
     for (const stock of [0, 1, 2, 5, 6]) {
       for (const count of [1, 2, 5, 7]) {
-        setActivePinia(createPinia());
-        settleRewards();
+        resetAlchemy();
         const inventory = useInventoryStore();
         inventory.addPill(XP, stock);
         const player = usePlayerStore();
@@ -173,12 +172,6 @@ describe("批量服丹 · 存量 × 批量数的账（与连点等价）", () =>
 });
 
 describe("批量炼丹 · 阻断原因、保料账与边界", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    mockRand = 0;
-    settleRewards();
-  });
-
   it("料尽而止：只够 k 炉就只开 k 炉，不多扣一份", () => {
     knowRecipe(CR);
     giveMaterials();

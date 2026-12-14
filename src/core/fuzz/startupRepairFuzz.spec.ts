@@ -61,8 +61,8 @@
  * 运行：`bun run test -- src/core/fuzz/startupRepairFuzz.spec.ts`
  */
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { bootStores, installStorage, stubBrowserApis } from "@/test/specKit";
-import { dropPendingWrites, persistConfig } from "@/utils/storage";
+import { bootStores, stubBrowserApis } from "@/test/specKit";
+import { resetSaveWorld, seedSlice } from "@/test/fuzzKit";
 import { engine } from "@/core/engine";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { settleReturn } from "@/composables/useReturnSettle";
@@ -79,11 +79,6 @@ import type { SecretRealmState } from "@/core/secretRealm";
 
 const REALM_ID = SECRET_REALMS[0]!.id;
 const OFFLINE_HOURS = 2;
-
-/** 把一份分片按导入路径的形态写进存储（persist 插件随后会水合它） */
-function seedSlice(id: string, slice: unknown): void {
-  localStorage.setItem(persistConfig(id).key, JSON.stringify(slice));
-}
 
 /** 在境的秘境状态 —— 只写修形会读到的字段，其余按默认值水合 */
 function inRealm(foe: unknown): Record<string, unknown> {
@@ -128,8 +123,7 @@ const BAD_FOES: Array<{ label: string; foe: unknown }> = [
 ];
 
 beforeEach(() => {
-  installStorage();
-  dropPendingWrites();
+  resetSaveWorld();
   stubBrowserApis();
 });
 

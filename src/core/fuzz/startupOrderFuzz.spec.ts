@@ -57,10 +57,9 @@
  * - 反空转：修形之后真的会结算（到期寄卖入账、弟子归来），不是把功能关掉。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { bootStores, installStorage } from "@/test/specKit";
+import { bootFreshWorld, seedSlice } from "@/test/fuzzKit";
 import { readSource } from "@/test/readSource";
 import { stripComments } from "@/test/stripComments";
-import { dropPendingWrites, persistConfig } from "@/utils/storage";
 import { settleReturn } from "@/composables/useReturnSettle";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { saveReader } from "@/core/singleWriter";
@@ -71,18 +70,7 @@ import { useBountyStore } from "@/stores/bounty";
 const APP = "src/App.vue";
 const ENGINE = "src/core/engine.ts";
 
-/** 把一份分片按导入路径的形态写进 storage（persist 插件随后会水合它） */
-function seedSlice(id: string, slice: unknown): void {
-  localStorage.setItem(persistConfig(id).key, JSON.stringify(slice));
-}
-
-beforeEach(() => {
-  installStorage();
-  // 待写队列是模块级状态：上一个用例的写盘会从 `getItem` 抢先读到，必须清掉
-  dropPendingWrites();
-  bootStores();
-  saveReader.value = false;
-});
+beforeEach(bootFreshWorld);
 
 describe("F42 · 修形必须早于归来结算（App.vue 启动顺序）", () => {
   it("引擎在归来结算之前启动：engine.start() 的下标必须小于 settleReturn(Date.now())", () => {

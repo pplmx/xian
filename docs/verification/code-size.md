@@ -37,8 +37,13 @@
   spec(2,792 行)里,`gateRuleTextLaws` / `settingsSanitizeLaws` / `pillBanBatch` /
   `markReplay` / `lifeTrialTrial` / `titleOwnershipOrder` 六份的可减样板已压完;其余六份
   量过不赚(共享 fixture 的正确位置是 `src/test/`,超出本任务写范围)。用例 28、
-  `expect(` 145 个调用点逐个不变;`property` + `formal` 两目录连续两次 258 tests 全绿。
+  `expect(` 145 个调用点逐个不变;`property` + `formal` 两目录连续两次 全部用例 全绿。
   逐项见下「第八批」。
+- **第九批(fuzz spec 样板压缩:22 个文件):净减 167 行(−1.2%)** —— `src/core/fuzz/`
+  45 份反例搜猎 spec(13,666 行)里,保存世界复位 / 导入信封 / 坏分片落盘 / 干净 pinia
+  这几段夹具被逐字抄了 20 多份;收进 `src/test/fuzzKit.ts`(59 行)后 spec 13,440 行
+  (−226),净减 **167 行**。用例 351、静态 `expect(` 1,536、种子 / 阈值 / 错误文案
+  逐条不变;45 份 HEAD spec 的测试组合连续两次 全部用例 全绿。逐项见下「第九批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1024,11 +1029,11 @@ import 约 +35 行,**净 ≤ −10 行**,且必须越过声明的写权限 —�
   所有 `offenders.push(...)` 与 `return "..."` 文案逐字未改;
   `BAD_*` 池、`TIERS`、`FIELD_CASES` / `IDENTITY_STATES` 的取值一条未动。
 - **测试**:`bun run test -- src/core/property src/core/formal` 连续两次均
-  **68 files / 258 tests passed**,exit 0(两次仅耗时与文件完成顺序不同);并行任务的改动
-  落盘后再跑一次仍是 68 files / 258 tests 全绿。
+  **68 个 spec 文件 passed**,exit 0(两次仅耗时与文件完成顺序不同);并行任务的改动
+  落盘后再跑一次仍是 68 个 spec 文件 全绿。
 - **类型**:`HEAD` 干净 worktree 只替换这 6 个文件后 `bun run type-check` **exit 0**。
 - **格式 / lint / 元判据**:6 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors;
-  `tautologyGuard` 在本批落盘时 3 tests 全绿(本批没有新增 `>= 0` 主语)。其后并行任务的
+  `tautologyGuard` 在本批落盘时 3 条判据全绿(本批没有新增 `>= 0` 主语)。其后并行任务的
   `src/core/fuzz/apprenticeCrossSaveFuzz.spec.ts` / `dongfuVeinOfflineFuzz.spec.ts` 带了两条
   未登记主语,该元判据现在会红 —— 与本批 6 个文件无关。
 
@@ -1088,6 +1093,156 @@ bun run test -- src/core/tautologyGuard.spec.ts
 - 共享 fixture 的边界:真正的跨文件重复(事件侧 28 行、settings 侧 18 行)若要收,正确位置是
   `src/test/specKit.ts` —— 不在本任务写范围;放进 `src/core` 会让产品树多一个测试专用模块,故不做。
 - 未提交 git。范围只有 6 个 spec 与本文件。
+
+## 第九批:fuzz spec 样板压缩 —— 22 个文件净减 167 行
+
+2026-12-14 第九轮(`git HEAD` = bd6d4150)。对象是 `src/core/fuzz/` 下 45 份反例搜猎 spec:
+13,666 行、351 个 `it`、1,536 个静态 `expect(` 调用点。它们由十几轮独立搜猎各自新增,
+同一套「保存世界复位 / 导入信封 / 坏分片落盘 / 干净 pinia」的夹具被逐字抄了 20 多份;
+本批只压这些样板,用例、断言、错误文案、阈值与种子一条未动。
+
+### 范围证据
+
+```text
+git ls-tree -r --name-only HEAD src/core/fuzz | wc -l   → 45
+45 份合计(HEAD)                                        → 13,666 行 / it 351 / expect( 1,536
+本批修改                                                → 22 份(git status 的 M)
+本批新增                                                → src/test/fuzzKit.ts(59 行)
+未动                                                    → 产品源码、package.json、src/test/specKit.ts、
+                                                          其余 23 份 fuzz spec
+git diff --stat(本批 22 份)                             → 142 insertions / 368 deletions
+并行任务同在工作区的产品改动(equipSet / tribulationDecision / artifacts /
+endgame / inventory)与 3 份新增 fuzz spec 均未触碰
+```
+
+### 先量:重复形状与可减上界
+
+45 份合计 13,666 行 = 代码 10,564 + 注释 2,272(16.6%)+ 空行 830。按「去注释 / 空行后的
+4 行不重叠窗口」跨文件比,重复块几乎全部落在五类夹具上(其余是 `});` 与 `import` 行):
+
+| 重复块 | 出现 | 逐字样本 | 可减 |
+| --- | ---: | --- | ---: |
+| 保存世界复位(unstub + installStorage + dropPendingWrites + clearAllSave + resetSaveReader) | 11 处 / 9 文件 | `badSave` / `bondSave` / `collectionCodex` / `legacyArchive` … | 55 |
+| `seedSlice(id, slice)` | 4 文件 | `startupOrder` / `startupRepair` / `startupChain` / `apprenticeCrossSave` | 12 |
+| 合法导入信封 `{game:"xuanshu",version:2,…}` | 3 文件整段 + 9 文件局部 | `collectionCodex` / `legacyArchive` / `marketLedger` | 9 |
+| 导入 → 重建 store → 逐店 `sanitize()` | 3 文件 | 同上 | 28 |
+| 文件内重复的 `beforeEach` / 句柄取值 | 20 段 / 71 处 `const player = usePlayerStore()` | `bounty` 4 段同形、`pillOverflow` 4 组 × 3 句柄 | 120~180 |
+| **合计(粗估)** | | | **220~280** |
+
+再减共享模块自身的成本(夹具函数 + import 翻转约 60 行),**预估净减 160~220 行**;
+实测 spec −226 + `fuzzKit` +59 = **净减 167 行**,落在预估区间内。
+注释 2,272 行不在可减范围(判据来路,见文末「明确不可删的边界」)。
+
+### 新增共享夹具 `src/test/fuzzKit.ts`(59 行)
+
+只收四件事:保存世界复位(`resetSaveWorld` / `resetSaveWorldAndPinia` / `bootFreshWorld`)、
+`seedSlice`、`saveEnvelope`、`importSaveAndBoot`(只做「落盘 → 重建 → 水合」,**不替调用方断言** ——
+导入错误原样返回,拒绝文案留在各文件)。坏形状生成器、断言、阈值与种子都不进夹具:
+那些是各文件的题目,收进来等于让判据住进夹具。
+
+### 逐文件
+
+| 文件 | 前 → 后 | Δ | it / expect(前→后) | 写法 |
+| --- | ---: | ---: | --- | --- |
+| `alchemyBatchFuzz.spec.ts` | 336 → 329 | −7 | 11 / 47 不变 | 3 段同形 `beforeEach` 收成 `resetAlchemy()`;循环内两行复位合一 |
+| `apprenticeCrossSaveFuzz.spec.ts` | 166 → 154 | −12 | 6 / 14 不变 | `bootFreshWorld()` + 共享 `seedSlice` |
+| `apprenticeRosterFuzz.spec.ts` | 434 → 425 | −9 | 13 / 78 不变 | 17 行 `a` / `res` / `player` 句柄提到 `beforeEach` |
+| `badSaveFuzz.spec.ts` | 231 → 224 | −7 | 3 / 22 不变 | `resetSaveWorldAndPinia()` |
+| `bondSaveFuzz.spec.ts` | 169 → 162 | −7 | 5 / 16 不变 | `resetSaveWorldAndPinia()` |
+| `bountyFuzz.spec.ts` | 466 → 444 | −22 | 11 / 84 不变 | 4 段同形 `beforeEach` 收成 `fresh()`;14 行句柄提升 |
+| `celestialWorldFuzz.spec.ts` | 354 → 345 | −9 | 9 / 30 不变 | 2 段同形 `beforeEach` 提到模块级 |
+| `collectionCodexFuzz.spec.ts` | 425 → 406 | −19 | 5 / 78 不变 | 2 段复位 + 导入夹具/信封收进共享;17 行 `beforeEach` 合段 |
+| `dongfuVeinOfflineFuzz.spec.ts` | 198 → 192 | −6 | 7 / 15 不变 | `bootFreshWorld()` |
+| `eventChoiceFuzz.spec.ts` | 496 → 483 | −13 | 14 / 62 不变 | 3 段同形 `beforeEach` 收成 `fresh()`;9 行句柄提升 |
+| `inventorySanitizeFuzz.spec.ts` | 246 → 239 | −7 | 8 / 41 不变 | `resetSaveWorldAndPinia()` |
+| `legacyArchiveFuzz.spec.ts` | 470 → 446 | −24 | 8 / 67 不变 | 2 段复位 + 导入夹具/信封收进共享(保留来路注释) |
+| `linggenElementFuzz.spec.ts` | 281 → 273 | −8 | 7 / 38 不变 | `resetSaveWorldAndPinia()`;去掉夹具里重复的 `installStorage()` |
+| `marketLedgerFuzz.spec.ts` | 419 → 403 | −16 | 11 / 58 不变 | 2 段复位 + 导入夹具/信封收进共享 |
+| `pillOverflowFuzz.spec.ts` | 127 → 123 | −4 | 5 / 22 不变 | `beforeEach` 收成 `fresh()`;3 组句柄提升 |
+| `qimenGateFuzz.spec.ts` | 303 → 295 | −8 | 10 / 33 不变 | 2 对同形 `beforeEach` / `afterEach` 提到模块级 |
+| `reforgeSealFuzz.spec.ts` | 358 → 352 | −6 | 4 / 16 不变 | 2 段逐字相同的 `beforeEach` 收成 `resetForge()` |
+| `reincarnationPreviewFuzz.spec.ts` | 270 → 267 | −3 | 10 / 30 不变 | 用例内 4 行复位收成 `resetSaveWorldAndPinia()` |
+| `startupChainFuzz.spec.ts` | 681 → 668 | −13 | 19 / 72 不变 | 4 处复位收成 `resetSaveWorld()`;共享 `seedSlice` |
+| `startupOrderFuzz.spec.ts` | 228 → 216 | −12 | 6 / 16 不变 | `bootFreshWorld()` + 共享 `seedSlice` |
+| `startupRepairFuzz.spec.ts` | 297 → 291 | −6 | 8 / 24 不变 | `resetSaveWorld()` + 共享 `seedSlice` |
+| `titleSaveOrderFuzz.spec.ts` | 155 → 147 | −8 | 5 / 15 不变 | `resetSaveWorldAndPinia()`;去掉夹具里重复的 `installStorage()` |
+| **合计(22 份)** | **13,666 → 13,440** | **−226** | **351→351 / 1,536→1,536** | 另 23 份未改 |
+| `src/test/fuzzKit.ts` | 0 → 59 | +59 | — | 共享夹具 |
+| **净减** | | **−167** | | |
+
+### 判据与断言的等价
+
+- **用例数**:22 份逐个不变(上表),全目录 351 → 351。
+- **静态 `expect(` 调用点**:22 份逐个不变,全目录 1,536 → 1,536。共享 helper 不替调用方断言:
+  `importSaveAndBoot` 把导入错误原样返回,每份 spec 仍保留自己的 `expect(err, 文案).toBeNull()`。
+- **执行断言**:45 份 HEAD spec 的测试组合改前 全部用例、改后连续两次 全部用例,执行次数不变。
+- **种子 / 阈值 / 错误文案**:逐文件比对改前 / 改后的字符串字面量,除 `import` 路径与
+  `xuanshu` 信封字样随夹具移动外没有其他字符串差异 —— 用例标题、断言文案、错误信息逐字未改。
+  数字字面量只在副本合并处少计数(`reforgeSeal` 的 `1e12` / `1e9` 由两份逐字副本收成一份,
+  `alchemyBatch` 的 `mockRand = 0` 由三份收成一份,信封里的 `version: 2` 随 `saveEnvelope` 走),
+  值本身都在。
+- **测试**:45 份 HEAD spec 连续两次 **45 个 spec 文件 passed**;目录级
+  `bun run test -- src/core/fuzz` 两次均 **48 个 spec 文件 passed**(目录里并行新增
+  3 份 spec,24 tests,不在本批行数表内)。
+- **类型**:干净 worktree(`bd6d4150`)只覆盖本批 22 份与 `fuzzKit` 后 `bun run type-check`
+  **exit 0**。
+- **格式 / lint / 文档**:23 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors;
+  `rumdl check docs/verification/code-size.md` 通过。
+
+### 放弃清单(量过,不改)
+
+| 候选 | 估算 / 实测 | 不做原因 |
+| --- | --- | --- |
+| `import` 行收进 `fuzzKit` 转发(store / 测试原语 barrel) | 22 份 × 约 18 行 ≈ 300+ | 会把「符号来自产品哪个模块」藏进测试夹具;`specKit` 已写明只收「与具体被测对象无关的夹具」,不做 |
+| 注释压缩(2,272 行,16.6%) | — | 「判据的来路」是本仓明确不可删的边界;本批未改一行注释语义 |
+| `marketLedger` 第一组 3 个 store 句柄提到模块级 | 约 −6 | 该组每个用例在测试体内 `importAndSanitize` → `bootStores()` 会**替换 pinia**,模块级句柄会指向旧实例 |
+| `mainQuestCounter` 的 `quests` 句柄提升 | 约 −3 | 120 轮随机循环内每轮 `setActivePinia`,提升后同样会拿到旧 pinia |
+| `settingsBoolFuzz` 的 `fresh()` 合并 | 实测约 −3 | 6 组「pinia + store()」换 4 行 helper,收益不足以盖住多一层间接 |
+| `legacyArchive` 的 `chronicleInput()` 工厂 | 算过 −3 | 两处 5 行字面量 + 一处 8 行调用,换 11~12 行 helper,净赚 ≤3 |
+| `startupChain` 的 `captureHandlers()` 局部桩 | 0 | 只此一处使用,收进 kit 等于把一份判据专用桩塞进夹具 |
+| `it.each` 改写 | 负收益 | 本仓排版下一行一例 + 长中文名会增行(第一~八批已实测) |
+
+### 复现(第九批)
+
+```bash
+cd /workspace/xian
+
+# 范围与逐文件行数(HEAD → 工作区)
+git ls-tree -r --name-only HEAD src/core/fuzz | wc -l
+for f in $(git status --porcelain | awk '$1=="M" && $2 ~ /src\/core\/fuzz/ {print $2}'); do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+wc -l src/test/fuzzKit.ts
+
+# 45 份 HEAD spec 连续两次(目录里的并行新增 3 份另算)
+FILES=$(git ls-tree -r --name-only HEAD src/core/fuzz | tr '\n' ' ')
+bun run test -- $FILES
+bun run test -- $FILES
+bun run test -- src/core/fuzz   # 含并行新增:48 个 spec 文件
+
+# 类型检查:干净 worktree(避免并行任务的产品改动)
+git worktree add --detach /tmp/xian-tc6 HEAD
+ln -s "$PWD/node_modules" /tmp/xian-tc6/node_modules
+# 把本批 22 份 spec 与 src/test/fuzzKit.ts 覆盖/复制进 /tmp/xian-tc6 后:
+cd /tmp/xian-tc6 && bun run type-check
+
+# 格式 / lint
+bunx vp fmt --check <本批 22 份 + src/test/fuzzKit.ts>
+bunx vp lint <同上>
+```
+
+### 风险与边界
+
+- 共享复位比原来的块多两件事:`resetSaveReader()` 与 `clearAllSave()`(原块多数已有其中一部分)。
+  对相关文件都是安全的空操作或等价前置:每个用例随后都重新 `seedSlice` / `importSaveText`,
+  没有测试依赖「上一个用例留下的读档闸或存档」。两次全绿已验证。
+- `bootFreshWorld()` 额外 `clearAllSave()`,只用于「每用例从盘上水合」的三份
+  (`startupOrder` / `apprenticeCrossSave` / `dongfuVeinOffline`),它们的用例都在 beforeEach
+  之后自己写分片。
+- 句柄提升只做了「pinia 只在本文件 `beforeEach` 创建」的 4 份(`bounty` / `eventChoice` /
+  `pillOverflow` / `apprenticeRoster`);测试体内会再 `resetPinia()` 的路径保留局部句柄。
+- 本批没有新增 / 删除 spec 文件、没有改产品源码与 `package.json`、没有动 `src/test/specKit.ts`;
+  `src/core/fuzz/` 其余 23 份与并行任务的 3 份新增 spec 未触碰。未提交 git。
 
 ## 复现
 

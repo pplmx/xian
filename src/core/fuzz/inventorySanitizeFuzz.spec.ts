@@ -36,12 +36,11 @@
  * 带折扣的旧档会多退一点」是 `core/salvage.ts` 文件头明写的既有边界，**不写成缺陷**，
  * 这里只钉住修形后的返还仍是有限非负数（见末条守卫）。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { setActivePinia, createPinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { useInventoryStore } from "@/stores/inventory";
 import { useResourcesStore } from "@/stores/resources";
 import { equipUpgrades } from "@/core/equipBest";
@@ -90,13 +89,7 @@ function importAndSanitize(items: unknown[]): ReturnType<typeof useInventoryStor
   return useInventoryStore();
 }
 
-beforeEach(() => {
-  vi.unstubAllGlobals();
-  installStorage();
-  dropPendingWrites();
-  clearAllSave();
-  setActivePinia(createPinia());
-});
+beforeEach(resetSaveWorldAndPinia);
 
 describe("F8-A 形状面：修形后背包页/重铸面板不许抛", () => {
   it("affixes:null 的那一件：行囊页渲染路径与重铸/封存成本都可读", () => {

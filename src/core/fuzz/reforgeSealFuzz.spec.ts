@@ -110,16 +110,18 @@ function checkShape(inst: EquipmentInstance, label: string, fails: string[]): vo
     fails.push(`${label}: 封存 ${sealed.length} 超过容量 ${sealCapacity(inst)}`);
 }
 
+/** 重铸两组的共同前置：干净 pinia + 够用的灵石/器灵尘 + 隔离成就与主线赏 */
+function resetForge(): void {
+  setActivePinia(createPinia());
+  useLoreStore();
+  useDongfuStore();
+  const res = useResourcesStore();
+  res.spiritStone = gn(1e12);
+  res.dust = 1e9;
+  silenceRewards();
+}
 describe("重铸 / 封存 · 随机状态机", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    useLoreStore();
-    useDongfuStore();
-    const res = useResourcesStore();
-    res.spiritStone = gn(1e12);
-    res.dust = 1e9;
-    silenceRewards();
-  });
+  beforeEach(resetForge);
 
   it("封存原样保留、扣费精确、至少一条新词条、容量与唯一性都不越界", () => {
     const r = mulberry32(20261214);
@@ -202,15 +204,7 @@ describe("重铸 / 封存 · 随机状态机", () => {
 });
 
 describe("自动重铸 · 账目与停因", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    useLoreStore();
-    useDongfuStore();
-    const res = useResourcesStore();
-    res.spiritStone = gn(1e12);
-    res.dust = 1e9;
-    silenceRewards();
-  });
+  beforeEach(resetForge);
 
   it("rolls 等于 reforgeCount 增量，灵石与器灵尘恰为逐次价目之和", () => {
     const r = mulberry32(991122);

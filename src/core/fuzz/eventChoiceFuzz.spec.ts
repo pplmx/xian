@@ -44,7 +44,7 @@
  * 坏档输入不抛错。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
+import { resetPinia } from "@/test/specKit";
 import { mulberry32, RandomService } from "@/utils/random";
 import { formatGN } from "@/utils/format";
 import { resetSaveReader } from "@/core/singleWriter";
@@ -107,6 +107,19 @@ function seed(major = 0, stones = 0): void {
   player.major = major;
   if (stones > 0) useResourcesStore().addStone(stoneByTier(10, stones));
 }
+
+let player: ReturnType<typeof usePlayerStore>;
+let res: ReturnType<typeof useResourcesStore>;
+
+/** 每个用例一份干净 pinia + 一个开局玩家（三个 describe 原先各自抄了同一段） */
+function fresh(): void {
+  resetPinia();
+  resetSaveReader();
+  seed();
+  player = usePlayerStore();
+  res = useResourcesStore();
+}
+beforeEach(fresh);
 
 describe("事件选项 · 门槛与扣款同源", () => {
   it("声明灵石门槛的选项，必须真有一条扣款；门槛够付每一种后果", () => {
@@ -182,12 +195,6 @@ function prepareStones(tier: number, tierAmount: number): void {
 }
 
 describe("事件选项 · 门槛两侧的可用性与理由", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("灵石：差一石不可选且报「尚差」，恰好够可选；理由里不许出现 NaN", () => {
     for (const def of ALL_EVENTS) {
       for (const [ci, choice] of def.choices.entries()) {
@@ -195,7 +202,6 @@ describe("事件选项 · 门槛两侧的可用性与理由", () => {
         const tier = 18;
         prepareStones(tier, choice.cond.tierAmount);
         // 清零后再给「门槛 - 1」
-        const res = useResourcesStore();
         res.spendStone(res.spiritStone);
         prepareStones(tier, Math.max(0, choice.cond.tierAmount - 1));
         expect(choiceAvailable(choice, tier), `${def.id} 选项${ci}: 灵石差一枚却认为可选`).toBe(
@@ -212,7 +218,6 @@ describe("事件选项 · 门槛两侧的可用性与理由", () => {
   });
 
   it("境界 / 灵根门槛：未达报「尚差 N 境」「未具 X 灵根」，达到即可选", () => {
-    const player = usePlayerStore();
     for (const def of ALL_EVENTS) {
       for (const [ci, choice] of def.choices.entries()) {
         if (choice.cond?.type === "realm") {
@@ -248,14 +253,7 @@ describe("事件选项 · 门槛两侧的可用性与理由", () => {
 });
 
 describe("事件选项 · 自动结算的三级兜底", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("任意可达状态（0 灵石 / 无灵根 / 各境界）下，至少有一条选项可选", () => {
-    const player = usePlayerStore();
     const offenders: string[] = [];
     for (const def of ALL_EVENTS) {
       const lo = def.minRealm ?? 0;
@@ -280,8 +278,6 @@ describe("事件选项 · 自动结算的三级兜底", () => {
   });
 
   it("全事件自动结算：不抛错、不产生负资源 / NaN", () => {
-    const player = usePlayerStore();
-    const res = useResourcesStore();
     const inventory = useInventoryStore();
     player.major = 20;
     res.addStone(stoneByTier(32, 10_000));
@@ -303,8 +299,6 @@ describe("事件选项 · 自动结算的三级兜底", () => {
 
   it("结算随机输入：可选项结算后资源全部有限且非负（含付不起边界）", () => {
     const rand = new RandomService(mulberry32(20261214));
-    const player = usePlayerStore();
-    const res = useResourcesStore();
     let hits = 0;
     for (let i = 0; i < 240; i += 1) {
       const def = ALL_EVENTS[rand.int(0, ALL_EVENTS.length - 1)]!;
@@ -338,12 +332,6 @@ describe("事件选项 · 自动结算的三级兜底", () => {
 });
 
 describe("事件 · 坏档输入", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("pendingEventId 认不得：自动结算返回 null（自愈），不抛错", () => {
     const adventure = useAdventureStore();
     adventure.pendingEventId = "ev_removed_from_content";
@@ -356,7 +344,6 @@ describe("事件 · 坏档输入", () => {
   });
 
   it("eventChains 坏值：修形后是整数，链进度 / 待决阶段不抛错", () => {
-    const player = usePlayerStore();
     (player.eventChains as Record<string, unknown>) = {
       zicha: Number.NaN,
       wound: "3",

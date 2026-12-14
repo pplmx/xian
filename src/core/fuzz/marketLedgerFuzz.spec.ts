@@ -36,11 +36,10 @@
  * （「只读页的操作在内存里都成功，只是不落盘」，有常驻横幅说明），不是本组缺陷；
  * 本组只守**按墙钟自动发生**的结算（`collectConsign`）在只读页不发生。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { installStorage, bootStores, settleRewards } from "@/test/specKit";
-import { importSaveText } from "@/core/save";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
-import { resetSaveReader, saveReader } from "@/core/singleWriter";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores, settleRewards } from "@/test/specKit";
+import { importSaveAndBoot, resetSaveWorld } from "@/test/fuzzKit";
+import { saveReader } from "@/core/singleWriter";
 import { useMarketStore } from "@/stores/market";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
@@ -62,14 +61,9 @@ import {
 import { STONE_TIER_GROWTH } from "@/data/constants";
 import { gn, toNum } from "@/utils/gnum";
 
-function envelope(data: Record<string, unknown>): string {
-  return JSON.stringify({ game: "xuanshu", version: 2, exportedAt: Date.now(), data });
-}
-
 function importAndSanitize(data: Record<string, unknown>): void {
-  const err = importSaveText(envelope(data));
+  const err = importSaveAndBoot(data);
   expect(err, `导入被拒绝：${err ?? ""}`).toBeNull();
-  bootStores();
   usePlayerStore().sanitize();
   useInventoryStore().sanitize();
   useMarketStore().sanitize();
@@ -78,13 +72,7 @@ function importAndSanitize(data: Record<string, unknown>): void {
 const PILL_ID = "p_jvqisan";
 
 describe("坊市 · 价格的符号不许被修形成赚钱口（F29）", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
-  });
+  beforeEach(resetSaveWorld);
 
   it("asPrice 的输入空间：负尾数 / 非有限 / 非数字一律归零，正价原样", () => {
     const bad = [
@@ -224,11 +212,7 @@ describe("坊市 · 价格的符号不许被修形成赚钱口（F29）", () => 
 
 describe("坊市 · 寄卖状态机（两格 / 到期 / 逐笔入账 / 重复收割）", () => {
   beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    resetSaveReader();
+    resetSaveWorld();
     bootStores();
     const player = usePlayerStore();
     player.major = 3;

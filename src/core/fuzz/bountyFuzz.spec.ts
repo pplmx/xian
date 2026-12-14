@@ -38,7 +38,7 @@
  * 交得起时账目等于单面值（含贡器按**实交之品**现算）。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
+import { resetPinia } from "@/test/specKit";
 import { resetSaveReader, saveReader } from "@/core/singleWriter";
 import { useBountyStore } from "@/stores/bounty";
 import { usePlayerStore } from "@/stores/player";
@@ -65,11 +65,26 @@ import { gn, toNum } from "@/utils/gnum";
 const NOW = 1_700_000_000_000;
 const WINDOW_MS = BOUNTY_REFRESH_SECONDS * 1000;
 
+let bounty: ReturnType<typeof useBountyStore>;
+let res: ReturnType<typeof useResourcesStore>;
+let inventory: ReturnType<typeof useInventoryStore>;
+
 function seed(major = 3): void {
   const player = usePlayerStore();
   player.initCharacter("测试道友", { roots: [] } as never);
   player.major = major;
 }
+
+/** 每个用例一份干净 pinia + 一个开局玩家（四个 describe 原先各自抄了同一段） */
+function fresh(): void {
+  resetPinia();
+  resetSaveReader();
+  seed();
+  bounty = useBountyStore();
+  res = useResourcesStore();
+  inventory = useInventoryStore();
+}
+beforeEach(fresh);
 
 /** 一柄真实品质档的装备（品质 id 必须真实 —— 贡器价按品质 rank 现算） */
 function equip(uid: string, tier: number, quality: "fine" | "divine") {
@@ -94,11 +109,6 @@ function slotOf(kind: BountyKind): BountySlot {
 }
 
 describe("悬赏 · 订单定义域（21 境 × 换版窗口）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-  });
-
   it("四张单始终齐全、同类只一张、募丹不出 salePills、贡器门槛=本境", () => {
     let pillBounties = 0;
     for (let major = 0; major <= 20; major += 1) {
@@ -162,14 +172,7 @@ describe("悬赏 · 订单定义域（21 境 × 换版窗口）", () => {
 });
 
 describe("悬赏 · 修形（合法板恒等、坏板落定义域、幂等）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("合法板经 sanitize 前后逐字段相同，再修一次也不动（幂等）", () => {
-    const bounty = useBountyStore();
     bounty.sync(NOW);
     const before = JSON.stringify({ orders: bounty.orders, bountyAt: bounty.bountyAt });
     bounty.sanitize();
@@ -183,7 +186,6 @@ describe("悬赏 · 修形（合法板恒等、坏板落定义域、幂等）", 
   });
 
   it("坏单：烂纸丢弃，留下者每个字段都落回定义域且单号连续", () => {
-    const bounty = useBountyStore();
     bounty.orders = [
       {
         idx: 9,
@@ -261,15 +263,7 @@ describe("悬赏 · 修形（合法板恒等、坏板落定义域、幂等）", 
 });
 
 describe("悬赏 · 交货原子性与账目", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("交不起时一物不动、单不盖已交：herb / ore / pill / 贡器逐路", () => {
-    const bounty = useBountyStore();
-    const res = useResourcesStore();
     const t = Date.now();
     bounty.sync(t);
 
@@ -301,9 +295,6 @@ describe("悬赏 · 交货原子性与账目", () => {
   });
 
   it("交得起时账目等于单面值：材料/丹按固定价，贡器按实交之品现算", () => {
-    const bounty = useBountyStore();
-    const res = useResourcesStore();
-    const inventory = useInventoryStore();
     const t = Date.now();
     bounty.sync(t);
 
@@ -349,8 +340,6 @@ describe("悬赏 · 交货原子性与账目", () => {
   });
 
   it("已交的单不能再交，也不扣第二份；认不得的单号返回 missing", () => {
-    const bounty = useBountyStore();
-    const res = useResourcesStore();
     const t = Date.now();
     bounty.sync(t);
     const herb = slotOf("herb");
@@ -366,14 +355,7 @@ describe("悬赏 · 交货原子性与账目", () => {
 });
 
 describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    resetSaveReader();
-    seed();
-  });
-
   it("窗口内不再换版；正好到点换一版；换版后倒计时回满", () => {
-    const bounty = useBountyStore();
     bounty.sync(NOW);
     const first = bounty.orders;
     bounty.sync(NOW + WINDOW_MS - 1);
@@ -396,8 +378,6 @@ describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
    * 后续单扣掉玩家没看过的货。
    */
   it("换版竞态：第一单 expired，第二单却在新板上成交（B16 现状）", () => {
-    const bounty = useBountyStore();
-    const res = useResourcesStore();
     bounty.sync(NOW);
     res.addSmall("herb", 100);
     res.addSmall("ore", 100);
@@ -422,7 +402,6 @@ describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
    * 对照 `stores/market.ts` 的货架修形：认不得的 `pillId` 整格丢弃。
    */
   it("坏单 pill 位：kindId 认不得也保留，标签退回原始 id（B17 现状）", () => {
-    const bounty = useBountyStore();
     bounty.orders = [
       {
         idx: 0,
@@ -451,7 +430,6 @@ describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
   });
 
   it("只读页不换版：sync 不动板，空板也不会被填出来", () => {
-    const bounty = useBountyStore();
     saveReader.value = true;
     try {
       bounty.sync(NOW);

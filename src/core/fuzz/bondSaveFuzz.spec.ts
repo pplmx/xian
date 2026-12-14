@@ -28,12 +28,11 @@
  * 修复：`player.sanitize()` 只保留 `BOND_EVENTS` 里真实存在的 id（pending 悬空则
  * 置 null，doneEvents 过滤未知项）—— 与 rules / foe / regionEvent 的修形同一种做法。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
 import { sanitizeOfflineInputs } from "@/core/offline";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { usePlayerStore } from "@/stores/player";
 import { DAOLU } from "@/data/daolu";
 import { BOND_EVENTS } from "@/data/bondEvents";
@@ -76,13 +75,7 @@ function legalBond(over: Record<string, unknown> = {}): Record<string, unknown> 
   };
 }
 
-beforeEach(() => {
-  vi.unstubAllGlobals();
-  installStorage();
-  dropPendingWrites();
-  clearAllSave();
-  setActivePinia(createPinia());
-});
+beforeEach(resetSaveWorldAndPinia);
 
 describe("F12 悬空的待决事件 id 会让道侣线静默停摆", () => {
   it("导入坏档 → sanitize：悬空 pending 必须清掉，事件抽取恢复推进", () => {

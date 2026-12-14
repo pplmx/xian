@@ -47,20 +47,13 @@
  * （`dispatch` 记 `usePlayerStore().major`）本来就只产生合法值，故这是纯修形。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { bootStores, installStorage } from "@/test/specKit";
-import { dropPendingWrites, persistConfig } from "@/utils/storage";
-import { saveReader } from "@/core/singleWriter";
+import { bootFreshWorld, seedSlice } from "@/test/fuzzKit";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { useApprenticeStore } from "@/stores/apprentice";
 import { useResourcesStore } from "@/stores/resources";
 import { apprenticeSpoils, type OwnedApprentice } from "@/core/apprenticeService";
 import { toNum } from "@/utils/gnum";
 import { MAX_MAJOR } from "@/data/realms";
-
-/** 把一份分片按导入路径的形态写进 storage（persist 插件随后会水合它） */
-function seedSlice(id: string, slice: unknown): void {
-  localStorage.setItem(persistConfig(id).key, JSON.stringify(slice));
-}
 
 function sliceWithTask(task: Record<string, unknown>): unknown {
   return {
@@ -76,12 +69,7 @@ function firstTask(): NonNullable<OwnedApprentice["task"]> {
   return appr!.task!;
 }
 
-beforeEach(() => {
-  installStorage();
-  dropPendingWrites();
-  bootStores();
-  saveReader.value = false;
-});
+beforeEach(bootFreshWorld);
 
 describe("F43 · 弟子任务的「出发境界」必须落在境界域内", () => {
   it("rewardMajor=1e9 的坏档：修形后夹回 MAX_MAJOR，收割不出现 Infinity", () => {

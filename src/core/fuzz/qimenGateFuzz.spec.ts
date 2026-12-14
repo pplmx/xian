@@ -109,15 +109,15 @@ function signature(rules: CombatRules | undefined): string {
   return JSON.stringify(rules ?? {});
 }
 
-describe("奇门 · perRounds 的归并优先级（F24 回归）", () => {
-  beforeEach(() => {
-    resetPinia();
-    clearCaptures();
-  });
-  afterEach(() => {
-    clearCaptures();
-  });
+beforeEach(() => {
+  resetPinia();
+  clearCaptures();
+});
+afterEach(() => {
+  clearCaptures();
+});
 
+describe("奇门 · perRounds 的归并优先级（F24 回归）", () => {
   it("F24 · mergeRules：后合并的 perRounds 整份覆盖先前的（不再是先者赢）", () => {
     const a: CombatRules = { perRounds: LONGEVITY_PER_ROUNDS };
     const b: CombatRules = { perRounds: XIU_PER_ROUNDS };
@@ -198,14 +198,6 @@ describe("奇门 · perRounds 的归并优先级（F24 回归）", () => {
 });
 
 describe("奇门 · 全组合守卫", () => {
-  beforeEach(() => {
-    resetPinia();
-    clearCaptures();
-  });
-  afterEach(() => {
-    clearCaptures();
-  });
-
   /**
    * 任一门 × 任一道途 × 任一世界 × 任一契约：择门至少改变一项合并结果。
    * 这是「门被整份覆盖 / 恰好与既有规则相等」这一类缺陷的**反向扫描** ——

@@ -50,9 +50,8 @@
  * 期望：修形把负零头夹回 0，一天产出为正；实际：负值原样留下，产出空表。
  */
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { bootStores, installStorage } from "@/test/specKit";
-import { dropPendingWrites, persistConfig } from "@/utils/storage";
-import { saveReader } from "@/core/singleWriter";
+import { bootFreshWorld } from "@/test/fuzzKit";
+import { persistConfig } from "@/utils/storage";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { useDongfuStore } from "@/stores/dongfu";
 import { veinDef } from "@/data/veins";
@@ -89,12 +88,7 @@ function veinFact(dongfu: ReturnType<typeof useDongfuStore>): string {
   return `已投 ${total} 点 · 主脉 ${veinDef(dongfu.veinMain).name}`;
 }
 
-beforeEach(() => {
-  installStorage();
-  dropPendingWrites();
-  bootStores();
-  saveReader.value = false;
-});
+beforeEach(bootFreshWorld);
 
 describe("F44 · 认不得的主脉 id 不许进渲染", () => {
   it("veinMain=ghost：修形置回 null，洞府页那一句读得下去", () => {

@@ -36,11 +36,10 @@
  * 定义域与同源关系：亲和表 11 系一一对应、三条通道在全 2^11 子集上同源、
  * 多根逐项取最大（不累加）、倾向文案只给倾向不给数字。
  */
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createPinia, setActivePinia } from "pinia";
-import { bootStores, installStorage } from "@/test/specKit";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { bootStores } from "@/test/specKit";
+import { resetSaveWorldAndPinia } from "@/test/fuzzKit";
 import { importSaveText } from "@/core/save";
-import { clearAllSave, dropPendingWrites } from "@/utils/storage";
 import { usePlayerStore } from "@/stores/player";
 import { ELEMENTS } from "@/data/linggen";
 import { ELEMENT_AFFINITY, NO_RELIEF, type TribulationRelief } from "@/data/linggenAffinity";
@@ -75,7 +74,6 @@ function envelope(linggen: unknown): string {
 
 /** 走真实路径：导入 → 从磁盘重建 store → 启动修形（engine.start 的同一段） */
 function importAndSanitize(linggen: unknown): ReturnType<typeof usePlayerStore> {
-  installStorage();
   const err = importSaveText(envelope(linggen));
   expect(err, "合法信封应当通过导入门槛").toBeNull();
   bootStores();
@@ -114,13 +112,7 @@ function consumersOf(player: ReturnType<typeof usePlayerStore>): {
 }
 
 describe("灵根 · 坏档五行 id 与修形", () => {
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    installStorage();
-    dropPendingWrites();
-    clearAllSave();
-    setActivePinia(createPinia());
-  });
+  beforeEach(resetSaveWorldAndPinia);
 
   it("回归 F30：认不得的五行 id 修形时丢掉，人物页/渡劫预览消费侧不再抛", () => {
     const player = importAndSanitize({
