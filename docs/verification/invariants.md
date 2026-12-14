@@ -3491,12 +3491,11 @@ bun scripts/docs-check.mjs                       exit=1：README / docs/developm
 | FX-36 | `perRounds` 可从回合数复算：`procs = floor(rounds/interval)`、`factor = 1 + growth×procs` | `core/combat.ts:737-755` | 1,204 场带 perRounds | 守住 |
 | FX-37 | 快照纯度：带 rules 时同一份快照连打两次，结果逐值相同（4,000 场） | `core/combat.ts:168-204` | 4,000 组固定种子 | 守住 |
 
-#### 边界登记（B77–B79，详见 property-tests 第三十九批）
+#### B77–B79（详见 property-tests 第三十九批）
 
-- **B77（不可达）**：敌方在自己的连击追打里被玩家玄罡反震打死之后，`core/combat.ts:511-514`
-  的震慑判定仍会落在玩家身上 —— 连击追打之后少一道 `if (isZero(attacker.hp)) return true;`
-  （同文件 `:458`、`:486`、`:647` 三处已有同口径）。冻结条件：敌方 `stunRate > 0`，而
-  `data/enemies.ts` 与全部 `enemyExtraMods` 来源都没有敌方震慑。常驻判据钉住现状；补守卫即红。
+- **B77（已修）**：敌方在自己的连击追打里被玩家玄罡反震打死之后，震慑判定仍会落在玩家
+  身上。已在连击追打之后、震慑之前补 `if (isZero(attacker.hp)) return true;`，与 F58 的
+  三处死亡门同口径；`combatStateMachineFuzz` 的 B77 回归断言 0 血敌方之后无敌方行。
 - **B78（已修）**：`resolveCombat` 曾在不传 `rules` 时把入参快照当工作副本
   （铁壁被消耗、Boss 相位词条/技能写回调用方）。现无条件浅拷贝顶层 + mods，
   `combatStateMachineFuzz` 的 B78 回归守入参不被改写；相位敌人侧仍无产品调用点。

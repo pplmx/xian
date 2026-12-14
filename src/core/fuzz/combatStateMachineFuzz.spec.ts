@@ -668,21 +668,13 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
     return { result, p };
   }
 
-  it("B77 敌人在自己的追击里被反震打死之后，它的震慑行仍会落在你身上", () => {
+  it("B77 敌人在自己的追击里被反震打死之后，不再落震慑行（已修）", () => {
     const { result } = stunAfterDeath();
     const zero = result.log.findIndex((row) => row.ehp === 0);
     expect(zero, "前提失效：敌方没有在这一场里被打到 0 血").toBeGreaterThan(-1);
-    // 现状：最后一记反震之后还有一行 e 侧「你被震得气血翻涌」
+    // 0 血敌方之后不再有敌方行动行；追击/震慑都停在死亡门之前
     const after = result.log.slice(zero).filter((row) => row.side === "e");
-    expect(after.length, "0 血敌方之后不再有敌方行 —— 守卫已补，请把 B77 改为期望值").toBe(1);
-    expect(after[0]!.text).toContain("震得气血翻涌");
-    /*
-     * 为什么只登记不修、也不写成红：这条的最小形状要求敌方 `stunRate > 0`，
-     * 而 `src/data/enemies.ts` 与所有 `enemyExtraMods` 来源（endgame / secretRealms /
-     * pacts / mutators）都没有任何一条给敌人震慑。可达域里这一行不会出现。
-     * 修法是补一行 `if (isZero(attacker.hp)) return true;`（放在连击追打之后、震慑之前），
-     * 与 F58 已修的三处同口径；等 Lead 裁决。
-     */
+    expect(after.length, "0 血敌方之后仍有敌方行 —— B77 回归").toBe(0);
   });
 
   it("B78 不传 rules 时 resolveCombat 不再改写传入快照（已修）", () => {

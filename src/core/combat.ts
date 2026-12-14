@@ -548,6 +548,8 @@ export function resolveCombat(
         skipCounter: true,
       });
     }
+    // 连击追打也可能被反震打死：0 血的一方不该再震慑（B77）
+    if (isZero(attacker.hp)) return true;
     // 震慑
     if (!isZero(target.hp) && rng.chance(modOf(aMods, "stunRate"))) {
       if (tryStun(target)) push("proc", side, `${tName}被震得气血翻涌,一时难以动弹!`);
