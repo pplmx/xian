@@ -45,6 +45,18 @@ export function equipBountyReward(
 }
 
 /** 生成一版悬赏订单(四类各一);贡器 reward 为占位,交货时按所交之品现算 */
+function slot(
+  idx: number,
+  kind: BountySlot["kind"],
+  kindId: string,
+  target: number,
+  tier: number,
+  reward: GNum,
+  extra: number,
+): BountySlot {
+  return { idx, kind, kindId, target, tier, reward, extra, claimed: false };
+}
+
 export function generateBounty(major: number, now: number): BountySlot[] {
   const pillId = pickPill(major, now);
   const pd = pillDef(pillId);
@@ -55,48 +67,20 @@ export function generateBounty(major: number, now: number): BountySlot[] {
   // 形成「坊市买草 → 交悬赏」的无本套利 —— 现每株恒低于货架购入价,无利可图。
   const herbReward = stoneByTier(major, matTarget * BOUNTY_MAT_UNIT_AMOUNT);
   const slots: BountySlot[] = [
-    {
-      idx: 0,
-      kind: "herb",
-      kindId: "herb",
-      target: matTarget,
-      tier: 0,
-      reward: herbReward,
-      extra: 0,
-      claimed: false,
-    },
-    {
-      idx: 1,
-      kind: "ore",
-      kindId: "ore",
-      target: matTarget,
-      tier: 0,
-      reward: matReward,
-      extra: 0,
-      claimed: false,
-    },
-    {
-      idx: 2,
-      kind: "pill",
-      kindId: pd?.id ?? "",
-      target: BOUNTY_PILL_COUNT,
-      tier: 0,
-      reward: pd?.recipe?.stoneBase
+    slot(0, "herb", "herb", matTarget, 0, herbReward, 0),
+    slot(1, "ore", "ore", matTarget, 0, matReward, 0),
+    slot(
+      2,
+      "pill",
+      pd?.id ?? "",
+      BOUNTY_PILL_COUNT,
+      0,
+      pd?.recipe?.stoneBase
         ? mulN(gn(pd.recipe.stoneBase), BOUNTY_PILL_COUNT * BOUNTY_PILL_REWARD_FACTOR)
         : gnZero(),
-      extra: BOUNTY_PILL_WUDAO,
-      claimed: false,
-    },
-    {
-      idx: 3,
-      kind: "equip",
-      kindId: "",
-      target: 1,
-      tier: major,
-      reward: gnZero(),
-      extra: 0,
-      claimed: false,
-    },
+      BOUNTY_PILL_WUDAO,
+    ),
+    slot(3, "equip", "", 1, major, gnZero(), 0),
   ];
   return slots.slice(0, Math.min(BOUNTY_SLOTS, slots.length));
 }

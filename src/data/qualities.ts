@@ -36,108 +36,33 @@
 import type { QualityDef, QualityId } from "@/types";
 import { QUALITY_WEIGHTS } from "./constants";
 
-export const QUALITIES: QualityDef[] = [
-  {
-    id: "mortal",
-    name: "凡品",
-    rank: 0,
-    mult: 1.0,
-    affixes: [0, 1],
-    fromTier: 1,
-    toTier: 12,
-    weight: QUALITY_WEIGHTS[0],
-    color: "var(--color-ink-faint)",
-  },
-  {
-    id: "fine",
-    name: "良品",
-    rank: 1,
-    mult: 1.25,
-    affixes: [1, 2],
-    fromTier: 1,
-    toTier: 16,
-    weight: QUALITY_WEIGHTS[1],
-    color: "var(--color-jade)",
-  },
-  {
-    id: "excellent",
-    name: "精品",
-    rank: 2,
-    mult: 1.6,
-    affixes: [2, 3],
-    fromTier: 2,
-    toTier: 20,
-    weight: QUALITY_WEIGHTS[2],
-    color: "var(--color-qing)",
-  },
-  {
-    id: "spirit",
-    name: "灵品",
-    rank: 3,
-    mult: 2.1,
-    affixes: [2, 4],
-    fromTier: 4,
-    toTier: 24,
-    weight: QUALITY_WEIGHTS[3],
-    color: "var(--color-violet-ink)",
-  },
-  {
-    id: "profound",
-    name: "玄品",
-    rank: 4,
-    mult: 2.8,
-    affixes: [3, 5],
-    fromTier: 8,
-    toTier: 27,
-    weight: QUALITY_WEIGHTS[4],
-    color: "var(--color-zheshi)",
-  },
-  {
-    id: "earth",
-    name: "地品",
-    rank: 5,
-    mult: 3.7,
-    affixes: [4, 6],
-    fromTier: 12,
-    toTier: 29,
-    weight: QUALITY_WEIGHTS[5],
-    color: "var(--color-amber-ink)",
-  },
-  {
-    id: "heaven",
-    name: "天品",
-    rank: 6,
-    mult: 5.0,
-    affixes: [4, 7],
-    fromTier: 16,
-    toTier: 32,
-    weight: QUALITY_WEIGHTS[6],
-    color: "var(--color-tenghuang)",
-  },
-  {
-    id: "immortal",
-    name: "仙品",
-    rank: 7,
-    mult: 6.8,
-    affixes: [5, 8],
-    fromTier: 20,
-    toTier: 32,
-    weight: QUALITY_WEIGHTS[7],
-    color: "var(--color-bise)",
-  },
-  {
-    id: "divine",
-    name: "神品",
-    rank: 8,
-    mult: 9.5,
-    affixes: [6, 9],
-    fromTier: 24,
-    toTier: 32,
-    weight: QUALITY_WEIGHTS[8],
-    color: "var(--color-cinnabar)",
-  },
+type QRow = [QualityId, string, number, number, [number, number], number, number, number, string];
+
+const q = (r: QRow): QualityDef => ({
+  id: r[0],
+  name: r[1],
+  rank: r[2],
+  mult: r[3],
+  affixes: r[4],
+  fromTier: r[5],
+  toTier: r[6],
+  weight: r[7],
+  color: r[8],
+});
+
+const QUALITY_ROWS: QRow[] = [
+  ["mortal", "凡品", 0, 1.0, [0, 1], 1, 12, QUALITY_WEIGHTS[0], "var(--color-ink-faint)"],
+  ["fine", "良品", 1, 1.25, [1, 2], 1, 16, QUALITY_WEIGHTS[1], "var(--color-jade)"],
+  ["excellent", "精品", 2, 1.6, [2, 3], 2, 20, QUALITY_WEIGHTS[2], "var(--color-qing)"],
+  ["spirit", "灵品", 3, 2.1, [2, 4], 4, 24, QUALITY_WEIGHTS[3], "var(--color-violet-ink)"],
+  ["profound", "玄品", 4, 2.8, [3, 5], 8, 27, QUALITY_WEIGHTS[4], "var(--color-zheshi)"],
+  ["earth", "地品", 5, 3.7, [4, 6], 12, 29, QUALITY_WEIGHTS[5], "var(--color-amber-ink)"],
+  ["heaven", "天品", 6, 5.0, [4, 7], 16, 32, QUALITY_WEIGHTS[6], "var(--color-tenghuang)"],
+  ["immortal", "仙品", 7, 6.8, [5, 8], 20, 32, QUALITY_WEIGHTS[7], "var(--color-bise)"],
+  ["divine", "神品", 8, 9.5, [6, 9], 24, 32, QUALITY_WEIGHTS[8], "var(--color-cinnabar)"],
 ];
 
+export const QUALITIES: QualityDef[] = QUALITY_ROWS.map(q);
 const BY_ID = new Map<QualityId, QualityDef>(QUALITIES.map((q) => [q.id, q]));
 
 export function qualityDef(id: QualityId): QualityDef {

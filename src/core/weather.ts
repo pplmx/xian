@@ -57,70 +57,42 @@ export interface WeatherDef {
   tribulationMult: number;
 }
 
+const w = (
+  id: WeatherId,
+  name: string,
+  desc: string,
+  mods: StatMods,
+  tribulationMult: number,
+): WeatherDef => ({ id, name, desc, mods, tribulationMult });
+
 export const WEATHERS: WeatherDef[] = [
-  {
-    id: "lingyu",
-    name: "灵雨",
-    desc: "灵雨润泽,灵气恢复与修炼皆有裨益。",
-    mods: { qiRegen: 0.2, cultivationSpeed: 0.1 },
-    tribulationMult: 1,
-  },
-  {
-    id: "chiyang",
-    name: "赤阳",
-    desc: "赤阳高悬,出手更烈,锋芒也更盛。",
-    mods: { attackPct: 0.05, damageBonus: 0.05 },
-    tribulationMult: 1,
-  },
-  {
-    id: "yueshi",
-    name: "月蚀",
-    desc: "月蚀之夜,气运更盛,收获也更多。",
-    mods: { luck: 0.05, dropRate: 0.05 },
-    tribulationMult: 1,
-  },
-  {
-    id: "leiming",
-    name: "雷鸣",
-    desc: "雷鸣阵阵,出手更利,渡劫却更险。",
-    mods: { attackPct: 0.05, tribulationResist: -0.05 },
-    tribulationMult: 1.08,
-  },
-  {
-    id: "qinghe",
-    name: "清和",
-    desc: "风和日丽,四时清和。",
-    mods: {},
-    tribulationMult: 1,
-  },
-  {
-    id: "gangfeng",
-    name: "罡风",
-    desc: "罡风凛冽,身法如风,闪避亦增。",
-    mods: { speed: 0.08, dodgeRate: 0.05 },
-    tribulationMult: 1,
-  },
-  {
-    id: "ningshuang",
-    name: "凝霜",
-    desc: "霜寒四野,吐纳沉静,皮骨也凝得坚实几分。",
-    mods: { defensePct: 0.06, qiRegen: 0.08 },
-    tribulationMult: 1,
-  },
-  {
-    id: "xiaguang",
-    name: "霞光",
-    desc: "朝霞满天,悟性通明,修习亦得几分进益。",
-    mods: { expGain: 0.06, luck: 0.04 },
-    tribulationMult: 1,
-  },
-  {
-    id: "tianlang",
-    name: "天朗",
-    desc: "天朗气清,吐纳生息,气血亦得滋养。",
-    mods: { qiRegen: 0.1, maxHpPct: 0.04 },
-    tribulationMult: 1,
-  },
+  w(
+    "lingyu",
+    "灵雨",
+    "灵雨润泽,灵气恢复与修炼皆有裨益。",
+    { qiRegen: 0.2, cultivationSpeed: 0.1 },
+    1,
+  ),
+  w("chiyang", "赤阳", "赤阳高悬,出手更烈,锋芒也更盛。", { attackPct: 0.05, damageBonus: 0.05 }, 1),
+  w("yueshi", "月蚀", "月蚀之夜,气运更盛,收获也更多。", { luck: 0.05, dropRate: 0.05 }, 1),
+  w(
+    "leiming",
+    "雷鸣",
+    "雷鸣阵阵,出手更利,渡劫却更险。",
+    { attackPct: 0.05, tribulationResist: -0.05 },
+    1.08,
+  ),
+  w("qinghe", "清和", "风和日丽,四时清和。", {}, 1),
+  w("gangfeng", "罡风", "罡风凛冽,身法如风,闪避亦增。", { speed: 0.08, dodgeRate: 0.05 }, 1),
+  w(
+    "ningshuang",
+    "凝霜",
+    "霜寒四野,吐纳沉静,皮骨也凝得坚实几分。",
+    { defensePct: 0.06, qiRegen: 0.08 },
+    1,
+  ),
+  w("xiaguang", "霞光", "朝霞满天,悟性通明,修习亦得几分进益。", { expGain: 0.06, luck: 0.04 }, 1),
+  w("tianlang", "天朗", "天朗气清,吐纳生息,气血亦得滋养。", { qiRegen: 0.1, maxHpPct: 0.04 }, 1),
 ];
 
 /**
@@ -136,73 +108,61 @@ export const WEATHERS: WeatherDef[] = [
  */
 export const WORLD_WEATHERS: Record<Exclude<WorldId, "mortal">, WeatherDef[]> = {
   immortal: [
-    {
-      id: "xianyu",
-      name: "仙雨",
-      desc: "仙灵之气化雨而落,吐纳之间灵气自生。",
-      mods: { qiRegen: 0.25, cultivationSpeed: 0.12 },
-      tribulationMult: 1,
-    },
-    {
-      id: "ziqi",
-      name: "紫气东来",
-      desc: "紫气自东而来,机缘与气运皆盛。",
-      mods: { luck: 0.08, dropRate: 0.08 },
-      tribulationMult: 1,
-    },
-    {
-      id: "xianjie",
-      name: "仙劫日",
-      desc: "天门震动,仙劫将至——渡劫更险,锋芒却更利。",
-      mods: { attackPct: 0.08, tribulationResist: -0.08 },
-      tribulationMult: 1.1,
-    },
+    w(
+      "xianyu",
+      "仙雨",
+      "仙灵之气化雨而落,吐纳之间灵气自生。",
+      { qiRegen: 0.25, cultivationSpeed: 0.12 },
+      1,
+    ),
+    w("ziqi", "紫气东来", "紫气自东而来,机缘与气运皆盛。", { luck: 0.08, dropRate: 0.08 }, 1),
+    w(
+      "xianjie",
+      "仙劫日",
+      "天门震动,仙劫将至——渡劫更险,锋芒却更利。",
+      { attackPct: 0.08, tribulationResist: -0.08 },
+      1.1,
+    ),
   ],
   god: [
-    {
-      id: "shenhui",
-      name: "神辉",
-      desc: "神光普照,出手之间自有威势。",
-      mods: { attackPct: 0.08, damageBonus: 0.08 },
-      tribulationMult: 1,
-    },
-    {
-      id: "faze",
-      name: "法则潮",
-      desc: "法则如潮涌动,周身受其护持。",
-      mods: { defensePct: 0.08, damageReduction: 0.06 },
-      tribulationMult: 1,
-    },
-    {
-      id: "shenwei",
-      name: "神威日",
-      desc: "众神之威压下,神劫更烈,神躯亦更固。",
-      mods: { maxHpPct: 0.1, tribulationResist: -0.1 },
-      tribulationMult: 1.12,
-    },
+    w("shenhui", "神辉", "神光普照,出手之间自有威势。", { attackPct: 0.08, damageBonus: 0.08 }, 1),
+    w(
+      "faze",
+      "法则潮",
+      "法则如潮涌动,周身受其护持。",
+      { defensePct: 0.08, damageReduction: 0.06 },
+      1,
+    ),
+    w(
+      "shenwei",
+      "神威日",
+      "众神之威压下,神劫更烈,神躯亦更固。",
+      { maxHpPct: 0.1, tribulationResist: -0.1 },
+      1.12,
+    ),
   ],
   chaos: [
-    {
-      id: "hundunchao",
-      name: "混沌潮",
-      desc: "混沌之气起落如潮,吞纳之间修为奔涌。",
-      mods: { cultivationSpeed: 0.2, qiRegen: 0.3 },
-      tribulationMult: 1,
-    },
-    {
-      id: "benyuan",
-      name: "本源涌动",
-      desc: "本源翻涌,举手投足皆合大道。",
-      mods: { attackPct: 0.1, damageBonus: 0.08 },
-      tribulationMult: 1,
-    },
-    {
-      id: "daoyin",
-      name: "道音",
-      desc: "虚空之中道音不绝,福至心灵。",
-      mods: { luck: 0.1, dropRate: 0.1, breakthroughRate: 0.03 },
-      tribulationMult: 1,
-    },
+    w(
+      "hundunchao",
+      "混沌潮",
+      "混沌之气起落如潮,吞纳之间修为奔涌。",
+      { cultivationSpeed: 0.2, qiRegen: 0.3 },
+      1,
+    ),
+    w(
+      "benyuan",
+      "本源涌动",
+      "本源翻涌,举手投足皆合大道。",
+      { attackPct: 0.1, damageBonus: 0.08 },
+      1,
+    ),
+    w(
+      "daoyin",
+      "道音",
+      "虚空之中道音不绝,福至心灵。",
+      { luck: 0.1, dropRate: 0.1, breakthroughRate: 0.03 },
+      1,
+    ),
   ],
 };
 

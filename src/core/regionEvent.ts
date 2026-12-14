@@ -42,62 +42,40 @@ export interface RegionEventDef {
   worlds?: Partial<Record<WorldId, { name: string; desc: string }>>;
 }
 
+const ev = (
+  id: RegionEventId,
+  name: string,
+  desc: string,
+  rewardMult: number,
+  dangerMult: number,
+  eventMult: number,
+  worlds: RegionEventDef["worlds"],
+): RegionEventDef => ({ id, name, desc, rewardMult, dangerMult, eventMult, worlds });
+
 export const REGION_EVENTS: RegionEventDef[] = [
-  {
-    id: "yaochao",
-    name: "妖潮",
-    desc: "妖气翻涌,群妖躁动。多段敌人更多,掉落更丰,也更凶险。",
-    rewardMult: 1.2,
-    dangerMult: 1.15,
-    eventMult: 1,
-    worlds: {
-      immortal: { name: "仙兽成群", desc: "云海之间仙兽成群出没,仙材散落,凶险亦增。" },
-      god: { name: "神兽踏界", desc: "神域法则激荡,神兽踏界而行,沿途神材散落。" },
-      chaos: { name: "凶兽潮", desc: "混沌中凶兽成群涌动,真灵碎片散落一地,凶险倍增。" },
+  ev("yaochao", "妖潮", "妖气翻涌,群妖躁动。多段敌人更多,掉落更丰,也更凶险。", 1.2, 1.15, 1, {
+    immortal: { name: "仙兽成群", desc: "云海之间仙兽成群出没,仙材散落,凶险亦增。" },
+    god: { name: "神兽踏界", desc: "神域法则激荡,神兽踏界而行,沿途神材散落。" },
+    chaos: { name: "凶兽潮", desc: "混沌中凶兽成群涌动,真灵碎片散落一地,凶险倍增。" },
+  }),
+  ev("lingmai", "灵脉暴动", "地底灵脉喷薄,天地灵气大盛。", 1, 1, 1, {
+    immortal: { name: "仙灵喷薄", desc: "云海之下仙灵喷薄而出,仙灵之气大盛。" },
+    god: { name: "神机流转", desc: "神域灵机流转如意,神息大盛。" },
+    chaos: { name: "本源涌动", desc: "混沌本源涌动不息,万道之气大盛。" },
+  }),
+  ev("gumu", "古墓开启", "尘封古墓裂开一道缝隙,际遇与凶险并存。", 1.15, 1.05, 1.5, {
+    immortal: { name: "仙冢现世", desc: "一座仙人冢现于云海,仙藏与禁制并存。" },
+    god: { name: "神藏现世", desc: "神域古藏现世,神物与神威并存。" },
+    chaos: { name: "古祭开启", desc: "比天地更早的古祭裂开一道缝隙,际遇与凶险并存。" },
+  }),
+  ev("shangdui", "商队遇袭", "过路商队遭袭,遍地灵石遗落,亦有匪徒潜伏。", 1.25, 1.1, 1, {
+    immortal: { name: "仙使失期", desc: "押送仙材的仙使迟迟未至,云海间仙材散落,亦有劫修潜伏。" },
+    god: { name: "神使失期", desc: "押送神材的神使失了期,荒野上神材散落,亦有劫神潜伏。" },
+    chaos: {
+      name: "掠夺者",
+      desc: "混沌中来去无常的掠夺者刚刚走脱,只留下一地未曾卷走的真灵之物。",
     },
-  },
-  {
-    id: "lingmai",
-    name: "灵脉暴动",
-    desc: "地底灵脉喷薄,天地灵气大盛。",
-    rewardMult: 1,
-    dangerMult: 1,
-    eventMult: 1,
-    worlds: {
-      immortal: { name: "仙灵喷薄", desc: "云海之下仙灵喷薄而出,仙灵之气大盛。" },
-      god: { name: "神机流转", desc: "神域灵机流转如意,神息大盛。" },
-      chaos: { name: "本源涌动", desc: "混沌本源涌动不息,万道之气大盛。" },
-    },
-  },
-  {
-    id: "gumu",
-    name: "古墓开启",
-    desc: "尘封古墓裂开一道缝隙,际遇与凶险并存。",
-    rewardMult: 1.15,
-    dangerMult: 1.05,
-    eventMult: 1.5,
-    worlds: {
-      immortal: { name: "仙冢现世", desc: "一座仙人冢现于云海,仙藏与禁制并存。" },
-      god: { name: "神藏现世", desc: "神域古藏现世,神物与神威并存。" },
-      chaos: { name: "古祭开启", desc: "比天地更早的古祭裂开一道缝隙,际遇与凶险并存。" },
-    },
-  },
-  {
-    id: "shangdui",
-    name: "商队遇袭",
-    desc: "过路商队遭袭,遍地灵石遗落,亦有匪徒潜伏。",
-    rewardMult: 1.25,
-    dangerMult: 1.1,
-    eventMult: 1,
-    worlds: {
-      immortal: { name: "仙使失期", desc: "押送仙材的仙使迟迟未至,云海间仙材散落,亦有劫修潜伏。" },
-      god: { name: "神使失期", desc: "押送神材的神使失了期,荒野上神材散落,亦有劫神潜伏。" },
-      chaos: {
-        name: "掠夺者",
-        desc: "混沌中来去无常的掠夺者刚刚走脱,只留下一地未曾卷走的真灵之物。",
-      },
-    },
-  },
+  }),
 ];
 
 const BY_ID = new Map(REGION_EVENTS.map((e) => [e.id, e]));

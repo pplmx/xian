@@ -34,83 +34,49 @@ export interface FortuneEcho {
   line: string;
 }
 
+const echo = (form: EchoForm, line: string): { form: EchoForm; line: string } => ({ form, line });
+
 const FORTUNE_ECHO_TEXTS: Record<string, { form: EchoForm; line: string }> = {
-  ft_reclusive_elder: {
-    form: "recognize",
-    line: "竹屋前的老人抬眼望来,目光在你面上停了一瞬——「原来是你。」",
-  },
-  ft_sword_remnant: {
-    form: "traces",
-    line: "三道剑痕犹在,只是剑气已散。你们曾在此狭路相逢。",
-  },
-  ft_ancient_elixir: {
-    form: "fate-over",
-    line: "丹房还在,丹方却已不在原处。那段未曾结下的缘,此刻无法重新拾起。",
-  },
-  ft_beast_pledge: {
-    form: "recognize",
-    line: "草丛边窜出一头幼兽,嗅了嗅你的衣角,又退开两步,似是认得你。",
-  },
-  ft_blood_contract: {
-    form: "traces",
-    line: "染血的龟甲埋在你亲手挖的土坑里——你曾将它掩埋于此。",
-  },
-  ft_meteor_iron: {
-    form: "traces",
-    line: "山巅依旧躺着那块陨铁,边角一道擦痕正是你当年驻足又离去时留下的。",
-  },
-  ft_xianmen_guqin: {
-    form: "traces",
-    line: "古琴仍在案上,弦上依旧无尘。你曾在这里坐了一晌,终究没有伸手。",
-  },
-  ft_yunduan_xianzun: {
-    form: "recognize",
-    line: "云端那位仙尊又在负手而立,瞥见你时笑了笑:「这回,还是不来?」",
-  },
-  ft_shenyu_wangzuo: {
-    form: "fate-over",
-    line: "王座依旧悬在神域中央。你曾绕它而行,如今它认得你的脚步了。",
-  },
-  ft_faze_zhixin: {
-    form: "traces",
-    line: "那枚光核还在跳动。你曾只是看着它,没有碰。",
-  },
-  ft_hundun_zhong: {
-    form: "recognize",
-    line: "混沌之种回到你眼前,像是认得那个把它埋回去的人。",
-  },
-  ft_hongmeng_xiantai: {
-    form: "fate-over",
-    line: "先台无字,那与你有关的一笔,还空着。你曾选择不去看它。",
-  },
-  ft_hantan_bingxin: {
-    form: "traces",
-    line: "潭底的冰晶还在,那缕白气依旧流转。你曾俯身看它很久,终究没有伸手。",
-  },
-  ft_chiyan_huoling: {
-    form: "recognize",
-    line: "那簇火苗还在半空烧着,见你走近,焰尖轻轻一偏 —— 它记得你绕开它的那个傍晚。",
-  },
-  ft_leize_leizhu: {
-    form: "traces",
-    line: "雷竹仍是那株雷竹,只是你曾站过的那块焦土上,草已经长出来了。",
-  },
-  ft_xingyi_zhujing: {
-    form: "traces",
-    line: "坑底的星髓结晶还在,映着同一片夜空。你曾在坑边站了很久,最终没有去剖它。",
-  },
-  ft_tianwai_yin: {
-    form: "recognize",
-    line: "那段声音又飘来了,比上一世更近些 —— 它记得你曾屏息听过,也记得你没有循它而去。",
-  },
-  ft_woodcutter: {
-    form: "traces",
-    line: "那樵夫还在原处歇脚,担子里的书换了一批。你曾替他把柴挑到山下。",
-  },
-  ft_war_bones: {
-    form: "traces",
-    line: "风又把那片土吹开了。你曾见过这具骸骨,也曾在它旁边站了很久。",
-  },
+  ft_reclusive_elder: echo(
+    "recognize",
+    "竹屋前的老人抬眼望来,目光在你面上停了一瞬——「原来是你。」",
+  ),
+  ft_sword_remnant: echo("traces", "三道剑痕犹在,只是剑气已散。你们曾在此狭路相逢。"),
+  ft_ancient_elixir: echo(
+    "fate-over",
+    "丹房还在,丹方却已不在原处。那段未曾结下的缘,此刻无法重新拾起。",
+  ),
+  ft_beast_pledge: echo("recognize", "草丛边窜出一头幼兽,嗅了嗅你的衣角,又退开两步,似是认得你。"),
+  ft_blood_contract: echo("traces", "染血的龟甲埋在你亲手挖的土坑里——你曾将它掩埋于此。"),
+  ft_meteor_iron: echo("traces", "山巅依旧躺着那块陨铁,边角一道擦痕正是你当年驻足又离去时留下的。"),
+  ft_xianmen_guqin: echo("traces", "古琴仍在案上,弦上依旧无尘。你曾在这里坐了一晌,终究没有伸手。"),
+  ft_yunduan_xianzun: echo(
+    "recognize",
+    "云端那位仙尊又在负手而立,瞥见你时笑了笑:「这回,还是不来?」",
+  ),
+  ft_shenyu_wangzuo: echo("fate-over", "王座依旧悬在神域中央。你曾绕它而行,如今它认得你的脚步了。"),
+  ft_faze_zhixin: echo("traces", "那枚光核还在跳动。你曾只是看着它,没有碰。"),
+  ft_hundun_zhong: echo("recognize", "混沌之种回到你眼前,像是认得那个把它埋回去的人。"),
+  ft_hongmeng_xiantai: echo("fate-over", "先台无字,那与你有关的一笔,还空着。你曾选择不去看它。"),
+  ft_hantan_bingxin: echo(
+    "traces",
+    "潭底的冰晶还在,那缕白气依旧流转。你曾俯身看它很久,终究没有伸手。",
+  ),
+  ft_chiyan_huoling: echo(
+    "recognize",
+    "那簇火苗还在半空烧着,见你走近,焰尖轻轻一偏 —— 它记得你绕开它的那个傍晚。",
+  ),
+  ft_leize_leizhu: echo("traces", "雷竹仍是那株雷竹,只是你曾站过的那块焦土上,草已经长出来了。"),
+  ft_xingyi_zhujing: echo(
+    "traces",
+    "坑底的星髓结晶还在,映着同一片夜空。你曾在坑边站了很久,最终没有去剖它。",
+  ),
+  ft_tianwai_yin: echo(
+    "recognize",
+    "那段声音又飘来了,比上一世更近些 —— 它记得你曾屏息听过,也记得你没有循它而去。",
+  ),
+  ft_woodcutter: echo("traces", "那樵夫还在原处歇脚,担子里的书换了一批。你曾替他把柴挑到山下。"),
+  ft_war_bones: echo("traces", "风又把那片土吹开了。你曾见过这具骸骨,也曾在它旁边站了很久。"),
 };
 
 /**

@@ -17,23 +17,16 @@
  * 测它不必先起一套 Pinia;真正落库那一下仍由 store 的 `equip` 做。
  */
 import { qualityDef } from "@/data/qualities";
-import { equipmentTemplate } from "@/data/equipment";
+import { equipmentTemplate, EQUIP_SLOT_NAMES } from "@/data/equipment";
 import { resolveEquipStats } from "./equipGen";
 import { POWER_STAT_WEIGHTS } from "./powerRating";
 import { toNum } from "@/utils/gnum";
 import type { AnyStatKey, EquipmentInstance, EquipSlot } from "@/types";
 
-const SLOT_COURIER: EquipSlot[] = [
-  "weapon",
-  "head",
-  "body",
-  "wrist",
-  "belt",
-  "boots",
-  "necklace",
-  "ring",
-  "talisman",
-];
+/** 实体装备槽(排除法宝)— 顺序取 EQUIP_SLOT_NAMES 的插入序,清单不手抄 */
+const GEAR_SLOTS: readonly EquipSlot[] = (Object.keys(EQUIP_SLOT_NAMES) as EquipSlot[]).filter(
+  (s) => s !== "artifact",
+);
 
 /** 气血按 1/6 折算进战力:续命值钱,但不如攻防那么直接 */
 const HP_FLAT_WEIGHT = 1 / 6;
@@ -167,7 +160,7 @@ export function bestEquipFor(inv: EquipInventory, slot: EquipSlot): EquipmentIns
  */
 export function equipUpgrades(inv: EquipInventory): EquipUpgrade[] {
   const rows: EquipUpgrade[] = [];
-  for (const slot of SLOT_COURIER) {
+  for (const slot of GEAR_SLOTS) {
     const best = bestEquipFor(inv, slot);
     if (!best || inv.equipped[slot] === best.uid) continue;
     const currentUid = inv.equipped[slot];
@@ -188,7 +181,7 @@ export function equipUpgrades(inv: EquipInventory): EquipUpgrade[] {
     (a, b) =>
       Number(b.empty) - Number(a.empty) ||
       b.delta - a.delta ||
-      SLOT_COURIER.indexOf(a.slot) - SLOT_COURIER.indexOf(b.slot),
+      GEAR_SLOTS.indexOf(a.slot) - GEAR_SLOTS.indexOf(b.slot),
   );
 }
 

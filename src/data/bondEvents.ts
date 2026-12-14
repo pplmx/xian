@@ -141,6 +141,20 @@ export interface BondEventDef {
   sheDecides?: { when: "lowTrust" | "lowAccord" | "cautious"; line: string };
 }
 
+const oc = (
+  fate: number,
+  trust: number,
+  accord: number,
+  text: string,
+  leaves?: boolean,
+): BondChoice["outcome"] => ({
+  fate,
+  trust,
+  accord,
+  ...(leaves ? { leaves: true } : {}),
+  text,
+});
+
 function c(
   id: string,
   label: string,
@@ -167,34 +181,24 @@ export const BOND_EVENTS: BondEventDef[] = [
     minStageIndex: 2,
     triggers: ["bossDefeated"],
     choices: [
-      c("take_recipe", "取丹方,依她所愿", "alchemy", {
-        fate: 4,
-        trust: 12,
-        accord: 6,
-        text: "她把丹方收进袖中,没有说谢,但那之后你说的话她都听得很认真。",
-      }),
+      c(
+        "take_recipe",
+        "取丹方,依她所愿",
+        "alchemy",
+        oc(4, 12, 6, "她把丹方收进袖中,没有说谢,但那之后你说的话她都听得很认真。"),
+      ),
       c(
         "take_artifact",
         "取法宝,丹方作罢",
         "artifice",
-        {
-          fate: 3,
-          trust: -14,
-          accord: -8,
-          text: "她看着石匣合上,什么也没说。回程路上她一直走在你身后半步。",
-        },
+        oc(3, -14, -8, "她看着石匣合上,什么也没说。回程路上她一直走在你身后半步。"),
         { crossesTaboo: true },
       ),
       c(
         "take_both",
         "两样都要",
         null,
-        {
-          fate: 6,
-          trust: -4,
-          accord: -2,
-          text: "机关落下时她替你挡了一记。丹方到手,法宝碎了半边,她的左臂三日不能抬。",
-        },
+        oc(6, -4, -2, "机关落下时她替你挡了一记。丹方到手,法宝碎了半边,她的左臂三日不能抬。"),
         { risky: true },
       ),
     ],
@@ -209,30 +213,25 @@ export const BOND_EVENTS: BondEventDef[] = [
     minStageIndex: 2,
     triggers: ["firstVictory"],
     choices: [
-      c("spare", "放他走", "longevity", {
-        fate: 3,
-        trust: 6,
-        accord: 8,
-        text: "那人踉跄着消失在林子里。她说:「不是每个人都该死在今天。」",
-      }),
+      c(
+        "spare",
+        "放他走",
+        "longevity",
+        oc(3, 6, 8, "那人踉跄着消失在林子里。她说:「不是每个人都该死在今天。」"),
+      ),
       c(
         "kill",
         "斩草除根",
         "slaughter",
-        {
-          fate: 2,
-          trust: -8,
-          accord: -12,
-          text: "你收剑时她已经转过身去。这一路她再没主动开口。",
-        },
+        oc(2, -8, -12, "你收剑时她已经转过身去。这一路她再没主动开口。"),
         { crossesTaboo: true },
       ),
-      c("leave", "不管他,径自离去", null, {
-        fate: 1,
-        trust: 0,
-        accord: -1,
-        text: "你们谁也没回头。那人是死是活,后来都无人提起。",
-      }),
+      c(
+        "leave",
+        "不管他,径自离去",
+        null,
+        oc(1, 0, -1, "你们谁也没回头。那人是死是活,后来都无人提起。"),
+      ),
     ],
   },
   {
@@ -249,30 +248,20 @@ export const BOND_EVENTS: BondEventDef[] = [
         "accompany",
         "陪她进去",
         null,
-        {
-          fate: 8,
-          trust: 15,
-          accord: 4,
-          text: "深处什么也没有,只有一面塌了的墙。她在墙前站了很久,出来时说:「多谢。」",
-        },
+        oc(8, 15, 4, "深处什么也没有,只有一面塌了的墙。她在墙前站了很久,出来时说:「多谢。」"),
         { supportsHer: true, risky: true },
       ),
-      c("dissuade", "劝她别去", "longevity", {
-        fate: 2,
-        trust: -6,
-        accord: -3,
-        text: "她点头说好,但你知道她记住了那个位置。",
-      }),
+      c(
+        "dissuade",
+        "劝她别去",
+        "longevity",
+        oc(2, -6, -3, "她点头说好,但你知道她记住了那个位置。"),
+      ),
       c(
         "alone",
         "你自己进去,让她在外面等",
         null,
-        {
-          fate: 3,
-          trust: 4,
-          accord: -4,
-          text: "你带回半块碑文。她道了谢,却没接过去看:「这是我该自己走的一段。」",
-        },
+        oc(3, 4, -4, "你带回半块碑文。她道了谢,却没接过去看:「这是我该自己走的一段。」"),
         { risky: true },
       ),
     ],
@@ -287,30 +276,25 @@ export const BOND_EVENTS: BondEventDef[] = [
     minStageIndex: 3,
     triggers: ["bossDefeated"],
     choices: [
-      c("forgo", "作罢,另寻他法", "truth", {
-        fate: 4,
-        trust: 8,
-        accord: 14,
-        text: "她笑了一下,说这是她认识你以来最像你的一次。",
-      }),
+      c(
+        "forgo",
+        "作罢,另寻他法",
+        "truth",
+        oc(4, 8, 14, "她笑了一下,说这是她认识你以来最像你的一次。"),
+      ),
       c(
         "take",
         "取药引,救她要紧",
         "alchemy",
-        {
-          fate: 5,
-          trust: 6,
-          accord: -16,
-          text: "伤是好了。她后来常望着山下的方向出神,没再提过这件事。",
-        },
+        oc(5, 6, -16, "伤是好了。她后来常望着山下的方向出神,没再提过这件事。"),
         { crossesTaboo: true },
       ),
-      c("ask", "让她自己决定", null, {
-        fate: 3,
-        trust: 10,
-        accord: 5,
-        text: "她想了很久,说不要。你尊重了她的选择——她记住了这一点。",
-      }),
+      c(
+        "ask",
+        "让她自己决定",
+        null,
+        oc(3, 10, 5, "她想了很久,说不要。你尊重了她的选择——她记住了这一点。"),
+      ),
     ],
   },
   {
@@ -328,33 +312,22 @@ export const BOND_EVENTS: BondEventDef[] = [
         "follow",
         "陪她走这一趟",
         null,
-        {
-          fate: 12,
-          trust: 18,
-          accord: 8,
-          text: "你们绕了很远。她要找的人不在那里,但她说这趟路她记一辈子。",
-        },
+        oc(12, 18, 8, "你们绕了很远。她要找的人不在那里,但她说这趟路她记一辈子。"),
         { supportsHer: true, risky: true },
       ),
       c(
         "stop",
         "拦下她",
         null,
-        {
-          fate: 2,
-          trust: -12,
-          accord: -10,
-          text: "她留下了,却不再提北边的事。有些话一旦没说出口,就再也不会说了。",
-        },
+        oc(2, -12, -10, "她留下了,却不再提北边的事。有些话一旦没说出口,就再也不会说了。"),
         { crossesTaboo: true },
       ),
-      c("part_ways", "各走各的路", null, {
-        fate: 0,
-        trust: -2,
-        accord: 6,
-        leaves: true,
-        text: "她说:「你我本就不是一条道上的人,这样也好。」然后头也不回地走了。",
-      }),
+      c(
+        "part_ways",
+        "各走各的路",
+        null,
+        oc(0, -2, 6, "她说:「你我本就不是一条道上的人,这样也好。」然后头也不回地走了。", true),
+      ),
     ],
   },
   {
@@ -368,30 +341,25 @@ export const BOND_EVENTS: BondEventDef[] = [
     triggers: ["nearDeath"],
     sheDecides: { when: "lowTrust", line: "她犹豫了一下,把丹药收了回去。" },
     choices: [
-      c("accept", "受了她这枚丹", null, {
-        fate: 10,
-        trust: 12,
-        accord: 2,
-        text: "她的境界因此停在原处两年。这件事你们谁都没再提。",
-      }),
+      c(
+        "accept",
+        "受了她这枚丹",
+        null,
+        oc(10, 12, 2, "她的境界因此停在原处两年。这件事你们谁都没再提。"),
+      ),
       c(
         "refuse",
         "推开她的手",
         "longevity",
-        {
-          fate: 6,
-          trust: -4,
-          accord: 10,
-          text: "你自己熬了过来。她说:「你这个人,真是。」语气里听不出是气还是别的。",
-        },
+        oc(6, -4, 10, "你自己熬了过来。她说:「你这个人,真是。」语气里听不出是气还是别的。"),
         { supportsHer: true },
       ),
-      c("trade", "要她记下这份人情", null, {
-        fate: 4,
-        trust: -10,
-        accord: -6,
-        text: "她把丹给了你,也把这句话记下了。此后她待你客气了许多。",
-      }),
+      c(
+        "trade",
+        "要她记下这份人情",
+        null,
+        oc(4, -10, -6, "她把丹给了你,也把这句话记下了。此后她待你客气了许多。"),
+      ),
     ],
   },
   {
@@ -404,30 +372,18 @@ export const BOND_EVENTS: BondEventDef[] = [
     minStageIndex: 4,
     triggers: ["nearDeath", "bossDefeated"],
     choices: [
+      c("share", "与她同担此劫(她未必撑得住)", null, oc(8, 6, 8, "两道身影一同撞进劫云里。"), {
+        risky: true,
+        peril: true,
+        supportsHer: true,
+      }),
       c(
-        "share",
-        "与她同担此劫(她未必撑得住)",
-        null,
-        {
-          fate: 8,
-          trust: 6,
-          accord: 8,
-          text: "两道身影一同撞进劫云里。",
-        },
-        { risky: true, peril: true, supportsHer: true },
+        "shield",
+        "替她挡下这一击",
+        "longevity",
+        oc(10, 18, 10, "你把她按在身后,自己迎了上去。她没有说话,只是把你的名字念了一遍。"),
       ),
-      c("shield", "替她挡下这一击", "longevity", {
-        fate: 10,
-        trust: 18,
-        accord: 10,
-        text: "你把她按在身后,自己迎了上去。她没有说话,只是把你的名字念了一遍。",
-      }),
-      c("send", "让她先走", null, {
-        fate: 2,
-        trust: -12,
-        accord: -6,
-        text: "她被推向生路,回头看你那一眼,你后来想了很多年。",
-      }),
+      c("send", "让她先走", null, oc(2, -12, -6, "她被推向生路,回头看你那一眼,你后来想了很多年。")),
     ],
   },
 ];

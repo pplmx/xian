@@ -51,6 +51,12 @@
   `saveEnvelopeKit` 两份夹具(135 行)后 spec 4,850 行(−324),净减 **189 行**。
   用例 46、静态 `expect(` 188、种子 / 阈值 / 错误文案逐条不变;`property` + `fuzz`
   两目录连续两次 128 个 spec 文件全绿。逐项见下「第十批」。
+- **第十一批(产品数据/核心表第三轮:9 个文件):净减 258 行(−9.8%)** —— 第六/七批之后,
+  剩下的不是「整表没有工厂」,而是**夹着长中文/嵌套对象的小表**与**被抄了四份的同一张
+  槽位清单**。按 oxfmt 100 列版心逐候选实测,只保留真赚的 9 个文件:2,634 → 2,376 行
+  (`git diff`:316 insertions / 574 deletions)。66 个 data 模块 + 4 个 core 模块深序列化
+  1,192,393 字节零差异;导出面一条未增删;113 个直接 import 的判据文件 + 21 个源码文本/
+  元判据全绿;隔离 worktree 的 `type-check` exit 0。逐项见下「第十一批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1402,6 +1408,181 @@ rumdl check docs/verification/code-size.md
   同值字面量等价。
 - 本批没有新增 / 删除 spec 文件、没有改产品源码与 `package.json`、没有动 `src/test/*`;
   未提交 git。
+
+## 第十一批:产品数据与核心表的第三轮 —— 9 个文件净减 258 行
+
+2026-12-14 第十一轮(`git HEAD` = 89b6452e)。对象回到产品侧:`src/data` 66 个非 spec
+模块(25,032 行)与 `src/core` 185 个非 spec 文件(38,541 行)。第六批(8 文件 −541)、
+第七批(5 文件 −1,399)之后,能减的不再是「整表没工厂」;这一轮先复核两批的放弃项,
+再用三种抓法找新候选,最后只留下**实测真赚**的 9 个文件。
+
+### 先量:三种抓法与本轮为什么只剩这些
+
+| 抓法 | 规模 | 结果 |
+| --- | ---: | --- |
+| 跨文件逐字重复块(去注释/空行,最大公共块 ≥6 行) | 251 个非 spec 文件 | 真产品重复只剩 6 组:九槽清单 ×4(44 行)· `events`/`chains` 的 `o`/`c`/效果构造器(30 行)· `motivationType`/`worldGen` 的规则向量(14 行)· `endgameService`/`trialForecast` 的试炼种子哈希(7 行)· `mortalWorldGen`/`mortalWorldShape` 的形状字段(7 行)· `forge`/`reforge` 的差额行(9 行);其余 65 组是 import / 夹具 / 同构语句 |
+| 同形对象字面量 → 本地工厂(AST 抽数组/记录,按 100 列版心模拟) | 54 个文件有同形表 | 模拟净减 >5 的 18 个;按真实类型签名逐个实测后,只有 6 个真赚(`qualities` / `bondEvents` / `weather` / `regionEvent` / `bountyService` / `fortuneEcho`),其余被「每个实参一行」吃回去,见放弃清单 |
+| 同值正则 / 同值常量 / 重复映射 | 全量 | 与第六批一致:同值正则 2 对、逐字相同 `const` 2 组,抽公共后要新增 import/导出面,净收益 0 |
+
+版心约束是**决定性**的(与第六/七批同一条):oxfmt 的 100 列(中文按 2 列)下,函数调用
+一旦超宽就是「每个实参各占一行」。于是「对象 9 行 → 调用 9 行」的候选一分不省;只有
+**整条调用能压成 1~2 行**或**只差几个字段名**的表才净赚。本轮 6 个工厂文件全部按这条
+逐条实测过行数,不是估的。另外 3 个文件是**清单派生**,不是工厂:
+`goal` / `equipBest` / `inflationAudit` 各自手写了一份九槽数组,现改为从
+`data/equipment` 的 `EQUIP_SLOT_NAMES` 派生(法宝除外),顺序由该表插入序保证。
+
+### 逐文件
+
+| 文件 | 前 → 后 | Δ | 改写条目 | 写法 |
+| --- | ---: | ---: | ---: | --- |
+| `data/qualities.ts` | 174 → 99 | −75 | 9 档品质 | 元组行 `QRow` + 本地装配 `q(r)`;`rank` 仍逐行显式,不从下标派生(QL-1 仍是有效判据) |
+| `data/bondEvents.ts` | 587 → 543 | −44 | 21 处选项后果 | 本地 `oc(fate, trust, accord, text, leaves?)`;有 `leaves` 的那一条显式传第 5 参 |
+| `core/weather.ts` | 379 → 339 | −40 | 18 条天时(两张池) | 本地 `w(id, name, desc, mods, tribulationMult)` |
+| `core/fortuneEcho.ts` | 144 → 110 | −34 | 19 条回声 | 本地 `echo(form, line)` |
+| `core/regionEvent.ts` | 149 → 127 | −22 | 4 套区域事件 | 本地 `ev(id, name, desc, 三倍率, worlds)` |
+| `core/bountyService.ts` | 107 → 91 | −16 | 4 张悬赏单 | 本地 `slot(...)`;`claimed` 恒为 false,收进工厂 |
+| `core/goal.ts` | 334 → 321 | −13 | 九槽清单 | 从 `EQUIP_SLOT_NAMES` 派生 |
+| `core/equipBest.ts` | 223 → 216 | −7 | 九槽清单 | 同上 |
+| `core/inflationAudit.ts` | 537 → 530 | −7 | 九槽清单 | 同上 |
+| **合计** | **2,634 → 2,376** | **−258** | — | `git diff`:316 insertions / 574 deletions |
+
+### 等价证据
+
+1. **运行时值逐字段对照(零差异)**:在 `HEAD` 的干净 worktree 与工作区各 import 全部
+   66 个非 spec data 模块 + 改动的 4 个 core 模块(`weather` / `bountyService` /
+   `regionEvent` / `fortuneEcho`),深序列化后 `diff` 完全一致(1,192,393 字节)。
+   序列化保留**键序、`undefined` 键、数组长度、嵌套对象、`Map` 键值、`Set`、`NaN` /
+   `-0` / `±Infinity`**,函数记作 `<fn>`。被工厂吃掉的私表另做行为探针:
+   `weatherDef` 全部 18 个 id + 坏 id;`generateBounty` 22 个境界 × 5 个时间点、
+   `equipBountyReward` 11 档 × 9 品质、`bountyRemainingSec`;`regionEventDef` 4 个事件
+   × 22 个境界;`qualityDef` / `qualityBaseWeight` 9 档 + 坏 id;`echoFor` /
+   `echoEligible` 对 178 个事件的 id;`resolveChoice` 对 7 个共同事件 × 各自的选项 ×
+   4 条道侣素行。以上全部逐字节相等。
+2. **导出面一条未增删**:用 TypeScript API 逐个取 9 个文件的顶层导出名(合计 81 个),
+   与 `HEAD` 完全一致,导出类型未变;两个工厂
+   (`oc` / `w` / `ev` / `slot` / `echo` / `q`)都是文件本地常量。原计划把九槽清单收进
+   一个共享常量并导出,实测会让 `engineWorld.DROP_SLOTS` 的导出类型从字面量元组拓宽成
+   `readonly EquipSlot[]` —— 与「导出类型相等」冲突,故第四份(唯一被导出的那一份)原样
+   保留,只改了三份私有清单。
+3. **槽位顺序的机械证明**:用脚本把 `HEAD` 里四处九槽字面量(`SLOT_COURIER` /
+   `GEAR_SLOTS` / `WEAR_SLOTS` / `DROP_SLOTS`)与
+   `Object.keys(EQUIP_SLOT_NAMES).filter((s) => s !== "artifact")` 逐元素比较,
+   四份都与派生结果完全相同:武器、头冠、衣袍、护腕、腰带、鞋履、项链、戒指、灵符。
+   四处用法只有 `find` / `filter` / `for-of` / `indexOf`,没有按下标取值的路径。
+4. **类型**:在 `HEAD` 干净 worktree 里只覆盖这 9 个文件后 `bun run type-check`
+   **exit 0**;取证时主工作区(含并行任务的未提交改动)同样 **exit 0**。隔离 worktree
+   是控制变量:证明本批 9 个文件单独也不引入类型错误。
+5. **相关判据**:按 import 图反查(只算直接 import 这 9 个模块的 spec),**113 个 spec
+   文件 / 1,118 项检查全绿**;另跑 21 个源码文本 / 元判据(deadExportAudit、exportReach、
+   layeringAudit、uiLayering、dataHeaderAudit、dataTextAudit、contentReachabilityAudit、
+   rewardReachability、moduleCoverage、sourceScanTruth、assertionLiveness、scriptCounts、
+   qualityBaseSingleSource、buildBaseSingleSource、usageDocCounts、dataIntegrity、
+   docNumeralForms、docRefExistence、docCoverageMap、designDocCounts、singleSourceAudit)
+   **474 条全绿**。
+6. **格式 / lint**:9 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors。
+
+### `invariants.md` 行号校正(只改数字,Lead 已授权)
+
+第六/七批都因「文档按行号引用会失效」放弃 `qualities.ts`。本批经 Lead 授权,只更新
+`docs/verification/invariants.md` 里指向 `qualities.ts` 的行号,不动正文;逐处核过新行号
+确实落在被引用的那句话上:
+
+| 判据 | 原引用 | 改为 | 该行现在是什么 |
+| --- | --- | --- | --- |
+| QL-1 | `qualities.ts:1-30,39-140` | `1-30,39-65` | 头注(词条上限规则)+ 元组表/装配函数/导出 |
+| QL-2 | `qualities.ts:143-174` | `68-99` | `qualityDef` + `qualityBaseWeight` 及其论证注释 |
+| QL-3 | `qualities.ts:23-30,39-140` | `23-35,39-63` | 窗口段头注补到段末(原 `23-30` 未盖住最后三行)+ 品质行 |
+| QL-4 | `qualities.ts:39-140` | `39-63` | 九行 `[fromTier, toTier]` |
+| QL-5 | `qualities.ts:143-174` | `68-99` | 非法 id 兜底 + 权重函数 |
+| QS-1 | `data/qualities.ts:143-174` | `data/qualities.ts:68-99` | 同 QL-2 |
+
+原引用在 `HEAD` 上是准的(`143-174` 恰好从 `qualityDef` 到 `qualityBaseWeight` 结尾),
+不是「机械偏移」;新行号是按引用**目标内容**重新取的。`formal/qualityLadderLaws.spec.ts`
+头注释里的 `qualities.ts:1-30` 仍指向未动的头注,不需要改。
+
+### 放弃清单(量过,不改)
+
+第六/七批的放弃项逐条复核:长 prose / 源码文本判据 / 已工厂化三档结论不变;`qualities`
+这一条由本轮结清;core 九槽清单结清三份、第四份因导出类型保留。下表是本轮新量或重量的候选。
+
+| 候选 | 实测 / 估算 | 不做原因 |
+| --- | ---: | --- |
+| `data/endgame.ts` `TRIALS` / `CELESTIAL_WORLDS` / `DAO_PATHS` | 模拟 −448 / −136 / −12,实测为增行 | 14+ 字段、`rules`/`foes`/`routes` 嵌套且自带位置相关注释;模拟把多行值当成单行,真实调用逐实参一行 —— 第七批已实测过同一形状 |
+| `data/realms.ts` `REALMS` | ≤0 | 7 字段含长 `lore`,调用 8~9 行 vs 对象 9 行,扣工厂不赚(第七批同结论) |
+| `data/secretRealms.ts` | 323 → 334(+11) | 长 `desc` 撑爆版心 |
+| `data/heritage.ts` | 115 → 124(+9) | `desc`/`effectDesc` 逐条过长 |
+| `data/pacts.ts` | 191 → 193(+2) | 10 条 `sourceMult` 组 + 3 条 `special` 组,两套字段顺序;嵌套 `rules` 仍逐实参一行 |
+| `core/samsaraAudit.ts`(36 行证据表) | 537 → 519(−18) | 词条证据表变成位置实参,读证据要来回查工厂签名;diff 约 620 行,换 −18 不划算,已回退 |
+| `core/fingerprints.ts`(16 行风险图谱) | 265 → 255(−10) | 同上:16 行的事故/对策表可读性掉得比省下的行多,已回退 |
+| `core/apexDeeds.ts` | 145 → 151(+6) | 5 个实参里三个是模板串/条件式,调用逐实参一行 |
+| `core/reforge.ts` 的 `out()` 返回构造器 | 477 → 479(+2) | 9 处 `AutoReforgeOutcome` 返回值,`affixIds` 的 map 让调用超宽 |
+| `data/events` + `data/chains` 共享 `o`/`c`/效果构造器 | 去掉 30 行、新增约 30 行 + 2 条 import | 净 0;且两张表的 `ev` 语义不同(奇缘固定 tag / 位置门槛),合进去要加分支 |
+| `core/endgameService` / `trialForecast` 的试炼种子哈希 | 7 行重复,净 −4 | 抽公共模块 + 2 条 import 后只剩 4 行,低于本批门槛 |
+| `core/forge` / `reforge` 的差额行 | 9 行同形,净 ≤0 | 文案、条件与持有来源不同,抽 helper 后不赚 |
+| `core/motivationType` / `worldGen` 的规则向量 | 14 行同形 | **两端维度不同**(motivation 用 `playerStartHpPct`,worldGen 用 `critDamage/2`),不能共享;顺带发现前者头注释称「与 worldGen 的 ruleVector 同构」与实现不符 —— 属注释准确性问题,不在减量范围,建议另轮处理 |
+| `data/earlyGame` / `qimen` / `buildings` / `equipSets` / `daolu` | — | spec 按源码文本解析(`EARLY_EVENT_DECAY`、`desc:`、DATA 文本、buildingCardSource、uiLayering),改写法会让判据空转 |
+| `data/constants.ts` | 736 行 | 常数 + 论证注释,没有重复表;删注释不在可删边界 |
+
+### 风险与边界
+
+- 工厂全部是**文件本地**的,没有新增模块、没有改导出面;`qualities` 的 `rank` 保持显式,
+  QL-1 不会变成「按位置定义、再按位置断言」的同义反复。
+- 九槽清单改为从 `EQUIP_SLOT_NAMES` **派生**,顺序依赖该表 `Object.keys` 的插入序。
+  这不是新增的隐式契约:那张表本来就按「武器→护具→饰物」的语义序列出全部槽位,而
+  「装备槽 = 除法宝外的全部槽位」也正是 `equipGen` 的既有口径;新增槽位会同时进入
+  `GEAR_SLOTS`,不会再出现「改一处另三处不跟」。
+- `fortuneEcho` 的私表 `FORTUNE_ECHO_TEXTS` 不在导出面对照里,已用 `echoFor` 对全部
+  178 个事件 id 逐一探针对齐;`bountyService` 的悬赏单是函数返回值,按 22 个境界 ×
+  5 个时间点逐一对照。
+- 本批范围只有 9 个产品文件、本文件与 `invariants.md` 的行号;`package.json`、
+  `vite.config.ts`、测试文件均未改。工作区里并行任务对 `src/core/forge.ts`、若干
+  `.vue` 与 `src/ui/` 下 spec 的改动未触碰(它们在本批交付时仍是未提交状态,不属本批)。
+  **未提交 git**。
+
+### 复现(第十一批)
+
+```bash
+cd /workspace/xian
+git diff --stat -- src/data/qualities.ts src/data/bondEvents.ts src/core/fortuneEcho.ts \
+  src/core/equipBest.ts src/core/goal.ts src/core/inflationAudit.ts \
+  src/core/weather.ts src/core/bountyService.ts src/core/regionEvent.ts
+for f in src/data/qualities.ts src/data/bondEvents.ts src/core/fortuneEcho.ts \
+         src/core/equipBest.ts src/core/goal.ts src/core/inflationAudit.ts \
+         src/core/weather.ts src/core/bountyService.ts src/core/regionEvent.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+
+# 深序列化:HEAD 干净 worktree 与工作区各跑一次(66 data + 4 core + 行为探针)
+git worktree add --detach /tmp/xian-base3 HEAD
+ln -s "$PWD/node_modules" /tmp/xian-base3/node_modules
+# 临时快照脚本(交付前已删除,内容见本节第 1 条):保留键序/undefined/Map/Set/NaN/-0/±Infinity
+cd /tmp/xian-base3 && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts . > /tmp/base.json
+cd /workspace/xian && bun --tsconfig-override=tsconfig.app.json /tmp/data-snapshot.ts . > /tmp/now.json
+diff -q /tmp/base.json /tmp/now.json
+
+# 相关 spec(文件清单由 import 图反查生成,不手抄)
+bun run test -- <113 个直接 import 本批 9 个模块的 spec 文件>
+bun run test -- src/core/deadExportAudit.spec.ts src/core/exportReach.spec.ts \
+  src/core/layeringAudit.spec.ts src/core/uiLayering.spec.ts src/core/dataHeaderAudit.spec.ts \
+  src/core/dataTextAudit.spec.ts src/core/contentReachabilityAudit.spec.ts \
+  src/core/rewardReachability.spec.ts src/core/moduleCoverage.spec.ts \
+  src/core/sourceScanTruth.spec.ts src/core/assertionLiveness.spec.ts \
+  src/core/scriptCounts.spec.ts src/core/qualityBaseSingleSource.spec.ts \
+  src/core/buildBaseSingleSource.spec.ts src/core/usageDocCounts.spec.ts \
+  src/core/dataIntegrity.spec.ts src/core/docNumeralForms.spec.ts \
+  src/core/docRefExistence.spec.ts src/core/docCoverageMap.spec.ts \
+  src/core/designDocCounts.spec.ts src/core/singleSourceAudit.spec.ts
+
+# 类型检查(隔离 worktree,避免并行任务的未跟踪 spec 混进来)
+cd /tmp/xian-base3
+# 把本批 9 个文件覆盖进去后:
+bun run type-check
+
+# 格式 / lint / 文档
+bunx vp fmt --check <本批 9 个文件>
+bunx vp lint <本批 9 个文件>
+rumdl check docs/verification/code-size.md docs/verification/invariants.md
+```
 
 ## 复现
 

@@ -24,8 +24,13 @@ import { CELESTIAL_WORLDS } from "@/data/endgame";
 import { realmLabel } from "@/data/realms";
 import { REGIONS } from "@/data/regions";
 import { EQUIP_SLOT_NAMES } from "@/data/equipment";
-import { SUB_LEVELS } from "@/data/constants";
 import type { EquipSlot } from "@/types";
+import { SUB_LEVELS } from "@/data/constants";
+
+/** 实体装备槽(排除法宝)— 顺序取 EQUIP_SLOT_NAMES 的插入序,清单不手抄 */
+const GEAR_SLOTS: readonly EquipSlot[] = (Object.keys(EQUIP_SLOT_NAMES) as EquipSlot[]).filter(
+  (s) => s !== "artifact",
+);
 
 export type GoalType =
   | "breakthrough"
@@ -60,24 +65,6 @@ export interface Goal {
   /** 想去哪(可选):有去向则该卡渲染成可点跳转,免得只给方向不给入口 */
   destination?: GoalDestination;
 }
-
-/**
- * 实体装备槽(排除 artifact —— 法宝是独立系统 equippedArtifacts,装备模板从不落此槽,
- * 见 equipGen.generateEquipment 的 t.slot !== 'artifact')。按有意义的优先级排列:
- * 武器占攻、衣袍护身居先;灵符是真槽(有整套模板),一并纳入。
- * 空槽扫描按此顺序挑第一个,保证建议具体且不来回跳。
- */
-const GEAR_SLOTS: EquipSlot[] = [
-  "weapon",
-  "head",
-  "body",
-  "wrist",
-  "belt",
-  "boots",
-  "necklace",
-  "ring",
-  "talisman",
-];
 
 /**
  * 灵草的低位线:野外唯一被消耗的材料(丹方 4~30 一味),10 约等于两炉最廉丹方的余量,

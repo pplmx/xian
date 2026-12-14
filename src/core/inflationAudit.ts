@@ -15,7 +15,7 @@
  * 丹药、灵脉、建筑、称号、灵兽合并为「其他来源」参数化档位(见 otherSourceMods),
  * 这部分是估算,读数时按量级看而不是按小数点看。
  */
-import type { EquipmentInstance, FinalStats, StatMods } from "@/types";
+import type { EquipmentInstance, EquipSlot, FinalStats, StatMods } from "@/types";
 import { toNum } from "@/utils/gnum";
 import { mulberry32, RandomService } from "@/utils/random";
 import {
@@ -33,19 +33,12 @@ import { QUALITIES } from "@/data/qualities";
 import { generateEquipment, qualityWeightAt, resolveEquipStats } from "./equipGen";
 import { celestialDepthScale } from "./gauntlet";
 import { computeFinalStats, mergeMods, modDepth } from "./statsCalc";
+import { EQUIP_SLOT_NAMES } from "@/data/equipment";
 
-/** 玩家同时佩戴的非法宝槽位 */
-const WEAR_SLOTS = [
-  "weapon",
-  "head",
-  "body",
-  "wrist",
-  "belt",
-  "boots",
-  "necklace",
-  "ring",
-  "talisman",
-] as const;
+/** 实体装备槽(排除法宝)— 顺序取 EQUIP_SLOT_NAMES 的插入序,清单不手抄 */
+const GEAR_SLOTS: readonly EquipSlot[] = (Object.keys(EQUIP_SLOT_NAMES) as EquipSlot[]).filter(
+  (s) => s !== "artifact",
+);
 
 // ---------------- 玩家成型度档位 ----------------
 
@@ -223,7 +216,7 @@ export function modelPlayer(
 
   const flats = { attack: 0, defense: 0, maxHp: 0 };
   const equipModList: StatMods[] = [];
-  for (const slot of WEAR_SLOTS) {
+  for (const slot of GEAR_SLOTS) {
     const inst: EquipmentInstance = {
       ...generateEquipment(tier, rng, { slot, minQualityRank: qualityRank }),
       level,
