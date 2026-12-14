@@ -4,19 +4,23 @@
 > `powN` 非整数指数的误差界、境界阶梯、品质阶梯、背包容量、经济造价与产出、
 > 事件效果全集、战斗状态、品质抽样分布、坊市价格与寄卖生命周期、悬赏发赏守恒、
 > 装备强化/洗练/词条边界、构筑落库后的席位、buff 生命周期、共鸣同源、天劫濒危减伤单调、
-> 读档修形的全函数性/幂等（17 分片坏形状域与 F63–F68 的父版本差分）。
+> 读档修形的全函数性/幂等（17 分片坏形状域与 F63–F68 的父版本差分）、
+> 构筑/虚界/远征/传承用量的形状族修形（F71–F74 的父版本差分）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 24 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 25 个文件），不修改任何产品源码。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **130 条**：**122 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
-  **第七轮新增 10 条**（SA-1~SA-10）：把「读档修形是全函数且幂等」扩成 17 分片 ×
-  140 个顶层字段 × 34 个坏值的 4,760 格、177 组整档坏形状（含 F63–F68 的字段路径）与
-  F63–F68 的父版本差分，全部通过、**未发现新反例**；详见 §3.20、§5.17、§6.14。
-  此前累计 120 条（112 条已证 + 8 条否证）；更早累计 77 条（69 条已证 + 7 条 CX 反例 + PW-2 否证）；第四轮新增 16 条
+- 清单一共 **140 条**：**132 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
+  **第八轮新增 10 条**（SF-1~SF-10）：把 F71–F74 的四类形状族（构筑快照 / 虚界 /
+  worldRun.sealedMods / heritageUses）扩成显式有限域 —— 2,595 个构筑坏形、661 个虚界
+  坏形、122 个 worldRun 坏形、371 个 heritageUses 坏形，逐格断言修形后的类型/数值域、
+  二次修形不动点与消费侧（`applyLoadout` / `worldFoeSnap` / `previewFight` /
+  `chooseRouteNode`）全函数性；F71–F74 的最小反例另做父版本判据差分。全部通过、
+  **未发现新反例**；详见 §3.21、§5.18、§6.15。
+  此前累计 130 条（第七轮 SA-1~SA-10，122 条已证 + 8 条否证）；更早累计 120 条（112 条已证 + 8 条否证）；更早累计 77 条（69 条已证 + 7 条 CX 反例 + PW-2 否证）；第四轮新增 16 条
   （MK-1~5、BT-1~5、EQ-1~6），全部通过、**未发现新反例**；第五轮新增 12 条
   （GC-1~3、EV-1~4、ST-1~3、DP-1~2），全部通过、**未发现产品反例**；第六轮新增 15 条
   （LP-1~3、AL-1~2、BF-1~5、RS-1~2、TB-1~3），全部通过、**未发现产品反例**。
@@ -80,7 +84,7 @@
   战报），重铸/封存组无新反例、交付随机状态机守卫，另登记 1 条边界
   （重铸计入 `upgrades` 而成就 / 主线 / 日课写「强化装备」）。
   它们不属于
-  上面 130 条不变量清单（那 130 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
+  上面 140 条不变量清单（那 140 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 - **§9 续**：第十组（转世道果 / 闭关顿悟 / 平台暂停）搜出 1 条坏档可达的
   `reincarnation.trial` 未修形，另登记 2 条边界；第十一组（事件选项 / 道途 /
   神界规则）再搜出 5 条真实可达缺陷：事件「有门槛无扣款且 hint 永不显示」、
@@ -309,7 +313,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 上一轮的 U-2、U-3 已结清（条目移入 §3.12），**当前没有未证项**。
 第四轮（坊市 / 悬赏 / 装备）16 条同样全部在定义域上通过，没有未证项；
-既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 130 条。
+既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 140 条。
 公共库 `packages/engine` 的内部实现仍只通过本仓入口（`gnumNumeric`）验，不单独展开（§2 边界）。
 
 ### 3.12 持久化 store 往返与 `powN` 误差界（第三轮）
@@ -358,7 +362,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.16 边界登记（B13 / B15 / B16 的可判定半边 + 两条新边界）
 
-这五条**不计入 130 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
+这五条**不计入 140 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
 可判定的一半在 `boundaryLaws.spec.ts` 里是机械判据，另一半是「为什么不可判定 / 为什么不可达」。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
@@ -388,7 +392,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.18 第五轮边界登记（B28~B30）
 
-这 3 条**不计入 130 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
+这 3 条**不计入 140 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -431,6 +435,21 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | SA-9 | buff 后置条件：修形后每项 `endsAt` 有限、同一 `defId` 唯一；`activeBuffs` / `buffMods` 不抛（非有限 `endsAt` 整条丢弃，已登记 id 另按上限压回） | `stores/cultivation.ts:51-112`、`core/engineBuffs.ts:200-224` | 12 组（含 46 条真实 buff 全表混排、未知 id、重复 id、6 种 `endsAt` 形状）× 逐条 2 项 + 2 条消费 = 102 | 真链 + 后置条件 + 消费调用 | 已证 |
 | SA-10 | F63–F68 差分：同一份最小反例在父版本判据上违反不变量（抛错 / 负资源 / 越界余数 / Infinity / NaN / 非整数境界号），在现实现上修回合法值；F63 的两个消费面、F64 的负灵石/负灵气/越界积余各有独立最小反例 | 父版本 `306c6af0b38d…` 的 `stores/endgame.ts:165-176,357`、`stores/resources.ts:158,170`、`stores/lore.ts:262`、`stores/player.ts:937-947`；现实现 `stores/endgame.ts:175-231,408`、`resources.ts:166,209`、`lore.ts:269`、`player.ts:955-976` | 6 条缺陷 / 10 个最小反例 × {旧判据, 新实现} 双向断言 | 等价判据差分（父版本源码逐字转录） | 已证 |
 
+### 3.21 构筑 / 虚界 / worldRun / heritageUses 的形状族修形（第八轮，F71–F74）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| SF-1 | `loadouts.sanitize` 结构闭合：修形后每个元素是对象，`id` 非空字符串、`name` 非空且已 trim + 裁到 `NAME_MAX`、`seal` 字符串、`mainGongfa` 为字符串或 null、`subGongfa`/`artifactIds` 为字符串数组且去重、`equipment` 的键 ∈ `EQUIP_SLOT_NAMES` 且值非空字符串 | `stores/loadouts.ts:31-66`、`data/equipment.ts:1385` | 2,595 个构筑坏形：7 个字段的边际坏值 + 5×2×3×4×3×7 = 2,520 个字段交叉 + 17 种列表级坏形 + 1 组多元素混合 | 真 Pinia 全枚举 + 结构后置条件 | 已证 |
+| SF-2 | `loadouts.sanitize` 幂等：同一坏形连修两次，list 严格内存相等（canon 编码 -0 / NaN / ±Infinity / undefined，不用 JSON 折叠） | 同上 | 2,595 × 2 次修形 | 全枚举 + 不动点比对 | 已证 |
+| SF-3 | `applyLoadout` 对任意修形后 list 全函数：逐个元素与未知 id 调用都不抛；已有 id 返回 true、未知 id 返回 false | `core/loadoutService.ts:58-129` | 2,210 条修形后留下的元素 + 2,595 次未知 id = 4,805 次真 Pinia 状态转移 | 真 Pinia 全枚举 | 已证 |
+| SF-4 | 虚界二分：`endgame.sanitize` 后 `voidWorld` 要么 null，要么 `foes`/`guardian`/`routes` 全形可被消费；`expeditionForecastFoes → worldFoeSnap → previewFight` 三条消费路径不抛 | `stores/endgame.ts:127-293`、`core/expedition.ts:92-99,464-520`、`core/gauntlet.ts:219-253` | 661 个虚界坏形：15 敌 × 5 界主 × 8 路线 = 600 个全形交叉 + 61 个边际/合法变体；634 个作废、27 个留下，135 次消费调用 | 全枚举 + 二分 + 真消费 | 已证 |
+| SF-5 | 虚界幂等 + 真实世界兼容：二次修形逐字相等；5 个真实 `CELESTIAL_WORLDS` 换 `id:"void"` 后原样保留（名字 / 标量 / 敌数 / 界主 / 路线节点逐项对账） | 同 SF-4；`data/endgame.ts:275-905` | 661 × 2 次修形 + 5 个真实世界逐字段正向往返 | 全枚举 + 不动点 + 正向兼容 | 已证 |
+| SF-6 | `worldRun` 闭合：修形后要么 null，要么 `worldId` 解析得到世界、`layer ∈ [0, EXPEDITION_GUARDIAN_LAYER]` 整数、`carriedHpPct ∈ [0.05,1]`、`bonus`/`totalRounds`/`winStacks` 整数、`starFavor ∈ [1, STAR_FAVOR_REWARD_MULT]`；`sealedMods` 若在，每个 own 键的值都是有限数字（无可读词条则整块丢字段） | `stores/endgame.ts:61-77,397-448` | 122 个 run 坏形：16 种 `sealedMods` × 6 种 `worldId` = 96 + 7 个整块坏形 + 17 个数值坏值 + 2 个缺世界；49 个留下 | 全枚举 + 精确期望 | 已证 |
+| SF-7 | 消费侧全函数：fate 道途下，修形后的 run 对任意 `sealedMods` 坏形调用 `previewFight`（即 `runSnap → stackedMods` 路径）与 `chooseRouteNode` 都不抛 | `core/expedition.ts:127-145,399-408,464-520`、`core/daoDepth.ts:67-77` | 153 格（32 个 sealed × 世界 + 121 个 run 域）→ 405 次 `previewFight` + 81 次 `chooseRouteNode` | 真 Pinia 状态转移 + 消费调用 | 已证 |
+| SF-8 | `heritageUses` 闭合：只含已知传承 id 与有限非负整数；正整数按各传承上限钳（丹心 3、其余 1）；字符串数字按 `Number` 语义兼容；对象 / 数组 / 布尔 / 非有限 / 未知 id 丢弃 | `stores/player.ts:749-776`、`core/heritageEffects.ts:52-54` | 371 个坏形：8 个已知传承 × 44 个值 = 352 + 7 个未知 id + 9 个整块坏形 + 3 组混合 | 全枚举 + 精确期望 | 已证 |
+| SF-9 | `heritageUses` 幂等：同一坏形连修两次，字段严格内存相等 | 同上 | 371 × 2 次修形 | 全枚举 + 不动点比对 | 已证 |
+| SF-10 | F71–F74 父版本差分：同一份最小反例在父版本判据上违反 SF-1 / SF-4 / SF-6 / SF-8，或让消费侧抛 `ToPrimitive` / `reading 'map'`；在现实现上修回合法值。F71 的整站跳过后果（下游 `nemeses` 保持坏形）也一并钉住 | 父版本 `3abb9565` 的 `stores/player.ts:749-760`、`stores/loadouts.ts:16-33`、`core/loadoutService.ts:96-98`、`stores/endgame.ts:91-127,237-268`；现实现见上 | 4 条最小反例 × {父判据, 现实现} 双向断言 | 等价判据差分（父版本逐字转录） | 已证 |
+
 ## 4. 枚举规模
 
 | 检查文件 | 主要枚举内容 | 实际规模 | 计数下限断言 |
@@ -459,6 +478,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `equipResonanceLaws.spec.ts` | 288 单件 + 41,616 二元组合的件数 / 激活集合 / hook 数值 | 41,904 / 41,915 次检查 | 两处均 >41,000 |
 | `tribulationLowHpLaws.spec.ts` | 波后水位网格、减伤单调、护持单调 | 145,800 格；77,040 次比较；11,340 次比较 | >130,000 / >75,000 / >11,000 |
 | `sanitizeTotalLaws.spec.ts` | 17 分片顶层字段 × 坏值域；整档坏形状链路；F63–F68 父版本差分 | 140 字段 × 33 坏值 = 4,760 格（全函数 / 幂等各一遍）；177 组整档（170 过门槛 / 7 被拒）+ 2,890 次二次快照；资源 276 / 境界 160 / 钻研 40 / 道痕 437 / buff 102 / 差分 10 组 | ≥4,000 ×2 / ≥150 / ≥250 / ≥120 / ≥30 / ≥200 / ≥60 / ≥10 |
+| `shapeFamilyLaws.spec.ts` | 构筑 / 虚界 / worldRun / heritageUses 四个形状族的修形后置条件、二次修形不动点与消费侧全函数性；F71–F74 父版本差分 | 构筑 2,595 坏形 + 2,210 条元素与 2,595 次未知 id 的 `applyLoadout`；虚界 661 坏形 × 2 次修形 + 27 个留下世界 × 5 次消费；worldRun 122 坏形；消费侧 153 格 × 5 + 81；heritageUses 371 × 2 | 下限：≥2,500 / ≥1,400 / ≥500 / ≥100 / ≥40 / ≥300 |
 
 ## 5. 证明
 
@@ -1056,6 +1076,74 @@ F68  major/sub=0.5
 旧判据逐字转录自父版本 `306c6af0b38d…` 的 `stores/{endgame,resources,lore,player}.ts`，
 每条注了父版本行号；不执行父版本源码，是因为 spec 不依赖运行时 `git`（B62）。
 
+### 5.18 P18：四类形状族的修形后置条件、不动点与消费全函数（F71–F74）
+
+第七轮（P17）把「修形是全函数且幂等」证到 17 分片的**单字段坏值**；本组换一对被比对象：
+**坏形状族修形后的输出 vs 消费侧真正读到的形状**。四族各取显式有限域：
+
+```text
+构筑    stores/loadouts.ts:31-66          2,595 个坏形（字段边际 + 7 字段交叉 + 列表级）
+虚界    stores/endgame.ts:127-293         661 个坏形（15 敌 × 5 界主 × 8 路线 + 61 边际）
+远征    stores/endgame.ts:61-77,397-448   122 个坏形（16 sealedMods × 6 worldId + 数值坏值）
+传承    stores/player.ts:749-776          371 个坏形（8 已知传承 × 44 值 + 未知 id/整块）
+```
+
+**后置条件（SF-1 / SF-4 / SF-6 / SF-8）。** 四条都不是从「不抛」推出来的，而是直接读
+修形器的写回形式：
+
+```text
+构筑    id := 非空 string；name := trim + slice(NAME_MAX) 或「无名构筑」；
+        seal/mainGongfa := typeof string ? 原值 : 默认；mainGongfa 允许 null；
+        subGongfa/artifactIds := asStringArray → Set 去重；
+        equipment := 槽位 ∈ EQUIP_SLOT_NAMES ∧ 值非空 string
+虚界    id 恒 "void"；7 个世界标量有限且 fights > 0；ruleText 非空字符串数组；
+        rules := sanitizeCombatRules ?? {}；foes 非空且逐只全形；guardian 全形；
+        routes 恒 EXPEDITION_ROUTE_LAYERS 层 × ≥2 节点，节点 foe 全形、bonus 有限
+远征    layer := clamp(floor)；carriedHpPct := clamp[0.05,1]；bonus/totalRounds/winStacks
+        := floor；starFavor := clamp[1, STAR_FAVOR_REWARD_MULT]；
+        sealedMods := 只留有限数字键，一条可读词条都没有则字段缺席
+传承    key ∈ HERITAGE_DEFS；value := floor(Number 语义) > 0 ? min(v, cap(id)) : 丢键
+```
+
+枚举规模同时是「定义域没有退化成空集」的证据：每条不变量都断言实际扫描格数、留下条数、
+消费次数的**数量下限**，坏形域被改窄时会红，而不是空转成绿。
+
+**幂等（SF-2 / SF-5 / SF-9）。** 四族输出都是规范形：字符串已 trim/裁长、数组已去重、
+数字已取整/夹取、坏元素已丢弃。第二轮时每条守卫都为假，状态原地不动；对 2,595 + 661 +
+371 个坏形逐格比对**严格内存相等**（canon 编码 -0 / NaN / ±Infinity / undefined，避免
+`JSON.stringify` 把不同值折成同一个 null），确认修形输出是不动点。
+
+**消费侧全函数（SF-3 / SF-4 / SF-7）。** 修形结果不仅形状合法，还要真被产品读：
+
+```text
+applyLoadout        2,210 条留下的构筑元素 + 2,595 次未知 id，不抛、返回值与存在性一致
+worldFoeSnap        27 个留下的虚界 × 5 个预测敌 + 5 个真实世界，招式逐个可读
+previewFight        405 次（153 格 × 5 预测敌）；它就是 runSnap → stackedMods 的消费路径
+chooseRouteNode     81 次真下一层战斗（含 settle / 道痕 / 远征作废分支）
+```
+
+**类型级反向扫描。** 修形器白名单（`Loadout` / `WorldFoeShape` / `WorldRouteNode` /
+`CombatRules` 的标量与 `perRounds`）在 spec 里登记为
+`satisfies readonly (keyof T)[]` 加 `Exclude<...> extends never ? true : never` 守卫：
+产品 interface 新增字段而 spec 没登记时，`bun run type-check` 当场报错 —— 这是
+「手写清单会随新功能静默失效」的编译期版本（与第 456 轮的清单型 / 反向扫描是同一形状）。
+
+**父版本差分（SF-10）。** 四条最小反例 × {父判据, 现实现}，父判据逐字转录自 `3abb9565`：
+
+```text
+F71  heritageUses.danxin={"toString":null}
+     旧裸 Number → ToPrimitive 抛；新 {}，下游 nemeses 照常修回 []
+F72  subGongfa=[{"toString":null},"m_taixuan"]
+     旧只查外层 → 对象留表 → learned[对象] 抛；新收成 [m_taixuan]
+F73  foes:[{name:"虚影"}] 的最小虚界
+     旧浅层验证留下 → worldFoeSnap 在 skills.map 抛；新 null，在途远征一并作废
+F74  sealedMods.attackPct={"toString":null}
+     旧 {...run} 透传 → stackedMods 对象乘法抛；新丢字段，chooseRouteNode 不抛
+```
+
+旧侧判据等价性由父版本文件与行号逐字对照；不执行父版本源码，因为 spec 不依赖运行时
+`git`（与 B62 同一纪律）。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -1300,6 +1388,29 @@ F68  major/sub=0.5
   若父版本实现与转录不一致，需要重新对照，差分结论随之失效。
 - 复现：`bun run test -- src/core/formal/sanitizeTotalLaws.spec.ts`。
 
+### 6.15 第八轮：无新增产品反例，四条边界登记
+
+- 10 条新不变量（SF-1~SF-10）在定义域上全绿，**未发现新产品反例**。F71–F74 的差分是
+  **已修缺陷的回归**（第二十三组已记录并修复），不是本轮新搜出的缺陷；本轮没有改动任何
+  产品源码，也没有为了让检查变绿而放宽断言。
+- **B63 构筑坏形域只到「一条记录 × 字段」层**：SF-1~SF-3 的 2,595 个坏形是字段边际 +
+  7 字段交叉 + 17 种列表级坏形，不含「多条记录 × 多坏字段」的全笛卡尔积；多元素混合
+  只取 1 组。更深的组合（`equipment` 值里的嵌套对象、跨记录重复 id 对界面 key 的影响、
+  任意长度的字符串）不在本轮命题内。
+- **B64 `subGongfa` / `artifactIds` 的空字符串**：`asStringArray` 只按
+  `typeof === "string"` 过滤，`""` 会留下，而 `stores/loadouts.ts` 的注释写「只留非空
+  字符串」。`applyLoadout` 把空串按「未学 / 缺失」处理，不抛也不越席，故 SF-1 的后置
+  条件只钉「元素是字符串」，未钉「非空」。改它会动「读档不替玩家删构筑」的既有口径，
+  本轮只登记。
+- **B65 `sealedMods` 的 own `__proto__`**：`sanitizeStatMods` 的 `any` 标志会被有限数字
+  置真，但 `out["__proto__"] = 5` 走的是原型 setter、写不进 own 键 —— 修形后字段存在却
+  是空对象 `{}`。消费侧 `stackedMods` 空转，不抛也不改数值；SF-6 只守这个现状（
+  `emptyOwn` 分支），不把「字段缺席」写成契约。
+- **B66 `heritageUses` 的字符串数字是 `Number()` 语义**：`"1e2"` → 100、`"0x10"` → 16、
+  `"1.9"` → 1，再按各传承上限钳；不是只认 `/^\d+$/` 的十进制字面。与旧口径一致（历史档
+  常把计数写成数字串），本轮只登记语义，不改写法。
+- 复现：`bun run test -- src/core/formal/shapeFamilyLaws.spec.ts`。
+
 ## 7. 复现与证据
 
 ```text
@@ -1308,33 +1419,29 @@ bun run test -- src/core/formal
 bun run type-check
 ```
 
-实测结果：
+实测结果（第八轮）：
 
 ```text
-Test Files  24 passed (24)
+bun run test -- src/core/formal   25 个 spec 文件全部通过（含本轮 shapeFamilyLaws）
+bun run type-check                exit 0（src/core/formal 无一行诊断）
 ```
 
-`src/core/formal` 现有 24 个 spec 文件：此前 23 个（含第六轮的 4 个）+ 第七轮 1 个
-（`sanitizeTotalLaws`）。新增文件 `bunx vp lint` 0 warning / 0 error，
+`src/core/formal` 现有 25 个 spec 文件：此前 24 个 + 第八轮 1 个
+（`shapeFamilyLaws.spec.ts`）。新增文件 `bunx vp lint` 0 warning / 0 error、
 `bunx vp fmt --check` 通过；`rumdl check docs/verification/invariants.md` 通过。
-类型检查：`bun run type-check` 对 `src/core/formal/` 没有任何一行诊断。并行协作任务
-留下的临时探针随后已删除；复核时整条 `bun run type-check` 为 exit 0。
+第七轮的 SA 组证据见 §3.20 / §5.17，本轮的 SF 组证据见 §3.21 / §5.18 / §6.15。
 
 本轮改动的文件（范围证据）：
 
 ```text
 $ git status --short src/core/formal docs/verification/invariants.md
  M docs/verification/invariants.md
- M src/core/formal/boundaryLaws.spec.ts
-?? src/core/formal/sanitizeTotalLaws.spec.ts
+?? src/core/formal/shapeFamilyLaws.spec.ts
 ```
 
-全量 `git status --short` 里另有其他协作任务的改动（`src/stores/dongfu.ts`、
-`src/stores/market.ts` 与 `src/core/fuzz/` 下的新文件），不属于本轮。本轮未修改任何
-产品源码；既有 spec 只按 Lead 裁决更新了 `boundaryLaws.spec.ts` 的 BL-1（B13 随 F-new3
-收紧），其余 22 个未动；`package.json`、`vite.config.ts` 未动。未提交 git。
-同一份 `invariants.md` 的 §9 第二十二组（F69/F70/B54–B58）由并行任务追加，不属于本轮；
-本轮的增量是 §3.20 / §5.17 / §6.14 与 §1、§2、§4、§7、§8 的对应更新。
+全量 `git status --short` 里另有并行任务对 `docs/verification/property-tests.md` 的改动
+与在 `src/core/property/` 下新增的残余搜猎文件（`badSave*Residual.spec.ts`），不属于本轮。本轮未修改任何产品源码、既有 spec、
+`package.json` 或 `vite.config.ts`；未提交 git。
 
 另：`bun scripts/docs-check.mjs` 的 spec 计数文案（README / `docs/development.md`）会随
 全仓新增判据文件漂移，属 Lead 维护范围；本轮按写作范围未改既有文档。
@@ -1373,13 +1480,21 @@ $ git status --short src/core/formal docs/verification/invariants.md
   吞进诊断）；链域里的数值经 `JSON.stringify` 重编码，NaN/±Infinity 不可达，
   非有限值只在逐字段直注入与手改原始文本里出现；F63–F68 的旧侧是等价判据转录，
   不执行父版本源码。
+- **第八轮（构筑 / 虚界 / worldRun / heritageUses 形状族）已结清**：10 条新不变量在
+  定义域上通过，见 §3.21 与 §5.18；B63~B66 在 §6.15。未证边界明确划在这五处：
+  四个域都是「显式声明的有限集」，不含任意深度嵌套与未知字段；`applyLoadout` 只证
+  不抛（席位正确性由 LP-1 / LP-2 守，SF-3 的夹具不要求部件已持有 / 已学）；`worldRun.rows`
+  的元素形状不在本轮命题内（只证是数组；行字段的消费由既有 I23-4 与界面判据分担）；
+  虚界只证「形状可消费」，不证极端但有限的锚点 / 倍率不让读数失真（`worldFoeSnap`
+  不抛，但 1e308 会打出 Infinity 读数）；F71–F74 的旧侧同样是等价判据转录，不执行
+  父版本源码（B62 同一纪律）。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
 ## 9. 反例搜猎（`src/core/fuzz/`，第二至十九组）
 
-> 本节不属于上面 130 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
+> 本节不属于上面 140 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
 > 处理，只登记项在各节「边界」里单列。完整最小复现、输入空间与旧实现注入记录在
 > `docs/verification/property-tests.md` 的「反例搜猎」各节，本节只登记不变量编号与

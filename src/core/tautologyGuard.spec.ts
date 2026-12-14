@@ -191,6 +191,11 @@ const EXEMPT_SUBJECTS = [
   "player.reincarnation.insight",
   // ㉔ 修形总函数:fuzz 后 studyFrac 下界 0
   "fixedStudyFrac",
+  // ㉕ 形状家族形式化:敌比例/远征层数/回合/连胜均为非负
+  "foe[ratio]",
+  "run.layer",
+  "run.totalRounds",
+  "run.winStacks",
 ] as const;
 
 /**
