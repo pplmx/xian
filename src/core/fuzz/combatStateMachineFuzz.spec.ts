@@ -685,7 +685,7 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
      */
   });
 
-  it("B78 不传 rules 时 resolveCombat 会改写传入快照（铁壁被消耗）", () => {
+  it("B78 不传 rules 时 resolveCombat 不再改写传入快照（已修）", () => {
     const p: CombatantSnap = {
       name: "试验者",
       icon: "user",
@@ -711,18 +711,13 @@ describe("边界登记 · 不可达形状与快照别名（登记，不修）", 
     };
     const first = resolveCombat(p, e, new RandomService(() => 0.5));
     expect(first.win, "前提失效：铁壁这一场没被触发").toBe(false);
-    expect(p.ironwallBrace, "传入了 rules 之外的快照被改写 —— 与 B78 记录不符").toBe(false);
-    /*
-     * 同一份快照连打第二次，铁壁不再生效 —— 这是 B79 的根因。可达路径：
-     * `core/resilience.ts` 的 winRate 在 60 次采样里共用同一份 snap 且不传 rules。
-     * `core/playerMatchup.ts` 已经为同一件事逐场 `{ ...snap }` 浅克隆（见其注释），
-     * resilience 漏了这一手。产品修复方向：混用两种之一，不要两套口径。
-     */
+    expect(p.ironwallBrace, "无 rules 的 resolveCombat 仍改写了入参 —— B78 回归").toBe(true);
+    // 同一份快照再打一次：依然从铁壁开始，因为入参从未被消耗
     const second = resolveCombat(p, e, new RandomService(() => 0.5));
     expect(
       second.log.some((row) => row.text.includes("铁壁共鸣")),
-      "第二次仍有铁壁 —— 快照未被消耗",
-    ).toBe(false);
+      "第二次没有铁壁 —— 入参被消耗了",
+    ).toBe(true);
   });
 
   it("B79 measureResilience 的 60 次采样逐场复位铁壁（已修）", () => {

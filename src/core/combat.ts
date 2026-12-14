@@ -172,21 +172,32 @@ export function resolveCombat(
   rules?: CombatRules,
 ): CombatResult {
   // 规则注入:道途与特殊世界只改参数,不改逻辑
-  const pEff: CombatantSnap = rules
-    ? {
-        ...pSnap,
-        attack: mulN(pSnap.attack, rules.playerAtkMult ?? 1),
-        mods: rules.playerExtraMods ? mergeAdd(pSnap.mods, rules.playerExtraMods) : pSnap.mods,
-      }
-    : pSnap;
-  const eEff: CombatantSnap = rules
-    ? {
-        ...eSnap,
-        attack: mulN(eSnap.attack, rules.enemyAtkMult ?? 1),
-        maxHp: mulN(eSnap.maxHp, rules.enemyHpMult ?? 1),
-        mods: rules.enemyExtraMods ? mergeAdd(eSnap.mods, rules.enemyExtraMods) : eSnap.mods,
-      }
-    : eSnap;
+  /*
+   * 无论是否传 rules，都从浅拷贝开始：`resolveCombat` 会消耗铁壁、写回 Boss
+   * 相位的 modChanges/skillChanges；无 rules 时直接把入参当工作副本，会悄悄
+   * 改写调用方快照（B78）。浅拷贝只复制顶层与 mods，技能/法宝数组共享只读。
+   */
+  const pEff: CombatantSnap = {
+    ...pSnap,
+    mods: { ...pSnap.mods },
+    ...(rules
+      ? {
+          attack: mulN(pSnap.attack, rules.playerAtkMult ?? 1),
+          mods: rules.playerExtraMods ? mergeAdd(pSnap.mods, rules.playerExtraMods) : pSnap.mods,
+        }
+      : {}),
+  };
+  const eEff: CombatantSnap = {
+    ...eSnap,
+    mods: { ...eSnap.mods },
+    ...(rules
+      ? {
+          attack: mulN(eSnap.attack, rules.enemyAtkMult ?? 1),
+          maxHp: mulN(eSnap.maxHp, rules.enemyHpMult ?? 1),
+          mods: rules.enemyExtraMods ? mergeAdd(eSnap.mods, rules.enemyExtraMods) : eSnap.mods,
+        }
+      : {}),
+  };
   const maxRounds = rules?.maxRounds ?? MAX_COMBAT_ROUNDS;
   const healMult = rules?.healMult ?? 1;
   const shieldCap = rules?.shieldCapRatio ?? SHIELD_CAP_RATIO;

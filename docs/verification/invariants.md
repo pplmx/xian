@@ -3497,10 +3497,10 @@ bun scripts/docs-check.mjs                       exit=1：README / docs/developm
   的震慑判定仍会落在玩家身上 —— 连击追打之后少一道 `if (isZero(attacker.hp)) return true;`
   （同文件 `:458`、`:486`、`:647` 三处已有同口径）。冻结条件：敌方 `stunRate > 0`，而
   `data/enemies.ts` 与全部 `enemyExtraMods` 来源都没有敌方震慑。常驻判据钉住现状；补守卫即红。
-- **B78（敌人侧不可达）**：不传 `rules` 时 `core/combat.ts:175-189` 把入参快照当工作副本
-  （铁壁被消耗、Boss 相位词条/技能写回调用方）。产品里无 rules 且复用快照的调用点只有
-  `core/resilience.ts:31-40`（玩家铁壁侧），相位敌人侧没有调用点。
-- **B79（已达、已修）**：`measureResilience` 的 60 次采样曾共用一份快照，铁壁只保第一场；`winRate` 已改为每场浅克隆，`resilience.spec` 守入参不被改写；
+- **B78（已修）**：`resolveCombat` 曾在不传 `rules` 时把入参快照当工作副本
+  （铁壁被消耗、Boss 相位词条/技能写回调用方）。现无条件浅拷贝顶层 + mods，
+  `combatStateMachineFuzz` 的 B78 回归守入参不被改写；相位敌人侧仍无产品调用点。
+- **B79（可达、已修）**：`measureResilience` 的 60 次采样曾共用一份快照，铁壁只保第一场；`winRate` 已改为每场浅克隆，`resilience.spec` 守入参不被改写；
   与同页 `core/playerMatchup.ts:31-35` 的「每场浅克隆」口径不一致。固定夹具实测
   `normal` 0.9667 vs 逐场重置 0.9833；可达构筑（主修倍率 ≥1.4）下两者都是 1.0。
 - 数值边界（非缺陷）：GNum 在 maxHp > 1e15 时「扣几十点再治疗」有约 1e-13 相对误差；
