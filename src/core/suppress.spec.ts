@@ -16,6 +16,7 @@ import {
   suppressRateLine,
   suppressionExpRate,
   suppressionEquipmentLuck,
+  suppressionTenureSpans,
   suppressionProgress,
   suppressYield,
   type RegionStats,
@@ -434,5 +435,62 @@ describe("镇压核心不读玩家境界 · 源码层判据", () => {
 
   it("自证:判据真的在看源码(否则等于空转)", () => {
     expect(SRC, "读到的源码为空,判据会永远通过").toContain("suppressYield");
+  });
+});
+
+describe("镇守装备运气的任期时间线(段内跨日不再按归来档发整段)", () => {
+  const HOUR = 3_600_000;
+  const DAY = 86_400_000;
+  beforeEach(resetStores);
+
+  it("时间线:窗口不跨日只有一段;跨日按整日边界切开,各取段内档位", () => {
+    const now = Date.now();
+    // 段首任期 12h、段末 18h → 同一档(第 0 天)
+    const single = suppressionTenureSpans(now - 20 * HOUR, now - 8 * HOUR, now - 2 * HOUR);
+    expect(single).toHaveLength(1);
+    expect(single[0]!.hours).toBeCloseTo(6, 9);
+    expect(single[0]!.luck).toBeCloseTo(0, 9);
+
+    // 段首任期 20h、段末 28h → 窗口第 4 小时跨过第 1 个整日
+    const crossed = suppressionTenureSpans(now - 28 * HOUR, now - 8 * HOUR, now);
+    expect(crossed).toHaveLength(2);
+    expect(crossed[0]!.hours).toBeCloseTo(4, 9);
+    expect(crossed[1]!.hours).toBeCloseTo(4, 9);
+    expect(crossed.map((s) => s.luck)).toEqual([0, 0.1]);
+
+    // 任期 12 天 → 封顶 +0.8;坏 since(NaN)整段运气 0,不造 NaN
+    expect(suppressionTenureSpans(now - 12 * DAY, now, now + 8 * HOUR).map((s) => s.luck)).toEqual([
+      0.8,
+    ]);
+    const bad = suppressionTenureSpans(Number.NaN, now, now + HOUR);
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.hours).toBeCloseTo(1, 9);
+    expect(bad[0]!.luck).toBe(0);
+  });
+
+  it("跨日窗口:装备按各段档位分别生成 —— 8h 跨日得 4 件(整段用归来档只得 3)", () => {
+    const now = Date.now();
+    player.suppressedRegions = ["heifeng"];
+    player.suppressedSince = { heifeng: now - 28 * HOUR };
+    player.regionStats = { heifeng: regionStatsOf({ lastUpdateAt: now - 28 * HOUR }) };
+    // 定值随机源:两段各 0.4×4=1.6 件 → 整数 1 + 零头 0.6(0.5 < 0.6 必过) → 每段 2 件
+    const out = settleSuppressedRegions(8 * 3600, new RandomService(() => 0.5));
+    expect(out, "前提:这一轮确实结算了镇压收益").not.toBeNull();
+    expect(out!.equipment, "跨日窗口没有按两段各自的期望件数生成").toHaveLength(4);
+  });
+
+  it("不跨日时仍只有一段:8h 同一天得 3 件(与旧口径逐位相同)", () => {
+    const now = Date.now();
+    player.suppressedRegions = ["heifeng"];
+    player.suppressedSince = { heifeng: now - 12 * HOUR };
+    player.regionStats = { heifeng: regionStatsOf({ lastUpdateAt: now - 12 * HOUR }) };
+    const out = settleSuppressedRegions(8 * 3600, new RandomService(() => 0.5));
+    expect(out!.equipment, "未跨日却被切成多段 —— 正常档读数变了").toHaveLength(3);
+  });
+
+  it("源码层:每段用自己的 luck,不再拿归来时刻的一档乘整段", () => {
+    const source = readFileSync(resolve(__dirname, "suppress.ts"), "utf8");
+    expect(source, "生成装备没有用该段的档位").toMatch(/luck:\s*span\.luck/);
+    expect(source, "段末一档的旧变量又回来了").not.toMatch(/luck:\s*tenureLuck/);
   });
 });

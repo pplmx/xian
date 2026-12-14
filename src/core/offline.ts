@@ -292,18 +292,38 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
     : qiRegenRate > 0
       ? (richAt - qiBefore) / qiRegenRate
       : passiveSec;
-  // 坏档(水位 / 回复速率非有限)退回「整段一档」的旧口径,不在这里造出 NaN 结算
-  const secToRich = Number.isFinite(rawSecToRich)
-    ? clamp(rawSecToRich, 0, passiveSec)
-    : player.qiRich
-      ? 0
-      : passiveSec;
+  /**
+   * 段内跨过充盈线的时刻(秒,从缺席起点算);`+∞` = 这一整段都未充盈。
+   *
+   * 它是三个消费者共用的时间线:修炼(本段)、镇守道韵(`capSec` 段末窗口)、
+   * 历练修为(`simSec` 段首窗口)。三处窗口不同、跨线时刻相同,故只在这里算一次,
+   * 各窗口再用 `lowSecInWindow` 折出自己那一段的低水位秒数。
+   * 坏档(水位 / 回复速率非有限)退回「整段一档」的旧口径,不在这里造出 NaN 结算。
+   */
+  const richFromSec =
+    Number.isFinite(rawSecToRich) && rawSecToRich < passiveSec
+      ? Math.max(0, rawSecToRich)
+      : Number.POSITIVE_INFINITY;
+  const secToRich = Number.isFinite(richFromSec) ? richFromSec : passiveSec;
+  /**
+   * 窗口 `[fromSec, fromSec + lenSec]`(都从缺席起点算)里仍按低水位速率结算的秒数。
+   * 灵气只涨不落 → 窗口要么全低、要么全高、要么从跨线点切成两截。
+   */
+  const lowSecInWindow = (fromSec: number, lenSec: number): number =>
+    Math.min(Math.max(richFromSec - fromSec, 0), Math.max(0, lenSec));
+  /**
+   * 两个速率的读数点与下面的切分同源:切分前水位仍低;把水位推到充盈线之后,
+   * 同一份 `player.cultPerSec` 才读到 +15%。未跨线/开局已充盈时只有一截,
+   * 另一档不会被任何窗口用到。
+   */
+  const cultRateLow = player.cultPerSec;
   if (secToRich > 0) {
     // 满级之后这一笔走大道熔真(见 core/apexCultivation);回来时的「所得」照旧记
     routeCultGain(mulN(gn(player.cultPerSec), secToRich));
     if (secToRich < passiveSec)
       resources.setQi(qiBefore + qiRegenRate * secToRich, player.qiCapValue);
   }
+  const cultRateRich = player.cultPerSec;
   if (secToRich < passiveSec) {
     routeCultGain(mulN(gn(player.cultPerSec), passiveSec - secToRich));
   }
@@ -332,7 +352,16 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
   // ---- 镇压区域被动收益(豁免离线效率折扣,是统治该区域的补偿;但仍受洞府离线上限约束) ----
   // 之前误传完整 dtSec:镇压收益绕过 mansion 离线封顶,洞府离线等级对"镇压力"玩家几乎失效。
   // 折扣豁免只豁免 0.9 效率,不平白豁免洞府离线上限本身
-  const suppressYield = settleSuppressedRegions(capSec);
+  /*
+   * 镇压窗口是**归来前最后 capSec 秒**(它接在修炼段末尾,不是段首),而镇守道韵
+   * 的速率看灵气水位 —— 故把同一份充盈时间线按这个窗口折成低水位秒数传进去;
+   * 不传的话整段会按段末(此刻)的 `player.cultPerSec` 算(见 property-tests 的 TL-6)。
+   */
+  const suppressYield = settleSuppressedRegions(capSec, rng, {
+    lowSec: lowSecInWindow(dtSec - capSec, capSec),
+    lowRate: cultRateLow,
+    richRate: cultRateRich,
+  });
   /**
    * 妖气复聚要写进**归来卷轴**的账目,不能只靠一条提示条。
    *
@@ -515,17 +544,31 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
          * 修为与在线 afterWin 同源(同一把尺子、同一个结算函数):
          * 秒数与层上限一并随场数线性放大,故「N 场」恒等于「N 次单场」——
          * 离线不会偷跑,也不会因为整段结算而被封顶吃掉(见 formulas.expFromSecs)。
+         *
+         * 每一场按**自己那一刻**的修速结算:离线走到这里时灵气已入账,
+         * `player.cultPerSec` 是段末水位 —— 段内跨过充盈线时,整段按段末速率会把
+         * 跨线前那几场也算成 +15%(见 property-tests 的 TL-6)。胜场在时间上均匀
+         * (每 EXPLORE_BATTLE_INTERVAL 秒一场),故按跨线时刻把这批胜场分成两截,
+         * 各截用自己的速率与自己的层上限;未跨线时只有一截,读数与旧口径逐位相同。
          */
-        const expGain = expFromSecs(
-          player.expReq,
-          BATTLE_EXP_SECS *
-            wins *
-            modeDef.rewardMult *
-            regionEventReward *
-            (1 + modOf(mods, "expGain")) *
-            doubleMult,
-          player.cultPerSec,
-          INSTANT_EXP_LAYER_CAP * wins,
+        const battleExp = (winCount: number, rate: number) =>
+          expFromSecs(
+            player.expReq,
+            BATTLE_EXP_SECS *
+              winCount *
+              modeDef.rewardMult *
+              regionEventReward *
+              (1 + modOf(mods, "expGain")) *
+              doubleMult,
+            rate,
+            INSTANT_EXP_LAYER_CAP * winCount,
+          );
+        // 历练窗口从缺席起点开始(与上面 simSec 的取法同源:在途 session 从段首开始走)
+        const lowBattleSec = lowSecInWindow(0, simSec);
+        const lowWins = simSec > 0 ? wins * (lowBattleSec / simSec) : wins;
+        const expGain = add(
+          battleExp(lowWins, cultRateLow),
+          battleExp(wins - lowWins, cultRateRich),
         );
         routeCultGain(expGain);
         trip.stone = add(trip.stone, stoneGain);

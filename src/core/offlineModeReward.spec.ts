@@ -29,9 +29,18 @@ import { useAdventureStore } from "@/stores/adventure";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
 import { useSettingsStore } from "@/stores/settings";
-import { EXPLORE_BATTLE_INTERVAL } from "@/data/constants";
+import {
+  BATTLE_EXP_SECS,
+  EXPLORE_BATTLE_INTERVAL,
+  EXPLORE_MODES,
+  INSTANT_EXP_LAYER_CAP,
+  QI_RICH_THRESHOLD_RATIO,
+} from "@/data/constants";
 import { ARTIFACTS } from "@/data/artifacts";
 import { gn, sub, toNum } from "@/utils/gnum";
+import { expFromSecs } from "./formulas";
+import { modOf } from "./statsCalc";
+import type { GNum } from "@/types";
 import { resetPinia } from "@/test/specKit";
 
 // rng 全响应固定:概率判定处处 0.5、pick 恒取首项 —— 序列确定
@@ -534,5 +543,133 @@ describe("离线普通战 · 本世资源偏向也要进账", () => {
     const herbBias = runWithBias("草木丰饶");
     expect(herbBias.herb).toBeGreaterThan(plain.herb);
     expect(herbBias.stone).toBe(plain.stone);
+  });
+});
+
+/**
+ * TL-6b · 离线历练修为按「每一场自己那一刻的修速」结算
+ *
+ * 本文件已把 rng 与胜率钉成定值,于是同一份输入跑两次,唯一的变量就是开局的
+ * 灵气水位:`qi = 0` 那次会在段内跨过充盈线,`qi = 满` 那次整段都在充盈档。
+ * 两次结算的**事件与首领修为完全相同**(同一串定值随机、且都在段末才结算),
+ * 相减只剩普通战那条时间线 —— 判别力不靠概率。
+ */
+describe("TL-6b · 离线历练修为按段内灵气水位时间线合成", () => {
+  const DT = 360; // 6 分钟:> OFFLINE_MIN_SECONDS,跨线点落在历练窗口内
+  const SIM_SEC = DT * 0.9; // 挂机折扣后的实际历练窗口(洞府 8h 上限远大于它)
+
+  interface Rates {
+    qiCap: number;
+    low: number;
+    high: number;
+    richAt: number;
+    regen: number;
+    expReq: GNum;
+    coef: number;
+  }
+
+  /** 同一境界、同一只天时下读两档修速(不经过任何结算) */
+  function probeRates(): Rates {
+    setActivePinia(createPinia());
+    useGameStore().totalPlaySec = 3600;
+    const player = usePlayerStore();
+    player.major = 3;
+    player.sub = 0;
+    const resources = useResourcesStore();
+    resources.setQi(0, player.qiCapValue);
+    const low = player.cultPerSec;
+    resources.setQi(player.qiCapValue, player.qiCapValue);
+    const high = player.cultPerSec;
+    const mods = player.finalStats.mods;
+    return {
+      qiCap: player.qiCapValue,
+      low,
+      high,
+      richAt: player.qiCapValue * QI_RICH_THRESHOLD_RATIO,
+      regen: player.qiRegenPerSec,
+      expReq: { ...player.expReq },
+      coef:
+        EXPLORE_MODES.normal.rewardMult *
+        (1 + modOf(mods, "expGain")) *
+        (1 + Math.min(1, Math.max(0, modOf(mods, "doubleDropRate")))),
+    };
+  }
+
+  /** 同一次缺席:只换开局灵气水位;返回会话账里的修为与普通战胜场 */
+  function run(qiStart: number): { wins: number; boss: number; sessionExp: number } {
+    setActivePinia(createPinia());
+    const game = useGameStore();
+    const player = usePlayerStore();
+    const adventure = useAdventureStore();
+    const now = Date.now();
+    game.markStarted();
+    game.lastActiveAt = now - DT * 1000;
+    game.totalPlaySec = 3600;
+    player.major = 3;
+    player.sub = 0;
+    useResourcesStore().setQi(qiStart, player.qiCapValue);
+    adventure.setSession({
+      regionId: "qingyun",
+      mode: "normal",
+      startedAt: game.lastActiveAt,
+      endsAt: game.lastActiveAt + 999 * 3600_000,
+      nextBattleAt: game.lastActiveAt + EXPLORE_BATTLE_INTERVAL * 1000,
+      wins: 0,
+      losses: 0,
+      events: 0,
+      stoneGain: gn(0),
+      expGain: gn(0),
+      itemGain: 0,
+      wudaoGain: 0,
+      dustGain: 0,
+    });
+    const summary = settleOffline(now)!;
+    return {
+      wins: summary.wins,
+      boss: summary.bossBattles,
+      sessionExp: toNum(adventure.session?.expGain ?? gn(0)),
+    };
+  }
+
+  it("qi=0 起步:跨线前的胜场按低档、其余按充盈档,与旧口径(整段段末)可区分", () => {
+    const rates = probeRates();
+    const zero = run(0);
+    const rich = run(rates.qiCap);
+
+    expect(zero.wins, "前提:两次结算的普通战胜场相同(同一串定值随机)").toBe(rich.wins);
+    expect(zero.boss, "前提:两次的首领战也一致").toBe(rich.boss);
+    expect(zero.wins, "前提:这一小段确实打赢了几场").toBeGreaterThan(0);
+
+    const crossSec = rates.richAt / rates.regen;
+    expect(crossSec, "前提:充盈线落在历练窗口内且不贴边").toBeGreaterThan(SIM_SEC * 0.2);
+    expect(crossSec, "前提:充盈线落在历练窗口内且不贴边").toBeLessThan(SIM_SEC * 0.8);
+
+    const battleExp = (winCount: number, rate: number): number =>
+      toNum(
+        expFromSecs(
+          rates.expReq,
+          BATTLE_EXP_SECS * winCount * rates.coef,
+          rate,
+          INSTANT_EXP_LAYER_CAP * winCount,
+        ),
+      );
+    // 充盈档那一次的普通战修为;旧口径(整段按段末速率)也是它
+    const allRich = battleExp(rich.wins, rates.high);
+    // 时间线期望:胜场在窗口内均匀 → 前 crossSec 秒按低档
+    const lowWins = zero.wins * (crossSec / SIM_SEC);
+    const expected = battleExp(lowWins, rates.low) + battleExp(zero.wins - lowWins, rates.high);
+
+    // 差量法:两次的事件/首领修为相同,相减只剩普通战这条时间线
+    const derived = zero.sessionExp - rich.sessionExp + allRich;
+    expect(
+      Math.abs(derived - expected) / expected,
+      `TL-6b 历练修为:按时间线应得 ${expected},产品给 ${derived}`,
+    ).toBeLessThan(1e-6);
+
+    // 判别力:旧口径明显偏高,否则这条判据分不出新旧
+    expect(
+      (allRich - expected) / allRich,
+      `TL-6b 样例必须让旧口径明显偏高(allRich ${allRich} vs 时间线 ${expected})`,
+    ).toBeGreaterThan(0.005);
   });
 });

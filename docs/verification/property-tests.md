@@ -110,6 +110,9 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 其中 B84/B85/B86 已在第四十三批收口为回归，B87/B88 仍是设计边界），
 见「第四十二批：反例搜猎（第三十一组：持续产出的在线 / 离线等价）」与
 「第四十三批：B84/B85/B86 收口（离线整段的状态时间线）」。
+第四十三批留下的 TL-6 三条残余（镇守道韵 / 离线历练修为 / 镇守装备运气任期）已在
+「第四十四批：TL-6 残余收口」收掉：同一份「充盈时间线」折进三个窗口，任期运气按
+整日边界分段；正常档以 HEAD↔新实现的确定性对账证明逐位不变。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 78 个。
 
 ## 结论
@@ -6749,7 +6752,8 @@ B87 天时按 totalPlaySec 推进（DEC-120）：离线不计缺席时长，段�
 B88 OFFLINE_MIN_SECONDS = 120 两侧口径跳变（119s 全额 vs 121s 九折 + 封顶）—— 设计口径
 ```
 
-同形但本批**未修**的残余（都很小，留作后续判断）：
+同形但本批**未修**的残余（都很小，留作后续判断；**已在第四十四批收口**，
+读数与回归见那一批）：
 
 ```text
 镇守道韵 / 历练修为按段末 cultPerSec 算整段   B84 的另一处同形（见上面「残余」）
@@ -6787,6 +6791,145 @@ M docs/verification/invariants.md               第三十三组（TL）
 
 未提交 git；故障注入只临时改过 `src/core/offline.ts` / `src/core/suppress.ts`，
 跑完即从备份恢复（`git diff` 里只剩正式改动）。
+
+## 第四十四批：TL-6 残余收口（镇守道韵 / 历练修为 / 任期装备运气）
+
+第四十三批在「残余」里登记了三条与 B84 同形的整段读数：`core/suppress.ts` 的镇守道韵
+与 `core/offline.ts` 的历练修为都取那一次调用时的 `player.cultPerSec` —— 而离线是在
+灵气入账**之后**才走到这两处，于是整段按段末水位算；镇守装备运气 `tenureLuck` 按
+归来时刻的任期算整段。本批先逐条复现读数，再最小修；窗口内没有状态切换时读数不变。
+
+### 口径：三个窗口不同，共用同一个跨线时刻
+
+灵气只涨不落，故「灵气充盈 +15%」在整段缺席里最多跨一次。三个消费者的窗口不是同一段：
+
+```text
+修炼修为   [0, settleSec]                 按真实缺席全额结算（B84 已修）
+镇守道韵   [dtSec − capSec, dtSec]         归来前最后 capSec 秒（受洞府离线上限约束）
+历练修为   [0, simSec]                     simSec = min(effSec, remainSec)，session 从缺席起点走
+```
+
+跨线时刻 `t_rich = (50% 标称容量 − qi0) / 每秒回复` 三处共用；`core/offline.ts` 把它
+抽成 `richFromSec`（不在任一窗口内跨线时为 `+∞`），各窗口用
+`lowSecInWindow(from, len) = clamp(t_rich − from, 0, len)` 折出自己的低水位秒数。
+于是所有早退都是同一条：**窗口内没有跨线 → 只有一截 → 读数与旧口径逐位相同**。
+
+### TL-6a 镇守道韵：整段按段末水位（已修）
+
+镇守道韵在修为账里只占 `0.08 × 在镇区数 / 时`（修炼是 3600×修速/时），若与修炼修为
+混在一个读数里，时间线差会被淹没。故把玩家放在**末境**：修炼修为走大道熔真、不进
+`exp`，归来卷轴的 `exp` 增量就只剩镇守道韵 —— 这条读数才有判别力（判据仍走产品路径）。
+
+最小复现（末境 `major = MAX_MAJOR`、`sub = SUB_LEVELS − 1`、黑风林一处镇压、
+段首 `qi = 0`，窗口取 2×跨线时刻 = 12,625s）：
+
+```text
+在线 12,625 × 1s（逐拍取当拍水位）：exp +18,051,904,639,148.637
+离线 1 次（旧：整段按段末水位）：  exp +19,255,263,270,472.42  → 多 6.67%
+离线 1 次（新：按 capSec 窗口的时间线切两截）：相对差 4.1e-6（≤1 拍）
+```
+
+修复：`settleSuppressedRegions` 新增可选的 `SuppressCultTimeline`（`lowSec` /
+`lowRate` / `richRate`），道韵累加时先按复聚 deadline 切、再在每段里按跨线点切；
+在线逐拍不传，仍直接读当拍 `player.cultPerSec`，与从前逐位相同。
+
+### TL-6b 离线历练修为：整批胜场按段末速率（已修）
+
+每一场战斗在在线是「当时那一刻的 `cultPerSec`」，离线整段原先只读一次段末速率。
+胜场在窗口内均匀（每 `EXPLORE_BATTLE_INTERVAL` 秒一场，离线本就按期望整段结算），
+故按跨线时刻把胜场分成两截，各截用自己的速率与自己的层上限：
+
+```text
+修为 = expFromSecs(wins_low × BATTLE_EXP_SECS × 倍率, rate_low,  cap × wins_low)
+     + expFromSecs(wins_high × BATTLE_EXP_SECS × 倍率, rate_rich, cap × wins_high)
+```
+
+确定性夹具（`offlineModeReward.spec` 的 rng / 胜率已钉死）6 分钟、`qi = 0` 起步与
+「开局已满」两次结算相减 —— 事件与首领修为在两次里相同，差量只剩普通战：
+
+```text
+时间线期望 30,591.7649
+旧实现（整段段末速率）31,366.8326  → 多 2.53%
+新实现与期望相对差 < 1e-6
+```
+
+### TL-6c 镇守装备运气：整段按归来时刻的任期（已修）
+
+任期每满一天 +0.1（封顶 +0.8）。8h 窗口在正中间跨过第 1 个整日时：
+
+```text
+旧：整段用归来档 +0.1 → floor(0.4 × 8) + chance(0.2) = 3 件
+新：两段各 4h、各用自己的档位 → 每段 floor(1.6) + chance(0.6) = 2 件，合计 4 件
+未跨日窗口：只有一段，仍 3 件（与旧口径逐位相同）
+复聚窗口截到 deadline：跨日之后不再按「归来时」的档位补发
+```
+
+修复：`core/suppress.ts` 新增 `suppressionTenureSpans(since, start, end)` —— 把窗口按
+`suppressedSince + k × 24h` 切开，每段 `hours` 与 `luck` 各取段内值；装备循环按段
+算期望件数、用该段档位生成。窗口不跨日时只有一段，随机流与旧实现完全一致。
+
+### 正常档不变（HEAD ↔ 新实现的确定性对账）
+
+同一份脚本（`Math.random` 在 import 之前钉成固定序列）分别对 HEAD 与修复后源码各跑
+一次，四组场景的 JSON **逐位相等**：
+
+```text
+A1 无镇压/无历练、开局已充盈 6h        exp / 灵气 / 材料 / 寿元全等
+A2 无镇压/无历练、qi=0 跨线 6h        exp / 灵气 / 寿元全等（B84 的切分未动）
+B  镇压直调 8h、无跨日无跨线（注入定值随机源）  灵石/道韵/装备清单/物产/复聚全等
+C  离线历练 2h、开局已充盈            场次/胜负/事件/首领/修为/材料/装备清单全等
+D  8h 跨日任期（本次目标样例）        旧 3 件 → 新 4 件（唯一变化的组）
+```
+
+### 判据改动
+
+```text
+src/core/fuzz/productionChunkingFuzz.spec.ts  TL-6a：末境 12,625s 在线逐拍 vs 离线整段（相对 1e-3）
+src/core/offlineModeReward.spec.ts            TL-6b：qi=0 vs 开局已满的差量法，消掉事件/首领修为（相对 1e-6）
+src/core/suppress.spec.ts                     TL-6c：任期时间线纯函数（跨日/不跨日/封顶/NaN）
+                                              + 8h 跨日窗口 4 件 vs 不跨日 3 件
+                                              + 源码层「每段用自己的 luck」
+```
+
+### 故障注入（证明三条回归有判别力）
+
+```text
+TL-6a 道韵        旧：在线 18,051,904,639,148.637 vs 离线 19,255,263,270,472.42（+6.67%）→ 红
+TL-6b 历练修为    旧：时间线期望 30,591.7649 vs 产品 31,366.8326（+2.53%）→ 红
+TL-6c 任期运气    旧：8h 跨日窗口 3 件 → 红；新 4 件
+正常档            四组对账 JSON 全等，仅目标样例 D 由 3 件变 4 件
+恢复修复后 productionChunkingFuzz 19 条 / offlineModeReward 20 条 / suppress 35 条全绿
+```
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/productionChunkingFuzz.spec.ts   19 条全绿（约 14s）
+bun run test -- src/core/suppress.spec.ts                      35 条全绿
+bun run test -- src/core/offlineModeReward.spec.ts             20 条全绿
+bun run test -- src/core/fuzz                                  78 文件 / 690 条全绿（约 31s）
+bun run test -- <offline/suppress/worldMemory/apex 相关 21 个 spec>  21 文件 / 194 条全绿
+bun run test -- src/core/formal                               40 文件 / 290 条全绿
+bun run test <全量>                                            1136 文件 / 8538 条全绿（约 69s）
+bun run type-check                                             exit=0
+bunx vp lint <5 个改动文件>                                     0 warning / 0 error
+bunx vp fmt --check <5 个改动文件>                              All matched files use the correct format
+```
+
+本批改动范围：
+
+```text
+M src/core/offline.ts                           贯穿时间线抽出 richFromSec / lowSecInWindow；镇压带 timeline；历练修为两截
+M src/core/suppress.ts                          SuppressCultTimeline + 任期时间线 suppressionTenureSpans
+M src/core/fuzz/productionChunkingFuzz.spec.ts  TL-6a 回归
+M src/core/offlineModeReward.spec.ts            TL-6b 回归
+M src/core/suppress.spec.ts                     TL-6c 回归
+M docs/verification/property-tests.md           本页
+M docs/verification/invariants.md               第三十三组 TL-6a~6c
+```
+
+未提交 git。故障注入只临时回退过 `src/core/offline.ts`（HEAD）与 `suppress.ts` 的任期档，
+跑完从备份恢复（`git diff` 里只剩正式改动）。
 
 ## 没覆盖的 Bug 与原因
 

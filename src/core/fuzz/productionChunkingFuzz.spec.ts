@@ -90,7 +90,13 @@ import { createPinia, setActivePinia } from "pinia";
 import type { BuildingId, SmallResourceId } from "@/types";
 import { REGIONS } from "@/data/regions";
 import { MAX_MAJOR } from "@/data/realms";
-import { OFFLINE_EFFICIENCY, SECS_PER_DAY, SECS_PER_HOUR, SUB_LEVELS } from "@/data/constants";
+import {
+  OFFLINE_EFFICIENCY,
+  QI_RICH_THRESHOLD_RATIO,
+  SECS_PER_DAY,
+  SECS_PER_HOUR,
+  SUB_LEVELS,
+} from "@/data/constants";
 import { resetApexCultRemainder, resetApexQiRemainder } from "@/core/apexCultivation";
 import { settleOffline } from "@/core/offline";
 import { resetSuppressYieldCarry, settleSuppressedRegions, suppressYield } from "@/core/suppress";
@@ -878,5 +884,46 @@ describe("B87–B88 · 仍是整段结算的设计边界(只登记)", () => {
     expect(online.play, "前提:在线这一小时推进了游玩时长").toBe(boundary + 3600);
     expect(offExp, "B87 离线整段只用开局那只天时").not.toBe(0);
     expect(online.exp, "B87 在线段内跨日换天,修为应与离线不同").not.toBeCloseTo(offExp, 6);
+  });
+});
+
+describe("TL-6 回归 · 段内速率按灵气水位时间线合成", () => {
+  /**
+   * 镇守道韵在修为账里只占 0.08/时(修炼是 3600×修速/时),两者混在一个读数里,
+   * 时间线差会被淹没。故把玩家放在末境:修炼修为走大道熔真、不进 `player.exp`,
+   * 归来卷轴的 exp 增量就只剩镇守道韵 —— 这条读数才有判别力(判据仍走产品路径)。
+   */
+  it("TL-6a 镇守道韵:段内跨过灵气充盈线,离线整段与在线逐拍同量", () => {
+    const seed = (): number => {
+      freshWorld(T0);
+      const player = usePlayerStore();
+      player.major = MAX_MAJOR;
+      player.sub = SUB_LEVELS - 1;
+      useResourcesStore().qi = 0;
+      seedSuppressed("heifeng", T0 - SECS_PER_HOUR * 1000);
+      startAt(T0);
+      return (player.qiCapValue * QI_RICH_THRESHOLD_RATIO) / player.qiRegenPerSec;
+    };
+    // 窗口取跨线时刻的两倍:跨线点约占一半,时间线错位才量得出来
+    const crossSec = seed();
+    const seconds = Math.round(crossSec * 2);
+    expect(crossSec, "前提:充盈线不贴窗口起点").toBeGreaterThan(seconds * 0.25);
+    expect(crossSec, "前提:充盈线不贴窗口终点").toBeLessThan(seconds * 0.75);
+
+    // 在线:逐拍取当拍水位
+    onlineTicks(seconds, 1);
+    const on = toNum(usePlayerStore().exp);
+
+    // 离线:同一初态、整段一次 —— 段内跨线必须按水位时间线切成两截
+    seed();
+    vi.setSystemTime(T0 + seconds * 1000);
+    const summary = settleOffline(T0 + seconds * 1000);
+    const off = toNum(summary?.exp ?? gnZero());
+
+    expect(on, "前提:在线确实拿到了镇守道韵").toBeGreaterThan(0);
+    expect(
+      Math.abs(off - on) / on,
+      `TL-6a 道韵:在线 ${on} vs 离线 ${off}(旧实现整段按段末水位,会偏高)`,
+    ).toBeLessThan(1e-3);
   });
 });

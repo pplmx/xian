@@ -57,10 +57,61 @@ export function suppressionExpRate(count: number): number {
   return Math.min(count * SUPPRESS_EXP_PER_REGION, SUPPRESS_EXP_MAX);
 }
 
+const MS_PER_DAY = 86_400_000;
+
 /** 老镇压区的装备运气:镇满一天 +0.1,封顶 +0.8 —— 纯函数,便于断言 */
 export function suppressionEquipmentLuck(sinceMs: number, nowMs: number): number {
-  const days = Math.floor(Math.max(0, nowMs - sinceMs) / 86_400_000);
+  const days = Math.floor(Math.max(0, nowMs - sinceMs) / MS_PER_DAY);
   return Math.min(SUPPRESS_EQUIP_LUCK_CAP, days * SUPPRESS_EQUIP_LUCK_PER_DAY);
+}
+
+/** 一段镇压窗口在任期时间线上的位置(见 `suppressionTenureSpans`) */
+export interface TenureSpan {
+  /** 这一段的小时数 */
+  hours: number;
+  /** 这一段的装备运气(与 `suppressionEquipmentLuck` 同口径) */
+  luck: number;
+}
+
+/**
+ * 把 `[startMs, endMs]` 按「镇守满一天 +0.1」的整日边界切成任期时间线 —— 纯函数。
+ *
+ * 在线每拍取当拍的运气档位;离线整段若只取归来时刻(段末一档)乘整段,
+ * 跨日之前掉落的那几件也会按归来时的运气发 —— 与 B84/B85 同一处形状。
+ * 装备掉落按时间是均匀的,故按各段小时数分配期望件数、每段用自己的档位生成;
+ * 窗口不跨日时只有一段,读数与段末一档逐位相同。
+ *
+ * `sinceMs` 非有限(坏档)时整段运气记 0,不在这里造出 NaN。
+ */
+export function suppressionTenureSpans(
+  sinceMs: number,
+  startMs: number,
+  endMs: number,
+): TenureSpan[] {
+  const start = Math.min(startMs, endMs);
+  const totalMs = endMs - start;
+  if (!Number.isFinite(totalMs) || totalMs <= 0) return [];
+  // 与 settleSuppressedRegions 里 `hours` 同一除法写法:不跨日时逐位相等
+  const hoursOf = (ms: number): number => ms / (SECS_PER_HOUR * MS_PER_SEC);
+  if (!Number.isFinite(sinceMs)) return [{ hours: hoursOf(totalMs), luck: 0 }];
+  const spans: TenureSpan[] = [];
+  let cursor = start;
+  while (cursor < endMs) {
+    /*
+     * 下一个整日边界。`days` 由 cursor 向下取整,故 `nextDay > cursor` 恒成立 ——
+     * 循环至少推进一段,不会死循环;窗口正好落在边界上时是「从这一刻起升一档」。
+     */
+    const days = Math.max(0, Math.floor((cursor - sinceMs) / MS_PER_DAY));
+    const nextDay = sinceMs + (days + 1) * MS_PER_DAY;
+    /*
+     * 坏档(|sinceMs| 极大)时 `sinceMs + 整日` 可能因浮点精度算回同一个数 ——
+     * 那时把剩余窗口整段收尾,宁可少切一段,也不能让归来结算死循环。
+     */
+    const end = nextDay > cursor ? Math.min(endMs, nextDay) : endMs;
+    spans.push({ hours: hoursOf(end - cursor), luck: suppressionEquipmentLuck(sinceMs, cursor) });
+    cursor = end;
+  }
+  return spans;
 }
 
 /**
@@ -294,9 +345,27 @@ export interface SuppressedYield {
   revived: string[];
 }
 
+/**
+ * 镇守道韵的段内修速时间线(灵气充盈两档)。
+ *
+ * 离线整段是在灵气入账**之后**调用本函数的,`player.cultPerSec` 读到的是段末水位;
+ * 段内若跨过充盈线(50% 标称容量),整段按段末速率就把跨线前那几秒也按 +15% 算
+ * —— 与 B84 同一处形状。灵气只涨不落,故最多跨一次:段首 `lowSec` 秒走 `lowRate`,
+ * 其余走 `richRate`。在线逐拍不传(1 秒一拍只有一个速率)。
+ */
+export interface SuppressCultTimeline {
+  /** 段首起仍按低水位速率结算的秒数 */
+  lowSec: number;
+  /** 低水位速率 */
+  lowRate: number;
+  /** 充盈速率 */
+  richRate: number;
+}
+
 export function settleSuppressedRegions(
   dt: number,
   service: RandomService = rng,
+  cultTimeline?: SuppressCultTimeline,
 ): SuppressedYield | null {
   const player = usePlayerStore();
   const resources = useResourcesStore();
@@ -348,18 +417,37 @@ export function settleSuppressedRegions(
   // ---- 镇守道韵:同源挂机曲线(cultPerSec × 有效小时),每镇压一区 +8%,封顶 +40% ----
   // 复聚按 deadline 把这一段落切成若干段,每段的在镇区数不同 —— 逐段累加,
   // 与在线「每一拍按当时的在镇区数算」同一口径。
+  /*
+   * 段内修速只有在「灵气跨过充盈线」时变一次(见 SuppressCultTimeline):与复聚
+   * deadline 是两个独立的时间线,故在每段里再按跨线点切一次。在线逐拍不传时间线,
+   * 下面 rate 直接读当拍的 `player.cultPerSec`,与从前逐位相同。
+   */
+  const rateTimeline =
+    cultTimeline && Number.isFinite(cultTimeline.lowSec)
+      ? { ...cultTimeline, lowSec: Math.min(Math.max(0, dt), Math.max(0, cultTimeline.lowSec)) }
+      : null;
+  const richFromMs = rateTimeline ? segmentStart + rateTimeline.lowSec * MS_PER_SEC : Infinity;
   let expGain = gnZero();
   let cursor = segmentStart;
   let remaining = active.length;
+  /** 记入一段时间窗的道韵收益(这段窗内速率与在镇区数都各是一个档) */
+  const addDaoGain = (fromMs: number, toMs: number): void => {
+    if (toMs <= fromMs) return;
+    const hours = (toMs - fromMs) / (SECS_PER_HOUR * MS_PER_SEC);
+    const rate =
+      rateTimeline === null
+        ? player.cultPerSec
+        : fromMs < richFromMs
+          ? rateTimeline.lowRate
+          : rateTimeline.richRate;
+    expGain = add(expGain, mulN(gn(rate), suppressionExpRate(remaining) * hours));
+  };
   for (const end of [...endOf.values()].sort((a, b) => a - b)) {
     if (end > cursor) {
-      expGain = add(
-        expGain,
-        mulN(
-          gn(player.cultPerSec),
-          suppressionExpRate(remaining) * ((end - cursor) / (SECS_PER_HOUR * MS_PER_SEC)),
-        ),
-      );
+      // 跨线点落在这一截里时切成两半:前低后高
+      const splitAt = richFromMs > cursor && richFromMs < end ? richFromMs : end;
+      addDaoGain(cursor, splitAt);
+      addDaoGain(splitAt, end);
       cursor = end;
     }
     remaining -= 1;
@@ -423,36 +511,47 @@ export function settleSuppressedRegions(
       }
     }
 
-    // 装备掉落:次数期望结算(0.4件/h × 时长)。不能用 Math.random()<equipChance:
-    // hours>2.5 时概率>1 恒真,离线一晚上每区只掉 1 件,与在线 0.4/h 的线性产出
-    // 差出好几倍。拆成「整数件 + 零头概率」:hours<1 时与原概率判定等价,长时离线才对齐
-    const equipChance = SUPPRESS_YIELD_PER_HOUR.equipmentChance * hours;
-    // 零头与装备生成走同一个可注入随机源:从前这里裸调 Math.random(生成装备却用 rng),
-    // 测试只能去 mock 全局 Math.random,而 rng 在构造时就把原函数抓走了 —— 注入才是可测的那条路
-    const equipCount =
-      Math.floor(equipChance) + (service.chance(equipChance - Math.floor(equipChance)) ? 1 : 0);
-    // 老镇压区:镇守满一天,该区掉落的装备运气 +0.1(封顶 +0.8) —— 镇的越久,出的越不只是粉尘
-    const tenureLuck =
-      player.suppressedSince[regionId] === undefined
-        ? 0
-        : suppressionEquipmentLuck(player.suppressedSince[regionId], now);
-    for (let i = 0; i < equipCount; i += 1) {
-      // 不传 minQualityRank(哪怕 0):镇压产出也要走品质窗口 —— 高阶远境被妖气复聚清除后,
-      // 本世炼气仍在按低阶位派发,窗口让低阶镇守不掉带外高品(与 afterWin 同一纪律)。
-      const equip = generateEquipment(region.tier, service, {
-        luck: tenureLuck,
-      });
-      const res = acquireEquipment(equip, { quiet: true }); // quiet=true 避免镇压收益刷屏
-      // 所得清单如实记下每一件产出:入包与否都列,未入包(自动回收/满包化尘)标注回收
-      total.equipment.push({
-        name: equipmentTemplate(equip.templateId)?.name ?? "未知",
-        quality: equip.quality,
-        recycled: !res.bagged,
-        // 与拾得提示、详情页、图鉴同一份器铭(见 core/inscription)
-        inscription: inscriptionFor(equip)?.title,
-      });
-      total.recycledDust += res.dust;
-      total.recycledEquipment += res.recycled;
+    /*
+     * 老镇压区:镇守满一天,该区掉落的装备运气 +0.1(封顶 +0.8) —— 镇的越久,
+     * 出的越不只是粉尘。
+     *
+     * 任期在窗口内会跨日:在线每拍取当拍档位,离线整段若拿归来时刻一档乘整段,
+     * 跨日前那几小时也按归来时的运气发(见 property-tests 的 TL-6)。故按任期
+     * 时间线逐段取档,各段用自己的期望件数生成;窗口不跨日时只有一段,读数与
+     * 段末一档逐位相同。
+     */
+    const sinceMs = player.suppressedSince[regionId];
+    const tenureSpans =
+      sinceMs === undefined
+        ? [{ hours, luck: 0 }]
+        : suppressionTenureSpans(sinceMs, segmentStart, endOf.get(regionId) ?? now);
+    for (const span of tenureSpans) {
+      // 次数期望结算(0.4件/h × 时长)。不能用 Math.random()<equipChance:
+      // hours>2.5 时概率>1 恒真,离线一晚上每区只掉 1 件,与在线 0.4/h 的线性产出
+      // 差出好几倍。拆成「整数件 + 零头概率」:hours<1 时与原概率判定等价,长时离线才对齐
+      const equipChance = SUPPRESS_YIELD_PER_HOUR.equipmentChance * span.hours;
+      // 零头与装备生成走同一个可注入随机源:从前这里裸调 Math.random(生成装备却用 rng),
+      // 测试只能去 mock 全局 Math.random,而 rng 在构造时就把原函数抓走了 —— 注入才是可测的那条路
+      const equipCount =
+        Math.floor(equipChance) + (service.chance(equipChance - Math.floor(equipChance)) ? 1 : 0);
+      for (let i = 0; i < equipCount; i += 1) {
+        // 不传 minQualityRank(哪怕 0):镇压产出也要走品质窗口 —— 高阶远境被妖气复聚清除后,
+        // 本世炼气仍在按低阶位派发,窗口让低阶镇守不掉带外高品(与 afterWin 同一纪律)。
+        const equip = generateEquipment(region.tier, service, {
+          luck: span.luck,
+        });
+        const res = acquireEquipment(equip, { quiet: true }); // quiet=true 避免镇压收益刷屏
+        // 所得清单如实记下每一件产出:入包与否都列,未入包(自动回收/满包化尘)标注回收
+        total.equipment.push({
+          name: equipmentTemplate(equip.templateId)?.name ?? "未知",
+          quality: equip.quality,
+          recycled: !res.bagged,
+          // 与拾得提示、详情页、图鉴同一份器铭(见 core/inscription)
+          inscription: inscriptionFor(equip)?.title,
+        });
+        total.recycledDust += res.dust;
+        total.recycledEquipment += res.recycled;
+      }
     }
   }
 
