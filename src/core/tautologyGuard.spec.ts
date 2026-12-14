@@ -209,6 +209,8 @@ const EXEMPT_SUBJECTS = [
   "plan.events",
   // ㉘ 批量丹药形式化:实际增益下界 0
   "gain",
+  // ㉙ 战斗状态机形式化:末行气血百分比下界 0
+  "pct",
 ] as const;
 
 /**

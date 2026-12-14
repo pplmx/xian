@@ -5931,6 +5931,163 @@ git status --short  本批只有 6 个新 spec 与本页的改动；工作区里
   claimEquip 与 core 纯函数；界面 `:key`、任务卡进度、悬赏面板点选弹窗分别由
   `apprenticeRealmFuzz` / `bountyEquipFuzz` / `apprentice.spec` 与 `bounty.spec` 守。
 
+## 第三十九批：反例搜猎（第二十九组：战斗状态机）
+
+第二十九组把战斗状态机拉到 **100,000 场**随机搜猎，再在**可达数据域**留一份 3,000 场的
+常驻判据。与前一组（CM，形式化）的分工：CM 是受控域上的闭式与逐格证明（`src/core/formal/`），
+本组是不可控域上的随机采样与宽域对抗（`src/core/fuzz/`），两边判据文件不同，这里只登记
+反例、边界与口径。
+
+| 口径 | 既有判据 | 本组补的 |
+| --- | --- | --- |
+| 规模 | `formal/combatStateLaws` 864 场受控档；`combatStatusFuzz` 300 场 | 宽域 100,000 场（临时探针）+ 可达域 3,000 场（常驻） |
+| 命中数 | 只对账闪避/会心/反击/连击/法宝/震慑六类行数 | `hitsLanded` ↔ 该侧带 `dmg` 的战报行（逐场相等） |
+| 事件行同源 | B19 只问「效果有没有落字」 | 任一侧掉血必须由**同一行写出的伤害**解释，且掉血量不得超过它 |
+| perRounds | 只验字段存在与 `procs` 计数 | `procs = floor(rounds/interval)`、`factor = 1 + growth×procs` 可从回合数复算 |
+| 快照纯度 | 无 | 同输入连打两次逐值相同；无 rules 时的快照别名（B78） |
+| 护盾上限 | CB5 只扫固定开场盾 × 8 种子 | 500 组随机 cap × 随机开场盾 × 随机敌档（含 cap=0） |
+| 治疗上限 | CB6 固定木桩 | 3,000 场随机构筑下 `healed ≤ 初始缺失 + taken`（含 healMult / 溢疗 / 枯泽回春） |
+
+### 输入空间
+
+宽域（临时探针，交付前已删除）：
+
+```text
+玩家  power ∈ {0.2,0.5,1,2,5,10,30} × 23 个战斗词条随机（density 0.4，含负值）
+     × 0..3 个技能（mult 0.5..3、rate 0..1、effect ∈ {无,pierce,multi,stun,drain,shield,bleed}）
+     × 4 组合技 × 铁壁 25% × 0..2 件真实法宝（等级 0..9）
+敌人  140 种 × tier 1..32 × 危地 0.5..2.5 × 合成词条（density 0.25）× 35% 挂法宝
+规则  maxRounds ∈ 9 档 / startHp ∈ 6 档 / cap ∈ 6 档 / atk 0.5..1.5 / enemyHp 0.5..2.5
+     × heal 0.3..2 × 15% playerExtraMods × 15% enemyExtraMods × 40% perRounds
+种子  5 个生成器种子 × 20,000 场 = 100,000 场（固定 mulberry32）
+```
+
+可达域（常驻 `src/core/fuzz/combatStateMachineFuzz.spec.ts`）：
+
+```text
+玩家  三维与敌人层级同量级：tier 先掷，power = powerScale(tier) × {0.3,0.6,1,2,5}
+     （区域按境界设门槛，真实玩家不会以 t1 三维打 t32 的敌人；不同量级会把 double
+     的 ulp 当成数值矛盾 —— 首版正是这么撞出来的，按 ulp 的相对误差放宽后归零）
+     × 23 个词条（按数据能堆到的量级取上界：闪避 ≤0.9、震慑 ≤0.5、连击 ≤0.9…）
+     × 主修技能 mult 1.4..2.6 / rate 0.19..0.29（数据里没有 effect，见 F79 的数据面）
+     × 4 组合技 × 铁壁 25% × 0..2 件真实法宝
+敌人  140 种（真实 def.mods）× tier 1..32 × 危地 0.5..2.5
+     × enemyExtraMods 只取 data/endgame·secretRealms·pacts·mutators 里真实出现过的 17 种形状
+     （其中没有任何一种给敌人 stunRate 或法宝 —— 这两样是宽域里才有的形状）
+规则  maxRounds ∈ {1,2,3,5,8,12,20,30,50} / startHp ∈ 数据五档 ∪ {1}
+     / cap ∈ {0,0.25,0.5,0.75,1} / atk 0.8..1.4 / enemyHp 0.8..1.7 / heal 0.6..1.0
+     × 40% perRounds（interval 2..6）
+样本  固定种子 0x260121，3,000 场
+```
+
+覆盖（防空转下限，超出即绿）：
+
+```text
+战报 35,803 行；有阵亡 2,244 场；铁壁保命 495 次；perRounds 1,161 场；Boss 变阵 966 场
+护盾吸收 1,126 场；玄罡 762 场；锋连诀 724 场；治疗 1,676 场
+闪避 2,860 次；反击 1,016 次；连击 1,622 次；震慑跳过 1,005 次
+护盾专项 500 场（402 场有吸收）；伤害同源专项 400 场（6,611 次扣血对账）
+```
+
+### 发现列表
+
+| 编号 | 类型 | 可达性 | 现状 |
+| --- | --- | --- | --- |
+| B77 | 敌方在**自己的连击追打里**被玩家玄罡反震打死之后，连击追打之后、震慑判定之前没有再看一眼「出手方是不是已经死了」，它的震慑仍落在玩家身上 | **不可达**：最小形状要求敌方 `stunRate > 0`，而 `data/enemies.ts` 与全部 `enemyExtraMods` 来源都没有敌方震慑 | 登记，不修；补一行守卫即关 |
+| B78 | `resolveCombat` 不传 `rules` 时两侧快照被**别名**使用：铁壁被消耗；Boss 相位的 `modChanges/skillChanges` 会写回调用方的敌人快照 | 敌人侧不可达（无产品调用方以无 rules 复用相位敌人）；玩家铁壁侧经由 B79 可达 | 登记；建议解算器无条件浅拷贝 |
+| B79 | `measureResilience` 的 60 次采样共用一份快照、且不传 rules：铁壁只保第一场，后 59 场没有它；同页 `playerMatchups` 已为同一件事逐场浅克隆 | **可达**（`BuildView.vue:563`），但可见度极低：可达构筑下 `normal` 恒 1.0 | 登记；建议与 `playerMatchup` 同口径 |
+| 边界 | GNum 在极大气血（>1e15）下做「扣几十点再治疗」有约 1e-13 相对误差，`healed` 可比 `taken` 多零点几 | — | 不是缺陷；判据按相对精度 |
+| 边界 | `formatGN` 的量化：100..999 取整、1000+ 向下取整、上万按 3 位小数的单位 | — | 不是缺陷；伤害反解按 `1.01 + 0.0006×d` 的容差 |
+
+**为什么 B77/B78 只登记不修。** 两条都要求宽域里才有的形状（敌方震慑 / 敌方相位快照复用），
+可达域扫不出来；按仓库既有纪律（同 B46、B60），不可达的形状登记口径，不为此改产品。
+B79 可达，但可达构筑下 `measureResilience().normal` 恒为 1.0（见下），玩家看不出差别；
+修法一行（`winRate` 里每场 `{ ...snap }`），等 Lead 裁决后与 `playerMatchup` 同口径改。
+
+### 最小复现（逐条）
+
+B77（`combatStateMachineFuzz.spec.ts` 的「边界登记」组；玩家 100 血 / 开场盾 100 /
+玄罡反震，敌人 30 血 / 连击率 1 / 震慑率 1 / 先手，`rng ≡ 0.5`、默认 rules）：
+
+```text
+e atk  «【靶子】祭出追击,击中你。»             ehp 0.4
+p proc «你罡盾硬撼,碎光化作反震之力!»           ehp 0.4
+p atk  «你祭出玄罡反震,击中【靶子】。» dmg 18    ehp 0        ← 敌方阵亡
+e proc «你被震得气血翻涌,一时难以动弹!»         ehp 0        ← 0 血敌方仍出手
+sys    «【靶子】轰然倒地…此战,你胜了。»
+```
+
+期望：敌方 0 血之后不再有任何敌方行（F58 纪律）。实际：多一行震慑，且受方 `stunned`
+被置真（本场已终局，不改变胜负）。修法：在 `core/combat.ts:503-510` 的连击追打之后（`:511` 震慑之前）补
+`if (isZero(attacker.hp)) return true;`，与同文件 `:458`、`:486`、`:647` 三处同口径。
+判定性：注入这一行后本组 B77 立刻红（见下「故障注入」）。
+
+B78（同组第二条）：`p.ironwallBrace=true`、敌方一击 1000 于 100 血玩家 → 第一场留下
+「铁壁共鸣」行后 `p.ironwallBrace === false`；同一份快照再打一场，战报里不再有
+「铁壁共鸣」。期望：解算器不改变入参；实际：`core/combat.ts:175-189` 在
+`rules === undefined` 时把入参原样当工作副本用。可达路径只有 `core/resilience.ts:31-40`（见 B79）。
+
+宽域证据：3,000 组「同一份快照连打两次（不传 rules）」里 61 组结果不同，其中 59 组是
+Boss 相位 `modChanges` 被写回（下一次开局就带着上一场的相位词条）；带 rules 的 4,000 组
+对照为 0 差异。
+
+B79（同组第三条）：固定夹具（反震流词条 + 主修倍率 0.35 只为放大）下：
+
+```text
+measureResilience(snap, 60).normal   0.9667
+每场浅克隆后再打 60 场的参照胜率      0.9833
+调用方传入的 snap.ironwallBrace      true → false（被采样过程消耗）
+```
+
+把夹具的主修倍率抬到数据最小值 1.4 时两口径都是 1.0000（`normal` 看不出偏差，故可见度极低）；
+若按 `playerMatchup.ts:31-35` 的同一口径修，B78/B79 两条判据会同时红 —— 这是有意的。
+
+### 误报排除（宽域 100,000 场里的其余差异）
+
+- **法宝行（宽域 5 组）**：敌方震慑法宝被玩家「净念」挡下时，法宝出手那一下没有自己的行，
+  只有受方的「灵光一照」行 —— 两处遥测（`artifactProcs` 各 +1）却只有一行。产品里
+  **敌人快照从不带法宝**（`makeEnemySnap` / `worldFoeSnap` / 秘境快照都不给），故不可达；
+  常驻判据只在可达域计数。
+- **连击行（宽域 1,569 组，本组自己的判据写窄）**：被闪避的追击行文案是「施展追击」，
+  而 `combatFuzz.spec.ts:241-243` 只匹配「祭出追击」。本组按「追击」+「剑势连绵——锋连诀」
+  两种字样计数，宽域复跑后这类差异归零。既有判据这处匹配写窄了，但其 500 场里没有踩到
+  （连击 × 闪避的交集），故不改旧 spec，只在本组用正确口径。
+- **先手 1 ulp（宽域 2 组）**：`1 + (0.17 + (−0.07))` 与 `(1 + 0.17) − 0.07` 差 1 ulp。
+  `modOf` 的和先在 `mods` 上算完再乘，判据按同一次序复算后归零 —— 不是缺陷。
+- **治疗 > 承伤（宽域 2 组）**：极大气血下的 GNum 精度，见上表边界。
+- **伤害行对不上（宽域 162 组）**：全部是 `formatGN` 的量化误差，按量化上界放宽容差后归零；
+  常驻专项 6,611 次扣血对账全过。
+
+### 故障注入（确认判别力）
+
+三次都临时改 `src/core/combat.ts`，跑本组后恢复；`diff -q` 与备份逐字节一致。
+
+| 注入的旧行为 | 跑哪条 | 当场结果（节选） |
+| --- | --- | --- |
+| 删掉 `:486` 的反击后死亡门（F58 已修的那一道） | 3,000 场可达扫描 | 立刻红：`#565 … 玩家 0 血后第 18 行仍是己方行「【霜狼】被震得气血翻涌…」`；`#1816 … 「你锋芒未敛,剑势连绵——锋连诀!」` 等 5 组 |
+| 在连击之后、震慑之前**补** `if (isZero(attacker.hp)) return true;` | B77 | 红：`0 血敌方之后不再有敌方行 —— 守卫已补，请把 B77 改为期望值` |
+| 把 `pEff/eEff` 改成无条件 `{...snap}`（含 mods/skills 浅拷贝） | B78 + B79 | 两条同时红：铁壁不再被消耗、`measureResilience` 报告与逐场重置一致 |
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                                   Test Files 72 passed / Tests 627 passed（33.6s）
+bun run test -- <11 个相关既有 spec>                              Test Files 11 passed / Tests 89 passed
+bun run test -- src/core/fuzz/combatStateMachineFuzz.spec.ts     Tests 6 passed
+bun run type-check                                               exit=0
+```
+
+本组只新增 `src/core/fuzz/combatStateMachineFuzz.spec.ts` 一个文件并更新
+`property-tests.md` / `invariants.md`；未改产品源码、既有 spec、`package.json` /
+`vite.config.ts`；临时探针（`__probeCombat26` / `__probeDebug26` / `__probeResilience26`）
+已删除；未提交 git。
+
+```text
+git status --short  本任务只有 1 个新 spec 与两页登记；工作区里并行的
+                    src/core/formal/combatMachineLaws.spec.ts 与 invariants.md 改动属于
+                    「形式化：战斗状态机」任务
+```
+
 ## 没覆盖的 Bug 与原因
 
 登记表仍未属性覆盖的 13 条已逐条登记在 #50–#56 与 #62–#67：7 条已有非属性判据、
