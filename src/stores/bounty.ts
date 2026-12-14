@@ -7,7 +7,8 @@
 import { defineStore } from "pinia";
 import { saveReader } from "@/core/singleWriter";
 import { ref } from "vue";
-import type { QualityId } from "@/types";
+import type { GNum, QualityId } from "@/types";
+import { gnZero } from "@/utils/gnum";
 import { persistConfig } from "@/utils/storage";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
@@ -33,17 +34,43 @@ export type BountyClaimResult =
    */
   | "expired";
 
+/**
+ * 一次交货的**实际入账**回执 —— 成功路必须有一句「交了什么、得了什么」。
+ *
+ * 由来(第六轮 UI 同源审计):视图原先只处理失败码,成交那条一声不响 ——
+ * 玩家交掉灵草/丹药/整件兵刃(贡器不可逆),屏幕上只有「已交」与数字变化。
+ * 数额不许由视图另算一遍:赏格按**实交之品**现算(贡器),材料单按单上赏格,
+ * 二者都在这里入账,故也在这里回执。
+ */
+export interface BountyReceipt {
+  code: BountyClaimResult;
+  /** 本次实际入账的灵石(失败/未成交为 0) */
+  stone: GNum;
+  /** 本次实际入账的器灵尘(只有贡器单可能非 0) */
+  dust: number;
+  /** 本次实际入账的悟道点(只有丹药单的添头) */
+  wudao: number;
+}
+
+function emptyReceipt(code: BountyClaimResult): BountyReceipt {
+  return { code, stone: gnZero(), dust: 0, wudao: 0 };
+}
+
 function isKind(v: unknown): v is BountyKind {
   return v === "herb" || v === "ore" || v === "pill" || v === "equip";
 }
 
 /** 交一柄兵刃入账:现算灵石器尘(按所交之品的品质);贡器四路共用,价随实交 */
-function deliverEquip(eq: { uid: string; tier: number; quality: QualityId }): void {
+function deliverEquip(eq: { uid: string; tier: number; quality: QualityId }): {
+  stone: GNum;
+  dust: number;
+} {
   const r = equipBountyReward(eq.tier, qualityDef(eq.quality).rank);
   useInventoryStore().removeEquipment(eq.uid);
   const resources = useResourcesStore();
   resources.addStone(r.stone);
   if (r.dust > 0) resources.addSmall("dust", r.dust);
+  return { stone: r.stone, dust: r.dust };
 }
 
 export const useBountyStore = defineStore(
@@ -93,64 +120,94 @@ export const useBountyStore = defineStore(
       bountyAt.value = now;
     }
 
-    /** 交货第 idx 单;验货→扣货→入账;贡器按所交之品的品质现算价 */
-    function claim(idx: number): BountyClaimResult {
+    /**
+     * 交货第 idx 单;验货→扣货→入账;贡器按所交之品的品质现算价。
+     *
+     * 回执带**实际入账**的石/尘/悟道 —— 视图的成功提示与账上增量同源,
+     * 不再按单上的展示值另算一份。
+     */
+    function claimWithReceipt(idx: number): BountyReceipt {
       const now = Date.now();
       const before = orders.value;
       sync(now);
       // 换版了:idx 现在指的是另一张单,不能替玩家交给他没看过的那张
-      if (before.length > 0 && orders.value !== before) return "expired";
+      if (before.length > 0 && orders.value !== before) return emptyReceipt("expired");
       const slot = orders.value.find((s) => s.idx === idx);
-      if (!slot) return "missing";
-      if (slot.claimed) return "claimed";
+      if (!slot) return emptyReceipt("missing");
+      if (slot.claimed) return emptyReceipt("claimed");
       const resources = useResourcesStore();
       const inventory = useInventoryStore();
+      let wudao = 0;
 
       if (slot.kind === "herb" || slot.kind === "ore") {
         if (slot.kindId === "ore") {
-          if (!resources.hasSmall("ore", slot.target)) return "insufficient";
+          if (!resources.hasSmall("ore", slot.target)) return emptyReceipt("insufficient");
           resources.spendSmall("ore", slot.target);
         } else if (!resources.spendHerbsAll(slot.target)) {
-          return "insufficient";
+          return emptyReceipt("insufficient");
         }
         resources.addStone(slot.reward);
       } else if (slot.kind === "pill") {
-        if ((inventory.pills[slot.kindId] ?? 0) < slot.target) return "insufficient";
+        if ((inventory.pills[slot.kindId] ?? 0) < slot.target) return emptyReceipt("insufficient");
         inventory.spendPill(slot.kindId, slot.target);
         resources.addStone(slot.reward);
-        if (slot.extra > 0) resources.addSmall("wudao", slot.extra);
+        if (slot.extra > 0) {
+          resources.addSmall("wudao", slot.extra);
+          wudao = slot.extra;
+        }
       } else {
         /*
          * 贡器单**不在自动轨上成交**（B75）：`claim(idx)` 没有「交哪一件」的输入，
          * 先前它顺取行囊里第一件够格件 —— 玩家刚重铸的心头好会被无声交掉。视图
          * 一律走 `claimEquip(idx, uid)` 点选；这里只如实回答能不能交，绝不替玩家挑。
          */
-        if (!inventory.bagItems.some((e) => e.tier >= slot.tier)) return "nobag";
-        return "needsPick";
+        if (!inventory.bagItems.some((e) => e.tier >= slot.tier)) return emptyReceipt("nobag");
+        return emptyReceipt("needsPick");
       }
       slot.claimed = true;
-      return "ok";
+      return { code: "ok", stone: slot.reward, dust: 0, wudao };
     }
 
-    /** 交货一柄玩家点选的够格兵刃(不再自动取第一件) */
-    function claimEquip(idx: number, uid: string): BountyClaimResult {
+    /** 交货(只要结果码)—— 既有调用方与 fuzz 都认这个字符串出口 */
+    function claim(idx: number): BountyClaimResult {
+      return claimWithReceipt(idx).code;
+    }
+
+    /**
+     * 交货一柄玩家点选的够格兵刃(不再自动取第一件);回执带**实交之品**现算的石与尘。
+     */
+    function claimEquipWithReceipt(idx: number, uid: string): BountyReceipt {
       const now = Date.now();
       const before = orders.value;
       sync(now);
       // 换版同防:点选的 uid 是对着旧单挑的,新单的门槛未必还认它
-      if (before.length > 0 && orders.value !== before) return "expired";
+      if (before.length > 0 && orders.value !== before) return emptyReceipt("expired");
       const slot = orders.value.find((s) => s.idx === idx);
-      if (!slot || slot.kind !== "equip") return "missing";
-      if (slot.claimed) return "claimed";
+      if (!slot || slot.kind !== "equip") return emptyReceipt("missing");
+      if (slot.claimed) return emptyReceipt("claimed");
       const eq = useInventoryStore().bagItems.find((e) => e.uid === uid);
-      if (!eq) return "missing";
-      if (eq.tier < slot.tier) return "insufficient";
-      deliverEquip(eq);
+      if (!eq) return emptyReceipt("missing");
+      if (eq.tier < slot.tier) return emptyReceipt("insufficient");
+      const paid = deliverEquip(eq);
       slot.claimed = true;
-      return "ok";
+      return { code: "ok", stone: paid.stone, dust: paid.dust, wudao: 0 };
     }
 
-    return { orders, bountyAt, sanitize, sync, claim, claimEquip };
+    /** 贡器交货(只要结果码)—— 同上,字符串出口保留 */
+    function claimEquip(idx: number, uid: string): BountyClaimResult {
+      return claimEquipWithReceipt(idx, uid).code;
+    }
+
+    return {
+      orders,
+      bountyAt,
+      sanitize,
+      sync,
+      claim,
+      claimEquip,
+      claimWithReceipt,
+      claimEquipWithReceipt,
+    };
   },
   { persist: persistConfig("bounty") },
 );

@@ -200,9 +200,18 @@ function runAutoReforge(): void {
   const wanted = autoTargets.value.map((t) => affixDef(t.affixId)?.name ?? t.affixId).join("、");
   const now = out.affixIds.map((id) => affixDef(id)?.name ?? id).join("、") || "空";
   if (out.stop === "target" && out.hit) {
+    /*
+     * 目标词条**本来就在身上**时,服务一次都不洗(见 core/reforge 的「分文不动」,
+     * 判据 reforgeAuto.spec 钉住)。那一下若照旧报「洗出…共洗 0 次」,回执就自相
+     * 矛盾:既说洗出,又说没洗。分开说 —— 已有就是已有,分文未动。
+     */
+    const name = affixDef(out.hit.id)?.name ?? out.hit.id;
+    const value = formatPercent(out.hit.roll, 0);
     ui.toast(
-      `洗出「${affixDef(out.hit.id)?.name ?? out.hit.id}」值 ${formatPercent(out.hit.roll, 0)} —— 共洗 ${out.rolls} 次,${cost}`,
-      "success",
+      out.rolls === 0
+        ? `此器已有「${name}」值 ${value} —— 分文未动`
+        : `洗出「${name}」值 ${value} —— 共洗 ${out.rolls} 次,${cost}`,
+      out.rolls === 0 ? "info" : "success",
     );
   } else if (out.stop === "budget") {
     ui.toast(

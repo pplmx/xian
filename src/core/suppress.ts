@@ -205,6 +205,72 @@ export function suppressRateLine(regionId: string, prosperity: RegionRecall["pro
 }
 
 /**
+ * 物产入账的浮点容差。
+ *
+ * 余数由 3600 拍量级的加法累出来,误差在 1e-12 上下;而真实余数与 1 的最小
+ * 间隔是 1/3600 ≈ 2.8e-4 —— 两者差三个数量级,故 1e-9 不会把「差一点」当成满 1。
+ */
+const YIELD_EPS = 1e-9;
+
+/**
+ * 物产按**累计余数**入账(纯函数)—— 在线逐拍与离线整段共用这一份口径。
+ *
+ * ## 为什么必须累计
+ *
+ * 在线心跳 `TICK_MS = 1000`,`settleSuppressedRegions(dt≈1)` 里
+ * `hours = 1/3600`,而物产是 2~23/时:逐拍各自 `floor` 恒为 0 —— 开着页面挂
+ * 一小时,回执上承诺的「灵草 9/时」一份也拿不到;只有 `dt > 120s` 的离线整段
+ * 才按 `floor(perHour × 小时)` 发。同一段时长,开/关页面两种结果。
+ *
+ * 现在把每拍的精确产出累进余数,**满 1 才入账**;于是
+ *
+ * ```text
+ * 在线 3600 × 1s   = floor(Σ perHour/3600) = floor(perHour)
+ * 离线 3600s       = floor(perHour × 1)     = floor(perHour)
+ * ```
+ *
+ * 两者同量,且不会重复发:余数只保留小数部分,下一拍接着攒。
+ *
+ * 离线整段的**口径未变**:一段全新的结算余数为 0,`floor(0 + 总量)` 与从前
+ * `floor(总量)` 逐位相同。
+ *
+ * @param carry 这一段之前留下的不足 1 份的余数(调用方按「地界 × 物产」保存)
+ */
+export function yieldWithCarry(
+  perHour: number,
+  hours: number,
+  mult: number,
+  carry: number,
+): { amount: number; carry: number } {
+  const exact = perHour * hours * mult;
+  const kept = Number.isFinite(carry) ? Math.max(0, carry) : 0;
+  if (!Number.isFinite(exact) || exact <= 0) return { amount: 0, carry: kept };
+  const next = kept + exact;
+  const amount = Math.floor(next + YIELD_EPS);
+  return { amount, carry: Math.max(0, next - amount) };
+}
+
+/**
+ * 物产余数(模块态)—— 键是「地界|物产」。
+ *
+ * 为什么留在内存而不是存档字段:余数恒 <1 份,只影响「下一次满 1 是哪一拍」;
+ * 刷新页面后下一段归来结算会从时间戳重算整段(见 core/offline 的 dt 口径),
+ * 最多丢掉不足 1 份的零头 —— 与离线那道 `floor` 自己的零头同一量级,
+ * 不会重复发放。它在存档里没有位置,也不该有。
+ */
+const YIELD_CARRY = new Map<string, number>();
+
+/**
+ * 测试隔离钩子:清空物产余数。
+ *
+ * `YIELD_CARRY` 是模块态,不随 pinia 重置而清 —— 不每例清一次,上一个用例的
+ * 零头会把下一个用例的整数读数顶高一格(见 deadExportAudit 的登记)。
+ */
+export function resetSuppressYieldCarry(): void {
+  YIELD_CARRY.clear();
+}
+
+/**
  * 结算已镇压区域的被动收益(每小时产出灵石和装备)
  * 由 GameEngine 每 tick 调用
  * 返回累计收益(供离线结算展示)
@@ -297,7 +363,10 @@ export function settleSuppressedRegions(
     // 物产:按地界气质给一份次级产出(灵材是小标量,随层级线性增长)
     const yieldDef = suppressYield(regionId);
     if (yieldDef) {
-      const amount = Math.floor(yieldDef.perHour * hours * yieldMult);
+      const key = `${regionId}|${yieldDef.id}`;
+      const step = yieldWithCarry(yieldDef.perHour, hours, yieldMult, YIELD_CARRY.get(key) ?? 0);
+      YIELD_CARRY.set(key, step.carry);
+      const amount = step.amount;
       if (amount > 0) {
         resources.addSmall(yieldDef.id, amount);
         const row = total.resources.find((r) => r.id === yieldDef.id);

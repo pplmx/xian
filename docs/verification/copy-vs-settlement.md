@@ -2078,3 +2078,377 @@ docs-check（隔离副本）                    通过（412 命令 / 826 路径
   `EquipmentDetailDialog` 的注释），判据为 2 个既有文件各 +1 条；无新增 spec 文件。
 - 边界 37.1–37.3 与弃器 / 断粮契入口仍未动产品，维持登记。
 - 未跑全量 `vp test`、未跑浏览器门（`layout-check` / `ui-smoke`）；未提交 git。
+
+# 第六轮：toast / 回执文案 vs 实际动作结果（HEAD `3dced07d`）
+
+本轮先只读审计「toast/回执说的数」与「结算真正发生的数」，把聚合入口逐个摊开；
+两处真缺陷与一处文案边界经 Lead 授权修复，B16 的回执面只登记。
+审计阶段未改产品；修复阶段的改动见 §50。
+
+## 四十三、结论摘要（第六轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（已修，Lead 授权） | 2 | 镇压「物产/时」在线逐拍恒为 0（§46.1）；悬赏逐单交货 / 贡器交付成交无回执（§46.2） |
+| 边界（只登记） | 1 | B16 一键领取：换版后回执照旧板累加，数额与实收不一致（§47.2） |
+| 已登记形状的新读数（随修） | 1 | 自动重铸「目标已在身上」仍以「洗出」报 0 次（§47.1，已按授权改文案） |
+| 误报排除 | 7 类 | 连强 / 连投 / 连升 / 连炼 / 连服 / 一键分解 / 智能收纳 / 一键派发 / 一键换装 / 一键领取的枚数与数额、灵草坊 ×10 购价、悬赏单行短差、任务与日课回执（§48） |
+
+## 四十四、口径与覆盖
+
+审计的比对对象是「回执说的数」与「同一动作在结算里发生的数」，不是文案好不好读。
+
+```text
+口径    每条 toast/notify 取它的数额来源；再在 store/core 里找同一动作的
+        入账点。两处不是同一个数（或一处根本没发生）就是候选。
+覆盖    src/ 下 230 处 notify / ui.toast（含 66 处 success 级）；逐类核了
+        12 个聚合入口与 8 个单件入口，重点全在 §45 表里。
+方法    ① 回执文案 → 数额变量 → 结算入账（同源？）
+        ② 聚合入口 → 逐笔返回值 → 合计（与回执的合计同源？）
+        ③ 真 Pinia 探针（临时 spec，跑完即删）量「回执 vs 账上增量」
+不变量  失败 toast 不动账、成交 toast 有话说、数额 = 实际增量、不重复发。
+```
+
+## 四十五、审计表
+
+| # | 入口（file:line） | 回执说的 | 结算真源 | 判定 |
+| ---: | --- | --- | --- | --- |
+| 1 | 连强 `forge.ts:222` / 面板 `EquipUpgradePanel.vue:64` | 连强至 +N，料尽止 | 逐级 `applyOneUpgrade`，`inst.level` 现读 | ✓ 同源 |
+| 2 | 连投 `veinService.ts:94-120` | 连投 N 点，耗 X 灵石 | `count` 与 `stone` 都是逐点实扣累计 | ✓ 同源 |
+| 3 | 建筑连升 `buildingService.ts:198-232` | 连升 N 级 → L 级 · 石 · 铁 | 级差读 store 前后、石铁为逐级实扣和 | ✓ 同源 |
+| 4 | 连炼 `pillService.ts:344-375` | 连炼 N 炉，得 M 枚，成 X / 败 Y | 逐炉 `craftPill` 返回值累计（含双成） | ✓ 同源（`pillBatch.spec` 14 条守） |
+| 5 | 连服 `pillService.ts:189-232` | 连服 N 枚，灵气 +实收 | 逐枚 `usePill` 实收，白费枚数逐枚记账（F78） | ✓ 同源（`pillBatch.spec`） |
+| 6 | 一键分解 `forge.ts:325-330` | 已分解 N 件，得尘 X · 退石 Y | `decomposeBatch` 逐件实际 `salvageOf` | ✓ 同源 |
+| 7 | 智能收纳 `DismantleDialog.vue:341-352` | 收纳 N 件，得尘 X · 退石 Y | 同上一个 `decomposeBatch` | ✓ 同源 |
+| 8 | 一键派发 `ApprenticeView.vue:250-275` | N 名弟子派往「目标」 | `dispatchAllToNeed` 返回实际派出数；目标读同一份 `apprenticeDispatchPlan` | ✓ 同源 |
+| 9 | 一键换装 / 穿齐共鸣 `InventoryView.vue:857-868` | 换上 N 件 | `equipAllBest` / `equipSetCombo` 返回实际 `equip` 次数 | ✓ 同源 |
+| 10 | 一键领取 `MarketView.vue:429-447` | 已交货 N 单 · 得灵石 X · 悟道 +Y | N 是实际成交数；X/Y 却按**快照时旧板**的 `o.reward` 累加 | ✗ B16（§47.2，只登记） |
+| 11 | 逐单交货 `MarketView.vue:402-421` | 修复前成交只有「已交」角标，无 toast | store 扣货 + 入账，值在 `slot.reward` | ✗ 真缺陷 → 已修（§46.2） |
+| 12 | 贡器交付 `MarketView.vue:564-580` | 修复前成交无 toast | `claimEquip` 毁件 + 按实交之品入账 | ✗ 真缺陷 → 已修（§46.2） |
+| 13 | 自动重铸 `EquipReforgePanel.vue:202-216` | 洗出「X」值 N% —— 共洗 0 次,花 0 | `autoReforge` 分文不动（`reforgeAuto.spec:62` 钉住） | ✗ 文案矛盾 → 已改文案（§47.1） |
+| 14 | 镇压达成 `exploration.ts:499`、`offline.ts:657/740` | 灵石 X/时 · 物产 N/时 | 在线每拍 `floor(perHour×1/3600)` → 恒 0；离线整段才发 | ✗ 真缺陷 → 已修（§46.1） |
+| 15 | 镇压收益行 `AdventureView.vue:394/1445` | 同上（同一份 `suppressRateLine`） | 同上；修复后在线逐拍与离线同量 | ✓ 随 §46.1 闭合（速率展示取整见 §51.2） |
+| 16 | 寄卖自售 `market.ts:253-273` / `MarketView.vue:83`、`App.vue:427` | 「names」已自售，灵石到账 | `collectConsign` 逐笔按 `p.price` 入账、返回到期名 | ✓ 同源 |
+| 17 | 灵草坊 `useHerbShop.ts:44-64` | 花 `costPerHerb×N`，得 N 株 | `buyHerbs`：`mulN(gn(price), herbs)`，无折扣通道 | ✓ 同源 |
+| 18 | 逐单悬赏短差 `MarketView.vue:402-414` | 材料或丹药不足（定性的） | 置灰与短差同读 `bountyStatus`（第五轮已核） | ✓ 同源 |
+| 19 | 挑战书 / 今日天道 / 变数 `challenge.ts:190-215`、`expedition.ts:700-712` | 道源 +reward / 止步第 N 战 | `addDaoSource(verdict.reward)`、`fightsWon + 1` | ✓ 同源 |
+| 20 | 天道熔炉 `endgameService.ts:76-141` | X 熔作道源 +N | 先校验 `floor(have/per)`，付款金额与道源同为该数 | ✓ 同源 |
+| 21 | 大道熔真 `apexCultivation.ts:49/79` | 道源 +N | `apexCultivationTick` / `apexQiTick` 的整数返回值即入账额 | ✓ 同源 |
+| 22 | 器魂凝炼 `soulService.ts:22-52` | 凝作 X | 先扣道源再 `refineSoul`；失败退款；成功才毁件 | ✓ 同源 |
+| 23 | 归来的弟子 `ApprenticeView.vue:60-66`、`App.vue:430` | 「X」归来，带回 … | 与派活预览同读 `apprenticeSpoils` / `apprenticeReapText` | ✓ 同源 |
+| 24 | 离线归来卷轴 `offline.ts:817-843` | 逐项 +X | 全部是结算前后**账上差额**（`sub/差值`），不是再算一份 | ✓ 同源（`offlineLedger.spec` 守） |
+| 25 | 任务 / 日课完成 `progress.ts:338/371` | 只说任务名 | 奖励 `grantReward(..., true)` 静默入账；奖励在面板可预读 | ✓ 不是缺陷（§48.4） |
+| 26 | 面壁 / 静养 / 问卦 `faceWall.ts:207`、`qiRepair.ts:58`、`divinationService.ts:30-48` | 耗灵气 / 悟道 X | 价与扣款同读一个 `cost`；问卦先摇后扣 | ✓ 同源 |
+| 27 | 词条转移 `useAffixTransfer.ts:68-100` | 已易地而至（无数额） | 全校验 → 扣费 → 写两件，失败一笔不扣 | ✓ 同源 |
+| 28 | 构筑切换 `loadoutService.ts:64-130` | 已切换，N 处缺失跳过 | 缺失只数「快照有、现在没有/没学」；装配失败不谎报 | ✓ 同源 |
+
+## 四十六、真缺陷（已按 Lead 授权修复）
+
+### 46.1 镇压「物产/时」在线逐拍恒为 0
+
+**承诺侧。** 三处回执同读 `suppressRateLine`（`core/suppress.ts:197`）：
+
+```text
+core/exploration.ts:499   你已彻底镇压X,此后将自动产出:{650灵石/时 · 灵草9/时}
+core/offline.ts:657/740   离线里首次镇压也是同一句
+AdventureView.vue:394     历练页每处镇压地界的「自动产出」行
+```
+
+**结算侧。** 在线心跳 `TICK_MS = 1000`（`data/constants.ts:27`），
+`engine.ts:200` 取 `dt = (now - lastTickAt)/1000`，`engine.ts:306` 调
+`settleSuppressedRegions(dt)`；而物产那一步（修复前 `suppress.ts:300`）是
+
+```ts
+const amount = Math.floor(yieldDef.perHour * hours * yieldMult); // hours = dt / 3600
+```
+
+物产 2~23/时（`YIELD_BY_TAG` 12 条 + 层级线性放大）：`perHour/3600 < 1`，
+每一拍 `floor` 都是 0。灵石走 GNum 小数，逐拍能累；**只有整数物产被逐拍 floor 归零**。
+超过 `OFFLINE_MIN_SECONDS = 120` 的停摆改走离线整段（`floor(perHour × 小时)`），
+于是同一段时长，「开着页面」与「切走/关掉页面」两种结果。
+
+**实测（修复前，真 Pinia；heifeng = 灵草 9/时）。**
+
+```text
+在线 3600 × 1s  灵草 0    灵石 649.8
+离线 3600s      灵草 9    灵石 649.8（同一初态、同一个钟）
+繁盛档速率行    715灵石/时 · 灵草10/时   而整一小时实际只有 9
+```
+
+后一行是第二个小口径分歧：速率行用 `Math.round`，结算用 `Math.floor`
+（`suppress.ts:203` 对 `suppress.ts:367`）—— 同一对函数，一个报「10/时」，一个发 9。
+本轮只修在线归零（余数累计同时消掉了这条：逐时累计后一小时恰为 9），
+速率行本身不改（它是「每小时速率」的展示口径，见 §51 遗留）。
+
+**修复（`core/suppress.ts:210-270`）。** 物产按**累计余数**入账：
+
+```ts
+export function yieldWithCarry(perHour, hours, mult, carry) {
+  const next = Math.max(0, carry) + perHour * hours * mult;
+  const amount = Math.floor(next + YIELD_EPS);   // 1e-9：只吃浮点噪声，不吃半份
+  return { amount, carry: next - amount };
+}
+```
+
+`settleSuppressedRegions` 按「地界|物产」保存余数（模块态 `Map`），满 1 才入账。
+于是 `在线 Σ floor(perHour/3600)` 与 `离线 floor(perHour × 1)` 同量，
+且不会重复发。**离线整段口径未变**：全新结算余数为 0，`floor(0 + 总量)` 与旧式
+`floor(总量)` 逐位相同（`suppress.spec` 的 1h / 2h / 6h 与 `offlineCap` / `offlineLedger`
+全绿）。余数为何留在内存而不进存档，写在 `suppress.ts` 的注释里：恒 <1 份，
+刷新后下一段归来结算会从时间戳重算整段，最多丢不足 1 份的零头，不会重复发放。
+用例隔离钩子 `resetSuppressYieldCarry()` 已登记进 `deadExportAudit.spec` 的
+`SPEC_ONLY_ALLOWLIST`。
+
+### 46.2 悬赏逐单交货 / 贡器交付成交无回执
+
+**缺陷。** 两条成功路都只列了失败分支：
+
+```text
+MarketView.vue:402 claimBounty    insufficient / nobag / expired …… 没有 ok
+MarketView.vue:564 deliverPicked  insufficient / expired          …… 没有 ok
+```
+
+逐单交货扣的是灵草 / 玄铁 / 丹药；贡器交付**销毁整件兵刃**（不可逆），
+而成交那一下屏幕上只有「已交」角标与资源数字变化，没有一句「交了什么、得了什么」。
+这与第 190 轮判过的「购入成功没有话」（`marketPurchaseReceipt.spec`）是同一个形状，
+只是当时这条判据没抓到它。
+
+**实测（修复前，真 Pinia）。**
+
+```text
+claimEquip 成交:装备已从行囊移除;灵石 +1871.93 · 器灵尘 +4;toast 数 0 → 0
+claim(herb) 成交:赏 162 已入账;toast 数 0 → 0
+```
+
+**为什么既有判据漏了。** `core/actionReceiptSymmetry.spec` 扫「≥2 条失败码、无成功码」
+的函数，两个死角同时命中：
+
+```text
+一 FAILURE_CODES 缺 insufficient / nobag —— claimBounty 只剩 expired 一条被认出，
+   「≥2」前提不成立，整条被跳过；
+二 函数体按「缩进后的第一个 }」切 —— claimBounty 前面有一个 if(...equip){...}，
+   后面的三条码全被截断在函数体之外。
+```
+
+**修复。**
+
+1. `stores/bounty.ts:45-58` 新增 `BountyReceipt`（`code + stone + dust + wudao`）；
+   `claimWithReceipt`（`:129`）与 `claimEquipWithReceipt`（`:179`）在**同一处结算**里
+   返回实际入账额；旧出口 `claim` / `claimEquip` 保留原字符串返回码（75 处调用点
+   与 fuzz 不动）。
+2. `MarketView.vue:411` 与 `:568` 改走带回执的出口；`ok` 分支用
+   `bountyReceiptText` / `equipBountyReceiptText`（`:425` / `:434`）拼回执，
+   数额只读 `r.stone / r.dust / r.wudao`，不另算、不写死。
+3. `actionReceiptSymmetry.spec` 补两个死角：码表加 `insufficient / nobag /
+   needsPick / claimed`；切块改为花括号配对，并加一条「嵌套块之后的分支也要读到」
+   的地基（`:181-204`）。改动后全仓扫描仍为 0 条（说明此前确实只有这两处）。
+
+## 四十七、边界（只登记 / 已按授权改文案）
+
+### 47.1 自动重铸「目标已在身上」：0 次却以「洗出」报成功
+
+- 服务侧是有意行为：`reforge.ts:347` 注释「装备已含目标词条:分文不动,直接收手」，
+  `reforgeAuto.spec.ts:62` 用例名与断言都钉住 `stop = "target"`、`rolls = 0`。
+- 修复前组件回执（`EquipReforgePanel.vue:202`）：
+  `洗出「攻击」值 80% —— 共洗 0 次,花 器灵尘×0 · 灵石 0`（success）——
+  一句话里既说「洗出」又说「一次没洗」。
+- 可达性：`affixOptions` 取 `reforgeAffixPool`（含当前未封存词条），按钮的
+  `autoReachable` 对「已在身上的目标」返回非 null，`autoAffordable` 为真即可点。
+- **按 Lead 授权只改文案**：`rolls === 0` 单独一支「此器已有「X」值 N% —— 分文未动」
+  （info）；真洗出来的仍报「洗出…共洗 N 次」（success）。服务侧 0 次行为一字未动。
+
+### 47.2 B16 一键领取：换版后回执照旧板累加（只登记，未修）
+
+B16 本身已登记（`docs/verification/property-tests.md:2125`、
+`core/formal/boundaryLaws.spec.ts:19-21`：一批 N 次调用不构成原子批，第一单换版后
+后续单会替玩家交掉没看过的货）。本轮补的是**回执面**：`claimAllAuto` 的合计
+读的是快照时旧单的 `o.reward / o.extra`，而成交落在新板上。
+
+实测（旧板赏格 101/102 为可辨识哨兵，新板为真实生成）：
+
+```text
+逐单结果 = 0:expired 1:ok
+旧板 = 0:herb:101 / 1:ore:102 / ……        回执合计 = 102 石
+新板 = 0:herb:162 / 1:ore:162 / ……        实际入账 = 162 石
+```
+
+修法仍按 B16 原建议（视图先记板引用、板一变就停），并让回执读 `claim` 的实际返回值；
+两处都要动 B16 的根，故本轮**不擅自扩权**，只登记。
+
+## 四十八、误报排除（查过，不是缺陷）
+
+### 48.1 聚合入口的「枚数 / 数额」都是实扣累计
+
+连强 / 连投 / 连升 / 连炼 / 连服 / 一键分解 / 智能收纳六类的回执数都取自同一次
+结算的返回值或结算后的 store 读数（§45 #1–#9），不是先按展示值算好再执行。
+`pillBatch.spec`（14 条）与 `loot.spec:477`（连强预览 = 实扣）已在守。
+
+### 48.2 灵草坊 ×10 的价与结算同源
+
+`useHerbShop.buyTen` 报 `costPerHerb × 10`，而 `buyHerbs` 收
+`mulN(gn(price), herbs)`；购草没有折扣/批量价通道，两者恒等
+（`herbMarketService.ts:36-40`）。
+
+### 48.3 贡器的价签写「≥」不是写错
+
+板上贡器酬劳印 `equipBountyReward(o.tier, 0)`（最低品质），候选行按
+`equipBountyReward(it.tier, 实际品质)` 现算 —— 交哪件前先亮真价，
+成交按实交结算；「≥」把差额说在前面，不是两套账。
+
+### 48.4 任务 / 日课完成只说名字，不是漏报数额
+
+`grantReward(def.reward, true)` 静默入账，回执只说「任务完成「X」」。
+奖励在面板（首页主线 / 日课行）早已按 `rewardTextAtTier` 摊开，完成那一刻
+不需要再报一遍；且它没有「承诺一个数却给另一个数」。与「获得名号」不同——
+名号的加成在面板上没有位置，故成就那条 quiet=false 单独报（`grantReward` 的注释）。
+
+### 48.5 自动重铸其余四支与实际一致
+
+`budget` 报「连洗 N 次未撞上」并附当前一身；`broke` 报真实次数与一身；
+`unreachable` 报「分文未动」；`frozen` 分「不在行囊 / 无未封存词条」。
+`broke` 的 `rolls === 0` 兜底在 UI 上被 `autoAffordable` 置灰挡住，属不可达兜底，
+不另算缺陷。
+
+### 48.6 失败 toast 不动的两条路径
+
+`MarketView.buySlot` 的 `bagfull`（`market.ts:212-226`：先预检行囊、失败再退灵石）；
+`worldReroll` 的 `unavailable`（`worldReroll.ts:95-107`：先掷界、成功才扣道果）。
+两条都在失败前不动账，回执「灵石已退回 / 一分未扣」与账一致。
+
+### 48.7 连强预览 = 实扣（既有判据复核）
+
+`planEquipmentUpgradeAll` 与 `upgradeEquipmentAll` 逐级同读 `upCost`；
+`loot.spec:477` 断言「料足时预览的本轮累计恰好等于实际扣账」，本轮复跑仍绿。
+
+## 四十九、可执行最小复现
+
+两处真缺陷与一处文案边界现在各有一条**入库**的可执行回归；下列读数都是修复前
+在真 Pinia 上量到的（临时探针 spec，跑完已删除，探针源码与运行输出格式相同）。
+
+### R1（真缺陷 1）：在线逐拍与离线整段同量
+
+```ts
+// 修复前：onlineHerb = 0（承诺 9/时），offline 3600s = 9；灵石两边 649.8
+for (let i = 0; i < 3600; i += 1) { vi.advanceTimersByTime(1000); settleSuppressedRegions(1); }
+```
+
+入库判据：`src/core/suppressOnlineYield.spec.ts`
+
+- `在线 3600 × 1s 与离线 3600s 同为灵草 9（灵石同量）`
+- `拆成 30min + 30min 也不丢余数（qingyun 3 玄铁/时）`
+- `纯函数：2/时 小速率逐拍累计恰好 2，跑两小时 4（不攒成 3）`
+
+### R2（真缺陷 2）：成交回执 = 账上增量
+
+```ts
+// 修复前：claimEquip 成交后装备没了、石 +1871.93 / 尘 +4，toast 0 → 0
+const r = bounty.claimEquipWithReceipt(3, EQUIP.uid); // 修复后 code = ok
+toNum(res.spiritStone) - before.stone === toNum(r.stone) && res.dust === r.dust
+```
+
+入库判据：`src/core/bountyReceipt.spec.ts`（8 条：材料 / 丹药 / 贡器三路 =
+实际入账；失败回执为零、不动账；旧字符串出口不变；视图两条 ok 分支读回执）。
+
+### R3（边界 1）：0 次命中不说「洗出」
+
+```ts
+// 修复前组件回执：洗出「攻击」值 80% —— 共洗 0 次,花 器灵尘×0 · 灵石 0
+autoReforge("u1", [{ affixId: "atk1", minRoll: 0.5 }], 10)
+// → { rolls: 0, stone: 0, dust: 0, stop: "target", hit: { id: "atk1", roll: 0.8 } }
+```
+
+入库判据：`src/core/reforgeWording.spec.ts`（2 条：0 次支说「此器已有…分文未动」；
+真命中支仍报「洗出…共洗 N 次」）。
+
+### R4（登记边界 B16）：一键领取的回执合计
+
+```ts
+// 旧板赏格 101/102 → 换版后 0:expired 1:ok；回执 102，实际入账 162
+for (const o of oldReady) { const r = bounty.claim(o.idx); if (r === "ok") receipt += toNum(o.reward); }
+```
+
+只登记，未入库为「期望行为」判据（B16 修掉之前它必然红）。
+
+## 五十、RED → GREEN、旧实现注入与运行结果
+
+### 50.1 先 RED（新判据对旧实现）
+
+```text
+suppressOnlineYield.spec   2 failed / 1 passed
+  · expected +0 to be 9（在线一小时拿不到物产）
+  · expected 2 to be 3（分两段丢掉余数）
+bountyReceipt.spec         3 failed / 5 passed（视图三条：前提 / claimBounty / deliverPicked）
+actionReceiptSymmetry.spec 1 failed
+  · 点名 claimBounty 只有 insufficient/nobag/expired；deliverPicked 只有 insufficient/expired
+reforgeWording.spec        1 failed / 4 passed（「此器已有」不见了 → 0 次被说成「洗出」）
+```
+
+### 50.2 GREEN（修复后）
+
+```text
+suppressOnlineYield 3 passed · bountyReceipt 8 passed · reforgeWording 5 passed
+actionReceiptSymmetry 4 passed（全仓 0 条只给失败发回执）
+deadExportAudit 10 passed（新钩子已登记，store 新方法有人接）
+```
+
+### 50.3 旧实现注入（各做一次，改完即还原）
+
+```text
+注入 1  suppress.ts 物产改回 floor(perHour × hours × mult)
+        suppressOnlineYield：2 failed / 1 passed（同一断言红，读数同 50.1）
+注入 2  MarketView 两条改回 claim(...) / claimEquip(...) 且不写 ok 分支
+        actionReceiptSymmetry：1 failed，点名 claimBounty + deliverPicked
+        bountyReceipt：3 failed / 5 passed
+注入 3  EquipReforgePanel 的 target 支改回单一「洗出」文案
+        reforgeWording：1 failed / 4 passed
+还原后：36 个直接相关 spec 文件（见 50.4）268 passed
+```
+
+### 50.4 门禁（本轮实际跑过的）
+
+```text
+直接相关 spec（36 文件：新增 2 + 既有 26 + meta 8）   268 passed
+vue-tsc -b（bun run type-check）                      exit 0
+vp lint（9 个改动文件）                                0 warning / 0 error
+vp fmt --check（9 个改动文件）                         通过（2 个新/改文件曾漂移，已 fmt）
+rumdl check（本报告）                                  0 issue
+docs-check                                           通过（含 README / development 的 spec 数同步）
+新 spec 已登记分类：testReportBalance / testSurfaceHygiene /
+reportTestDecl / assertionLiveness / tautologyGuard / scanGuardMeta 等 8 个 meta 判据全绿
+```
+
+**没跑**：全量 `vp test`、浏览器门（`layout-check` / `ui-smoke`）不在本轮范围，
+与任务要求一致（不跑全量、不提交 git）。
+
+## 五十一、范围证据与遗留
+
+### 51.1 改动清单（Lead 授权的三处 + 判据）
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/core/suppress.ts` | 物产按累计余数入账（`yieldWithCarry` + 模块态余数 + 测试隔离钩子），离线整段口径不变 |
+| `src/stores/bounty.ts` | `BountyReceipt` + `claimWithReceipt` / `claimEquipWithReceipt`；旧字符串出口保留 |
+| `src/views/MarketView.vue` | 两条成功分支补回执，数额只读 store 回执 |
+| `src/components/equipment/EquipReforgePanel.vue` | 0 次命中支改「此器已有…分文未动」；服务侧行为未动 |
+| `src/core/actionReceiptSymmetry.spec.ts` | 码表补 4 个失败码；函数体改花括号配对；补嵌套块地基 |
+| `src/core/deadExportAudit.spec.ts` | `resetSuppressYieldCarry` 进 `SPEC_ONLY_ALLOWLIST`（写明销账条件） |
+| `src/core/suppressOnlineYield.spec.ts` | 新增 3 条：在线 = 离线、拆段不丢余数、2/时 纯函数 |
+| `src/core/bountyReceipt.spec.ts` | 新增 8 条：三路回执 = 实收、失败为零、视图两条成功分支读回执 |
+| `src/core/reforgeWording.spec.ts` | +2 条：0 次支文案、真命中支仍报洗出与次数 |
+| `README.md` / `docs/development.md` | spec 数随之更新（1132→1134、本作 1052→1054），`docs-check` 要求 |
+| `scripts/test-report.mjs` | 新 spec `bountyReceipt` 登记进 Contract 分类（不登记 `test:report` 会报未分类） |
+| `docs/verification/copy-vs-settlement.md` | 本节 |
+
+产品改动 4 个文件、判据 5 个文件（含 2 个新增）、文档 3 个文件、分类脚本 1 处；
+无其他顺手修改、无依赖变更。
+
+### 51.2 遗留（未做，等下一次授权/裁决）
+
+- B16 的回执面（§47.2）随 B16 本体一起留给视图层修：先记板引用，并让回执读
+  `claim` 的返回值。当前只登记，不改。
+- 镇压速率行的**展示取整**（`Math.round`）与结算（`Math.floor`）在繁盛档仍可能差 1
+  （实测 10/时 vs 9/时）；本轮只修在线归零，展示口径不动 —— 它牵涉「速率该不该
+  按整点报」，是产品口径，不是这次同源修复。
+- 逐单交货的 `claimed / missing` 两条失败码在视图里仍静默（按钮置灰通常到不了）；
+  本轮只补 Lead 授权的成功路，未扩大。
+- 未跑全量 `vp test` 与浏览器门；未提交 git。

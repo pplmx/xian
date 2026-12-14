@@ -941,6 +941,8 @@ const CATEGORIES = [
       "breakthroughFeedback",
       // 市场购入成功没有任何回执 —— 三条失败都有话说,成功那条没有
       "marketPurchaseReceipt",
+      // 悬赏逐单交货 / 贡器交付成交没有回执 —— 同一个形状,第三处（第六轮）
+      "bountyReceipt",
       // 同一个形状在收徒上又出现一次 —— 故立一条扫全仓的判据,挡这个形状本身
       "actionReceiptSymmetry",
       // 提示条上限是个裸数 slice(-4),没名字也没来由 —— 改成 40 也没有判据会拦

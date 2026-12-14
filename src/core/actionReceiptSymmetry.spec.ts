@@ -38,6 +38,19 @@
  *
  * 删掉 `ApprenticeView.doRecruit` 的 `else if (r === "ok")` 分支 → 当场点名那个函数。
  * 把 `FAILURE_CODES` 清空 → 「地基」那条红（它认不出形状了）。
+ *
+ * ## 第六轮补的两个死角（为何这份判据当初没抓住悬赏交货）
+ *
+ * 一 码表漏了两条本仓真在用的失败码：`insufficient`（悬赏/贡器：货不够）与
+ *    `nobag`（贡器：一件够格的都没有）。`claimBounty` 当时只有 `expired` 被认出来，
+ *    于是「写了两条失败分支」这条前提不成立，它整条被跳过。
+ * 二 函数体按「缩进后的第一个 `}`」切，遇到**嵌套块**就截断。`claimBounty` 的
+ *    分支落在前面那个 `if (…equip) { … }` 之后，截断后一条码都扫不到。
+ *    现改为按花括号配对切，并补一条「嵌套块之后的分支也要读到」的地基。
+ *
+ * 两个死角合起来的后果正是实测：逐单交货 / 贡器交付的成交路**一直没有回执**，
+ * 而 `claimBounty` 与 `deliverPicked` 两处都被这条判据漏过（第六轮修，见
+ * `core/bountyReceipt.spec`）。
  */
 import { describe, expect, it } from "vite-plus/test";
 import { walkFiles, isSourceFile, readSource } from "@/test/readSource";
@@ -58,12 +71,39 @@ const FAILURE_CODES = new Set([
   "locked",
   "cooling",
   "dead",
+  // 第六轮补：悬赏 / 贡器的失败码（此前漏在码表外，见文件头）
+  "insufficient",
+  "nobag",
+  "needsPick",
+  "claimed",
 ]);
 
 interface Finding {
   file: string;
   fn: string;
   failures: string[];
+}
+
+/**
+ * 按**花括号配对**切函数体。
+ *
+ * 旧写法是 `/function … \{([\s\S]*?)\n\s*\}/`：非贪婪地在「缩进后的第一个 `}`」
+ * 收手 —— 函数里有 `if (…) { … }` 就先截断在那里。实测 `claimBounty` 的
+ * 三条结果码分支全在嵌套块之后，整条被漏扫（第六轮）。
+ */
+function functionBodies(src: string): { fn: string; body: string }[] {
+  const out: { fn: string; body: string }[] = [];
+  for (const m of src.matchAll(/function (\w+)\([^)]*\)[^{]*\{/g)) {
+    const start = m.index! + m[0].length;
+    let depth = 1;
+    let i = start;
+    for (; i < src.length && depth > 0; i += 1) {
+      if (src[i] === "{") depth += 1;
+      else if (src[i] === "}") depth -= 1;
+    }
+    out.push({ fn: m[1]!, body: src.slice(start, i - 1) });
+  }
+  return out;
 }
 
 /**
@@ -74,14 +114,7 @@ interface Finding {
  */
 function findOneSidedReceipts(src: string, file: string): Finding[] {
   const out: Finding[] = [];
-  // 按函数切块:`function name(...) { … }` 到下一个顶层 `}`
-  /*
-   * 结尾按**缩进**判（`\n  }`）—— 样本与真实代码都是缩进过的。
-   * 第一版写成 `\n\}`，于是「地基」那几条样本（前面有缩进）一个都匹配不到。
-   */
-  for (const m of src.matchAll(/function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\s*\}/g)) {
-    const fn = m[1]!;
-    const body = m[2]!;
+  for (const { fn, body } of functionBodies(src)) {
     const codes = [...body.matchAll(/r\s*===\s*"([\w]+)"/g)].map((x) => x[1]!);
     if (codes.length === 0) continue;
     const failures = [...new Set(codes.filter((c) => FAILURE_CODES.has(c)))];
@@ -143,5 +176,30 @@ describe("「失败都有话说，成功没有」这个形状", () => {
         if (r === "poor") notify("没钱", "warn");
       }`;
     expect(findOneSidedReceipts(oneFailure, "x").length, "一条失败也算 —— 太宽").toBe(0);
+
+    /*
+     * 第六轮地基:分支落在**嵌套块之后**时也必须读到。
+     * 旧写法在这里截断,`doThing` 会被当成「没有码」跳过 —— 正是 `claimBounty`
+     * 被漏过的原因(装备单先开点选窗,return 之后的交货分支全在块外)。
+     */
+    const afterNestedBlock = `
+      function doThing(idx: number): void {
+        const slot = board.find((o) => o.idx === idx);
+        if (slot && slot.kind === "equip") {
+          pick.value = idx;
+          return;
+        }
+        const r = svc.go();
+        if (r === "insufficient") notify("货不够", "warn");
+        else if (r === "expired") notify("换新单了", "warn");
+      }`;
+    const nested = findOneSidedReceipts(afterNestedBlock, "x");
+    expect(nested.length, "嵌套块之后的分支被截断了 —— 这个形状会继续漏").toBe(1);
+    expect(nested[0]!.fn).toBe("doThing");
+
+    // 新码表本身也要认得出:insufficient / nobag 是失败码,不是中性词
+    for (const code of ["insufficient", "nobag", "needsPick", "claimed"]) {
+      expect(FAILURE_CODES.has(code), `失败码表漏了 ${code}`).toBe(true);
+    }
   });
 });

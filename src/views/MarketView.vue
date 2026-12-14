@@ -8,7 +8,7 @@ import { focusListRow } from "@/composables/useListFocus";
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useMarketStore } from "@/stores/market";
-import { useBountyStore } from "@/stores/bounty";
+import { useBountyStore, type BountyReceipt } from "@/stores/bounty";
 import { useInventoryStore } from "@/stores/inventory";
 import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
@@ -408,10 +408,34 @@ function claimBounty(idx: number): void {
     equipPick.value = idx;
     return;
   }
-  const r = bounty.claim(idx);
-  if (r === "insufficient") notify("材料或丹药不足,交不了货", "warn");
-  else if (r === "nobag") notify("行囊里没有够阶的兵刃", "warn");
-  else if (r === "expired") notify("悬赏已换新单,请按新单再交", "warn");
+  const r = bounty.claimWithReceipt(idx);
+  if (r.code === "insufficient") notify("材料或丹药不足,交不了货", "warn");
+  else if (r.code === "nobag") notify("行囊里没有够阶的兵刃", "warn");
+  else if (r.code === "expired") notify("悬赏已换新单,请按新单再交", "warn");
+  else if (r.code === "ok") notify(bountyReceiptText(r), "success");
+}
+
+/**
+ * 交货的成功回执 —— 数额只读 store 的**实际入账**回执。
+ *
+ * 第六轮审计:成交那条原先一声不响(只处理三种失败码),而玩家交掉的是货 ——
+ * 与第 190 轮判过的「购入成功没有话」同一形状。数额不许在这里另算:
+ * 材料单的赏格与丹药添头都在 store 入账,回执即那一笔。
+ */
+function bountyReceiptText(r: BountyReceipt): string {
+  const parts = ["已交货"];
+  if (toNum(r.stone) > 0) parts.push(`得灵石 ${formatGN(r.stone)}`);
+  if (r.dust > 0) parts.push(`器灵尘 ${r.dust}`);
+  if (r.wudao > 0) parts.push(`悟道点 +${r.wudao}`);
+  return parts.join(" · ");
+}
+
+/** 贡器的成功回执:说出交的是哪一件(不可逆),石与尘读 store 回执 */
+function equipBountyReceiptText(name: string, r: BountyReceipt): string {
+  const parts = [`已贡「${name}」`];
+  if (toNum(r.stone) > 0) parts.push(`得灵石 ${formatGN(r.stone)}`);
+  if (r.dust > 0) parts.push(`器灵尘 ${r.dust}`);
+  return parts.join(" · ");
 }
 
 /** 正在点选交付兵刃的那单悬赏(idx;null = 未在挑) */
@@ -539,10 +563,20 @@ watch(equipCandidates, (rows) => {
 
 function deliverPicked(uid: string): void {
   if (equipPick.value === null) return;
-  const r = bounty.claimEquip(equipPick.value, uid);
+  // 名字要在交出**之前**取:成交后这件已不在行囊
+  const picked = inventory.bagItems.find((it) => it.uid === uid);
+  const r = bounty.claimEquipWithReceipt(equipPick.value, uid);
   equipPick.value = null;
-  if (r === "insufficient") notify("这件不够阶,换一件", "warn");
-  else if (r === "expired") notify("悬赏已换新单,请按新单再交", "warn");
+  if (r.code === "insufficient") notify("这件不够阶,换一件", "warn");
+  else if (r.code === "expired") notify("悬赏已换新单,请按新单再交", "warn");
+  else if (r.code === "ok")
+    notify(
+      equipBountyReceiptText(
+        picked ? (equipmentTemplate(picked.templateId)?.name ?? "兵刃") : "兵刃",
+        r,
+      ),
+      "success",
+    );
 }
 
 /** 贡这柄可得(随所交之品现算,与交货结算同源 —— 交哪件前先亮价) */
