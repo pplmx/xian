@@ -158,7 +158,8 @@ CPU profile 的热点分散在 Pinia 响应式克隆/订阅、可解锁项扫描
 
 ### 测试套件并行 shard（1.33x）
 
-`saveEnvelopeFuzz` 的 5,000 组原本串行在单个 worker 上（约 96s）。改为 4 个
-1,250 组的 shard（不同随机种子区间）后，Vitest 用 4 个 worker 并发：
-同一天同一台机器，`bun run test` 墙钟 **105.7s → 79.5s（约 1.33x）**，
-总组数仍是 5,000，断言与种子区间只增不减。复现：`bun run test`。
+`saveEnvelopeFuzz` 的 5,000 组原本串行在单个 worker 上（约 96s），
+`saveEnvelopeShapeFuzz` 的 2,000 组也串行（约 66s），两者是整套测试的长尾。
+分别拆成 4×1,250 与 2×1,000 的 shard（种子区间不同、总量不变）后：
+同一天同一台机器，`bun run test` 墙钟 **105.7s → 68.5s（约 1.54x）**。
+断言与种子区间只增不减。复现：`bun run test`。

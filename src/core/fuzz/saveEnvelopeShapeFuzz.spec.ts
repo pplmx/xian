@@ -1937,13 +1937,20 @@ describe("整档新形状 fuzz · F71–F74", () => {
 
   const PROPERTY_SEEDS = [20261201, 20261202, 20261203, 20261204] as const;
   const PROPERTY_RUNS = 500; // 4 × 500 = 2,000 组
+  /*
+   * 2,000 组按 2 个 shard 并行（每 shard 2 个种子 ×500）。单文件顺序跑
+   * 约 66s，是整套测试的最长尾；拆开后两个 worker 并发，断言与种子不变。
+   */
+  const SHARDS = Math.max(1, Number(process.env.SHAPE_SHARDS ?? 2));
+  const SHARD = Math.min(SHARDS - 1, Math.max(0, Number(process.env.SHAPE_SHARD ?? 0)));
+  const SEEDS = PROPERTY_SEEDS.filter((_, i) => i % SHARDS === SHARD);
 
-  it(`属性：${PROPERTY_SEEDS.length} 种子 × ${PROPERTY_RUNS} 组新形状，修形不抛且收敛`, () => {
+  it(`属性：${SEEDS.length} 种子 × ${PROPERTY_RUNS} 组新形状，修形不抛且收敛`, () => {
     const base = makeBase();
     const touched = new Set<SliceId>();
     const failures = new Map<string, { count: number; sample: string; minimal: string }>();
     const seenFamilies = new Set<string>();
-    for (const seed of PROPERTY_SEEDS) {
+    for (const seed of SEEDS) {
       for (let i = 0; i < PROPERTY_RUNS; i += 1) {
         const mutations = generateMutations(seed, i, base);
         for (const m of mutations) touched.add(m.slice);
