@@ -20,6 +20,33 @@ export interface InventoryChapter {
   hint: string;
 }
 
+export interface InventoryListHintInput {
+  total: number;
+  start: number;
+  shown: number;
+  scope: "all" | "new";
+  newItemCount: number;
+}
+
+/**
+ * 藏品清单的读数 —— 空清单不再拼出「现看 1–0」。
+ *
+ * `listWindow` 对空清单给 `start = shown = 0`，而「第 start+1–shown 件」的
+ * 惯用写法会把它读成「现看 1–0」：下界 1、上界 0，玩家可见的假区间。
+ * `shown` 为 0 时只报件数；非空时才报真实区间。新得提示沿用原口径。
+ */
+export function inventoryListHint(input: InventoryListHintInput): string {
+  const total = Number.isFinite(input.total) ? Math.max(0, Math.trunc(input.total)) : 0;
+  const shown = Number.isFinite(input.shown) ? Math.max(0, Math.trunc(input.shown)) : 0;
+  const start = Number.isFinite(input.start) ? Math.max(0, Math.trunc(input.start)) : 0;
+  if (total <= 0) return input.scope === "new" ? "0 件本次新得" : "0 件";
+  if (shown <= 0) return `${total} 件`;
+  const range = `现看 ${start + 1}–${shown}`;
+  if (input.scope === "new") return `${total} 件本次新得 · ${range}`;
+  const newText = input.newItemCount ? ` · 新得 ${input.newItemCount} 件先列` : "";
+  return `${total} 件${newText} · ${range}`;
+}
+
 const CHAPTER_SPECS = {
   equip: [
     {

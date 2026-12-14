@@ -72,6 +72,13 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 `__proto__`、深嵌套、日期串与 `2^53+1`。先用 4 个种子跑 20,000 组搜出 F69/F70
 与 B54–B56；修复后用另 4 个种子复验，又搜出 B57/B58 并补登记；再以同一批种子
 跑 20,000 组全绿。见「第三十一批：整档坏数字形状（F69/F70）」。
+第三十二批继续整档信封，但换的是**成体系的新形状族**：嵌套数组、
+own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、同键重复实体、
+半成品 GNum、跨分片交叉坏值、强制转原始值的对象与重复 JSON 键。搜猎阶段先用
+1 个种子 × 2,000 组复现 F71、用定向用例复现 F72–F74；修复后以 8 个种子
+× 10,000 = 80,000 组复跑全绿，再落 4 个种子 × 500 = 2,000 组的正式属性。
+搜出并修复 **4 条缺陷**（F71–F74），另登记 1 条边界（B59）。见
+「第三十二批：整档新形状族（F71–F74）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 61 个。
 
 ## 结论
@@ -289,6 +296,16 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   不重建 VeinId 白名单，整片写成 `{m:1e308,e:1e308}` 时未知键被引擎求和成
   `veinTotal=Infinity`，灵脉投点永久判「容量已尽」（F70）。另登记 5 条只修形状、不修
   语义的边界（B54–B58）。见「第三十一批：整档坏数字形状（F69/F70）」。
+- 第三十二批在 `src/core/fuzz/` 补 1 个 spec（整档新形状族，含 2,000 组属性循环），
+  搜出并修复 **4 条缺陷**：`player.sanitizeHeritageUses` 的裸 `Number(n)` 被 own
+  `{"toString":null}` 打成修形第一站 `TypeError`，player 整站跳过（F71）；
+  `loadouts.sanitize` 只查外层，坏的 `subGongfa` 元素 / `equipment` 槽值 / `name`
+  让点「切换构筑」时 `applyLoadout` 抛同一错误（F72）；`sanitizeVoidWorld` 只验
+  `foes[].name`，半截虚界让天界远征预估/进层在 `shape.skills.map` 抛
+  `Cannot read properties of undefined`（F73）；`worldRun.sealedMods` 被 `{...run}`
+  原样透传，fate 在途远征下一步经 `runSnap → stackedMods` 抛 ToPrimitive（F74）。
+  另登记 1 条边界（B59：忆战快照的非归一 GNum / 超大法宝等级）。见
+  「第三十二批：整档新形状族（F71–F74）」。
 
 ```bash
 cd /workspace/xian
@@ -5004,6 +5021,154 @@ bun run test -- src/core/fuzz/market* dongfu* marketStock veinService veinVisibi
 正式套件 ≤5,000 组）；本页与 `docs/verification/invariants.md` 同步。
 临时 probe 与最小复现文件只用于搜猎，交付前删除（不在商品目录留下路径）；
 `/tmp` 下的种子摘要不入库。未提交 git。
+
+## 第三十二批：整档新形状族（F71–F74）
+
+前两组都只改**一个字段的值**（数 / 字符串 / 简单对象 / 数字类坏形）。这一批把同一张
+17 片信封的输入空间换成**成体系的形状族**，并专门造「跨分片交叉坏值」——两处共读
+同一个事实（称号、灵兽、构筑、器魂、虚界远征、收录表…），一处坏一处好。
+
+### 输入空间与规模
+
+```text
+分片      17 个持久化分片；前 17 轮按分片轮转，保证每片至少被改坏一次
+形状族    嵌套数组（[[{}]] / [null, [], {}] / 数组套对象）
+          own __proto__ / constructor.prototype（JSON.parse 才造得出的 own 属性）
+          超长字符串 4k~64k（含 NUL / 换行）
+          日期串与伪时间戳（ISO / 0000-00-00 / 9999-…）
+          半成品 GNum（{m:1} / {m:1,e:"2"} / {m:null,e:null} / 非归一 {m:1e308,e:1e308}）
+          强制转原始值对象（{"toString":null} / {"toString":{},"valueOf":{}}）
+          同键重复实体（同 uid / defId / idx / targetId 的数组元素各带不同坏值）
+          跨分片交叉坏值（18 组共读事实：player↔quests、loadouts↔inventory/cultivation、
+            endgame.souls↔equippedSouls、voidWorld↔worldRun、cleared↔revived↔suppressed…）
+          重复 JSON 键（同一分片/同一字段在信封原文出现两次，解析器取末次）
+          整片替换（null / 对象 / 数组；game 仍保持对象以过导入门槛）
+路径      17 片共 300+ 条：player 76 / endgame 60 / adventure 33 / quests 22 /
+          inventory 18 / lore 17 / settings 16 / market 15 / apprentice 12 /
+          cultivation 11 / dongfu 11 / loadouts 11 / bounty 10 / resources 9 /
+          game 7 / diag 6 / pacing 5
+每例      1~6 处；20% 跨分片交叉、16% 同键重复、16% 整片替换、其余路径随机组合
+搜猎      种子 20261201 × 2,000 组复现 F71（26 次站失败）；F72–F74 由定向用例复现
+复跑      修复后 8 种子（20261201–20261208）× 10,000 = 80,000 组，failures=0
+正式回归  4 种子 × 500 = 2,000 组（+ 11 条定向用例，正式套件 ≤5,000 组）
+探针      每例扫 17 片 $state 的全部非有限值，加资源非负 / qi≤bank / major·sub 整数 /
+          坊市与灵脉设计域 / 器魂与构筑引用等不变量；再读全部 store 的 computed 与
+          views 使用的 core 纯函数（含 `applyLoadout`、`worldFoeSnap`、忆战）；
+          每 10 组做一次「修形两次 → 三次」的 $state 收敛比对
+```
+
+### F71：修形链第一站的裸 `Number()`（真缺陷，已修）
+
+最小输入：
+
+```text
+data={game:{started:true}, player:{major:3,
+  reincarnation:{count:3, heritageUses:{danxin:{"toString":null}}}, nemeses:"x"}}
+```
+
+`src/stores/player.ts` 的 `sanitizeHeritageUses` 用裸 `Number(n)` 转传承用量：
+`Number({"toString":null})` 抛 `TypeError: Cannot convert object to primitive value`。
+player 是 `sanitizeOfflineInputs()` 的**第一站**，逐站隔离把这个异常接住后，player
+整站不再修形 —— 实测同一份档里 `nemeses:"x"` 原样留到消费侧（`linggen` / `regionStats`
+同理）。这不是「一个字段没修」，是「第一站之后的全部 player 字段没修」。
+
+**修法**：与非数字同口径 —— `Math.floor(asFiniteNumber(n, 0, 0))`，非有限/非数字
+视为未使用并丢键，正整数按各传承上限（丹心 3 炉、其余每世一次）钳。单键坏值不再
+能让整站抛错。
+
+### F72：构筑快照只查外层（真缺陷，已修）
+
+最小输入：`loadouts.list=[{id:"l1", name:12345, seal:{}, mainGongfa:{},
+subGongfa:[{"toString":null},"m_taixuan"], artifactIds:[{"toString":null}],
+equipment:{weapon:{"toString":null}, bogusSlot:"x"}}]`。
+
+旧 `stores/loadouts.ts` 只滤「id 是字符串、equipment 是对象、两个数组栏是数组」，
+元素与槽值原样保留。点「切换构筑」时 `applyLoadout` 走到
+`cultivation.learned[g]`，对象当属性键 → `Cannot convert object to primitive value`；
+`name` 写进模板串也会抛同一错误。
+
+**修法**：`sanitize` 逐项收形 —— `subGongfa`/`artifactIds` 只留非空字符串并去重，
+`equipment` 槽位必须是真实 `EquipSlot` 且值是非空字符串，`name`/`seal`/`mainGongfa`
+只收字符串（name 按写入口同一上限裁）；外层坏形状仍整条丢。`applyLoadout` 内再挡一次
+非字符串 uid / 非字符串 subGongfa / artifactIds，防内存里被别的路径写坏。
+
+### F73：虚界只验敌名（真缺陷，已修）
+
+最小输入：`endgame.voidWorld={id:"void",name:"虚界",seal:"虚",desc:"虚界",
+anchorTier:1,entryCost:10,rewardDaoSource:2,fights:3,healBetweenPct:0.1,
+ruleText:["规则"],rules:{},foes:[{name:"虚影"}],
+guardian:{name:"守界者",skills:[]},routes:[[{foe:{name:"虚影"}},…],…×3]}`。
+
+旧 `sanitizeVoidWorld` 通过；随后 `worldFoeSnap` / `previewFight` 读
+`shape.skills.map` → `Cannot read properties of undefined (reading 'map')`
+（实测 `expeditionForecastFoes(world)[0]` 只有 `{name}`）。天界页远征预估与
+进层/挑战界主都走这条消费链，属坏档可达的渲染/操作崩溃。
+
+**修法**：按消费侧真正读到的 `WorldFoeShape` 全形验证（name/icon/
+atkR/defR/hpR/speed/skills[*]/mods），guardian 与 routes 每个节点同理；
+`rules` 里会被 `mergeRules` 做乘法的字段也逐项收成有限数字。
+一只敌读不出来就把**整块世界作废**（`voidWorld=null`，界面回到「虚门待窥」，
+在途虚界远征随世界一并作废），不补造半截世界。回归同时钉住建制侧兼容：把真实
+`CELESTIAL_WORLDS[0]` 换上 `id:"void"` 的完整世界必须原样留下、预估消费不抛。
+
+### F74：worldRun 原样透传 sealedMods（真缺陷，已修）
+
+最小输入：`endgame.daoPath="fate"`，`worldRun` 正常但在途快照里写
+`sealedMods:{attackPct:{"toString":null}}`。
+
+`worldRun` 修形用 `{...run}` 保留 `sealedMods`；fate 玩家点下一步时
+`chooseRouteNode → fightStep → runSnap → stackedMods` 对词条值做 `*` →
+`TypeError: Cannot convert object to primitive value`。非对象值则退化成 NaN 词条。
+
+**修法**：新增 `sanitizeStatMods`，`sealedMods` 只留「有限数字」的键；整块没有可读
+词条就丢掉这个字段。`worldRun` 的其余数值字段仍按既有口径夹回。
+
+### 故障注入（确认判别力）
+
+四条修复各有「父版本旧实现逐字转录」的注入用例，同一份输入在旧实现下必红：
+
+```text
+F71  旧 sanitizeHeritageUses（裸 Number）  → station failed: player: Cannot convert object to primitive value
+F72  旧 loadouts.sanitize（只查外层）      → 旧 applyLoadout 表达式用对象当属性键抛同一错误
+F73  旧 sanitizeVoidWorld（浅层）          → worldFoeSnap / previewFight 抛 reading 'map'
+F74  旧 worldRun（{...run} 透传）          → chooseRouteNode 抛 Cannot convert object to primitive value
+```
+
+新实现下同一批输入不抛且形状被修回；注入用例与属性循环都在
+`src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts` 里可执行。
+
+### 边界（只登记，不修）
+
+- **B59 忆战快照不归一 GNum / 不夹法宝等级**：`sanitizeMarkReplay` 只验 m/e 有限、
+  artifact `level` 有限，`{m:1e308,e:1e308}` 与 `level:1e308` 原样保留；
+  `replayMark` 会打出 `dmg:"4.66e1e+308"`、`hpLeftPct:1e-308` 这类量级失真的读数
+  （不抛、忆战无奖励）。改它会动「忆战按当年快照原样重打」的既有口径，本批只登记。
+
+### 运行与范围
+
+```text
+搜猎基线    种子 20261201 × 2,000 组：F71 命中 26 次；F72–F74 由定向用例复现
+修复后复跑  8 种子（20261201–20261208）× 10,000 = 80,000 组：failures=0
+            分 32 个 2,500 组子进程跑（单 worker 约 5,000 组后 RSS 逼近 Node 堆上限；
+            分块只是进程卫生，生成器与断言不变，逐块证据在 /tmp/fuzz23d-*.log）
+bun run test -- src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts   12 passed（含 2,000 组属性，约 57s）
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts
+  src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts              2 files / 16 tests passed（既有 5,000 + 1,200 组）
+bun run test -- src/stores/loadouts.spec.ts src/stores/endgame.spec.ts
+  src/core/loadoutService.spec.ts src/core/heritageEffects.spec.ts
+  src/core/formal/sanitizeTotalLaws.spec.ts src/core/voidWorldPool.spec.ts
+  src/core/worldGen.spec.ts src/core/expedition.spec.ts      8 files / 62 tests passed
+bun run type-check                                           exit=0
+vp lint（5 个改动文件）                                        0 warning / 0 error
+vp fmt --check（同 5 个文件）                                   格式正确
+rumdl check（本页与 invariants.md）                             0 issue
+```
+
+修复落在 `src/stores/player.ts`（F71）、`src/stores/loadouts.ts` + `src/core/loadoutService.ts`
+（F72）、`src/stores/endgame.ts`（F73/F74）；新增
+`src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts`（11 条定向用例 + 2,000 组属性循环，
+正式套件 ≤5,000 组）；本页与 `docs/verification/invariants.md` 同步。临时 probe 与
+最小复现只用于搜猎，交付前删除；未提交 git。
 
 ## 没覆盖的 Bug 与原因
 

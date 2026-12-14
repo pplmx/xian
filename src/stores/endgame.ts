@@ -3,11 +3,15 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import type {
   CelestialWorldDef,
+  CombatRules,
+  CombatSkill,
   DaoMark,
   DaoPathId,
   MarkReplay,
   StatMods,
+  WorldFoeShape,
   WorldRunState,
+  WorldRouteNode,
 } from "@/types";
 import { persistConfig } from "@/utils/storage";
 import { mergeMods } from "@/core/statsCalc";
@@ -38,6 +42,156 @@ export interface TrialRecord {
 
 /** 路线远征进行时(可跨会话续行) */
 export const MAX_MARKS = 60;
+
+function finiteOrUndefined(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * 词条表修形（`StatMods`）—— 坏形状不许进战斗算式。
+ *
+ * 消费侧 `stackedMods` / `mergeRules` 会把词条值直接做 `+` / `*`：一个 own
+ * `{"toString":null}` 写在 `worldRun.sealedMods.attackPct` 上，`* 1` 就抛
+ * `TypeError: Cannot convert object to primitive value`（F74）；字符串/对象值则退化成
+ * NaN 词条。故只留「有限数字」的键；一个都没有时整块作废（返回 undefined）。
+ *
+ * 不按设计域夹上下界 —— 词条可正可负（封印是负值），合法大值由结算侧自己的
+ * 阈值/量纲管；这里只回答「这个值能不能参与算术」。
+ */
+function sanitizeStatMods(raw: unknown): StatMods | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: StatMods = {};
+  let any = false;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const n = finiteOrUndefined(value);
+    if (n === undefined) continue;
+    out[key as keyof StatMods] = n;
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+/**
+ * 战斗规则修形 —— `mergeRules` 对每个数值字段做乘法/取小。
+ * 非有限或非数字的字段直接丢掉（等价于「这一条规则没写」），不留下会让
+ * `mergeRules` 抛 ToPrimitive 错的原始对象。
+ */
+function sanitizeCombatRules(raw: unknown): CombatRules | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Partial<CombatRules>;
+  const out: CombatRules = {};
+  for (const key of [
+    "maxRounds",
+    "playerAtkMult",
+    "enemyAtkMult",
+    "enemyHpMult",
+    "healMult",
+    "shieldCapRatio",
+    "playerStartHpPct",
+  ] as const) {
+    const n = finiteOrUndefined(r[key]);
+    if (n !== undefined) out[key] = n;
+  }
+  const playerExtraMods = sanitizeStatMods(r.playerExtraMods);
+  if (playerExtraMods) out.playerExtraMods = playerExtraMods;
+  const enemyExtraMods = sanitizeStatMods(r.enemyExtraMods);
+  if (enemyExtraMods) out.enemyExtraMods = enemyExtraMods;
+  const per = r.perRounds;
+  if (per && typeof per === "object" && !Array.isArray(per)) {
+    const interval = finiteOrUndefined((per as { interval?: unknown }).interval);
+    const playerHealPct = finiteOrUndefined((per as { playerHealPct?: unknown }).playerHealPct);
+    const playerShieldPct = finiteOrUndefined(
+      (per as { playerShieldPct?: unknown }).playerShieldPct,
+    );
+    const enemyAtkGrowth = finiteOrUndefined((per as { enemyAtkGrowth?: unknown }).enemyAtkGrowth);
+    if (
+      interval !== undefined &&
+      playerHealPct !== undefined &&
+      playerShieldPct !== undefined &&
+      enemyAtkGrowth !== undefined
+    ) {
+      out.perRounds = { interval, playerHealPct, playerShieldPct, enemyAtkGrowth };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * 世界敌形全验证（F73）—— 消费侧 `worldFoeSnap` 读 `name/icon/atkR/defR/hpR/
+ * speed/skills/mods`，`previewFight` 还直接 `shape.skills.map`。
+ *
+ * `sanitizeVoidWorld` 从前只验 `foes[].name`，于是 `foes:[{name:"虚影"}]` 能过修形，
+ * 天界页远征预估与进层在 `shape.skills.map` 当场抛 TypeError。这里按 `WorldFoeShape`
+ * 全形收：一个字段读不出来就整只敌作废，由调用方把整块世界作废（不猜、不补）。
+ */
+function sanitizeWorldFoe(raw: unknown): WorldFoeShape | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const f = raw as Partial<WorldFoeShape>;
+  if (typeof f.name !== "string" || !f.name) return null;
+  if (typeof f.icon !== "string") return null;
+  const atkR = finiteOrUndefined(f.atkR);
+  const defR = finiteOrUndefined(f.defR);
+  const hpR = finiteOrUndefined(f.hpR);
+  const speed = finiteOrUndefined(f.speed);
+  if (
+    atkR === undefined ||
+    defR === undefined ||
+    hpR === undefined ||
+    speed === undefined ||
+    atkR < 0 ||
+    defR < 0 ||
+    hpR < 0 ||
+    speed < 0
+  )
+    return null;
+  if (!Array.isArray(f.skills)) return null;
+  const skills: CombatSkill[] = [];
+  for (const rawSkill of f.skills) {
+    if (!rawSkill || typeof rawSkill !== "object" || Array.isArray(rawSkill)) return null;
+    const s = rawSkill as Partial<CombatSkill>;
+    if (typeof s.name !== "string") return null;
+    const mult = finiteOrUndefined(s.mult);
+    const rate = finiteOrUndefined(s.rate);
+    if (mult === undefined || rate === undefined) return null;
+    skills.push({
+      name: s.name,
+      mult,
+      rate,
+      ...(typeof s.effect === "string" ? { effect: s.effect } : {}),
+    });
+  }
+  const mods = sanitizeStatMods(f.mods);
+  return {
+    name: f.name,
+    icon: f.icon,
+    atkR,
+    defR,
+    hpR,
+    speed,
+    skills,
+    ...(mods ? { mods } : {}),
+  };
+}
+
+/** 路线节点全验证：`foe` 必须完整；`bonus` 必须有限；`rules` 按规则修形后保留 */
+function sanitizeWorldRouteNode(raw: unknown): WorldRouteNode | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const n = raw as Partial<WorldRouteNode>;
+  const foe = sanitizeWorldFoe(n.foe);
+  if (!foe) return null;
+  const bonus = finiteOrUndefined(n.bonus);
+  if (bonus === undefined) return null;
+  const rules = sanitizeCombatRules(n.rules);
+  return {
+    id: typeof n.id === "string" ? n.id : "",
+    name: typeof n.name === "string" ? n.name : "",
+    desc: typeof n.desc === "string" ? n.desc : "",
+    foe,
+    ...(rules ? { rules } : {}),
+    bonus,
+    riskText: typeof n.riskText === "string" ? n.riskText : "",
+  };
+}
 
 /**
  * 道痕的忆战快照 —— 只收**消费侧读得下去**的形状。
@@ -104,24 +258,37 @@ function sanitizeVoidWorld(raw: unknown): CelestialWorldDef | null {
     return null;
   if (!Array.isArray(w.ruleText) || w.ruleText.length === 0) return null;
   if (w.ruleText.some((line) => typeof line !== "string")) return null;
+  // 从前只认 `w.rules` 是对象、`foes[].name` 是字符串就算通过 —— F73：`worldFoeSnap`
+  // 还要 `skills.map`，半截敌形能把天界远征预估/进层打崩。这里按消费侧真正读到的
+  // 形状逐只全验证；任一只读不出来，整个世界作废（返回 null，界面回到「虚门待窥」）。
   if (!w.rules || typeof w.rules !== "object" || Array.isArray(w.rules)) return null;
+  const rules = sanitizeCombatRules(w.rules) ?? {};
   if (!Array.isArray(w.foes) || w.foes.length === 0) return null;
-  if (w.foes.some((f) => !f || typeof f !== "object" || typeof f.name !== "string")) return null;
-  if (
-    !w.guardian ||
-    typeof w.guardian !== "object" ||
-    typeof w.guardian.name !== "string" ||
-    !Array.isArray(w.guardian.skills)
-  )
-    return null;
+  const foes: WorldFoeShape[] = [];
+  for (const rawFoe of w.foes) {
+    const foe = sanitizeWorldFoe(rawFoe);
+    if (!foe) return null;
+    foes.push(foe);
+  }
+  const guardian = sanitizeWorldFoe(w.guardian);
+  if (!guardian) return null;
   if (!Array.isArray(w.routes) || w.routes.length !== EXPEDITION_ROUTE_LAYERS) return null;
+  const routes: [WorldRouteNode, WorldRouteNode][] = [];
   for (const row of w.routes) {
     if (!Array.isArray(row) || row.length < 2) return null;
-    for (const n of row) {
-      if (!n || typeof n !== "object" || !n.foe || typeof n.foe.name !== "string") return null;
-    }
+    const left = sanitizeWorldRouteNode(row[0]);
+    const right = sanitizeWorldRouteNode(row[1]);
+    if (!left || !right) return null;
+    routes.push([left, right]);
   }
-  return { ...w, starTied: w.starTied === true ? true : undefined };
+  return {
+    ...w,
+    rules,
+    foes,
+    guardian,
+    routes,
+    starTied: w.starTied === true ? true : undefined,
+  };
 }
 
 export const useEndgameStore = defineStore(
@@ -241,8 +408,17 @@ export const useEndgameStore = defineStore(
         if (!worldOk) {
           worldRun.value = null;
         } else {
+          /*
+           * 逆命契封印的词条快照是**可选**字段，此前 `{...run}` 原样透传：
+           * `sealedMods.attackPct = {"toString":null}` 能过修形，下一步战斗
+           * `runSnap → stackedMods` 用对象做乘法，当场抛 ToPrimitive（F74）；
+           * 字符串/对象值还会退化成 NaN 词条。故与 worldRun 的其余数值字段同一纪律：
+           * 只留能参与算术的有限数字键，整块没有可读词条就丢掉这个字段。
+           */
+          const { sealedMods: rawSealedMods, ...runRest } = run;
+          const sealedMods = sanitizeStatMods(rawSealedMods);
           worldRun.value = {
-            ...run,
+            ...runRest,
             pactId: typeof run.pactId === "string" ? run.pactId : null,
             gateId: typeof run.gateId === "string" ? run.gateId : null,
             layer: Math.min(
@@ -266,6 +442,7 @@ export const useEndgameStore = defineStore(
              * 因为 worldRun 的 worldId 与 starTied 的对应关系属于结算侧的判断。
              */
             starFavor: Math.min(STAR_FAVOR_REWARD_MULT, asFiniteNumber(run.starFavor, 1, 1)),
+            ...(sealedMods ? { sealedMods } : {}),
           };
         }
       }

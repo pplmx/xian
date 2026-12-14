@@ -751,7 +751,7 @@ import { useBrewing } from "@/composables/useBrewing";
 import { useNow } from "@/composables/useNow";
 import { useRouteTab } from "@/composables/useRouteTab";
 import { INVENTORY_CHAPTERS } from "@/ui/navigation";
-import { inventoryChapter, type InventoryTab } from "@/ui/inventoryDesk";
+import { inventoryChapter, inventoryListHint, type InventoryTab } from "@/ui/inventoryDesk";
 import { activeVowTaboo } from "@/core/samsaraService";
 
 const inventory = useInventoryStore();
@@ -929,11 +929,13 @@ const hiddenNewCount = computed(
 /** 这一批真正放出多少件 —— 按钮文案与 data-promised 共用,不许各算一遍 */
 const itemPromise = computed(() => nextRevealCount(itemPage.value.hidden, INVENTORY_RENDER_BATCH));
 const itemListHint = computed(() => {
-  const total = visibleItems.value.length;
-  const range = `现看 ${itemPage.value.start + 1}–${itemPage.value.shown}`;
-  if (itemScope.value === "new") return `${total} 件本次新得 · ${range}`;
-  const newText = inventory.newItemCount ? ` · 新得 ${inventory.newItemCount} 件先列` : "";
-  return `${total} 件${newText} · ${range}`;
+  return inventoryListHint({
+    total: visibleItems.value.length,
+    start: itemPage.value.start,
+    shown: itemPage.value.shown,
+    scope: itemScope.value,
+    newItemCount: inventory.newItemCount,
+  });
 });
 const moreItemsLabel = computed(() => {
   const next = itemPromise.value;

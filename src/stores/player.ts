@@ -751,10 +751,25 @@ export const usePlayerStore = defineStore(
       const out: Record<string, number> = {};
       for (const [id, n] of Object.entries(src)) {
         if (!heritageDef(id)) continue;
-        const v = Number(n);
+        /*
+         * 只认真正的有限数字 —— **不许用 `Number(n)`**。
+         *
+         * 坏档/手改档可以把 own `{"toString":null}` 写成某一门传承的用量；`Number()`
+         * 对它会抛 `TypeError: Cannot convert object to primitive value`。player 是
+         * `sanitizeOfflineInputs()` 的**第一站**，这一抛不是「少修一个字段」：
+         * 整站被 try/catch 跳过，后面的 linggen / nemeses / regionStats 全保留坏形状
+         * （与 F69 的 market 裸 `Number` 同一形状；F71）。
+         *
+         * 字符串数字仍按旧口径接受（历史档常把计数写成 "7"）；对象/数组/布尔等
+         * 非原始数字一律视为未使用并丢键。正整数按各传承上限钳；先取整再判 > 0，
+         * 避免 0.5 这种值首修留下 0 键、二次修才删的漂移（B57 同一形状）。
+         */
+        const numeric =
+          typeof n === "number" ? n : typeof n === "string" && n.trim() !== "" ? Number(n) : NaN;
+        const v = Math.floor(asFiniteNumber(numeric, 0, 0));
         // 按各传承上限钳(丹心 3 炉、其余每世一次):毁档超限可永久锁死保底,须自愈归位
         const max = craftGuaranteeCrafts([id as HeritageId]) || 1;
-        if (Number.isFinite(v) && v > 0) out[id] = Math.min(Math.floor(v), max);
+        if (v > 0) out[id] = Math.min(v, max);
       }
       return out;
     }

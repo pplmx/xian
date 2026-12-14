@@ -176,3 +176,17 @@ export function pillSellPrice(pillId: string): GNum {
 export function materialSellPrice(major: number): GNum {
   return mulN(stoneByTier(major, MARKET_SELL_MAT_STONE_UNITS), MARKET_MAT_COUNT);
 }
+
+/**
+ * 一批材料的「尚差」—— 售料按钮的置灰、按钮文案与实际扣料门槛同读这一份。
+ *
+ * 灵草的 `held` 必须传 `resources.herb`（Σ 五档），不是当前品阶的存量：
+ * 结算 `stores/market.sellMaterial` 走 `spendHerbsAll`，升级后攒下的旧品阶草
+ * 照样能卖。若这里按当前品阶算，就会重演「库存有却卖不了」——只是从门店层
+ * 挪到了按钮的置灰条件里。
+ */
+export function materialSellShortfall(held: number, batch = MARKET_MAT_COUNT): number {
+  const have = Number.isFinite(held) ? Math.max(0, Math.floor(held)) : 0;
+  const need = Number.isFinite(batch) ? Math.max(0, Math.floor(batch)) : 0;
+  return Math.max(0, need - have);
+}

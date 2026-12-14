@@ -31,6 +31,7 @@ import {
   consignPrice,
   pillSellPrice,
   materialSellPrice,
+  materialSellShortfall,
 } from "@/core/marketService";
 import {
   INVENTORY_RENDER_BATCH,
@@ -388,9 +389,15 @@ function sellMat(matId: "herb" | "ore"): void {
   else notify(`${label}不足 ${MARKET_MAT_COUNT}，这一批卖不成`, "warn");
 }
 
-/** 即时售短差:不足售不出去时与悬赏「需 N X,缺 M」同源,直列差几份 */
-const herbSellShort = computed(() => Math.max(0, MARKET_MAT_COUNT - resources.herb));
-const oreSellShort = computed(() => Math.max(0, MARKET_MAT_COUNT - resources.ore));
+/**
+ * 即时售短差:按钮置灰、按钮文案与 `stores/market.sellMaterial` 的成交门槛
+ * 同读 `materialSellShortfall`。
+ *
+ * 灵草传 `resources.herb`(Σ 五档),与结算的 `spendHerbsAll` 同口径 ——
+ * 不能传当前品阶的 `hasSmall('herb')`,升级后攒下的旧品阶草会「库存有却卖不了」。
+ */
+const herbSellShort = computed(() => materialSellShortfall(resources.herb));
+const oreSellShort = computed(() => materialSellShortfall(resources.ore));
 
 function claimBounty(idx: number): void {
   const slot = bounty.orders.find((o) => o.idx === idx);
@@ -1180,7 +1187,7 @@ function bountyReady(o: BountySlot): boolean {
             <div class="market-counter__materials">
               <button
                 class="market-counter__item hoverable:hover:border-cinnabar"
-                :disabled="!resources.hasSmall('herb', MARKET_MAT_COUNT)"
+                :disabled="herbSellShort > 0"
                 @click="sellMat('herb')"
               >
                 <span class="market-counter__mark" aria-hidden="true">草</span>
@@ -1195,7 +1202,7 @@ function bountyReady(o: BountySlot): boolean {
               </button>
               <button
                 class="market-counter__item hoverable:hover:border-cinnabar"
-                :disabled="!resources.hasSmall('ore', MARKET_MAT_COUNT)"
+                :disabled="oreSellShort > 0"
                 @click="sellMat('ore')"
               >
                 <span class="market-counter__mark" aria-hidden="true">铁</span>

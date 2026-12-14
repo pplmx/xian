@@ -2630,3 +2630,109 @@ bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts          9 passed（含�
 `src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts`（故障注入 + 1,200 组属性循环）。
 临时 probe 与最小复现文件只用于搜猎，交付前删除（不在商品目录留下路径）。
 未提交 git。
+
+### 第二十三组（F71–F74 / B59）
+
+第二十一组把坏值当「数 / 字符串 / 简单对象」，第二十二组换成数字类坏形；两组都只改
+**一个字段的值**。本组把同一张 17 片信封的输入空间换成**成体系的形状族**：嵌套数组、
+own `__proto__`/`constructor`、4k~64k 超长串（含 NUL）、日期串、半成品 GNum、
+同键重复实体、强制转原始值对象（`{"toString":null}`）、跨分片交叉坏值、重复 JSON 键。
+入口仍是 `importSaveText → bootStores → sanitizeOfflineInputs` 真链路。
+
+#### 规模
+
+```text
+分片      17；前 17 轮按分片轮转保证 17/17 覆盖
+路径      300+ 条（player 76 / endgame 60 / adventure 33 / quests 22 / inventory 18 /
+          lore 17 / settings 16 / market 15 / apprentice 12 / cultivation 11 /
+          dongfu 11 / loadouts 11 / bounty 10 / resources 9 / game 7 / diag 6 / pacing 5）
+每例      1~6 处；20% 跨分片交叉、16% 同键重复、16% 整片替换
+搜猎      种子 20261201 × 2,000 组复现 F71（26 次站失败）；F72–F74 定向用例复现
+复跑      8 种子（20261201–20261208）× 10,000 = 80,000 组，failures=0（32 个 2,500 组子进程）
+正式回归  4 种子 × 500 = 2,000 组 + 11 条定向用例（≤5,000 组）
+```
+
+#### 不变量（I23）
+
+- **I23-1 修形链全函数**：17 站中任一站不得因单键坏值抛错。修形后
+  `diag` 的 `sanitize.store` 记录为空；`player` 是链上第一站，其后续字段
+  （`linggen` / `nemeses` / `regionStats` / `suppressedRegions` …）必须照常修形。
+- **I23-2 状态里无非有限数**：17 片 `$state` 全量扫描，不允许 NaN / ±Infinity。
+- **I23-3 资源与境界**：`spiritStone.m ≥ 0`、`qi ∈ [0, qiBankCapValue]`、灵草五档与
+  ore/page/dust/wudao 非负；`major`/`sub` 为整数且在设计域内；`studyFrac ∈ [0,1)`。
+- **I23-4 关键容器落回设计域**：坊市 `stock` 的 count/tier/minQualityRank、寄卖三数、
+  灵脉点数已知键白名单、器魂 `equippedSouls` 不悬空且不超槽、装备 `items` uid 唯一、
+  `equipped` 不悬空、法宝按 defId 去重、构筑快照三个数组栏的元素是字符串且槽位是
+  真实 `EquipSlot`、`worldRun` 的 `sealedMods` 只含有限数字。
+- **I23-5 消费侧不崩**：全部 store 的 computed 与 views 使用的 core 纯函数
+  （含 `applyLoadout`、`worldFoeSnap` / `expeditionForecastFoes`、`replayMark`）对
+  修形后的任意状态不抛。
+- **I23-6 修形收敛**：第二次修形不引入新的站失败、不破坏 I23-1~5；每 10 组做一次
+  「两次修形 → 三次修形」的严格 `$state` 比对（NaN / ±Infinity / -0 / undefined 都
+  单独编码，不落 JSON 折叠），必须相等。
+
+#### 反例与最小复现
+
+- **F71**：`player.reincarnation.heritageUses.danxin = {"toString":null}`；
+  旧 `stores/player.ts` 的 `sanitizeHeritageUses` 裸 `Number(n)` 抛
+  `TypeError: Cannot convert object to primitive value`，player 整站跳过，
+  同档 `nemeses:"x"` 原样留到消费侧。修：`Math.floor(asFiniteNumber(n, 0, 0))`，
+  非数字丢键、正整数按传承上限钳。
+- **F72**：`loadouts.list[0].subGongfa=[{"toString":null},"m_taixuan"]`（另含
+  `equipment.weapon={"toString":null}` / `name:12345`）；旧 sanitize 只查外层，
+  点「切换构筑」时 `applyLoadout` 在 `cultivation.learned[g]` 用对象当属性键抛
+  同一 TypeError。修：`stores/loadouts.ts` 逐项收形 + `applyLoadout` 再挡非字符串；
+  外层坏形状仍整条丢（沿用既有契约）。
+- **F73**：`endgame.voidWorld` 写成 `foes:[{name:"虚影"}]` 的最小世界；旧
+  `sanitizeVoidWorld` 只验名字，随后 `worldFoeSnap` / `previewFight` 在
+  `shape.skills.map` 抛 `Cannot read properties of undefined (reading 'map')`。
+  修：按 `WorldFoeShape` 全形验证 foes / guardian / routes 节点，`rules` 数值字段
+  逐项收形；一只敌读不出来就整块世界作废（`voidWorld=null`，在途虚界远征一并作废）。
+  回归另钉住建制侧兼容：真实 `CELESTIAL_WORLDS[0]` 换 `id:"void"` 后必须原样保留。
+- **F74**：`worldRun.sealedMods.attackPct={"toString":null}`；旧 `{...run}` 原样透传，
+  fate 玩家下一步 `chooseRouteNode → runSnap → stackedMods` 抛同一 TypeError。
+  修：新增 `sanitizeStatMods`，只留有限数字键，无可读词条则丢字段。
+- 复现：`bun run test -- src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts`。
+
+#### 边界（只登记，不修）
+
+- **B59 忆战快照不归一 GNum / 不夹法宝等级**：`sanitizeMarkReplay` 只验
+  `attack/defense/maxHp` 的 m/e 有限与 artifact `level` 有限；
+  `{m:1e308,e:1e308}` + `level:1e308` 过修形后，`replayMark` 打出
+  `dmg:"4.66e1e+308"`、`hpLeftPct:1e-308` 这类量级失真读数（不抛、忆战无奖励）。
+  改它会动「忆战按当年快照原样重打」的既有口径。
+
+#### 故障注入
+
+```text
+F71  旧 sanitizeHeritageUses（裸 Number）  → player 站抛 Cannot convert object to primitive value
+F72  旧 loadouts.sanitize（只查外层）      → 旧 applyLoadout 表达式用对象当属性键抛同错
+F73  旧 sanitizeVoidWorld（浅层）          → worldFoeSnap / previewFight 抛 reading 'map'
+F74  旧 worldRun（{...run} 透传）          → chooseRouteNode 抛 Cannot convert object to primitive value
+```
+
+四条注入用例把父版本实现逐字转录后装回 store，同一份输入旧实现必红、新实现不抛且
+形状修回；这是回归判别力的可执行证明，不是口头承诺。
+
+#### 运行与范围
+
+```text
+搜猎基线    种子 20261201 × 2,000 组：F71 命中 26 次；F72–F74 定向用例复现
+修复后复跑  8 种子 × 10,000 = 80,000 组：failures=0
+            （32 个 2,500 组子进程，规避单 worker 的堆增长；生成器/断言不变）
+bun run test -- src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts   12 passed
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts
+  src/core/fuzz/saveEnvelopeNumericFuzz.spec.ts              2 files / 16 tests passed（既有 5,000 + 1,200 组）
+bun run test -- src/stores/loadouts.spec.ts src/stores/endgame.spec.ts
+  src/core/loadoutService.spec.ts src/core/heritageEffects.spec.ts
+  src/core/formal/sanitizeTotalLaws.spec.ts src/core/voidWorldPool.spec.ts
+  src/core/worldGen.spec.ts src/core/expedition.spec.ts      8 files / 62 tests passed
+bun run type-check                                           exit=0
+vp lint（5 个改动文件）                                        0 warning / 0 error
+vp fmt --check（同 5 个文件）                                   格式正确
+rumdl check（本页与 invariants.md）                             0 issue
+```
+
+修复落在 `src/stores/player.ts` / `loadouts.ts` / `endgame.ts` 与
+`src/core/loadoutService.ts`；新增 `src/core/fuzz/saveEnvelopeShapeFuzz.spec.ts`。
+临时 probe 与最小复现只用于搜猎，交付前删除；未提交 git。

@@ -13,6 +13,7 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { useDongfuStore } from "@/stores/dongfu";
 import { useLoadoutsStore, MAX_LOADOUTS } from "@/stores/loadouts";
 import { NAME_MAX } from "@/utils/nameLimit";
+import { asStringArray } from "@/utils/saveShape";
 import { detectBuild } from "./buildDetect";
 import { notify } from "./notify";
 
@@ -66,7 +67,8 @@ export function applyLoadout(id: string): boolean {
   // 装备
   for (const slot of Object.keys(loadout.equipment) as EquipSlot[]) {
     const itemUid = loadout.equipment[slot];
-    if (!itemUid) continue;
+    // 读档修形已把槽值收成非空字符串；这里再挡一次内存里被别的路径写坏的形状
+    if (typeof itemUid !== "string" || !itemUid) continue;
     const item = inventory.findItem(itemUid);
     if (item && equipmentTemplate(item.templateId)?.slot === slot) {
       inventory.equip(itemUid, slot);
@@ -79,7 +81,7 @@ export function applyLoadout(id: string): boolean {
   // 功法 —— 先定「套用后的主修」:快照的主修若没学 / 不是主修类,保留当前主修。
   // 主修席只有一格,而辅修席多格:坏构筑能把同一门 main 类功法同时写进两处,
   // 若原样落库,gongfaMods 会把它算两遍(与 cultivation.sanitize 的「幽灵占席」同一纪律)。
-  const snapshotMain = loadout.mainGongfa;
+  const snapshotMain = typeof loadout.mainGongfa === "string" ? loadout.mainGongfa : null;
   if (
     snapshotMain &&
     cultivation.learned[snapshotMain] &&
@@ -93,7 +95,7 @@ export function applyLoadout(id: string): boolean {
   const subCap = dongfu.subGongfaSlots;
   // 快照里的辅修表也按「一条 = 一件」读:重复条目只算一次;main 类功法不得占辅修席。
   // 坏构筑(导入/手改档)可以带进这两种越界内容,原样赋值就是词条双计。
-  const wantedSubs = [...new Set(loadout.subGongfa)];
+  const wantedSubs = [...new Set(asStringArray(loadout.subGongfa))];
   const validSubs = wantedSubs.filter((g) => gongfaDef(g)?.type !== "main");
   const learnedSubs = validSubs.filter((g) => cultivation.learned[g]);
   // 缺失只算「没学/没了」:已习得但超装着上限的只是「装不下」,不是「缺失」——
@@ -106,7 +108,7 @@ export function applyLoadout(id: string): boolean {
   const artifactCap = artifactSeatCap();
   const owned = new Set(inventory.artifacts.map((a) => a.defId));
   // 同一件法宝重复写进快照 = 佩戴表重复 = 白拿多份被动(F53 在读档侧已按 defId 去重)
-  const wantedArts = [...new Set(loadout.artifactIds)];
+  const wantedArts = [...new Set(asStringArray(loadout.artifactIds))];
   const ownedArts = wantedArts.filter((a) => owned.has(a));
   missing += wantedArts.length - ownedArts.length;
   const artOverCap = Math.max(0, ownedArts.length - artifactCap);

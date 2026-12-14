@@ -318,3 +318,244 @@ node_modules/.bin/vue-tsc --noEmit -p tsconfig.node.json    # exit 0
 - 未处理的已知项：`property-tests.md` 边界 6 与 B20 都属产品决定，本轮只复核。
 - 需 Lead 授权后才能动的：第一节的 `gateRuleSummary` 两行派生 + `sr_tiebi` 的
   `shieldCapRatio: 0.5`（先定这条空规则怎么收口，再补显示）。
+
+---
+
+# 第二轮：UI 数字 / 文案 vs store / 结算（HEAD `3abb9565`）
+
+第一轮之后又落了 14 个提交（F61/F62/F69/F70 与修形总函数）。本轮只读审计
+各 View 的 computed 数字、按钮禁用 / 差额 / 进度条与结算是否同源；找到
+**2 条玩家可见的真缺陷**（已按 Lead 授权修）与 **1 条边界**（只登记，不改产品）。
+第一轮登记的秘境「本境之则」漏字段已在本轮前修好，复核闭合。
+
+工作区里并行任务另有未提交的 store / 文档改动与未跟踪 spec；本报告只动
+`MarketView.vue` / `InventoryView.vue` / `core/marketService.ts` /
+`ui/inventoryDesk.ts` 与两份新判据。未提交 git。
+
+## 八、结论摘要（第二轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（已修） | 2 | 坊市售灵草的置灰条件只认当前品阶，与文案 / 跨档结算分叉；行囊空清单仍拼出「现看 1–0」 |
+| 边界（只登记） | 1 | 弃器契 / 断粮契的「祭炼随身 / 服 用」按钮不置灰、无先手文案，只有点击后的 toast |
+| 误报排除 | 4 | `marketOverview` 的「可交」总账与逐单判定；上一轮 `gateRuleSummary` 已闭合；F61/F62/F69/F70 是修形编号不是文案；README 当前 spec 计数与 F69/F70 属性全绿 |
+
+## 九、真缺陷 1（已修）：坊市售灵草的置灰条件与结算不同源
+
+**旧写法。**
+
+```text
+MarketView.vue:1183   :disabled="!resources.hasSmall('herb', MARKET_MAT_COUNT)"
+MarketView.vue:392    herbSellShort = max(0, MARKET_MAT_COUNT - resources.herb)
+stores/market.ts:290  sellMaterial → spendHerbsAll(MARKET_MAT_COUNT)
+stores/resources.ts   hasSmall('herb') 只认 herbGradeOfMajor(major) 这一档
+```
+
+灵草是五档存的，`resources.herb` 是 Σ 五档；`hasSmall('herb')` 只看**当前境界
+那一档**。升级后旧品阶草留在账上，就出现：
+
+```text
+现实读数    当前境界灵品，账上 12 株凡品
+按钮        disabled（hasSmall('herb') = false）
+按钮文案    「售灵草×12」（herbSellShort = 0，不显示「尚差」）
+真结算      sellMaterial → spendHerbsAll(12) = true，扣 12 株、发灵石
+```
+
+这不是「门槛太严」而是**三处不同源**：文案与结算都按汇总，只有置灰按当前档。
+它正是第一轮 `marketHerbs.spec` 修过的「库存有却卖不了」在 UI 侧的残留 ——
+当时只修了门店层。
+
+**修法。**
+
+- `core/marketService.ts:188` 新增 `materialSellShortfall(held, batch)`：
+  够则 0，不够按真实缺口；`held` 由调用方传汇总数。
+- `MarketView.vue:399-400` 的 `herbSellShort / oreSellShort` 改读它；
+  两个按钮的 `:disabled` 改为 `herbSellShort > 0` / `oreSellShort > 0`
+  （`MarketView.vue:1190` / `:1205`）。三处只剩一份口径。
+- 灵草传 `resources.herb`（Σ 五档），与 `spendHerbsAll` 同口径；玄铁传
+  `resources.ore`，与 `hasSmall('ore')` 同口径。
+
+**回归（先红后绿）。** 新判据 `src/ui/marketHerbSellGate.spec.ts` 两条：
+
+```text
+① 跨品阶 12 株凡品：当前档 0，按钮门读汇总缺口（=0）而不是当前档；
+   sellMaterial 成交、扣完 12 株、灵石按 materialSellPrice 入账。
+② 缺口函数：12/12→0、13/12→0、5/12→7、NaN/负数→12。
+```
+
+**旧实现故障注入。** 把 `:disabled` 临时改回
+`:disabled="!resources.hasSmall('herb', MARKET_MAT_COUNT)"` →
+`marketHerbSellGate.spec` 红在「售灵草的置灰条件必须读与文案同源的缺口」；
+改回后绿（读数见第十四节）。
+
+## 十、真缺陷 2（已修）：行囊空清单拼出「现看 1–0」
+
+`InventoryView.vue:298` 的读数没有空态守卫：
+
+```text
+itemListHint = `${total} 件 · 现看 ${start + 1}–${shown}`
+空背包       total=0 / start=0 / shown=0 → 「0 件 · 现看 1–0」
+```
+
+空态下面紧接着又写「行囊空空」；读数里却是「下界 1、上界 0」。这不是
+「区间算错了」而是**空清单不该有区间**。`listWindow` 对空数组本来就返回
+`start = shown = 0`（`core/listRender.ts:27-39`），旧拼接没有区分 0 件。
+
+**修法。**
+
+- `ui/inventoryDesk.ts:38` 抽出 `inventoryListHint`：`total <= 0` 只报
+  「0 件」/「0 件本次新得」；`shown <= 0` 只报件数；非空才拼
+  `现看 start+1–shown`。新得提示沿用原口径。
+- `InventoryView.vue:931-939` 改为调这一份，不再自己拼 range。
+
+**回归（先红后绿）。** `src/ui/inventoryEmptyReadout.spec.ts` 四条：空清单
+旧公式确实给「现看 1–0」；新函数空态只报件数；非空仍报真实区间与新得提示；
+视图确实接上单源函数。旧实现故障注入（把 view 改回旧拼接）→ 视图断言红；
+恢复后绿。
+
+## 十一、边界（只登记）：弃器契 / 断粮契的按钮不置灰
+
+两处「不可行」只拦行为，不在按下前置灰，也没有把原因放在按钮旁：
+
+```text
+ArtifactPanel.vue:220   「祭炼随身」按钮无 :disabled
+ArtifactPanel.vue:540   toggleArtifact 里 lifeTrialBansItem("artifact") → toast 后 return
+ArtifactPanel.vue:357   artifactVowWarn 读的是 activeVowTaboo()（命题禁忌），不是逆旅契
+InventoryView.vue:617  「服 用」只在 buffOverflowOf==='full' 时 disabled
+pillService.ts:85      usePill 里 lifeTrialBansItem("pill") → toast「本世契下不得服丹」
+```
+
+两个机制容易混：`lifeTrialBansItem()` 是逆旅契的「本世不得用」，`noteTaboo()`
+是命题立誓的「破题」。面板把它俩的警告来源读成了后者，于是签弃器契后按钮
+亮着、点击才弹；断粮契同理。按 AGENTS「不可行要置灰」是缺口，但无资源损失、
+点击有明确原因，且 `trialItemBind.spec` 当前只守「行为真的拦住」。故按边界
+登记，不改产品，等 Lead 决定是否补置灰与先手文案。
+
+可跑复现（真 Pinia）：
+
+```ts
+setActivePinia(createPinia());
+usePlayerStore().setLifeTrial({ trialId: "tr_qiqi", at: Date.now(), paid: 30 });
+expect(lifeTrialBansItem("artifact")).toBe(true);
+expect(activeVowTaboo()).toBeNull(); // 面板唯一警告的来源为空
+```
+
+另有一条非玩家可见的注释漂移，顺带记录、不改：
+
+```text
+TitlesView.vue:802  「同一张卡的上方已经有「0/42」」—— PETS.length 现为 44
+core/qualityPeak.ts 文件头仍写「四类(装备/法宝/灵兽/功法)一起算」，
+                     而 ui/qualityPeakStores.ts 只读装备（成就原文就是「装备」）
+```
+
+## 十二、误报排除（查过，不是缺陷）
+
+### 12.1 悬赏「可交」总账与逐单判定同源
+
+`marketOverview.claimableBounties` 逐单调用 `bountyStatus()`；`MarketView`
+的「一键领取」只收非贡器单，`autoClaimableBounties` 也排除 `kind === "equip"`。
+实测（真 store）：把存量补到全够后，总账可交数 = 逐单 `ready` 数；可一键交数
+= 其中非贡器数。页签亮着 / 点进去缺货的两本账没有出现。
+
+### 12.2 上一轮 `gateRuleSummary` 漏字段已闭合
+
+`core/gateRuleText.ts` 现在派生 `enemyExtraMods` 与 `shieldCapRatio`；
+`sr_wanyao` 不再整行为空、`sr_chiyan` 报「护盾上限 70%」、`sr_tiebi` 的默认
+0.5 不印成承诺（`gateRuleText.spec` 4 条全绿）。第一轮该条从「待授权」
+转为已闭合。
+
+### 12.3 F61/F62/F69/F70 不是 UI 文案，是整档修形编号
+
+四项分别落在 `stores/cultivation.ts`（辅修席门类）、`core/economySim.ts`
+（审计模型品质序）、`stores/market.ts`（价格 / 件数定义域）、
+`stores/dongfu.ts`（灵脉白名单）。它们的提交没有改任何 View；`README` 里
+那几行是 spec 计数，不是界面数字。逐项复核：
+
+```text
+审计起点（HEAD 3abb9565）README 1079 / 999 / 80
+                                      tracked spec 999(src) + 80(engine) = 1079
+本轮新增 2 个判据后                      README / development 已同步为 1081 / 1001 / 80
+F61  gongfaSeatCategoryResidual.spec      通过
+F62  artifactAuditQualityRankResidual.spec 通过
+F69/F70 saveEnvelopeNumericFuzz.spec      7 条通过（含 4 种子 × 300 组属性）
+     formal/sanitizeTotalLaws.spec        10 条通过
+```
+
+### 12.4 B16/B17 是既有登记，不是本轮新发现
+
+`bountyFuzz.spec` 已登记：一键交跨版竞态（第一单 `expired`、第二单在新板成交）
+与坏单 pill 位 `kindId` 不校验。本轮复跑仍绿，说明是**已知边界**，不重复计数。
+
+## 十三、可执行最小复现（已入库判据）
+
+```bash
+cd /workspace/xian
+node_modules/.bin/vitest run \
+  src/ui/marketHerbSellGate.spec.ts \
+  src/ui/inventoryEmptyReadout.spec.ts
+# 6 tests passed
+```
+
+- `src/ui/marketHerbSellGate.spec.ts`：真 Pinia + 视图源断言；
+  跨品阶 12 株凡品 → 门 = 0、卖得掉、扣对、灵石按同价入账。
+- `src/ui/inventoryEmptyReadout.spec.ts`：真 Pinia + `inventoryWindow` 纯函数；
+  空清单不再出现 `现看 1–0`，非空区间与新得提示不变。
+- 边界复现：见第十一节 Pinia 片段（`lifeTrialBansItem` 真、`activeVowTaboo` 空）。
+- 误报复现：`marketOverview` 总账 vs `bountyStatus.ready` 的纯函数对账；
+  `gateRuleText.spec` 的 `enemyExtraMods` / `shieldCapRatio` 断言。
+
+## 十四、运行结果
+
+```text
+新增判据                                     6 passed
+新增 + 受影响 spec（9 文件）                 315 passed
+  marketHerbSellGate / inventoryEmptyReadout / marketDesk /
+  marketHerbs / bountyFuzz / marketLedgerFuzz /
+  marketLifecycleLaws / uiLayering / testReportBalance
+上一批相关 spec（16 文件）                   130 passed
+saveEnvelopeNumericFuzz + sanitizeTotalLaws   17 passed
+F61/F62 residual（2 文件）                   2 passed
+死导出 / 导出可达（2 文件）                   12 passed
+隔离副本 type-check（app / node）            exit 0 / exit 0
+隔离副本 vp check（本轮 7 文件，fmt+lint+type） exit 0
+隔离副本 docs-check（1081 / 1001 / 80）       exit 0
+```
+
+先红后绿 / 故障注入的逐步读数：
+
+```text
+R1 RED       marketHerbSellGate.spec     2 failed（旧 disabled 行 + 缺口函数不存在）
+R1 GREEN                                  2 passed
+R1 故障注入  把 disabled 改回旧行         1 failed（置灰门断言红）
+R2 RED       inventoryEmptyReadout.spec  3 failed（旧 view 仍拼 1–0）
+R2 GREEN                                  4 passed
+R2 故障注入  把 itemListHint 改回旧拼接   1 failed（视图接线断言红）
+```
+
+type-check 与 docs-check 用干净归档隔离并行任务的未提交改动：
+
+```bash
+git archive HEAD | tar -x -C /tmp/xian-fix-audit2
+# 再把本轮 4 个改动文件、2 个新判据、README / development / 本报告覆盖进去
+vue-tsc --noEmit -p tsconfig.app.json       # exit 0
+vue-tsc --noEmit -p tsconfig.node.json      # exit 0
+vp check <本轮 6 个源码/判据文件 + scripts/test-report.mjs>  # exit 0(scoped)
+bun scripts/docs-check.mjs                   # exit 0（1081 / 1001）
+```
+
+当前工作区另有并行任务的未跟踪 spec，故在共享工作区直接跑 `docs-check`
+会把它们一起数进去（读数高于 1081）；上表的 1081 是「HEAD + 本轮 2 个判据」的
+干净归档读数。全仓 `vp check` 在当前全局 vp 版本下另有 11~13 个**既有**文件的
+格式漂移与 1 条 `resourceSources.spec.ts` 的既有 lint error（干净 HEAD 同样红），
+不是本轮引入；本轮只对改动文件跑 scoped `vp check --fix`，未批量重排他人文件。
+
+## 十五、范围证据
+
+- 产品源码改动只有本轮授权的两处：`MarketView.vue`（售料门 / 短差）、
+  `InventoryView.vue`（读数）、`core/marketService.ts`（缺口函数）、
+  `ui/inventoryDesk.ts`（读数函数）；没有碰并行任务的 4 个 store 文件。
+- 未提交 git；未跑全量 `vp test`（按任务要求只跑相关工作集）。
+- 弃器契 / 断粮契按钮**未改产品**；`copy-vs-settlement.md` 追加本段。
+- 仍待产品决定：是否补「逆旅契禁用物品」的置灰与先手文案；是否修
+  `TitlesView.vue:802` 的 `0/42` 注释与 `qualityPeak.ts` 的四类注释漂移
+  （两者都不影响玩家可见数字）。
