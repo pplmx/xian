@@ -185,6 +185,10 @@ const EXEMPT_SUBJECTS = [
   "intent.ripeness",
   "value.active.amount",
   "value.active.heal",
+  // ㉓ 整档 fuzz:灵气/钻研余量/宿慧均下界 0
+  "resources.qi",
+  "lore.studyFrac",
+  "player.reincarnation.insight",
 ] as const;
 
 /**

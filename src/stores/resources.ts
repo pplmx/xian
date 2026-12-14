@@ -15,6 +15,8 @@ import type { GNum, SmallResourceId } from "@/types";
 import { gn, gnZero } from "@/utils/gnum";
 import { persistConfig } from "@/utils/storage";
 import { HERB_GRADES, herbGradeOfMajor, type HerbGrade } from "@/data/herbGrades";
+import { QI_BANK_MULT } from "@/data/constants";
+import { qiCap } from "@/core/formulas";
 import {
   clampQi,
   gainSmall,
@@ -155,7 +157,13 @@ export const useResourcesStore = defineStore(
 
     /** 存档修复:重建大数字段、补齐五品草的缺档、清非法值 */
     function sanitize(): void {
-      spiritStone.value = gn(spiritStone.value);
+      /*
+       * 灵石是 GNum，`gn()` 只保证尾数有限，**不保证非负**：坏档写
+       * `{m:-100,e:2}` 会让界面长期显示负余额，且所有「余额是否够」的判定都失真。
+       * 灵石不是能赊账的资源，负值一律归零（无符号的正值原样保留）。
+       */
+      const stone = gn(spiritStone.value);
+      spiritStone.value = stone.m < 0 ? gnZero() : stone;
       const dirty = { ...herbs.value };
       for (const g of HERB_GRADES) {
         const v = dirty[g];
@@ -167,7 +175,39 @@ export const useResourcesStore = defineStore(
         const r = smallRefs[key];
         if (!Number.isFinite(r.value) || r.value < 0) r.value = 0;
       }
-      if (!Number.isFinite(qi.value)) qi.value = 0;
+      /*
+       * 灵气同属资源账：负值/非有限值归零；有上限的积余也只能到
+       * 「标称容量 × QI_BANK_MULT」（见 `setQi` 与 `clampQi` 的同一口径）。
+       * 上界从 player 的现成 computed 取，避免两处各写一份容量公式。
+       */
+      if (!Number.isFinite(qi.value) || qi.value < 0) {
+        qi.value = 0;
+      } else {
+        /*
+         * 上界要从 player 的现成 computed 取，但它还依赖洞府聚灵阵与 buff
+         * （`qiCapValue` 的既有口径）。修形链里 resources 排在 dongfu /
+         * cultivation **之前**：这两片本身还是坏形状时，这个 computed 可能抛错
+         * 或算出非有限值。修形站不许因上游未修而整站失败（F46 的隔离口径），
+         * 故算不出来时退回不含附加倍率的同源上限；至少不把无穷大灵气带进结算。
+         */
+        let bankCap = Number.NaN;
+        try {
+          bankCap = usePlayerStore().qiBankCapValue;
+        } catch {
+          // 上游分片仍未修形：下面退回不含附加倍率的同源上限
+        }
+        if (!Number.isFinite(bankCap) || bankCap <= 0) {
+          /*
+           * 上游坏形让真实容量算不出来时，退回「标称容量 × 积余倍数」这一条
+           * 与 `qiCapValue` 同源的公式（不含洞府聚灵阵与 buff 的附加倍率 ——
+           * 这两片若坏，修形后它们的倍率本来就会重算）。至少保证这一拍不会
+           * 留着无穷大的灵气进后续结算。
+           */
+          const p = usePlayerStore();
+          bankCap = qiCap(p.major, p.sub) * QI_BANK_MULT;
+        }
+        if (Number.isFinite(bankCap)) qi.value = Math.min(qi.value, Math.max(0, bankCap));
+      }
     }
 
     return {

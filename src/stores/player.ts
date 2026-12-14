@@ -101,6 +101,16 @@ function intentShapeOk(raw: unknown): boolean {
   return true;
 }
 
+/**
+ * 轮回世数上界 —— 只防派生值溢出，不改写玩法。
+ *
+ * 宿慧顶阶「百世老修」的门槛是 1100，旧档按每世 14 点折算，79 世即已到顶；
+ * 取 1000（约 12.7 倍）作为可解释上限：既容纳任何可玩履历，也保证
+ * `legacyInsightOf(count) = count × 14` 不会溢出成 Infinity（1e308 世曾让
+ * 读档修形后的 insight 变 Infinity，整条宿慧/资质地板读数失真）。
+ */
+const MAX_REINCARNATION_COUNT = 1000;
+
 /** 留白时的默认道号 —— 建号页承诺的就是这一个名字（只在本模块内用，故不导出） */
 const DEFAULT_PLAYER_NAME = "无名散修";
 
@@ -932,19 +942,35 @@ export const usePlayerStore = defineStore(
       }
       exp.value = gn(exp.value);
       if (!Number.isFinite(age.value)) age.value = START_AGE;
-      // 境界只从下界兜,不上限会怎样:手改档/旧 bug 把 major 推过 MAX_MAJOR,下游
-      // qiCap/expReq/power 全按它 powN 指数化 → Infinity → 战斗双方 hp 变 NaN、
-      // 突破被「已至大道尽头」软锁。sanitize 既要防负数,也要把越界夹回合法区间。
-      if (!Number.isFinite(major.value) || major.value < 0) major.value = 0;
-      else major.value = Math.min(major.value, MAX_MAJOR);
-      if (!Number.isFinite(sub.value) || sub.value < 0) sub.value = 0;
-      else sub.value = Math.min(sub.value, SUB_LEVELS - 1);
+      /*
+       * 境界只从下界兜,不上限会怎样:手改档/旧 bug 把 major 推过 MAX_MAJOR,下游
+       * qiCap/expReq/power 全按它 powN 指数化 → Infinity → 战斗双方 hp 变 NaN、
+       * 突破被「已至大道尽头」软锁。sanitize 既要防负数,也要把越界夹回合法区间。
+       *
+       * 还必须是整数:境界号是 `REALMS` / `SUB_NAMES` 的下标,0.5 会让
+       * `realmDef(0.5)` 取到 undefined —— 顶栏、人物页、修炼页读
+       * `realm.name` / `layers` 时当场抛 TypeError。写入口只写整数,故这是
+       * 坏档/手改档才走得到的路（与 `reincarnation.count` 同一条取整口径）。
+       */
+      major.value = Number.isFinite(major.value)
+        ? Math.min(MAX_MAJOR, Math.max(0, Math.floor(major.value)))
+        : 0;
+      sub.value = Number.isFinite(sub.value)
+        ? Math.min(SUB_LEVELS - 1, Math.max(0, Math.floor(sub.value)))
+        : 0;
       // 寿元加算:lifespanMax = floor(base×(1+pct) + 此栏),写坏(字符串/NaN)会让它变 NaN,
       // 而引擎死亡判据 `age < lifespanMax` 恒为 false → 下一拍即「油尽灯枯」。坏档必死,必须修回
       lifespanBonusYears.value = asFiniteNumber(lifespanBonusYears.value, 0);
       // Phase 32.5:旧存档没有宿慧/履历/命题三项,按转世次数折算补齐,不让老玩家凭空掉档
       const r = reincarnation.value;
-      const count = Number.isFinite(r?.count) ? Math.max(0, r.count) : 0;
+      /*
+       * 世数只增不减，但坏档能把 1e308 写进来：`insightOnLoad` 会按
+       * `count × 14` 折出 Infinity，宿慧阶段与资质地板从此全是无穷读数。
+       * 修成有限非负整数并夹到可解释上限（见 MAX_REINCARNATION_COUNT）。
+       */
+      const count = Number.isFinite(r?.count)
+        ? Math.min(MAX_REINCARNATION_COUNT, Math.max(0, Math.floor(r!.count)))
+        : 0;
       // 旧存档没有卦象一栏(Phase 34.3);形状不对的直接作废,不让坏数据进属性汇总
       if (divination.value) {
         const d = divination.value;

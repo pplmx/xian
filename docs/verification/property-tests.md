@@ -60,25 +60,34 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 写入口与读档修形之间、economySim 的祭炼模型与真实品质表之间、离线一次结算与在线逐拍
 之间。搜出并修复 **2 条缺陷**：读档修形不查功法门类（F61）、审计模型把境界序号当品质序
 传给祭炼价目（F62）；另登记 1 条浮点口径边界（B50）。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 55 个。
+第二十九批不再搜新反例，而是把第二十六至二十八批搜出的 F56–F62 六条
+（F60 是死字段，不转）从固定样例转成种子化属性，新增 6 个 spec，见
+「第二十九批：反例搜猎缺陷属性化（F56–F62）」。
+第三十批再补 1 个 fuzz spec（整档信封坏形状），见「反例搜猎（第二十一组）」。
+这一批不再按分片出题，而是把 17 片存档信封当成一个随机输入：先攒一份富状态
+基档，再固定种子改坏若干分片/嵌套字段，走真实导入链后读全部 store 的 computed
+与 views 使用的 core 纯函数。搜出并修复 **6 条坏档可达缺陷**（F63–F68）。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 61 个。
 
 ## 结论
 
-- 本目录共 **55 个 spec + 1 个装置**；其中 **77 个历史缺陷在旧实现上会红**
+- 本目录共 **61 个 spec + 1 个装置**；其中 **83 个历史缺陷在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
-  第二十五批 6）。
+  第二十五批 6 + 第二十九批 6）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 94 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+- **历史 Bug 登记表共 100 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
-  第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55）。
-  94 条里属性目录覆盖 81 条（77 条旧实现会红 + 4 条守卫），
+  第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
+  第二十九批 6 条（F56–F62，不含死字段 F60）。
+  100 条里属性目录覆盖 87 条（83 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **61 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **64 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
-  第二十五批 2 个（`bd6d4150` / `489c1624`）。
+  第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
+  （`67d020df` / `c5084cec` / `306c6af0`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -250,6 +259,23 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   神品全价只有 2307（高估 2.06×）（F62）。另登记 1 条浮点边界：离线一次性 accrue 与
   在线逐拍 accrue 的整数件数可差 1，第 3601 拍补回、24 小时口径仍差 1（B50）。两条都
   先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第二十组）」。
+- 第二十九批把第二十六–二十八批搜出的 F56–F62 六条已修缺陷从固定样例转成种子化属性，
+  新增 6 个 spec：构筑席位去重（套用构筑与读档两侧）、buff 的 endsAt 必须是有限数字、
+  阵亡即终局、道侣坏 intent 整块作废、功法席位查门类、法宝审计按品质序封顶。
+  坏档类核「可消费 / 不补造 / 幂等」，战斗类核「死侧不再出手 / 不被救回 / 不漏判胜」，
+  审计类由公开价目与真实品质表反解对账。六条都固定种子、带 shrink 与反空转断言；
+  旧实现红点在 /tmp 的父版本 `git worktree` 里逐条跑红后删除，未改主工作区产品源码。
+  见「第二十九批：反例搜猎缺陷属性化（F56–F62）」。F60（Boss 变阵 shieldOnStart 死字段）
+  不转：没有外部可观察行为。
+- 第三十批在 `src/core/fuzz/` 补 1 个 spec（整档信封坏形状），搜出并修复 **6 条缺陷**：
+  `endgame.marks` 只校验 targetId，坏 `buildName` 让 `cultivatorProfile` 抛
+  `includes is not a function`、坏 `context.mutatorIds` 让 `markRules` 抛
+  `object is not iterable`（F63）；负灵石/负灵气过修形后原样保留、灵气无上界（F64）；
+  `lore.studyFrac` 负值让藏经阁永久停摆、1e9 一键喂满丹方（F65）；
+  `reincarnation.count=1e308` 折出 Infinity 宿慧（F66）；`trialRecords.bestRounds`
+  未修形，下一次通关把 NaN 写进档（F67）；小数 `major/sub` 未取整，`realmDef(0.5)`
+  取到 undefined 后 `realmName` / `expReq` / `finalStats` 整片抛错（F68）。
+  六条都先复现红、再修根因、再跑绿；故障注入与最小化见「反例搜猎（第二十一组）」。
 
 ```bash
 cd /workspace/xian
@@ -259,8 +285,8 @@ bun run test -- src/core/property
 实测输出（两次均通过；此处只摘录文件级结果，时长随并行负载浮动）：
 
 ```text
-Test Files  55 passed (55)
-  Duration  ~2.5s / ~2.8s   （同一目录连续两次；首跑含 55 个 worker 启动，时长随并行负载浮动）
+Test Files  61 passed (61)
+  Duration  ~4.4s / ~2.1s   （同一目录连续两次；时长随并行负载浮动）
 ```
 
 类型与风格门槛：
@@ -371,7 +397,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -379,9 +405,10 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 
 ```text
 登记总数        37（前两批，引用） + 30（本表） + 13（第十三批 F17–F21 / F23–F30）
-                 + 8（第十八批 F31 / F33 / F34 / F37–F41） = 88
-属性目录覆盖    75 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
-                   + 13（第十三批） + 8（第十八批）
+                 + 8（第十八批 F31 / F33 / F34 / F37–F41）
+                 + 6（第二十五批 F50–F55）+ 6（第二十九批 F56–F62）= 100
+属性目录覆盖    87 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+                   + 13（第十三批） + 8（第十八批） + 6（第二十五批） + 6（第二十九批）
 未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
@@ -520,25 +547,29 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **55 个 spec**（8918 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **61 个 spec**（10538 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 55 个。
+> 另一套输入空间（见下一节），不并入这里的 61 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
 | `src/test/propertyHarness.ts` | 装置 | 145 |
 | `src/core/property/achievementQualityPeak.spec.ts` | 第二轮 | 125 |
 | `src/core/property/apprenticeSeek.spec.ts` | 首批 | 119 |
+| `src/core/property/artifactAuditQualityRankResidual.spec.ts` | 第二十九批 | 210 |
 | `src/core/property/artifactLevelDedupeResidual.spec.ts` | 第二十五批 | 346 |
 | `src/core/property/auditIdentity.spec.ts` | 首批 | 128 |
 | `src/core/property/badSaveResidual.spec.ts` | 第三批 | 75 |
 | `src/core/property/battleAnalysisHints.spec.ts` | 第二轮 | 128 |
 | `src/core/property/bondGapIntentResidual.spec.ts` | 第十三批 | 227 |
-| `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 202 |
+| `src/core/property/bondIntentShapeResidual.spec.ts` | 第二十九批 | 279 |
+| `src/core/property/buffFiniteEndsAtResidual.spec.ts` | 第二十九批 | 264 |
+| `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 204 |
 | `src/core/property/challengeFeeOrder.spec.ts` | 第二轮 | 68 |
 | `src/core/property/combatComboRules.spec.ts` | 第二轮 | 174 |
+| `src/core/property/combatDeathTerminalResidual.spec.ts` | 第二十九批 | 266 |
 | `src/core/property/combatDodgeAndSpeed.spec.ts` | 第二轮 | 166 |
 | `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
 | `src/core/property/determinism.spec.ts` | 首批 | 115 |
@@ -551,10 +582,12 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/equipSetCountResidual.spec.ts` | 第二十五批 | 172 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
+| `src/core/property/gongfaSeatCategoryResidual.spec.ts` | 第二十九批 | 225 |
 | `src/core/property/imeEscapeResidual.spec.ts` | 第二十五批 | 167 |
 | `src/core/property/legacyShapeResidual.spec.ts` | 第十三批 | 393 |
 | `src/core/property/lifeTrialTrialResidual.spec.ts` | 第十八批 | 198 |
 | `src/core/property/linggenRootsResidual.spec.ts` | 第十三批 | 154 |
+| `src/core/property/loadoutSeatDedupeResidual.spec.ts` | 第二十九批 | 374 |
 | `src/core/property/lootExpectationResidual.spec.ts` | 第十八批 | 125 |
 | `src/core/property/markReplayResidual.spec.ts` | 第十八批 | 226 |
 | `src/core/property/marketExpiry.spec.ts` | 第二轮 | 80 |
@@ -584,7 +617,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/tribulationLowHpResidual.spec.ts` | 第二十五批 | 179 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **8918** |
+| **spec 合计** | | **10538** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -4618,6 +4651,226 @@ F62 是纯计算审计，B50 是纯函数产线，都不是截图）。
 共享工作区里其它 `M src/core/buildSim.ts`、`M src/core/buildSearch.spec.ts`
 （Lead 的平衡改动）与本组无关，本组未碰。新增 3 个 spec 后 `docs-check` 的全局
 spec 计数会变，README / `docs/development.md` 按既有约定由 Lead 统一收口。
+
+## 第二十九批：反例搜猎缺陷属性化（F56–F62）
+
+第二十六至二十八批在 `src/core/fuzz/` 搜出并修复 F56–F62；那批用例仍以手挑样例与
+固定种子循环为主。本批把其中六条转成固定种子的属性（F60 是死字段，见「未覆盖项」），
+新增 6 个 spec，并入历史 Bug 登记表 #95–#100：登记总数 94 → 100，属性目录覆盖
+81 → 87（83 条旧实现会红 + 4 条守卫），未属性覆盖仍是 13 条。每条都显式给 `seed`
+与 `shrink`；失败信息由 `src/test/propertyHarness.ts` 统一给出种子、原始反例、
+最小反例与复现命令；最外层只写 `expect(() => assertProperty(...)).not.toThrow()`。
+
+| # | F | 缺陷 | 属性文件 | 随机输入空间 | 旧实现为什么红 |
+| --- | --- | --- | --- | --- | --- |
+| 95 | F56 | 套用构筑把越界内容写进席位：重复辅修 / main 类占辅修 / 同一法宝重复佩戴；读档侧辅修也不去重 | `loadoutSeatDedupeResidual.spec.ts` | 境界 {3,9,15,20} × 藏经阁 {3,6,9} × 已学 2 门 main + 2~4 门辅修（1~5 层）× 现状主修/辅修 × 已持法宝 2 件 × 坏快照：主修 ∈ {null, 已学 main, 已学辅修, 未学 main}、辅修 1~6 条（必含重复与 main 类）、法宝 4 条（首位重复）；另一条属性直接写重复辅修走读档 | 旧 `applyLoadout` 直接赋值后 `slice`：重复条目留下、main 类坐进辅修席、同一件法宝在佩戴表重复；旧 `sanitize` 的 `subGongfa` 只过滤不去重 |
+| 96 | F57 | buff 的 `endsAt` 非有限值时过修形，变成永不结束的增益 | `buffFiniteEndsAtResidual.spec.ts` | 1~7 条 buff × defId（已知 / 未登记）× endsAt（有限过去 / 未来、超出单次上限、±Infinity、NaN、`"1e999"`、`"12345"`、null、undefined、对象）× 重复 defId | 旧修形谓词只要求 defId 是字符串；钳制分支对 `!Number.isFinite(b.endsAt)` **原样返回** —— `"1e999"` / Infinity 的实例永远不到期 |
+| 97 | F58 | 阵亡不是终局：0 血一侧仍能追击/连击，吸血或 `drain` 把它救回，甚至判胜 | `combatDeathTerminalResidual.spec.ts` | 80 场：玩家起始气血 1%~20% × 攻 10~60 / 血 60~200 / 速度 0~3 × 连击 0 或 0.4~1 × 吸血 0.2~0.8 × 技能必带 drain（rate 1）+ 0~1 个随机 effect；敌人攻 400~2500 / 血 200~2000 / counterRate 0.6~1；回合 1~6 × healMult × 护盾上限 | 旧 `strike` 反击分支后没有死亡检查：0 血的出手方继续追击/连击，`act` 的 drain 治疗又把它救回 —— 战报 php 0 之后仍有己方行且回升 |
+| 98 | F59 | 道侣意图只验 `sparks`/`wish`：`responses:null` 等坏形状过修形，消费侧 `.filter` 抛 TypeError | `bondIntentShapeResidual.spec.ts` | 60 组，三种意图：45% 合法；剩余里 60% 是「旧实现会留下」的坏形状（sparks 仍数组、wish 仍字符串，responses / ripeness / line / settled / daoluId 坏一项），其余为逐字段随机的任意坏形状；× `intentPending` 两态 | 旧 bond 修形只验 `Array.isArray(sparks)` + `wish` 是字符串；`responses:null` 原样保留，`speakIntent`/`respondIntent` 的 `.filter` 抛错；意图作废时 `intentPending` 也没一起清 |
+| 99 | F61 | 读档修形不查功法门类：main 类占辅修席、辅修类占主修席都能过 | `gongfaSeatCategoryResidual.spec.ts` | 48 组：已学 2 门 main + 1~3 门辅修（含 0 层 / 越界层 / 未登记 id）× 主修 ∈ {null, 已学 main, 已学辅修, 未学, 未登记, 42} × 辅修 0~6 条（必含 main 类、重复、未学条目、非字符串） | 旧读档修形只查「已学 / 去重 / 主辅同 id」，不查门类：main 类占辅修席照留、辅修类占主修席照留 |
+| 100 | F62 | 审计模型把境界序号当品质序传给法宝祭炼价目，m9 起越过品质表 | `artifactAuditQualityRankResidual.spec.ts` | 40 个境界：{0,1,2,3,8,9,20} 边界 + 0..20 随机；每件的全价用真实法宝跑 `artifactUpCost` 在 0..9 重上实算（不抄公式），审计的功法进修笔数与固定尾项由 m0/m1 反解 | 旧 `artifactUpgradeWudaoToMax(major)` 把境界号当品质序：m9 起越过品质表 rank 0..8，m20 报 4745 悟道点/件，而真实可达的神品全价只有 2307（高估 2.06×） |
+
+### 不变量的写法
+
+- **坏档类（F56 / F57 / F59 / F61）**：每条随机输入都重建 Pinia 与 store（shrink 候选
+  只改纯数据字段后重跑），只要求「修形 / 套用跑得完、留下的值可消费、合法值不丢、
+  坏值不补造」，期望值从公开口径现算：
+  - F56 用参考模型写「套用后的主修 / 辅修 / 法宝三张表」，并要求 `gongfaMods` 恰好等于
+    「主修 + 去重辅修」的 `gongfaModsAt` 合并；读档侧核同一笔账。
+  - F57 核「有限 endsAt 的最大值 + 单次服用上限钳制 + 幂等 + `remainingSec` 有限」。
+  - F59 核「intent 为空或逐字段合法、intentPending 同步清、合法意图不被误杀、
+    speakIntent / respondIntent / pendingIntent / brewingIntent / sparkIntent 全不抛」。
+  - F61 核「已学表 / 主修席 / 辅修席的门类」，并回查写入口 `toggleSub` 对同一门
+    main 类功法说同一句话。
+- **战斗类（F58）**：只看对外战报 `CombatLogEntry[]` 与 `CombatResult`，不读内部
+  Fighter：0 血之后不再出现该侧行动行、php / ehp 不回升、死侧不判胜。
+- **公式类（F62）**：不抄审计内部常数 —— 用 m0/m1（法宝未解锁、`eraHours` 都短于
+  摊销下限）反解功法进修笔数与固定尾项，先断言反解值仍是 6 / 8，再与真实品质表全价
+  对账；品质表新增档位或摊销口径变化时，前提断言会先红。
+- **shrink 只做确定性收缩**：删坏条目 / 删意图字段 / 删辅修席条目 / 收窄数字；F62 先把
+  域外候选判为通过（否则缩小到负境界会让 `auditEra` 的引擎境界表越界，掩盖真正的反例）。
+- **反空转**：每条属性都断言随机输入真的走到原始反例分支（重复 / main 类占辅修 /
+  非有限 endsAt / 被反击击杀 / 旧实现会放行的坏意图 / 品质表顶以上），单项计数不足即红。
+
+### 旧实现红点（父版本工作树逐条跑红）
+
+共享工作区有并行任务，故没有在主工作区 checkout 旧源码；改为在 `/tmp` 用
+`git worktree add --detach <修复提交>^` 起父版本工作树（`node_modules` 只做软链），
+把本批 spec 粘过去跑红，再 `git worktree remove --force`。本批对产品路径没有任何
+写入；收尾时 `git status` 里若出现 `M src/stores/*.ts` 等路径，是并行任务产生的，
+不属于本批。三组父版本分别是 `67d020df^`（F56/F57）、`c5084cec^`（F58/F59）、
+`306c6af0^`（F61/F62）。
+
+```text
+F56  父版本 aed2f082
+     apply  主修类功法「m_houtu」坐进了辅修席 —— 多出一条本不该有的功法来源
+     读档   读档修形后辅修席仍有重复 [x_lingzhao,x_lingzhao,x_lingzhao] —— 词条双计
+F57  父版本 aed2f082
+     第 0 条「buff_ghost_endsat」的 endsAt 修形后仍是 -Infinity（number）—— 这条状态永不结束
+     最小反例形如 {buffs:[{defId:"buff_not_defined",endsAt:undefined}]}（装置把 undefined 显示为 «undefined»）
+F58  父版本 67d020df
+     玩家在第 3 行气血归零后仍有 1 行己方行动：「你的【回元式】反哺自身,伤势稍愈。」
+F59  父版本 67d020df
+     意图已作废，intentPending 仍为 true —— 下一枚合法意图一出生就会被当成「已开口」
+     最小反例 {intentPending:true,intent:{}}
+F61  父版本 c5084cec
+     main 类功法「坤黄厚土诀」坐在辅修席 —— 白拿一份本不该有的功法来源
+     最小反例 {learned:{m_kunhuang:1},main:null,subs:[m_kunhuang]}
+F62  父版本 c5084cec
+     m9 已越过品质表最高序 rank 8，模型每件 2509 而神品全价只有 2307（高估 1.09×）
+     最小反例 {major:9}
+```
+
+### 运行结果与范围（第二十九批）
+
+```text
+bun run test -- src/core/property          Test Files  61 passed (61)   （连续两次，结果一致）
+bun run type-check                         0 error
+bunx vp lint src/core/property             0 warning / 0 error
+bunx vp fmt --check src/core/property      All matched files use the correct format
+```
+
+本批只新增 `src/core/property/` 下 6 个 spec、修改本页；未改产品源码、旧 spec、
+`src/test/propertyHarness.ts`、`package.json`，未提交 git。范围（`git status --short`
+与本批相关的行）。工作区里其它 `M` / `??` 路径（含 `src/stores/*.ts` 与
+`src/core/fuzz/` 下的临时 spec）是并行任务的，不属于本交付；本批未读、未改、未删。
+
+```text
+ M docs/verification/property-tests.md
+?? src/core/property/artifactAuditQualityRankResidual.spec.ts
+?? src/core/property/bondIntentShapeResidual.spec.ts
+?? src/core/property/buffFiniteEndsAtResidual.spec.ts
+?? src/core/property/combatDeathTerminalResidual.spec.ts
+?? src/core/property/gongfaSeatCategoryResidual.spec.ts
+?? src/core/property/loadoutSeatDedupeResidual.spec.ts
+```
+
+### 未覆盖项
+
+- **F60（Boss 变阵的 `shieldOnStart`）不转属性**：它是数据里写了、结算从不读的死字段，
+  没有外部可观察行为；构造假数据只能测「我以为的公式」，按本页既有约定（#62/#63 一类）
+  不收。F60 仍登记在「反例搜猎（第十九组）」，由 `bossPhaseAudit` 一类判据与后续产品
+  决定处理。
+- F56 只核座位与词条账，不核 `missing` / `overCap` 的通知文案与装备槽位恢复（文案属界面
+  口径，装备往返由 `loadoutService.spec` 与 `fuzz/loadoutSeatFuzz` 守）。
+- F57 直接调 store 的 `sanitize()`，没有重走 `importSaveText → sanitizeOfflineInputs`
+  整链（`fuzz/buffLifecycleFuzz` 仍守导入可达性）。
+- F58 没有覆盖组合技「玄罡反震」的死亡门与 `ironwallBrace` 一次性保命（前者已有
+  `fuzz/combatStatusFuzz` 同口径守卫；后者会保留 1 点气血、战报不出现 0 行，不属本属性
+  的不变量），也不核战斗遥测与 Boss 阶段。
+- F59 直接写 `player.bond` 后调 `sanitize()`，没有重走导入链路（`fuzz/bondIntentFuzz`
+  仍守）；`respondTo` 的关系值变化不在本属性。
+- F61 不覆盖悟道分支与主修技能（`fuzz/gongfaSeatMasteryFuzz` 守），辅修席容量上限也不由
+  `sanitize` 负责（`applyLoadout` 与 fuzz 守）。
+- F62 不核收入侧与 verdict / ratio 的口径（`economySim.spec` 与 `economyResidual.spec`
+  守），只核法宝祭炼那一项；真实品质表新增档位时 `byRank` 会先抛出夹具失效，提醒重核。
+
+## 反例搜猎（第二十一组：整档信封坏形状）
+
+前二十组各守一个分片、一个字段族或一对判据；这一组换的是**被比的对象**：
+不是「这一片被写坏会不会炸」，而是「17 片一起被写坏、修形链仍按站顺序跑」。
+导入门槛只要求 `game` 是对象、`player` 是对象或 null，其余分片可以是任意 JSON；
+而修形链里 `resources` 排在 `dongfu` / `cultivation` 之前，前一站可能读到后一站
+尚未修形的值。这类跨站、跨片的残余修形正是单分片 spec 看不见的。
+
+### 输入空间
+
+```text
+17 个持久化分片 × 随机形状:
+  null / true / false / 0 / ±1 / 0.5 / ±1e308 / 1e15 / 9007199254740992 /
+  "" / "x" / "null" / "3" / "NaN" / "qingyun" / [] / [null] / ["x"] /
+  [1,"x",null] / [{}] / {} / 半成品 GNum {m,e} / 嵌套坏对象
+路径:
+  顶层字段 + 富状态基档里真实存在的嵌套路径（player.reincarnation / bond /
+  linggen.roots[0] / adventure.session / endgame.marks[0] / worldRun /
+  market.stock[0] / bounty.orders[0] / apprentice.task / loadouts.list[0] / …）
+规模:
+  固定种子 20251214;每轮 1~4 处;前 17 轮按分片轮转保证 17 片各至少一次;
+  其余 4,983 组随机组合 → 共 5,000 组
+```
+
+### 搜出并修复的缺陷（全部先红后绿）
+
+- **F63（坏档可达，真缺陷，已修）**：`stores/endgame.ts` 的 marks 修形只筛
+  `targetId`，其余字段原样透传。可导入坏档把 `buildName` 写成对象：
+  `cultivatorProfile`（`core/identity.ts:131`，CelestialView / LegacyView 的
+  computed，`PROFILE_MIN_MARKS=5`）在 `m.buildName.includes("·")` 抛
+  `TypeError: m.buildName.includes is not a function`；把 `context.mutatorIds`
+  写成对象：忆战/重写的 `markRules` 在 `for…of` 抛
+  `TypeError: object is not iterable`。修：逐元素修 `life/rounds/at` 为非负整数、
+  `targetName/buildName/powerText` 为字符串、`cleared === true`、
+  `context.mutatorIds` 为字符串数组、`daoPathId` 只留认得的道途；targetId 口径不变。
+- **F64（坏档可达，真缺陷，已修）**：`stores/resources.ts` 只做 `gn()` 归一，
+  而 `gn()` 不保证非负 —— `spiritStone:{m:-100,e:0}` 与 `qi:-50` 过修形后原样保留；
+  `qi` 也没有上界。修：负/非有限灵石归零；负/非有限灵气归零并夹到
+  `qiCap × QI_BANK_MULT`。上界取 player 的现成 computed；若 `resources` 修形时
+  上游洞府/功法还没修（按站顺序确实可能），退回同一份标称容量公式，绝不让修形站抛错。
+- **F65（坏档可达，真缺陷，已修）**：`lore.studyFrac` 只挡非有限值。
+  负值让藏经阁永远攒不到 0.001、整门钻研停摆（实测 1h 后仍 -999999999.75）；
+  1e9 让下一拍直接把一张 0.5 掌握的丹方喂满。修：与洞府 `frac` 同口径夹 `[0,1)`：
+  非有限或负值 → 0，≥1 只留小数部分。
+- **F66（坏档可达，真缺陷，已修）**：`reincarnation.count = 1e308` 过修形后原样保留，
+  `insightOnLoad` 按 `count × 14` 折出 `Infinity`，宿慧阶段与资质地板读数失真。
+  修：count 修成有限非负整数并夹到 `MAX_REINCARNATION_COUNT = 1000`
+  （顶阶「百世老修」79 世即到，1000 世约 12.7 倍；保证 `count × 14` 不溢出）。
+- **F67（坏档可达，真缺陷，已修）**：`endgame.trialRecords` 只校验 `clears` 有限。
+  `bestRounds` 写成对象后，下一次通关的 `Math.min(prev.bestRounds, rounds)` 把 NaN
+  写进存档；`clears` 为负又让首通赏永远发不出来。修：只留 `clears` 读得出的记录，
+  两个数各自夹成有限非负整数；坏 `bestRounds` 落 0 作「无可用最好成绩」哨兵，
+  `recordTrial` 遇到 0 用本次回合数覆盖，不再把纪录钉死在 0。
+- **F68（坏档可达，真缺陷，已修）**：`player.sanitize` 对 major/sub 只判有限与下界，
+  没取整。`major:0.5` 过修形后 `realmDef(0.5)` 取到 undefined，`realm` / `realmName` /
+  `subName` / `expReq` / `finalStats` / `celestialStats` 在渲染期整片抛 TypeError。
+  修：先 `Math.floor` 再夹 `[0, MAX_MAJOR]` / `[0, SUB_LEVELS-1]`，与 count 同口径。
+
+### 最小复现
+
+```text
+信封 {game:"xuanshu", version:2, exportedAt:now, data:{game:{started:true}, player:{major:0.5}}}
+  → importSaveText 返回 null（player 仍是对象）
+  → bootStores → sanitizeOfflineInputs
+  → 旧实现: player.major 仍是 0.5;player.realmName 抛
+    "Cannot read properties of undefined (reading 'name')";finalStats 抛
+    "Cannot read properties of undefined (reading 'layers')"（F68）
+
+信封 data:{game:{started:true}, player:{major:7},
+  endgame:{marks:[×5], 第一枚 {…, buildName:{}, context:{mutatorIds:{}}}}}
+  → 修形后 marks[0].buildName 仍是 object、mutatorIds 仍是 object
+  → cultivatorProfile(marks) 抛 "m.buildName.includes is not a function";
+    markRules(marks[0]) 抛 "object is not iterable"（F63）
+```
+
+### 故障注入与最小化
+
+- 新 spec 把 `endgame.sanitize` 换回**只筛 targetId 的旧修形**，跑同一条链，
+  断言 `cultivatorProfile` 与 `markRules` 仍会抛 —— 证明回归用例在旧实现上会红。
+- 同一套 `minimize()` 从三处改坏（`marks[0].buildName`、`marks[0].rounds`、
+  `player.major`）缩到 `endgame.marks.0.buildName` 一处；缩到 0 处则失败消失。
+- 旧实现下另实测到的红读数：`studyFrac` 负值 1h 后仍 -999999999.75、1e9 时
+  mastery 0.5→1；`count=1e308` 时 insight Infinity；`bestRounds:{}` 经一次通关
+  后成 NaN；负灵石/负灵气原样保留。修后上述读数分别为 0 / 正常 0.75 /
+  1000&14000 / 8 / 0&0。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts   9 passed（含 5,000 组整档 fuzz，约 103s）
+bun run test -- src/core/fuzz                            Test Files 58 passed / Tests 488 passed
+bun run test -- src/stores src/core/importCorruption.spec.ts
+  src/core/storeResilience.spec.ts src/core/saveRoundTrip.spec.ts
+  src/core/offlineCap.spec.ts                            Test Files 24 passed / Tests 455 passed
+bun run type-check                                       exit=0
+vp lint / vp fmt --check（本批 4 个源码 + 1 个 spec）     0 warning / 0 error；格式正确
+rumdl check（两份登记）                                   0 issue
+```
+
+修复涉及 `src/stores/endgame.ts`（F63/F67）、`src/stores/resources.ts`（F64）、
+`src/stores/lore.ts`（F65）、`src/stores/player.ts`（F66/F68）；新增
+`src/core/fuzz/saveEnvelopeFuzz.spec.ts`；本页与 `docs/verification/invariants.md`
+同步。F63–F68 之外仍只登记、不修：布尔开关坏形（`lore.seeded` / `inventory.seenSeeded` /
+`endgame.*TutorialSeen` / `game.started` / `game.saveVersion`）、`player.bond=0/false`
+（falsy，消费方都有 `if (bond)` 守卫，未发现崩溃）、`worldClears.clears` 负计数与
+`player.exp/age` 负值（无资源套利或崩溃路径）。未提交 git。
 
 ## 没覆盖的 Bug 与原因
 

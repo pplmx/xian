@@ -259,7 +259,15 @@ export const useLoreStore = defineStore(
         };
       }
       equipLore.value = seenFixed;
-      if (!Number.isFinite(studyFrac.value)) studyFrac.value = 0;
+      /*
+       * 钻研余数是 [0,1) 的累加器（与洞府 `frac` 同一口径，见 `studyTick` 的
+       * accrue 用法）。从前只挡非有限值：负值会让藏经阁永远攒不到 0.001、
+       * 整门钻研停摆；1e9 这类大值会在下一拍直接喂满一张方子 —— 两者都是
+       * 坏档凭空改写进度。非有限或负值归零，≥1 只留小数部分（整数部分本来
+       * 早该在之前的 tick 入账，留在余数里等于下一次多给一笔）。
+       */
+      studyFrac.value =
+        Number.isFinite(studyFrac.value) && studyFrac.value > 0 ? studyFrac.value % 1 : 0;
     }
 
     return {

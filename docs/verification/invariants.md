@@ -2344,3 +2344,80 @@ bunx vp lint / vp fmt --check（本批 6 个文件）     0 warning / 0 error；
 两道门 / 调用处改回传 major / 离线改回 `produce(dtSec)`）分别让对应判据红，备份恢复后
 `cmp` 逐字一致、全绿。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。
 未提交 git。
+
+### 第二十一组（F63–F68）
+
+本组把 17 片存档信封当成一个随机输入：固定种子 `20251214`、5,000 组，
+每轮 1~4 处随机坏形状（前 17 轮按分片轮转保证每片至少一次），走
+`importSaveText → bootStores → sanitizeOfflineInputs` 真链路，再读全部 store 的
+computed 与 views 使用的 core 纯函数。断言分三层：修形不抛 / 状态里无
+NaN·Infinity / 消费侧不抛；资源账另加非负与上界。
+
+#### 不变量（I21）
+
+- **I21-1 道痕逐字段可消费**：`endgame.marks` 每枚的 `life/rounds/at` 是有限
+  非负整数，`targetName/buildName/powerText` 是字符串，`cleared` 是布尔，
+  `context.mutatorIds` 是字符串数组（坏则空数组）；`cultivatorProfile(marks)`
+  与 `markRules(mark)` 对修形后的任意 marks 都不抛。
+- **I21-2 资源账非负且不超积余**：修形后 `spiritStone.m ≥ 0`、`qi ∈ [0,
+  qiCap × QI_BANK_MULT]`；灵草五档与 ore/page/dust/wudao 均非负。
+- **I21-3 钻研余数在 [0,1)**：`lore.studyFrac` 坏值不使藏经阁永久停摆
+  （负值/非有限 → 0），也不一键满掌握（≥1 → 小数部分）；`studyTick(3600)`
+  一小时只长正常量。
+- **I21-4 世数有限**：`reincarnation.count` 是有限非负整数且 ≤1000；
+  `reincarnation.insight` 及其派生阶段读数不是 Infinity。
+- **I21-5 试炼记录两数可读写**：`trialRecords[*].clears / bestRounds` 均为有限
+  非负整数；`recordTrial` 不会把 NaN 写进档，坏 `bestRounds` 的 0 哨兵会被
+  下一次真实回合数覆盖。
+- **I21-6 境界号是整数**：`major ∈ [0, MAX_MAJOR]`、`sub ∈ [0, SUB_LEVELS-1]`
+  且为整数；修形后 `realm/realmName/subName/expReq/finalStats/celestialStats`
+  不因 `realmDef(小数)` 取到 undefined 而抛错。
+
+#### 反例与最小复现
+
+- **F63**：`endgame.marks` 五枚，第一枚 `buildName:{}`、`context:{mutatorIds:{}}`
+  → 旧修形后 `cultivatorProfile` 抛 `m.buildName.includes is not a function`，
+  `markRules` 抛 `object is not iterable`。修 `stores/endgame.ts` 的 marks 逐字段
+  修形；回归 `fuzz/saveEnvelopeFuzz.spec.ts` 的 F63 两条（含旧修形故障注入）。
+- **F64**：`resources:{spiritStone:{m:-100,e:0},qi:-50}` → 旧修形后原样保留。
+  修 `stores/resources.ts`：负/非有限灵石归零，灵气夹 `[0, qiCap × QI_BANK_MULT]`
+  （上游未修时退回标称容量，不因读容量而整站抛错）。
+- **F65**：`lore:{studyFrac:-1e9}` → 旧修形后停摆；`1e9` → 下一拍喂满丹方。
+  修 `stores/lore.ts`：`studyFrac ∈ [0,1)`。
+- **F66**：`reincarnation:{count:1e308}` → 旧修形后 `insight=Infinity`。
+  修 `stores/player.ts`：count 取整并夹到 `MAX_REINCARNATION_COUNT=1000`。
+- **F67**：`trialRecords:{qisha:{clears:2,bestRounds:{}}}` → 旧修形后下一次
+  `recordTrial` 写入 NaN。修 `stores/endgame.ts`：两数夹成非负整数，0 作哨兵。
+- **F68**：`player:{major:0.5,sub:0.5}` → 旧修形后 `realmName/finalStats` 抛
+  `Cannot read properties of undefined`。修 `stores/player.ts`：先 floor 再夹区间。
+- 复现：`bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts`。
+
+#### 边界（只登记，不修）
+
+- **B51 布尔开关坏形**：`lore.seeded`、`inventory.seenSeeded`、
+  `endgame.endgameTutorialSeen / daoFruitTutorialSeen / resourceDialogSeen`、
+  `game.started`、`game.saveVersion` 仍会把字符串/数字/对象原样留着；消费方都按
+  truthy 读，未发现崩溃、NaN 或负资源，故本批不改。
+- **B52 `player.bond` 的 falsy 非对象**：`bond:0/false` 过修形后仍是原值；
+  消费方都有 `if (bond)` 守卫，falsy 不会进入字段读取，未发现崩溃。
+- **B53 负计数/负进度**：`worldClears` 的负计数、`player.exp` / `age` 负值不被
+  本批修形夹正；未发现负资源套利或崩溃路径，留作后续按消费面再判。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/saveEnvelopeFuzz.spec.ts   9 passed（含 5,000 组整档 fuzz，约 103s）
+bun run test -- src/core/fuzz                            Test Files 58 passed / Tests 488 passed
+bun run test -- src/stores src/core/importCorruption.spec.ts
+  src/core/storeResilience.spec.ts src/core/saveRoundTrip.spec.ts
+  src/core/offlineCap.spec.ts                            Test Files 24 passed / Tests 455 passed
+bun run type-check                                       exit=0
+vp lint / vp fmt --check（本批 4 个源码 + 1 个 spec）     0 warning / 0 error；格式正确
+rumdl check（两份登记）                                   0 issue
+```
+
+本组新增 `src/core/fuzz/saveEnvelopeFuzz.spec.ts`；修复 F63–F68 落在
+`src/stores/endgame.ts` / `resources.ts` / `lore.ts` / `player.ts`；本页与
+`docs/verification/property-tests.md` 同步。故障注入两处：把 `endgame.sanitize`
+换回旧修形验证 F63 两个消费仍红；用 `minimize()` 把三处改坏缩到一处。
+未提交 git。

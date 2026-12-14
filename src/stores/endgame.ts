@@ -25,6 +25,7 @@ import {
   asNonNegInt,
   asNumberRecord,
   asObjectOrNull,
+  asRecord,
   asRecordOf,
   asStringArray,
 } from "@/utils/saveShape";
@@ -162,17 +163,63 @@ export const useEndgameStore = defineStore(
       daoPath.value = dp && daoPathDef(dp) ? dp : null;
       daoSource.value = asFiniteNumber(daoSource.value, 0, 0);
       worldClears.value = asNumberRecord(worldClears.value, 0);
-      trialRecords.value = asRecordOf<TrialRecord>(
-        trialRecords.value,
-        (r) => !!r && typeof r === "object" && Number.isFinite((r as TrialRecord).clears),
-      );
+      /*
+       * 试炼记录只有两个字段，但两个都会被直接读写：`clears` 参与「首通」判定，
+       * `bestRounds` 在 `recordTrial` 里进 `Math.min`。坏档里 `bestRounds` 写成对象，
+       * 下一次通关就会把 NaN 写进存档；`clears` 为负又会让首通赏永远发不出来。
+       * 故只留 `clears` 读得出的记录（`clears` 是「已破」凭据，不能因最好成绩坏掉
+       * 就整条丢掉，否则首通赏会被重复发放），两个数各自夹成有限非负整数；
+       * `bestRounds` 坏值落 0 作「无可用最好成绩」哨兵，由 `recordTrial` 在下一次
+       * 通关时换成真实回合数。
+       */
+      const fixedTrialRecords: Record<string, TrialRecord> = {};
+      for (const [id, raw] of Object.entries(asRecord<unknown>(trialRecords.value))) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+        const r = raw as Partial<TrialRecord>;
+        if (!Number.isFinite(r.clears)) continue;
+        fixedTrialRecords[id] = {
+          clears: asNonNegInt(r.clears, 0),
+          bestRounds: asNonNegInt(r.bestRounds, 0),
+        };
+      }
+      trialRecords.value = fixedTrialRecords;
+      /*
+       * 道痕逐字段修形 —— `targetId` 之外还有几个被消费侧直接使用的字段。
+       *
+       * 从前只筛 `targetId`，其余字段原样透传。可导入的坏档把 `buildName` 写成
+       * 对象后，`cultivatorProfile`（渲染 CelestialView / LegacyView 的 computed）
+       * 在 `m.buildName.includes("·")` 处抛 TypeError；`context.mutatorIds` 写成
+       * 对象后，忆战/重写的 `markRules` 在 `for…of` 处抛 TypeError。数量、时刻、
+       * 名称这类读数也直接进排序与文案，故按「坏值回安全默认、不丢道痕」逐项修：
+       * 数值只留有限非负整数，文本只留字符串，`cleared` 只认 true。
+       */
       const cleanMarks: DaoMark[] = [];
       for (const raw of asArray<unknown>(marks.value)) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
         const m = raw as DaoMark;
         if (typeof m.targetId !== "string") continue;
         const replay = sanitizeMarkReplay(m.replay);
-        cleanMarks.push(replay ? { ...m, replay } : { ...m, replay: undefined });
+        const rawContext = m.context;
+        const context =
+          rawContext && typeof rawContext === "object" && !Array.isArray(rawContext)
+            ? { ...rawContext, mutatorIds: asStringArray(rawContext.mutatorIds) }
+            : undefined;
+        cleanMarks.push({
+          ...m,
+          life: asNonNegInt(m.life, 0),
+          // 道途 id 是「当年规则」的取数键：认不得的 id 与未择道途同义（与 store 首行的
+          // `daoPath` 修形同一口径），不留在道痕里冒充一条真实道途。
+          daoPathId:
+            typeof m.daoPathId === "string" && daoPathDef(m.daoPathId) ? m.daoPathId : null,
+          targetName: typeof m.targetName === "string" ? m.targetName : "",
+          cleared: m.cleared === true,
+          rounds: asNonNegInt(m.rounds, 0),
+          buildName: typeof m.buildName === "string" ? m.buildName : "",
+          powerText: typeof m.powerText === "string" ? m.powerText : "",
+          at: asNonNegInt(m.at, 0),
+          replay,
+          ...(context ? { context } : { context: undefined }),
+        });
       }
       marks.value = cleanMarks;
       /*
@@ -354,7 +401,11 @@ export const useEndgameStore = defineStore(
         ...trialRecords.value,
         [trialId]: {
           clears: (prev?.clears ?? 0) + 1,
-          bestRounds: prev ? Math.min(prev.bestRounds, rounds) : rounds,
+          /*
+           * `bestRounds` 为 0 是修形留下的「无可用最好成绩」哨兵 —— 正常一局至少
+           * 一回合，故这里不能拿 0 去 min（否则一次坏档会把纪录永远钉在 0）。
+           */
+          bestRounds: prev && prev.bestRounds > 0 ? Math.min(prev.bestRounds, rounds) : rounds,
         },
       };
     }
