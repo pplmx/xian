@@ -3517,3 +3517,69 @@ bun run type-check                                               exit=0
 
 本组只新增 `src/core/fuzz/combatStateMachineFuzz.spec.ts` 一个文件，并更新本页与
 `property-tests.md`；未改产品源码、既有 spec、`package.json` / `vite.config.ts`；未提交 git。
+
+### 第三十组（天时 / 灵兽 / 炉府：fuzz27）
+
+> 与前两组的分工：第二十八组（CM）是受控域上的闭式证明，第二十九组（FX-32~FX-37）是战斗
+> 状态机的宽域随机采样；本组换的是**另外三个不在战斗里的状态空间** —— 日周期、灵兽/天赋的
+> 属性账、以及三条「批量 = 连点的宏」的付账路径。判据文件：
+> `src/core/fuzz/weatherTribulationCycleFuzz.spec.ts`、`petTalentStatFuzz.spec.ts`、
+> `forgeBuildingPillAccountFuzz.spec.ts`。
+
+| 编号 | 不变量 | 来源 | 定义域 | 状态 |
+| --- | --- | --- | --- | --- |
+| FX-38 | 一次看 k 天 = 一天一天走 k 天：`upcomingWeather(k, major)[i]` = 把 `totalPlaySec` 拨到第 i 天后的 `todayWeather(major)`；同日不换；`weatherRemainingSec` = 下一个日界 | `core/weather.ts:300-338`、`packages/engine/src/cycles.ts` | 21 境 × 7 起点 × 4 日内偏移 × 5 天（>2,000 格） | 守住 |
+| FX-39 | 劫型派生在全部 18 条天时 id × 21 境上有定义、确定、可覆盖全 5 种劫型；`rollTribulation` 与「今日天时 + 目标境」的纯派生同源 | `core/tribulationDecision.ts:110-180、672-686` | 378 个（境界, 天时）组合 + 7 日 × 21 境 | 守住 |
+| FX-40 | 宿慧补认：`carryLore` 实补味数 = `carryLoreInsight` 预告份数；补认后现量宿慧增量 = 实补味数 × `INSIGHT_PER_MATERIAL`；`carryLorePreview` = 已认得 + 本次新补 | `core/samsaraService.ts:133-165`、`data/samsara.ts` | 5 阶 × 120 张随机认知表（含 0.5 半懂 / 已通晓 / 全带） | 守住 |
+| FX-41 | 灵兽词条进 `finalStats` 的倍率只有两条：兽园 `1 + 0.1×level`、`beastPct` buff；来源明细「灵兽」行逐键存在；44 只 × 3 档兽园 + 一档 buff | `stores/player.ts:318-330`、`stores/dongfu.ts:94` | 44 × 3 + 1 组 | 守住 |
+| FX-42 | 34 项天赋逐项都有一条「天赋·名」来源行并进面板；随机 0..5 项叠加时明细逐键之和 = 面板值，加一项不使任何键回落 | `stores/player.ts:309、396-420`、`core/statsCalc.ts` | 34 项逐项 + 80 组随机子集 | 守住（递减键/软阈值按表分类） |
+| FX-43 | 转世成交：确认后持有 = 旧 ∪ 附赠 ∪ 择一，不重复、不越池；可选/附赠张数与 `prepareReincarnation` 的同一公式相等 | `core/reincarnation.ts:150-215、300-330` | 16 组（已拥有子集 × 境界 2..20 × 通感 0/1） | 守住 |
+| FX-44 | 装备连强：`planEquipmentUpgradeAll` 只读且与 `upgradeEquipmentAll` 的级数/总价/余额/`invested` 四账同源；连强 = 一级一级点；240 组随机 + 40 组等价 | `core/forge.ts:84-241` | 9 品质 × 层级 1..32 × 等级 0..4 × 炼器台 0..7 × 巧匠 0/1 × 余额 | 守住 |
+| FX-45 | 洞府连升：`buildingUpgradeBatchCost` 与 `buildingUpgradeN` 在全 7 座 × major {0,1,2,5,20} × 洞府 0..4 上逐字段相同；丹炉连炼 = 逐炉 `craftPill`（状态/炉数/枚数/败数）；`artifactNextLevelGain` 的 from/to = `artifactValue` 两重真值 | `core/buildingService.ts:200-280`、`core/pillService.ts:265-370`、`data/artifacts.ts:1000+` | 300 组建升 + 77 张有方丹方 × 固定种子 + 49 件 × 9 重预告 | 守住 |
+
+#### 边界登记（B80–B83）
+
+- **B80（纯函数 / 不可达）**：`stageAt(NaN)` 落第 0 阶，而 `nextStageAfter(NaN)` 返回 null
+  （读作「已至顶阶」）。`player.reincarnation.insight` 经 `insightOnSave` 夹成有限数、lore
+  五表经 `clampMap` 修形，故整档修形后到不了这里；只登记，不改纯函数定义域。
+- **B81（core 纯函数 / 产品不可达）**：末境小境满时 `tribulationTargetMajor` 返回
+  MAX_MAJOR + 1；`currentTribulationPlan` 按不存在的下一境仍算得出（天时取混沌池、
+  波次封顶）。`BreakthroughCard` 的 `tribPlan` 与 `TribulationPanel` 都在 `atMaxRealm`
+  处拦下，产品不可达；登记口径，不把 core 改成第二个到顶判断。
+- **B82（接口边界 / 产品不可达）**：`player.setPet` 不校验拥有性，`sanitize()` 才清幽灵 id。
+  `TitlesView` 只给 `row.owned` 渲染「唤来」；事件发放先 `collect("pet")` 再 `setPet`。
+  F75 的修形回归已由 `petTalentFuzz` D1 组守。
+- **B83（返回值口径）**：0 级时 `planEquipmentUpgradeAll` 仍报 `ended:"broke"`，而
+  `upgradeEquipmentAll` 的返回把 0 级归成 `"unchanged"`（末因只经 toast 说）。
+  UI 只读 count 与 `broke/max` 提示；spec 把两侧现状一起钉住。
+
+#### 未证边界与误报排除
+
+- **软阈值 / 递减键不是漏乘**：灵兽与天赋的 `critRate` 等键增量小于原值，是
+  `SOFT_CAPS`（critRate 0.75 / dodgeRate 0.55 / …）与 `DIMINISH_KEYS` 按来源排队打折
+  摊回的结果；判据对这些键只要求「> 0 且不超过原值」。
+- **赏格混账不是缺陷**：`track()` 会结算成就 / 主线 / 日课并发放奖励，故装备/洞府批量后
+  resources 的绝对增量可以大于本次实扣。装备侧夹具用 `settleRewards` + 预推进计数领掉
+  一次性赏；洞府侧只核「预演 = 真按」与「不欠账」，不核绝对余额。
+- **不重开既有判据**：`weather.spec`、`tribulationWeatherFuzz`、`tribulationInsightFuzz`、
+  `petTalentFuzz`、`salvage.spec`、`dongfuBuildFuzz`、`alchemyBatchFuzz`、
+  `artifactForgeResonanceFuzz`、`artifactPlanFuzz` 各守的一段不在本组重证。
+- 本组**未发现新的可达反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/weatherTribulationCycleFuzz.spec.ts \\
+  src/core/fuzz/petTalentStatFuzz.spec.ts \\
+  src/core/fuzz/forgeBuildingPillAccountFuzz.spec.ts     全绿
+bun run test -- src/core/fuzz                             见 property-tests 第四十批的运行记录
+bun run type-check                                        00:09 exit=0；00:12 复跑被并行任务的
+                                                          `src/core/fatePreview.spec.ts:222` 挡住
+                                                          （TS18048，新增行，非本组文件）
+vue-tsc --noEmit -p <临时 scoped tsconfig，仅 3 个新 spec>  exit=0（随后删除临时配置）
+bunx vp lint <3 个新 spec>                                0 warning / 0 error
+bunx vp fmt --check <3 个新 spec>                         All matched files use the correct format
+```
+
+本组只新增三个 `src/core/fuzz/*.spec.ts` 并更新本页与 `property-tests.md`；未改产品源码、
+既有 spec、`package.json` / `vite.config.ts`；未提交 git。

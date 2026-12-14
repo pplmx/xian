@@ -213,6 +213,8 @@ const EXEMPT_SUBJECTS = [
   "pct",
   // ㉚ 构筑韧性:胜率下界 0
   "report.normal",
+  // ㉛ 天时/宿慧 fuzz:补认味数下界 0
+  "recognized",
 ] as const;
 
 /**
