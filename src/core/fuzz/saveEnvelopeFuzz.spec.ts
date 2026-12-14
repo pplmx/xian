@@ -420,8 +420,16 @@ const HOSTILE: unknown[] = [
   { id: "x" },
 ];
 
-const SEED = 20251214;
-const RUNS = Number(process.env.FUZZ_RUNS ?? 5000);
+/*
+ * 5,000 组按 4 个 shard 并行：同一条整档链路、不同的随机种子区间。
+ * 单文件 5,000 组在单个 worker 上约 96s，且 RSS 接近 Node 堆上限；
+ * 拆成 4 个 1,250 组的 spec 后，Vitest 用 4 个 worker 并发跑，
+ * 整套测试墙钟约减半。FUZZ_RUNS/FUZZ_SHARDS 保留给临时单跑。
+ */
+const SHARDS = Math.max(1, Number(process.env.FUZZ_SHARDS ?? 4));
+const SHARD = Math.min(SHARDS - 1, Math.max(0, Number(process.env.FUZZ_SHARD ?? 0)));
+const SEED = 20251214 + SHARD * 100003;
+const RUNS = Number(process.env.FUZZ_RUNS ?? Math.ceil(5000 / SHARDS));
 
 function rnd(rng: () => number, n: number): number {
   return Math.floor(rng() * n);

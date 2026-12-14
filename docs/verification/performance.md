@@ -149,9 +149,16 @@ CPU profile 的热点分散在 Pinia 响应式克隆/订阅、可解锁项扫描
 
 同一台机器、同一天（2026-12-13）：
 
-- `bun run test`：1109 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
+- `bun run test`：1112 个 spec 全绿，墙钟 41.2s（改动前基线 933 个 spec / 41.6s；
   新增的 42 个 spec 里包含池子逐条复算与属性/形式化用例，总墙钟没有变慢）。
 - `bun scripts/build-timed.mjs`：第二次运行 15.9s（上限 90s；首次含全量类型检查会再慢数秒）。
 - `bun run test:report`：分类报告通过；新增的 formal / property / voidWorldPool / mortalWorldPool 已登记
   到 `scripts/test-report.mjs` 的 Audit / Decision 分类。
 - `bun run check`：类型、lint、文档自检全过；`check:engine` 与独立仓自检同绿。
+
+### 测试套件并行 shard（1.33x）
+
+`saveEnvelopeFuzz` 的 5,000 组原本串行在单个 worker 上（约 96s）。改为 4 个
+1,250 组的 shard（不同随机种子区间）后，Vitest 用 4 个 worker 并发：
+同一天同一台机器，`bun run test` 墙钟 **105.7s → 79.5s（约 1.33x）**，
+总组数仍是 5,000，断言与种子区间只增不减。复现：`bun run test`。
