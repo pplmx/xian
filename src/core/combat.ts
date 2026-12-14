@@ -472,6 +472,18 @@ export function resolveCombat(
         skipCounter: true,
       });
     }
+    /*
+     * 气势再盛,也轮不到死人出手。
+     *
+     * 反击是**同一记 strike 里**插进来的:上面那次 `strike(target, attacker)` 可能
+     * 已经把出手方打死,而本函数还会接着判追击 / 连击 / 震慑,`act` 也会接着结算
+     * 技能附加效果(含 drain 治疗)。于是出现过「先被反击打到 0 血 → 追击打死敌人
+     * → 吸血把自己救回 → 判胜」的完整链条:战报里 php 已经 0,下一行又活了。
+     *
+     * 同一道门在玄罡反震分支里早就有(`if (isZero(attacker.hp)) return;`),
+     * 这里漏了 —— 死不是可继续行动的状态,补上与那条同口径。
+     */
+    if (isZero(attacker.hp)) return;
     if (opts.skipFollowups) return;
     // 组合技·锋连诀:满血会心必接一记追击(每场限一次)
     if (
@@ -613,6 +625,12 @@ export function resolveCombat(
       }
     }
     strike(self, foe, mult, label, round, { isSkill, pierce: effect === "pierce" });
+    /*
+     * 技能命中后,出手方自己也可能已经不在了(反击 / 玄罡反震)。附加效果里的
+     * drain 治疗会把 0 血救回、shield 会凭空多一层盾 —— 死亡之后不该再有这些。
+     * 与上面 strike 内的那道门同口径,只是这一处在**整次出手之后**再看一眼。
+     */
+    if (isZero(self.hp)) return;
     // 技能附加效果
     if (effect && !isZero(foe.hp)) {
       if (effect === "multi") {

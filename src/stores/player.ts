@@ -41,6 +41,7 @@ import {
 import { SECRET_LAYERS, SECRET_MAX_LOSSES, SECRET_REALMS, SECRET_RULES } from "@/data/secretRealms";
 import { DAOLU, ENDING_NAMES, STAGE_ORDER } from "@/data/daolu";
 import { BOND_EVENTS } from "@/data/bondEvents";
+import { RESPONSE_NAMES, SPARK_NAMES } from "@/data/bondIntent";
 import { regionDef } from "@/data/regions";
 import { petDef } from "@/data/pets";
 import { fateChart, fateMods, fateSeed } from "@/core/fate";
@@ -66,6 +67,39 @@ import { rng } from "@/utils/random";
  * 已经在读它,再改一遍接口的收益不抵风险。
  */
 export const PLAYER_NAME_MAX = NAME_MAX;
+
+/**
+ * 意图形状校验 —— 与 `breakthroughPrep` / `divination` 同一条口径:
+ * 整块形状不对就作废,不把坏值放进消费侧。
+ *
+ * `sparks` / `responses` 的合法值取自数据层自己的名字表,不在这里另抄一份,
+ * 否则数据加一种经历、修形就会把它当成坏值静默丢掉。
+ */
+const INTENT_SPARKS = new Set(Object.keys(SPARK_NAMES));
+const INTENT_RESPONSES = new Set(Object.keys(RESPONSE_NAMES));
+
+function intentShapeOk(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const intent = raw as Record<string, unknown>;
+  if (typeof intent.daoluId !== "string" || intent.daoluId.length === 0) return false;
+  if (typeof intent.wish !== "string" || typeof intent.line !== "string") return false;
+  const ripeness = intent.ripeness;
+  const raised = intent.raised;
+  if (typeof ripeness !== "number" || !Number.isFinite(ripeness) || ripeness < 0) return false;
+  if (typeof raised !== "number" || !Number.isFinite(raised) || raised < 0) return false;
+  if (typeof intent.settled !== "boolean") return false;
+  if (
+    !Array.isArray(intent.sparks) ||
+    !intent.sparks.every((s) => typeof s === "string" && INTENT_SPARKS.has(s))
+  )
+    return false;
+  if (
+    !Array.isArray(intent.responses) ||
+    !intent.responses.every((r) => typeof r === "string" && INTENT_RESPONSES.has(r))
+  )
+    return false;
+  return true;
+}
 
 /** 留白时的默认道号 —— 建号页承诺的就是这一个名字（只在本模块内用，故不导出） */
 const DEFAULT_PLAYER_NAME = "无名散修";
@@ -986,6 +1020,7 @@ export const usePlayerStore = defineStore(
            * 同批把 doneEvents 也收成已知 id；未知 id 本身无害，但留着就是第二本账。
            */
           const knownEvent = (id: string): boolean => BOND_EVENTS.some((e) => e.id === id);
+          const intentOk = intentShapeOk(b.intent);
           bond.value = {
             ...b,
             stage: STAGE_ORDER.includes(b.stage) ? b.stage : "met",
@@ -1003,12 +1038,25 @@ export const usePlayerStore = defineStore(
               typeof b.pendingEventId === "string" && knownEvent(b.pendingEventId)
                 ? b.pendingEventId
                 : null,
-            intentPending: b.intentPending === true,
-            // 意图结构复杂且由经历催生:形状不对就整块作废,让她重新酝酿
-            intent:
-              b.intent && Array.isArray(b.intent.sparks) && typeof b.intent.wish === "string"
-                ? b.intent
-                : null,
+            /*
+             * 意图作废时，「她正等你回应」也必须一起清掉：否则下一枚合法意图
+             * 被经历催生出来的瞬间就会被 `pendingIntent` 当成「已开口」，
+             * 而 `speakIntent` 根本没跑过（raised=0）。
+             */
+            intentPending: intentOk && b.intentPending === true,
+            /*
+             * 意图结构复杂且由经历催生:形状不对就整块作废,让她重新酝酿。
+             *
+             * 此前只验了 `sparks` 是数组、`wish` 是字符串 —— `responses` 写成
+             * null / 数字 / 字符串都能过检,而 `willSpeak` 与 `respondTo` 都直接
+             * `intent.responses.filter(...)`:`speakIntent` 由 `maybeEncounter`
+             * 在**每场历练战斗**后调用,一份可导入的坏档会让整段结算从那一行
+             * 抛 TypeError(同 F12/F42 的「坏档打断一条链」家族)。
+             *
+             * 故按「形状不对整块作废」的既有口径把**全部字段**验一遍:
+             * 宁可她重新酝酿,也不让坏值进消费侧。
+             */
+            intent: intentOk ? b.intent : null,
           };
         }
       }

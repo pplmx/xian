@@ -138,8 +138,8 @@ export const PACTS: PactDef[] = [
     name: "蔽影契",
     seal: "影",
     desc: "妖影幢幢,敌踪若有若无 —— 与缥缈的闪避周旋,换些许道源",
-    ruleText: "敌方闪避 +18%",
-    rules: { enemyExtraMods: { dodgeRate: 0.18 } },
+    ruleText: "敌方闪避 +16%",
+    rules: { enemyExtraMods: { dodgeRate: 0.16 } },
     sourceMult: 1.8,
   },
   {

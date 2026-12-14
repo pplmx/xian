@@ -20,8 +20,8 @@ import { formatSignedPercent } from "@/utils/format";
  * 把两个数分别扫出来比对(见 core/daoPathCoverage.spec)。
  * 与洞府卡面那条同一条纪律:卡面与闸门读同一枚数。
  */
-const ZHENYUE_OPEN_SHIELD = 0.18;
-const ZHENYUE_SHIELD_POWER = 0.14;
+const ZHENYUE_OPEN_SHIELD = 0.16;
+const ZHENYUE_SHIELD_POWER = 0.12;
 const ZHENYUE_DAMAGE_COST = -0.1;
 
 export const DAO_PATHS: DaoPathDef[] = [
@@ -30,9 +30,9 @@ export const DAO_PATHS: DaoPathDef[] = [
     name: "剑道",
     seal: "剑",
     desc: "一剑破万法。极致的锋锐,换走厚重的余地",
-    ruleText: ["暴击率 +10%,暴击伤害 +30%", "攻击无视敌方 15% 防御", "自身受到伤害 +10%"],
+    ruleText: ["暴击率 +10%,暴击伤害 +35%", "攻击无视敌方 15% 防御", "自身受到伤害 +10%"],
     rules: {
-      playerExtraMods: { critRate: 0.1, critDamage: 0.3, armorPen: 0.15, damageReduction: -0.1 },
+      playerExtraMods: { critRate: 0.1, critDamage: 0.35, armorPen: 0.15, damageReduction: -0.1 },
     },
     /*
      * 两处「层」是**两个不同的量**,此前都叫「剑意 N 层」:
@@ -93,7 +93,7 @@ export const DAO_PATHS: DaoPathDef[] = [
      * 与卡面 `ruleText` 同源。要恢复层数机制的话,先建机制再加文案。
      */
     deepText: [
-      `岳意:开战即有护盾,持盾时${STAT_NAMES.shieldPower} +14% —— 护持越稳,打出去的越重`,
+      `岳意:开战即有护盾,持盾时${STAT_NAMES.shieldPower} ${formatSignedPercent(ZHENYUE_SHIELD_POWER)} —— 护持越稳,打出去的越重`,
       `以厚重换锋芒:自身造成伤害 ${formatSignedPercent(ZHENYUE_DAMAGE_COST)}。这一道不求速胜,求的是站到最后`,
     ],
   },
@@ -189,12 +189,12 @@ export const DAO_PATHS: DaoPathDef[] = [
      * (反击概率 / 反击威力),不让玩家把它读成「反伤 +20% 伤害」。
      */
     ruleText: [
-      `受击时 ${STAT_NAMES.counterRate} 20%,${STAT_NAMES.counterDamage} +50%`,
+      `受击时 ${STAT_NAMES.counterRate} 18%,${STAT_NAMES.counterDamage} +50%`,
       "自身受到伤害 -13%",
       "敌人生命 +18%",
     ],
     rules: {
-      playerExtraMods: { counterRate: 0.2, counterDamage: 0.5, damageReduction: 0.13 },
+      playerExtraMods: { counterRate: 0.18, counterDamage: 0.5, damageReduction: 0.13 },
       enemyHpMult: 1.18,
     },
     /*
@@ -279,8 +279,8 @@ export const CELESTIAL_WORLDS: CelestialWorldDef[] = [
     seal: "炎",
     anchorTier: 22,
     desc: "天穹燃烧,雷火贯体。此界只问一件事:你扛得住几击?",
-    ruleText: ["敌人攻击 +40%", "真伤横行,烈焰炙烤(治疗 -35%)", "回合上限 32(拖字诀必败)"],
-    rules: { enemyAtkMult: 1.4, maxRounds: 32, healMult: 0.65, enemyExtraMods: { critRate: 0.1 } },
+    ruleText: ["敌人攻击 +38%", "真伤横行,烈焰炙烤(治疗 -35%)", "回合上限 32(拖字诀必败)"],
+    rules: { enemyAtkMult: 1.38, maxRounds: 32, healMult: 0.65, enemyExtraMods: { critRate: 0.1 } },
     entryCost: 20,
     fights: 6,
     healBetweenPct: 0.5,

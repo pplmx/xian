@@ -3,18 +3,22 @@
 > 验证对象：`GameNumber` 大数代数、存档分片与导入门槛、持久化 store 的字段级往返、
 > `powN` 非整数指数的误差界、境界阶梯、品质阶梯、背包容量、经济造价与产出、
 > 事件效果全集、战斗状态、品质抽样分布、坊市价格与寄卖生命周期、悬赏发赏守恒、
-> 装备强化/洗练/词条边界。
+> 装备强化/洗练/词条边界、构筑落库后的席位、buff 生命周期、共鸣同源与天劫濒危减伤单调。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 19 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 23 个文件），不修改任何产品源码。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **105 条**：**97 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **120 条**：**112 条已证/已守住**、**8 条被反例或否证否定**、**0 条未证**。
   此前累计 77 条（69 条已证 + 7 条 CX 反例 + PW-2 否证）；第四轮新增 16 条
   （MK-1~5、BT-1~5、EQ-1~6），全部通过、**未发现新反例**；第五轮新增 12 条
-  （GC-1~3、EV-1~4、ST-1~3、DP-1~2），全部通过、**未发现产品反例**。
+  （GC-1~3、EV-1~4、ST-1~3、DP-1~2），全部通过、**未发现产品反例**；第六轮新增 15 条
+  （LP-1~3、AL-1~2、BF-1~5、RS-1~2、TB-1~3），全部通过、**未发现产品反例**。
+  第六轮换的两对「被比对象」是**写入侧 vs 读档侧**与**预演 vs 真实结算**：
+  构筑套用/修形与 buff 修形都守席位与可消费域，共鸣的件数与激活集合、濒危减伤的
+  预演与结算读同一处；四条新文件共 15 条不变量，详见 §3.19、§5.16、§6.13。
 - **第五轮把验证面扩到「文案/规则覆盖」与坏档修形**：`gateRuleSummary` 的 10 个
   CombatRules 字段 × {缺失, 恒等, 生效} 全枚举 59,049 条规则；197 事件 / 433 选项 /
   788 后果在 5 个 tier 上的门槛—扣款配对、hint 可达与后果差异性；settings 的 7 个
@@ -71,7 +75,7 @@
   战报），重铸/封存组无新反例、交付随机状态机守卫，另登记 1 条边界
   （重铸计入 `upgrades` 而成就 / 主线 / 日课写「强化装备」）。
   它们不属于
-  上面 105 条不变量清单（那 105 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
+  上面 120 条不变量清单（那 120 条是 `src/core/formal/` 的证明域），编号与细节见 §9。
 - **§9 续**：第十组（转世道果 / 闭关顿悟 / 平台暂停）搜出 1 条坏档可达的
   `reincarnation.trial` 未修形，另登记 2 条边界；第十一组（事件选项 / 道途 /
   神界规则）再搜出 5 条真实可达缺陷：事件「有门槛无扣款且 hint 永不显示」、
@@ -295,7 +299,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 上一轮的 U-2、U-3 已结清（条目移入 §3.12），**当前没有未证项**。
 第四轮（坊市 / 悬赏 / 装备）16 条同样全部在定义域上通过，没有未证项；
-既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 105 条。
+既有边界 B13/B15/B16 与两条新边界只在 §3.16 登记可判定半边，不计入 120 条。
 公共库 `packages/engine` 的内部实现仍只通过本仓入口（`gnumNumeric`）验，不单独展开（§2 边界）。
 
 ### 3.12 持久化 store 往返与 `powN` 误差界（第三轮）
@@ -344,7 +348,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.16 边界登记（B13 / B15 / B16 的可判定半边 + 两条新边界）
 
-这五条**不计入 105 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
+这五条**不计入 120 条**：它们是既有边界或本轮新登记的可达性缺口，不是本轮的证明域。
 可判定的一半在 `boundaryLaws.spec.ts` 里是机械判据，另一半是「为什么不可判定 / 为什么不可达」。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
@@ -374,13 +378,33 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 
 ### 3.18 第五轮边界登记（B28~B30）
 
-这 3 条**不计入 105 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
+这 3 条**不计入 120 条**：其中两条是口径边界，一条是数据设计边界，都不是产品缺陷。
 
 | 编号 | 边界事实 | 来源 | 判据规模 | 判定 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | BL-6（B28） | settings 音量注释写「0~100 的整数」，但 `sanitize` 只夹范围、不取整：坏档 `musicVol=50.5` 原样保留。滑杆只产生整数，故正常路径不可达 | `stores/settings.ts:73-76` | 26 个坏值 × 2 字段；50.5 单点 | 判据只钉 `[0,100]` 有限实数，不钉整数（否则把实现细节写成契约） | 边界（登记口径） |
 | BL-7（B29） | 三个「显式写默认值」的规则仍会印一行：`maxRounds=50`、`playerStartHpPct=1`、`perRounds` 全零（只印「每 N 回合」）。它们是事实陈述而非空承诺；门 / 秘境数据域里没有这三个值 | `core/gateRuleText.ts:35-53` | 3 个恒等样本 + 59,049 穷举里的恒等态 | 已登记；产品若改成静默省略，判据会提醒同步 | 边界（口径） |
 | BL-8（B30） | `ev_border_stall`「付双倍茶钱」门槛 10 石，70% 的后果扣 10 石，30% 的后果「老妪不肯多收」不扣款。这是叙事上的「给了但没收」，不是 F34「有门槛无扣款」（该选项另有扣款后果） | `data/events.ts:1590-1602` | 单事件 2 个后果 | EV-1 只要求「至少一个后果扣款 + 门槛够付每个扣款后果」；数据设计边界 | 边界（数据设计） |
+
+### 3.19 构筑席位 / buff 生命周期 / 共鸣同源 / 天劫单调（第六轮）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| LP-1 | 套用构筑后的席位状态：主修已学且 `type==="main"`（或保持当前主修）；辅修唯一、不含主修、全为已学辅修类、长度 ≤ 当前辅修席；法宝唯一、全持有、长度 ≤ `artifactSeatCap()`；每个装备槽的件模板槽位与槽名一致 | `core/loadoutService.ts:65-128`、`stores/cultivation.ts:61-77`、`stores/inventory.ts:155-172` | 5 境界 × 4 藏书楼等级 × 2 传承 × 29 类坏快照 = 1,160 次套用 | 真 Pinia 全枚举 + 结构后置条件 | 已证 |
+| LP-2 | 合法态捕获 → 打乱 → 套用逐字段还原；同一快照连套两次是空操作 | `core/loadoutService.ts:28-63,65-128` | 5 × 4 × 2 = 40 格配置 × 2 次套用 | 真 Pinia 往返 + 幂等 | 已证 |
+| LP-3 | `artifactSeatCap() = artifactSlotsFor(major) + (heritage 含 baihuang ? 1 : 0)`；套用带 5 件法宝的构筑落库恰为 `min(5, cap)` 且不重复 | `data/artifacts.ts:1039-1045`、`core/heritageEffects.ts:29-31`、`core/loadoutService.ts:14-19,110-116` | 21 境界 × 全部 256 个传承子集 = 5,376 + 8 次套用 | 全枚举 + 等式 | 已证 |
+| AL-1 | 合法祭炼等级 0..9 上 safeLevel 是恒等：倍率 = `1 + level×8%`、标签 = 「祭炼 N/9 重」、数值 = 凡品零重基线 × 品阶 × 祭炼、下一重账 `level=N+1`、满重 null；等级轴上的被动与神通单调不减 | `data/artifacts.ts:856-1020` | 49 件法宝 × 10 个等级 = 490 | 全枚举 + 浮点等式 | 已证 |
+| AL-2 | safeLevel 是全函数：非有限 / 负数 / 小数 / 超上限一律夹成 0..9 的整数；倍率 / 标签 / 数值 / 下一重账四处读同一个夹取值，坏值不产生 NaN | `data/artifacts.ts:856-1020` | 49 件 × 23 个坏值（含字符串 / null / 对象 / 布尔）= 1,127 | 全枚举 + 独立模型 | 已证 |
+| BF-1 | 修形后每项 `endsAt` 都是有限数字、同一 `defId` 唯一、修形是幂等不动点；非有限的实例整条丢弃（F57） | `stores/cultivation.ts:79-101` | 46 条已登记 id × 10 类 endsAt 形状 + 10 个未知 id 形状 + 46 组重复 = 516 | 真 Pinia 全枚举 + 幂等 | 已证 |
+| BF-2 | `activeBuffsOf` 的判据 = 「已登记 ∧ `endsAt > now`」；`remainingSec` 为正有限秒数、顺序即实例顺序 | `core/engineBuffs.ts:200-224` | 46 id × 5 个相对时刻 + 3 个未知 id × 5 + 混排 / 非有限边界 | 全枚举 + 边界 | 已证 |
+| BF-3 | `buffMods` 对任意修形后状态逐键落在 `[Σ 负值, Σ 正值]` 内（合并的递减权重 ≤1、软阈值斜率 ∈[0,1]），且与 `mergeMods(生效定义)` 同源 | `stores/cultivation.ts:151-155`、`packages/engine/src/attributes.ts:170-240` | 46 个单条 + 全部 1,035 个二元子集 + 空集 + 全集 + 40 个随机子集 = 1,123 | 归纳（合并算法单调）+ 边界全枚举 | 已证 |
+| BF-4 | 任意清单在 now 递增时生效条数不增、后刻生效集合 ⊆ 前刻；剪枝恰为 `endsAt > now` 的子序列、同刻幂等、两个时刻的剪枝可交换 | `core/engineBuffs.ts:100-108,205-224`、`packages/engine/src/buffs.ts:143-176` | 49 个（id × endsAt）项的全部单条与二元清单 = 2,451 条 × 5 个 now | 全枚举 + 过滤代数 | 已证 |
+| BF-5 | 可消耗状态第 k 次施加的剩余 = `min(k×时长, 2×时长)`；full / partial / none 的预演与真实延长量逐档对账；施加时刻越晚到期越晚；份数 = `clamp(ceil(余量/单颗), 1, 2)` | `core/engineBuffs.ts:33-108,191-213` | 31 条可消耗 × 27 格 + 15 条非可消耗 × 6 = 927 | 全枚举 + 等式 | 已证 |
+| RS-1 | `setCounts` = 按槽位去重后的真实件数；`activeSets` = 件数达 `required` 的套；模板挂的 set 都有定义 | `core/equipSet.ts:118-165` | 288 个模板的全单件 + 全部 41,616 个二元组合 = 41,904 | 独立模型 + 全枚举 | 已证 |
+| RS-2 | `setHookMods` = 已激活套 hook 常数的逐键之和（同键相加、不互相顶掉）；铁壁不贡献数值词条；单件 / 二元装配里至多一套激活（3 槽 × 2 件套的拓扑），四件装配中后装同槽件会顶掉前套 | `core/equipSet.ts:55-80` | 288 单件 + 41,616 二元组合 + 每套 required 两侧 10 + 1 组四件装配 = 41,915 | 独立常数表 + 全枚举 | 已证 |
+| TB-1 | 波后水位映射 `hpLeft − waveDamage + regen` 对 `hpLeft` 单调不减且斜率 ∈ [0,1]；伤害 ∈ `[base×(1−r), base]` 且逐值等于跨阈值拆分式（F55 的代数前提） | `core/tribulationDecision.ts:441-482` | 5 劫型 × 9 境界 × 81 个波次格 × 2 天时 × 5 档减伤 × 36 个水位 = 145,800 格 | 分段线性证明 + 网格全枚举 | 已证 |
+| TB-2 | 同一水位上 `lowHpRed` 越高伤害越低；天劫推演结果对低血减伤单调不变坏（B43 口径：先比幸存 / 坠劫波次，同波再比 hpLeft） | `core/tribulationDecision.ts:346-350,441-517` | 波级 5×21×全部波次×2×9×5 + 推演级 5×21×3×2×5 = 77,040 次相邻比较 | 全枚举 + 归纳 | 已证 |
+| TB-3 | 防御侧正增量不得让结果更凶：`stat.guard` 7 档、`shieldOnStart` 1 档；F55 的最小反例形状（雷鸣 / 第 2 境 / 抗性 18% + 三维护持 29.05% / 低血减伤 16%）在加 2% 护持后仍不变坏 | `core/tribulationDecision.ts:441-517` | 5×21×3 画像×3 档低血×7 档护持×2 天时 = 11,340 次相邻比较 + 1 组最小反例 | 归纳论证 + 全枚举 | 已证 |
 
 ## 4. 枚举规模
 
@@ -405,6 +429,10 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `eventChoiceGateLaws.spec.ts` | 197 事件 × 433 选项 × 788 后果；门槛两侧 5 档；选项/后果签名对 | 7 个灵石门槛 × 16 个后果；门槛两侧 82 次；275 个选项对 / 460 个后果对；55 条 hint 检查 | >60 / >200 / >300 / >50 |
 | `settingsSanitizeLaws.spec.ts` | 7 布尔 × 14 坏值、音量 26 坏值、240 组坏档组合 | 98 次布尔逐字段 × 2 次修形 + 7 混合；52 次音量逐值 × 10 项 + 4 串扰；240 组 × 20 项闭合 + 幂等 | >200 / >250 / >4,000 |
 | `daoRuleTextLaws.spec.ts` | 8 条道途的 ruleText/deepText 认领、数值叶子覆盖与 3 组战斗探针 | 29 条 claim；27 个百分数出现处；33 个数值叶子；3 组受控战斗 | >20 / >20 / >25 |
+| `loadoutSeatLaws.spec.ts` | 构筑席位 5×4×2 格 × 29 类坏快照；合法往返 40 格；法宝席位 21×256；祭炼 49×10 合法 + 49×23 坏值 | 1,160 次套用；40 次往返；5,376 + 8 席位格；490 合法等级；1,127 坏值格 | >1,000 / ≥40 / =5,376 / ≥490 / ≥1,000 |
+| `buffLifecycleLaws.spec.ts` | 46×10 endsAt 形状；46×5 生效判据；46+1,035 子集；2,451 清单×5 now；31 可消耗×27 格 | 516 + 248 + 1,123 + 2,451 + 927 次检查 | >500 / >230 / >1,100 / >2,400 / >900 |
+| `equipResonanceLaws.spec.ts` | 288 单件 + 41,616 二元组合的件数 / 激活集合 / hook 数值 | 41,904 / 41,915 次检查 | 两处均 >41,000 |
+| `tribulationLowHpLaws.spec.ts` | 波后水位网格、减伤单调、护持单调 | 145,800 格；77,040 次比较；11,340 次比较 | >130,000 / >75,000 / >11,000 |
 
 ## 5. 证明
 
@@ -840,6 +868,82 @@ sanitize(x)` —— 后者是读档修形的**不动点**性质，也是「同�
 `shieldCapRatio = 0.65` 的 `shieldAbsorbed` 严格高于 0.25 与默认 0.5。三条探针合起来说明
 「治疗效率 +50%」与「护盾上限提升至 65%」各自只承诺自己那一半。
 
+### 5.16 P16：写入侧席位、buff 生命周期、共鸣同源与濒危减伤
+
+**LP：席位是集合运算的不动点。** `applyLoadout` 在两条列表上只做四种操作：
+去重（`[...new Set]`）、按谓词过滤（`type !== "main"` / `learned[g]` / `owned.has`）、
+移除主修（`g !== effectiveMain`）、按席位截断（`slice(0, cap)`）。前三种都保序地缩小集合，
+第四种按确定顺序取前缀；它们各自是幂等的，且对「已经满足后置条件」的输入是恒等。
+故一次套用后：`subGongfa` 是去重后的已学辅修类功法、不含主修、长度 ≤ `dongfu.subGongfaSlots`；
+`equippedArtifacts` 是去重后的持有法宝、长度 ≤ `artifactSeatCap()`。主修由
+「快照主修合法才 `equipMain`，否则保持当前」写定，故只可能是已学的主修类功法（或 null）。
+装备分支只在 `equipmentTemplate(item.templateId)?.slot === slot` 时写入，故槽位与模板槽位一致。
+往返是这些过滤在合法输入上的恒等（`captureLoadout` 只读），幂等是第二次套用时每个过滤都不
+再改变集合。LP-3 的席位口径由两个一元函数相加：`artifactSlotsFor(major)` 是
+`major ≥ 3` 的指示（1 或 2），`artifactSlotBonus` 只认 `baihuang`（+1）；21 × 256 全枚举
+即加法组合的全域。
+
+**AL：safeLevel 是一个分段常数的夹取函数。** `level ↦ 0`（非有限）或
+`min(9, max(0, floor(level)))`；合法 0..9 上 `floor` 与两个夹取都是恒等。倍率
+`1 + safeLevel(level) × 0.08` 是它的仿射复合；`artifactValue` 的唯一倍率是
+「品阶 × 祭炼」，按同一表达式计算，故 AL-1 的逐值等式成立（浮点按同一运算顺序，
+不做重新结合）。标签与下一重账都直接读 `safeLevel` 的结果，故坏值只会落到 0..9 的
+某个整数上，不产生 NaN。AL-2 用独立模型（`typeof / isFinite / floor / clamp`）在全部
+坏值上比对四处读数，覆盖「坏档 / 手改档」能送进来的形状。
+
+**BF：修形、生效与有界性各自的代数。**
+修形 = `filter(endsAt 有限) → 按 defId 取 max endsAt → cap 到 now+上限`。filter 幂等；
+分组 max 幂等（同一组再取 max 不变）；cap 单调且对已 ≤ 上限的值恒等，故整体是幂等的
+不动点。生效判据与剪枝共用 `endsAt > now` 同一个谓词，于是「生效集合」恰是
+「未剪枝集合」的子序列，`remainingSec = (endsAt − now)/1000` 在有限 `endsAt` 下恒正有限。
+BF-4 的三条性质都来自 filter：now 增大使保留集合缩小（条数不增、集合包含）；
+`filter∘filter` 幂等；两个单调 filter 交换（先剪早时刻再剪晚时刻 = 直接剪晚时刻）。
+
+BF-3 的界不依赖枚举全部 2^46 个子集，而是利用合并算法对每个键**独立**处理：
+负值直接相加，正值按递减权重 `w_i ∈ [0,1]` 相加（`DIMINISH_WEIGHTS`），越过软阈值后
+再做斜率 `∈ [0,1]` 的仿射收缩（`SOFT_CAPS.diminish`）。因此对任意子集 S、任意键 k：
+`L_k = Σ_all min(0, v) ≤ out[k] ≤ Σ_all max(0, v) = U_k`。枚举单条 / 全部二元 / 空 / 全 / 随机
+子集既核这条界在边界的可达性，也核上界是紧的（`cultivationSpeed` 只有一条定义，全集即触界）。
+注意这里用到的「修形后同 id 唯一、生效集合 ⊆ 已登记定义」是 BF-1 / BF-2 的结论。
+
+BF-5 直接展开引擎的叠加式：第 k 次施加后剩余
+`r_k = min(k×时长, 2×时长)`（归纳：`r_{k+1} = min(r_k + 时长, 2×时长)`）。
+`full / partial / none` 的判据是 `r ≥ cap−0.5`、`r+时长 > cap`、其余；真实施加的延长量
+是 `min(r+时长, cap) − r`，三档分别落在 `≤0.5`、`(0, 时长)`、`=时长`，与预演逐档一致。
+施加时刻越晚时 `endsAt = min(max(old, now)+时长, now+cap)`，两个候选都随 now 非减。
+
+**RS：件数与激活集合同源。** `setCounts` 与 `loadoutOf` 都先按槽位去重（后装顶掉前者），
+差别只在后者还要交给库算激活；RS-1 用一个独立的同构模型（`bySlot` map → 按 set 计数）
+逐格比对，并独立算 `{set : count ≥ required}` 与 `activeSets` 相等。全部单件覆盖「有件但
+未达 required」（F54 的病），全部二元组合覆盖同套两件、跨套、同槽两件与同模板两件四类
+分支。RS-2 再用一张独立常数表（`ASTRAL_SET_SHIELD` 等）算「激活套 → 逐键求和」，
+与 `setHookMods` 在全部组合上比对；四件装配验证同槽后者顶掉前者后只有一套能激活。
+任意 n 件装配未全枚举：按槽位去重后至多 9 件、每槽一件，件数模型与实现同式，
+单件 / 二元 / 每套 required 两侧已覆盖全部判定分支（见 §8 的未证边界）。
+
+**TB：濒危减伤的分段线性证明。** 记 `D` 为无低血减伤时的单波伤害（与 hpLeft 无关），
+`T = 0.3`，`u = max(0, hp − T)`。拆分式 `g(hp) = min(D, u) + max(0, D − u)(1−r)` 分三段：
+
+```text
+ hp ≤ T              g = D(1−r)                                  常数
+ T < hp < T+D        g = D(1−r) + r(hp−T)                        斜率 r ∈ [0,1]
+ hp ≥ T+D            g = D                                        常数
+```
+
+三段在 `hp = T` 与 `hp = T+D` 处取值相接，故 `g` 连续、整体斜率 ∈ [0,1]；
+伤害界 `g ∈ [D(1−r), D]` 由 `u ∈ [0,D]` 直接得出。波后水位 `hp − g + regen` 的斜率是
+`1 − g' ∈ [0,1]`，这正是 TB-1「单调不减且斜率 ≤1」。对 r 的单调性：第二段
+`∂g/∂r = hp−T−D < 0`，其余段 `−D` 或 0，故 r 越高伤害越低（TB-2 的波级部分）。
+
+推演级靠两坐标单调做归纳：若两条轨迹在第 n 波入口满足 `h' ≥ h` 且 `r' ≥ r`，
+则 `g(h', r') ≤ g(h, r)`（g 对 h 与 r 都单调不增），于是
+`h'_{n+1} = h'_n − g(h'_n, r') + regen ≥ h_n − g(h_n, r) + regen = h_{n+1}`。
+归纳覆盖全部波次，得到「幸存不翻转、坠劫不更早、同波终值不更低」（B43 口径）。
+护持增量只抬初始水位（`guardScore` / `stat.guard`），resist 不变，故同一归纳适用 ——
+这正是 F55 的形状。修复前的阶跃 `g = D(1−r) (hp<T) / D (hp≥T)` 在 T 处从 `D(1−r)`
+跳到 `D`，波后水位在 T 处凭空下降 `D·r`，恰好破坏 TB-1 的单调性，于是「多 2% 护持」
+可以把幸存翻成坠劫。修复后的拆分把这道悬崖改成斜率 `r` 的斜坡。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -1032,6 +1136,33 @@ sanitize(x)` —— 后者是读档修形的**不动点**性质，也是「同�
 - 复现：`bun run test -- src/core/formal/gateRuleTextLaws.spec.ts`、
   `eventChoiceGateLaws.spec.ts`、`settingsSanitizeLaws.spec.ts`、`daoRuleTextLaws.spec.ts`。
 
+### 6.13 第六轮：无新增产品反例，四条边界登记
+
+- 15 条新不变量在定义域上全绿，**未发现产品反例**；也没有为了让检查变绿而放宽断言 ——
+  4 条边界（B46~B49）都写成「登记事实 + 可达性前提」，不洗成「已证」。
+- **B46 两套共鸣同时激活在当前数据上不可达**：5 套全是 2 件套，模板只覆盖
+  weapon / head / body 三个槽；同时激活两套需要 4 个不同槽位的件，而一件只能占一个槽。
+  于是 `setHookMods` 里「同一词条键相加」的分支在真实数据上走不到；代码仍保留该口径
+  （将来出现 1 件套或不共享槽位的套时可达），RS-2 用四件装配验证「后装同槽件顶掉前套」，
+  不把这条分支删掉。属数据拓扑边界。
+- **B47 辅修席的读档修形不按席位截断**：`cultivation.sanitize` 只做「已学 / 去重 /
+  去主修」，不读 `dongfu.subGongfaSlots`；坏档带 6 条辅修、藏书楼 1 席时 6 条全部保留，
+  `gongfaMods` 按 6 条计词条。正常游玩 `toggleSub` 守上限、`applyLoadout` 截断，故不可达；
+  与 B42（法宝件数）同形，修点需要跨 store，登记不修。LP-1 的后置条件因此限定为
+  「套用构筑之后」，不是「任意坏档修形之后」。
+- **B48 濒危减伤是「伤害随波前水位不减」，不是「伤害随水位不增」**：跨阈值拆分里阈值
+  以上的那一段伤害全吃，于是波前水位越高、这一击的伤害越大；真正该单调的是**波后水位**
+  （TB-1）与**推演结局**（TB-3）。`src/core/property/tribulationLowHpResidual.spec.ts` 的
+  注释写「多一分气血不会吃更多伤害」，而它的断言要求 `higher ≥ lower`（即允许更高）——
+  注释与断言方向相反，属既有 spec 的注释笔误。本轮按范围不改既有 spec，只登记；
+  谁改那一条时别把断言改成「higher ≤ lower」，那会与产品实现和 TB-1 同时打架。
+- **B49 修形保留「有限但已过去」的 endsAt**：`endsAt` 为过去时刻是有限数字，修形不删，
+  它只是不生效（`endsAt > now` 判据）并在下一次心跳被 `pruneBuffList` 剪掉。这不是漏删：
+  修形的职责是把形状修成可消费，不是替玩家丢弃历史；`expiredBuffNames` 还要用这段
+  区间报「归来明账」里的过期名（F57 只删非有限值）。
+- 复现：`bun run test -- src/core/formal/loadoutSeatLaws.spec.ts`、
+  `buffLifecycleLaws.spec.ts`、`equipResonanceLaws.spec.ts`、`tribulationLowHpLaws.spec.ts`。
+
 ## 7. 复现与证据
 
 ```text
@@ -1043,30 +1174,31 @@ bun run type-check
 实测结果：
 
 ```text
-Test Files  19 passed (19)
+Test Files  23 passed (23)
 ```
 
-`src/core/formal` 现有 19 个 spec 文件：此前 15 个 + 第五轮 4 个
-（`gateRuleTextLaws` / `eventChoiceGateLaws` / `settingsSanitizeLaws` / `daoRuleTextLaws`）。
-类型检查：`bun run type-check` 为 `exit=0`；报错列表里没有 `src/core/formal/` 的任何一行。
-新增 4 个文件另跑 `bunx vp lint` 0 warning / 0 error、`bunx vp fmt --check` 通过。
+`src/core/formal` 现有 23 个 spec 文件：此前 19 个 + 第六轮 4 个
+（`loadoutSeatLaws` / `buffLifecycleLaws` / `equipResonanceLaws` / `tribulationLowHpLaws`）。
+类型检查：本轮 4 个文件加入后 `bun run type-check` 为 `exit=0`；交付时工作区里另有一个
+并行任务的 spec 类型错误（`src/core/fuzz/combatStatusFuzz.spec.ts`），排除该文件后全仓
+`exit=0`，`src/core/formal/` 没有任何一行诊断。新增 4 个文件 `bunx vp lint` 0 warning /
+0 error，`bunx vp fmt --check` 通过；`rumdl check docs/verification/invariants.md` 通过。
 
 本轮改动的文件（范围证据）：
 
 ```text
 $ git status --short src/core/formal docs/verification/invariants.md
  M docs/verification/invariants.md
-?? src/core/formal/daoRuleTextLaws.spec.ts
-?? src/core/formal/eventChoiceGateLaws.spec.ts
-?? src/core/formal/gateRuleTextLaws.spec.ts
-?? src/core/formal/settingsSanitizeLaws.spec.ts
+?? src/core/formal/buffLifecycleLaws.spec.ts
+?? src/core/formal/equipResonanceLaws.spec.ts
+?? src/core/formal/loadoutSeatLaws.spec.ts
+?? src/core/formal/tribulationLowHpLaws.spec.ts
 ```
 
-全量 `git status --short` 里另有其他协作任务的改动，不属于本轮；本轮未修改任何既有产品
-源码、既有 spec、`package.json`、`vite.config.ts` 或 `src/core/formal/` 下既有的 15 个
-spec。第五轮探测建过 1 个 `_measure.spec.ts`，结论落进正式 spec 后已删除，仓库里没有
-残留；工作区里 `docs/verification/property-tests.md` 的修改来自其他协作任务，本轮未触碰。
-未提交 git。
+全量 `git status --short` 里另有其他协作任务的改动（例如 `src/core/combat.ts`、
+`src/stores/player.ts` 与 `src/core/fuzz/` 下的新文件），不属于本轮；本轮未修改任何既有产品
+源码、既有 spec、`package.json`、`vite.config.ts` 或 `src/core/formal/` 下既有的 19 个
+spec。未提交 git。
 
 另：`bun scripts/docs-check.mjs` 的 spec 计数文案（README / `docs/development.md`）会随
 全仓新增判据文件漂移，属 Lead 维护范围；本轮按写作范围未改既有文档。
@@ -1092,16 +1224,23 @@ spec。第五轮探测建过 1 个 `_measure.spec.ts`，结论落进正式 spec 
   数据，不是坏档可达），`perRounds` 的负分量被静默省略（数据域全为非负）；settings
   只保证 7 个布尔与音量域，`decomposeRanks` 的 0..8 范围与 `smartKeep` 的
   `!== false` 口径不在本轮命题内；B30 的门槛内免费后果是数据设计。
+- **第六轮（构筑席位 / buff 生命周期 / 共鸣同源 / 天劫单调）已结清**：15 条新不变量在
+  定义域上通过，见 §3.19 与 §5.16；B46~B49 在 §6.13。未证边界明确划在这四处：
+  LP-1 的坏快照按「维度 × 模式类」枚举而非任意数组（后置条件由去重 / 过滤 / 截断的
+  结构给出）；BF-3 没有枚举 2^46 全部子集（合并算法逐键单调给出全域界，枚举只核边界
+  与紧性）；RS 的任意 n 件装配未全枚举（按槽位去重后至多 9 件，单件 / 二元 / 阈值两侧
+  覆盖判定分支）；TB-1 的 36 点网格配合分段线性证明，不是连续域的符号证明。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至十四组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至十九组）
 
-> 本节不属于上面 105 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
-> `src/core/formal/` 的有限域证明。第二至十三组搜出的三十八条都**真实可达且已修复**。完整
-> 最小复现、输入空间与旧实现注入记录在 `docs/verification/property-tests.md` 的
-> 「反例搜猎」各节，本节只登记不变量编号与判定，避免两本账。
+> 本节不属于上面 120 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
+> `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
+> 处理，只登记项在各节「边界」里单列。完整最小复现、输入空间与旧实现注入记录在
+> `docs/verification/property-tests.md` 的「反例搜猎」各节，本节只登记不变量编号与
+> 判定，避免两本账。
 
 ### 第二组（F8–F10）
 
@@ -2022,4 +2161,98 @@ bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error�
 新增三个 fuzz spec；本页与 `docs/verification/property-tests.md` 同步；B44–B45 只登记。
 故障注入：把这两个产品文件分别 `git show HEAD:` 回旧实现（`loadoutService` 旧版 /
 `cultivation` 旧版）→ 9 条对应判据当场红 → 用备份恢复并 `cmp` 逐字一致 → 全绿。
+README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。
+
+### 第十九组（F58 / F59 / F60 / B46–B48）
+
+前十八组分别换过「被比的对象」：数据 vs 判据、文案 vs 结算、两处代码 vs 同一句话。
+本组换的是**结算里的下一步**：一次 `strike` 已经打完、一次修形已经跑完、一次结算
+已经发完赏之后，那些状态还算不算数。
+
+```text
+战斗    反击把出手方打到 0 血      vs  同一记 strike 里后面的追击/吸血
+修形    intent 的两项形状          vs  willSpeak/respondTo 实际读的 responses/sparks
+发赏    一笔结算连推多节           vs  每一节各按哪一档折实、导入后会不会重发
+```
+
+#### 不变量（I19）
+
+- **I19-1 阵亡是终局**。定义域：300 场复合构筑（对手 ∈ ENEMIES × tier 1..32 ×
+  危地 0.5..2.5；双方词条含 counterRate / comboRate / lifesteal / stunRate /
+  regenPerRound；0..3 个技能 effect；0..2 件真实法宝；三种组合技；rules 任意）。
+  断言：任一侧的 `php/ehp` 首次到 0 之后，不许再出现该侧的日志行，也不许回升；
+  胜局不得由 `php=0` 的一方产生；末行类型与 `win` 一致。
+  **F58 修复前：被反击打死后仍追击/连击，吸血或 `drain` 把 0 血救回，甚至判胜。**
+- **I19-2 状态施加取最强，不随后写者覆盖**。定义域：佩戴顺序全排列 × 两件同
+  interval 的削弱法宝（20% / 25%）。断言：同一随机种子下两种顺序的胜负、回合数、
+  承伤逐值相同；双削弱承伤严格小于单削弱。
+- **I19-3 变阵标签只在血线之下出现，且按数据顺序**。定义域：带 `phases` 的敌人 ×
+  固定种子复合构筑。断言：每个标签至多出现一次；标签行的 `ehp ≤ hpThreshold`；
+  多个变阵行的出现顺序与数据顺序一致。
+- **I19-4 主线/成就的一次结算发赏差量守恒，档位三处同源**。定义域：
+  `(major, sub) × mainIdx × 目标节数 × 计数器 × 成就子集`。断言：连推 k 节到账
+  = 这 k 节面值之和；每枚新解成就的 `achievedTiers` = 解锁时的 `playerTier`；
+  面值按同一档折实；周期补扫第二次零入账；真导出→真导入后
+  `achieved / achievedTiers / mainIdx / counters` 原样回来且不重发。
+- **I19-5 道侣意图的每个字段都必须过修形**。定义域：14 种手写坏形状 + 120 组随机
+  坏/好混合形状。断言：修形后 intent 要么为 null、要么所有字段合法
+  （responses/sparks 为数组且枚举值来自数据层；ripeness/raised 有限非负；settled 布尔）；
+  `speakIntent / respondIntent / sparkIntent / pendingIntent / brewingIntent` 对任一结果
+  都不抛；合法 intent 逐字段保留；intent 作废时 `intentPending` 一并清掉。
+  **F59 修复前：`responses:null` 过检，`willSpeak` 的 `.filter` 抛 TypeError ——
+  `maybeEncounter` 每场历练调一次 `speakIntent`，整段战斗结算从那一行中断。**
+
+#### 反例与最小复现
+
+- **F58**（正常构筑可达）：起手 1% 气血、`comboRate:1 / lifesteal:0.5` 的玩家对
+  `counterRate:1` 的敌人（seed 7）。旧战报第 3 行 `php=0`，第 4 行「你祭出追击」
+  `php=0` 仍出手，第 5 行 `win=true / php=0.157`。修：`strike` 反击分支之后、
+  `act` 技能附加效果之前各补一次 `isZero(...)` 返回（与玄罡反震分支同门）。
+  回归 `combatStatusFuzz.spec.ts`。
+- **F59**（坏档可达）：导入 `bond.intent.responses=null`，旧修形原样保留，
+  `speakIntent()` 抛 `Cannot read properties of null (reading 'filter')`。
+  修：`intentShapeOk` 验全部字段，坏形状整块作废（与 `breakthroughPrep` /
+  `divination` 同口径）；`intentPending` 只在 intent 合法时保留。
+  回归 `bondIntentFuzz.spec.ts`。
+- **F60**（数据↔结算不一致，只登记）：七位 Boss 的 `phase.modChanges.shieldOnStart`
+  只在开战前被读一次；`applyPhaseTransition` 只写 mods、不补盾。同种子下把该字段
+  从相位表删掉，`resolveCombat` 的整个结果逐字节相同 —— 这不是「盾太薄」，是那一行
+  数据从未被任何结算读过。属数据/设计决策，本组不改产品。
+
+#### 边界
+
+- **B46 同回合两次震慑只丢一手**（边界，不修）：两件震慑法宝同拍命中时，第二次只是
+  重复写 `stunned=true`（并多打一行 proc），不叠加、不延长。`stunnedTurns` 仍只 +1。
+  界面没有「震慑可叠」的承诺，语义上「打断下一手」也没有可叠的定义。
+- **B47 `achievedTiers` 不夹档位**（坏档显示，不修）：修形只过滤 `t>0`；写
+  `1e9` / `1.7` 时成就页按它折出 `2.27e278753602` 之类的灵石。只影响「实发额」
+  显示；没有任何资源写入口会写回这个档位。
+- **B48 门庭重复 uid**（坏档，不修）：两条弟子同 `uid` 都保留，`dispatch(uid)` 只
+  命中第一位，第二位在列表上共用同一个 key。正常写入口 `nextUid` 用
+  `Date.now()+模块自增`，不会撞；无资源影响。
+
+#### 误报排除
+
+- **连推多节时早期主线按当前 `playerTier` 折实**不是缺陷：与首页/成就页的
+  `rewardText` 同参，一次结算只取一次档位。改成按每节「原本该在」的低档才会让
+  预览与实发分家。
+- **宗门（弟子/门庭）本轮无新数值缺口**：F43 已修 `rewardMajor` 越界；复查
+  `sanitize` 与 `apprenticeRosterFuzz` 已覆盖的编排，没有新的凭空造资源路径。
+  本仓没有独立「宗门」系统，收徒门庭是唯一同族系统，故按门庭处理。
+- **`achievedTiers` 老档回落 tier 1** 是第 238 轮裁决的口径（宁可少写、不多写），
+  不是本组 B47 的越界坏值。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 54 passed (54)
+相关既有 spec（27 个，见 property-tests 本节）     全部通过
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批 5 个文件）     0 warning / 0 error；格式正确
+```
+
+修复涉及 `src/core/combat.ts`（F58）与 `src/stores/player.ts`（F59）；新增三个
+fuzz spec；本页与 `docs/verification/property-tests.md` 同步；F60 与 B46–B48 只登记。
+故障注入：删掉 `combat.ts` 的两处阵亡检查 → F58 两条当场红；把 `player.ts` 的
+intent 修形改回旧判据 → F59 三条当场红；备份恢复后 `cmp` 逐字一致、全绿。
 README / `docs/development.md` 的 spec 计数由 Lead 统一收口。未提交 git。

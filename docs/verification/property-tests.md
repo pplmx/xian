@@ -50,6 +50,11 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 （6 个 spec），见「第二十五批：反例搜猎缺陷属性化（F50–F55）」。
 第二十六批再补 3 个 fuzz spec（装备方案 / 战斗成长状态 / 法宝方案），
 见「反例搜猎（第十八组）」。
+第二十七批再补 3 个 fuzz spec（主线/成就跨档与发赏差量 / 宗门与道侣意图 /
+战斗状态结算），见「反例搜猎（第十九组）」。这一批搜出并修复 **2 条缺陷**：
+阵亡的一侧仍能在同一记 `strike` 里追击、吸血复活并判胜（F58）；
+道侣意图的 `responses` 坏形状过修形，让每场历练在 `speakIntent` 抛错（F59）。
+另登记 Boss 变阵的 `shieldOnStart` 死字段（F60）与三条边界（B46–B48）。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 55 个。
 
 ## 结论
@@ -222,6 +227,15 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   （**B44** 换位计划在含假值名单上的下标错位、**B45** `buffStackCount` 的 NaN 传播，
   两条都不可达）。两条都先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见
   「反例搜猎（第十八组）」。
+- 第二十七批在 `src/core/fuzz/` 再补 3 个 spec（主线/成就跨档与发赏差量 /
+  宗门与道侣意图 / 战斗状态结算），搜出并修复 **2 条缺陷**：F58 阵亡不是终局 ——
+  被反击打死的一侧仍能追击/连击，吸血与技能 `drain` 会把 0 血救回，实测可
+  「先死再追击→吸血复活→判胜」；F59 道侣意图的修形只验 `sparks`/`wish` 两项，
+  `responses:null` 过检后 `willSpeak` 的 `.filter` 在每场历练后抛 TypeError。
+  另登记 1 条数据↔结算不一致（**F60** 七位 Boss 的变阵 `shieldOnStart` 是死字段）
+  与 3 条边界（**B46** 同回合两次震慑只丢一手且多一条 proc 行、**B47**
+  `achievedTiers` 不夹档位、**B48** 门庭坏档重复 `uid`）。两条都先按旧实现复现红、
+  再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十九组）」。
 
 ```bash
 cd /workspace/xian
@@ -4239,6 +4253,181 @@ bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error�
 共享工作区里其它 `?? src/core/property/*.spec.ts`、`M src/core/fuzz/*` 与
 `docs/verification/property-tests.md` 第二十五批段落是并行任务的改动，不属于本交付；
 本批未改、未删。README / `docs/development.md` 的 spec 计数由 Lead 统一收口。
+
+## 反例搜猎（第十九组：主线/成就跨档与发赏差量 / 宗门与道侣 / 战斗状态结算）
+
+### 为什么补这三块（与前十八组的分工）
+
+```text
+主线/成就    mainQuestCounterFuzz 已守 32 节可达、发赏差量、坏档 mainIdx、满级换板 B18；
+             没把「一次连推多节 × 不同 playerTier」与「真导出→真导入」放在一起问
+宗门/道侣    apprenticeCrossSaveFuzz 的 F43 已修、apprenticeRosterFuzz 覆盖编排；
+             道侣只守过 pendingEventId（F12）与历尽后的读数（F20/F21），intent 的
+             全部字段从未被当成「外部输入」验过
+战斗状态     formal/combatStateLaws 扫受控 864 场；combatFuzz 对账战报行与计数器；
+             没有问过「一侧被打到 0 血之后，同一次 strike 里的后续段落还执行吗」
+```
+
+### 模块与输入空间
+
+```text
+A 主线/成就跨档与发赏差量
+  (major ∈ 0..20, sub ∈ 0..9) × (mainIdx ∈ 0..31) × (目标节数 ∈ 0..32)
+  × (计数器 ∈ {0, 阈值−1, 阈值, 阈值+10}) × (成就表 ∈ {空, 随机子集, 全达成})
+  × (日课 ∈ {空, 本期全领}) × 真导出（flush + 读己所写）→ 真导入（清屏 + 逐片写回）
+B 宗门/道侣
+  道侣：wish/line ∈ {合法串, 缺失, 数字} × sparks ∈ {[], 合法, null, 未知串, 非数组}
+       × responses ∈ {[], 合法, null, 数字, 字符串, 对象} × ripeness/raised ∈ {0, 有限, NaN, 串}
+       × settled ∈ {true, false, 1, undefined} × daoluId ∈ {合法, 缺失, 空串}
+       × 关系 {met, together} × {在世, 殒落, 已离开}
+  宗门：弟子 uid 重复 × 任务在途/闲置 × 门派与等级（F43 修复后复查）
+C 战斗状态结算
+  (对手 ∈ ENEMIES × tier ∈ 1..32 × 危地 0.5..2.5) × (玩家实力 6 档)
+  × 双方词条（counterRate / comboRate / lifesteal / stunRate / regenPerRound / shieldOnStart）
+  × (0..3 个技能 effect) × (0..2 件真实法宝) × 三种组合技
+  × rules（回合上限 / 起始气血 / 护盾上限 / 攻防倍率 / perRounds）
+```
+
+### 发现列表
+
+| # | 类型 | 发现 | 落点 | 最小输入 | 旧实现 / 现状 |
+| --- | --- | --- | --- | --- | --- |
+| F58 | **真缺陷（正常可达，已修）** | 阵亡不是终局：反击打死的一侧仍可追击/连击，吸血/`drain` 能把 0 血救回，甚至反判胜 | `core/combat.ts` 的 `strike` 反击分支与 `act` 技能附加效果 | 玩家 atk50/maxHp100/起始 1%，`mods{comboRate:1,lifesteal:.5}`；敌人 atk1000/maxHp60/counterRate:1；seed 7 | 战报第 3 行 `php=0` → 第 4 行「你祭出追击」`php=0` 仍出手 → 吸血救回 → 第 5 行 `win=true` `php=0.157` |
+| F59 | **真缺陷（坏档可达，已修）** | 道侣意图只验 `sparks`/`wish`：`responses:null` 过修形，`willSpeak`/`respondTo` 的 `.filter` 抛 TypeError | `stores/player.ts` 的 bond 修形 | 导入信封 `player.bond.intent={wish:"x",sparks:[],responses:null,ripeness:2,settled:false,…}` | 旧：修形原样保留，`speakIntent()` 抛 `Cannot read properties of null (reading 'filter')`；`maybeEncounter` 每场历练调它一次 |
+| F60 | **数据↔结算不一致（只登记，未改）** | 七位 Boss 把 `shieldOnStart` 写进 `phase.modChanges`，而它只在**开战前**读一次；变阵时不补盾 | `data/enemies.ts` × `core/combat.ts` 的 `applyPhaseTransition` | `e_general / e_citylord / e_fuling / e_imm_gate / e_god_border / e_jinyuanzhu / e_pantheonlord` | `applyPhaseTransition` 只 `Object.assign` 进 mods；`shieldOnStart` 唯一读点在开战护盾循环（`combat.ts:267-273`）。同种子下把该字段从 phase 删掉，`JSON.stringify(result)` 逐字节相同 |
+| B46 | 边界（不修） | 同一回合两件震慑法宝同时命中：第二次只是重复写 `stunned` 并多打一行 proc，不延长/不叠加（只丢一手） | `core/combat.ts` 的 `tryStun` | 玩家戴 `af_xianqin` + `af_zhenshen`（都每 4 回合震慑）× 回合 8 | proc 4 条、真正跳过 2 手；`stunnedTurns=2`。界面没有「震慑可叠」承诺，语义上「打断下一手」没有可叠的定义 |
+| B47 | 边界（坏档显示，不修） | `achievedTiers` 修形只过滤 `t>0`，不夹档位：坏档写 `1e9` 让成就页印 `灵石 2.27e278753602` | `stores/quests.ts` 的 sanitize | 导入 `quests.achievedTiers={a_k1000:1e9,a_q4:1.7,a_r0:-3}` | 负值被丢、`1e9/1.7` 原样留；`rewardTextAtTier(reward,1e9)` 仍返回文案。只影响成就页「实发额」显示，无资源写入口 |
+| B48 | 边界（坏档，不修） | 门庭两条弟子同 `uid` 都保留：`dispatch(uid)` 只命中第一位，第二位没有可派入口 | `stores/apprentice.ts` 的 sanitize | 导入 `apprentice.apprentices=[{uid:"dup",…},{uid:"dup",…}]` | 修形后 `uids=["dup","dup"]`；`dispatch("dup","herb")` 只给第一位派活。正常写入口 `nextUid` 用 `Date.now()+模块自增`，不会撞 |
+
+### 最小复现
+
+**F58（正常构筑，非坏档）**
+
+```text
+p: atk 50 / def 0 / maxHp 100 / speed 1 / mods { comboRate:1, lifesteal:0.5 }
+e: atk 1000 / def 0 / maxHp 60 / speed 0 / mods { counterRate:1 }
+rules: { playerStartHpPct: 0.01, maxRounds: 5 }，RandomService(mulberry32(7))
+
+旧实现战报（摘要）：
+  1 atk  p php 0.01  ehp 0.2397  你祭出一记攻势,击中【敌】
+  2 proc e php 0.23807 …        【敌】顺势反击!
+  3 atk  e php 0       ehp 0.23967 【敌】祭出反击,击中你
+  4 atk  p php 0       ehp 0     你祭出追击,击中【敌】（0 血仍出手）
+  5 win  sys php 0.15689 ehp 0   【敌】轰然倒地…此战,你胜了（吸血复活后判胜）
+
+新实现：第 3 行之后直接 lose；无「追击」行；php 不复升。
+```
+
+**F59（可导入的坏档）**
+
+```text
+data.player.bond = { daoluId:"dl_qingli", stage:"together", fate:40, trust:25,
+  accord:30, shared:1, metAt:1, fallen:false, departed:false, doneEvents:[],
+  pendingEventId:null, opportunities:999, nextEventAt:0, lastKind:null,
+  intentPending:false,
+  intent:{ daoluId:"dl_qingli", wish:"想去看看", line:"她忽然停下。",
+           ripeness:2, sparks:[], raised:0, responses:null, settled:false } }
+
+旧：importSaveText 通过 → sanitizeOfflineInputs 原样保留 intent
+    → speakIntent() 抛 TypeError: Cannot read properties of null (reading 'filter')
+    （maybeEncounter 在每场历练战斗后调用它）
+新：intent 整块作废 + intentPending 一并清掉；speakIntent/respondIntent 安全；
+    合法 intent（responses 数组、枚举值合法、ripeness/raised 有限）逐字段保留。
+```
+
+**F60（只登记，未改产品）**
+
+```text
+七处 phase.modChanges 带 shieldOnStart（0.4~0.55），且六位 Boss 的开战 mods
+本来就有 0~0.35 的 shieldOnStart。开战护盾循环只读一次；applyPhaseTransition
+只把新值写进 mods，不调用 gainShield。
+差分：e_citylord、seed 3、maxRounds 8，相位表里只删掉 phase.shieldOnStart，
+JSON.stringify(result) 与不删时逐字节相同（rounds/win/stats/战报全同）。
+影响：7 位 Boss 的变阵少一层盾（数值强度，非崩溃）；修法二选一，属数据/设计决策。
+```
+
+### 修复与回归
+
+两条都按「先按旧实现复现红 → 修根因 → 新实现绿」处理：
+
+```text
+F58  core/combat.ts
+     strike 反击分支之后补 if (isZero(attacker.hp)) return;（与玄罡反震分支同口径）
+     act 里 strike(...) 返回后、技能附加效果之前补 if (isZero(self.hp)) return;
+     回归：combatStatusFuzz 的最小复现（不再追击/复活/判胜）、正常连击与吸血守卫、
+           300 场复合构筑「0 血之后不再有该侧的行，php/ehp 不复升」。
+F59  stores/player.ts
+     bond 修形新增 intentShapeOk：wish/line 字符串、daoluId 非空串、ripeness/raised
+     有限非负、settled 布尔、sparks/responses 是数组且枚举值取自数据层名字表；
+     任一不合 → intent=null，并把 intentPending 一并清掉（否则下一枚合法意图
+     一出生就被 pendingIntent 当成「已开口」）。
+     回归：bondIntentFuzz 的 14 种坏形状、合法意图保留、120 组随机坏/好混合形状。
+```
+
+### 误报排除（本组不重开）
+
+1. **连推多节时早期主线也按当前 `playerTier` 折实**，不是缺陷：`grantReward` 与
+   首页/成就页的 `rewardText` 同参（都用 `playerTier()`），一次结算只取一次档位；
+   高境玩家补做早期主线拿到与当前档相称的赏，是「奖励随进度折实」的设计口径。
+   若改成按每节「原本该在」的低档，界面预览与实发才会分家。
+2. **宗门（弟子/门庭）本轮无新数值缺口**：F43 已把 `rewardMajor` 夹回 `[0, MAX_MAJOR]`；
+   `apprenticeRosterFuzz` 已覆盖派活/归来/收割幂等/收徒价格与槽位/坏形状；
+   复查 `sanitize` 后没有新的可凭空造资源路径。本仓没有独立「宗门」系统 ——
+   `rg 宗门 src --glob '!**/*.spec.ts'` 只命中数据层人物文案与一处注释，
+   收徒门庭是唯一同族系统，故本组按门庭处理。
+3. **震慑重复施加**已按边界（B46）登记，不判缺陷：状态本身没有「叠层/延长」的
+   定义，界面也不显示层数；多出来的一行 proc 不会改变战局。
+4. **`achievedTiers` 对老档回落 tier 1** 是第 238 轮已裁决的口径（宁可少写、
+   不多写），本轮只登记越界坏值的显示边界（B47），不改回落。
+
+### 故障注入验证（第十九组）
+
+两处都按「备份修复后文件 → 删掉修复那两/三行 → 对应判据红 → 备份 `cp` 回来 →
+`cmp` 逐字一致 → 全绿」跑过。
+
+| 注入 | 命中判据（红） | 红点原文 |
+| --- | --- | --- |
+| 删掉 `combat.ts` 的反击后死亡检查与 `act` 的技能效果前检查 | `combatStatusFuzz` 的 F58 最小复现 + 300 场复合构筑 | `玩家被反击打死后仍被判胜 —— 死侧产出了胜局: expected true to be false` / `玩家 0 血之后仍有 N 行己方行动` |
+| `stores/player.ts` 的 intent 修形改回旧判据（`sparks` 数组 + `wish` 字符串） | `bondIntentFuzz` 的 F59 三条 | `responses=null 未被作废` / `第 0 种坏形状未被作废` / `respondIntent：界面上点回应: … TypeError: intent.responses.filter is not a function` |
+
+注入后两个文件都已恢复，`cmp` 与修复后副本逐字一致；产品源码没有留下注入痕迹。
+
+### 运行结果与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 54 passed (54)
+相关既有 spec（见下清单）                         全部通过
+bun run type-check                               exit=0
+bunx vp lint <本批 5 个改动文件>                   0 warning / 0 error
+bunx vp fmt --check <本批 5 个改动文件>            All matched files use the correct format
+```
+
+相关既有 spec：`core/combat`、`fuzz/combatFuzz`、`formal/combatStateLaws`、
+`engineCombatFingerprint`、`engineCombatBounds`、`bossPhaseAudit`、`bondIntent`、
+`fuzz/bondSaveFuzz`、`fuzz/bondFollowupFuzz`、`daoluService`、`bondEvents`、
+`bondCausality`、`bondTiming`、`bondQuiet`、`bondEventGap`、`bondEventTriggers`、
+`fuzz/mainQuestCounterFuzz`、`fuzz/achievementDailyFuzz`、`achievementStartupSelfHeal`、
+`questProgress`、`engineChainParity`、`dailySettleOrder`、`engineDailyParity`、
+`achievementProgress`、`achievementHint`、`stores/quests`、`offlineScope`。
+未跑全量 test；本批无 UI 结构改动，未跑真浏览器门（F58/F59 的证据都是纯函数 /
+store 行为 + 导入链，不是截图）。
+
+本批改动以下路径，未提交 git：
+
+```text
+ M src/core/combat.ts                  ← F58：反击后 / 技能附加效果前的阵亡检查
+ M src/stores/player.ts                ← F59：bond.intent 全形状修形 + intentPending 同清
+?? src/core/fuzz/combatStatusFuzz.spec.ts
+?? src/core/fuzz/mainAchievementCrossFuzz.spec.ts
+?? src/core/fuzz/bondIntentFuzz.spec.ts
+ M docs/verification/property-tests.md ← 本节 + 前言 / 结论
+ M docs/verification/invariants.md     ← §9 第十九组（I19 / F58–F60 / B46–B48）
+```
+
+共享工作区里其它 `M src/core/fuzz/*`、`M docs/verification/invariants.md`
+（并行任务 task-43）与本组无关；本组未碰 `package.json` / `vite.config.ts` /
+`scripts/test-report.mjs`。新增 3 个 spec 后 `docs-check` 的全局 spec 计数会变，
+README / `docs/development.md` 按既有约定由 Lead 统一收口。
 
 ## 没覆盖的 Bug 与原因
 

@@ -59,6 +59,8 @@ function implementedNumbers(world: World): number[] {
     // 减量写法:healMult 0.65 ↔「治疗 -35%」。只对 (0,1) 的乘区成立 ——
     // 若不限范围,foes 的 speed 1.3 会顺手造出「30」,把写错的 30% 放过去(实测)。
     if (n > 0 && n < 1) out.add((1 - n) * 100);
+    // 增量写法:enemyAtkMult 1.38 ↔「敌人攻击 +38%」;只对 >1 的乘区成立。
+    if (n > 1) out.add((n - 1) * 100);
   };
   const walk = (o: unknown): void => {
     if (o === null || o === undefined) return;

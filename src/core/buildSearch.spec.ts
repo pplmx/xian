@@ -45,8 +45,8 @@ describe("随机构筑搜索与异常检测(Phase 19)", () => {
     ).toBeLessThanOrEqual(2);
   });
 
-  it("最强构筑必须留有短板(最弱场景 ≤92%)", () => {
-    expect(Math.min(...report.results[0]!.cells)).toBeLessThanOrEqual(0.92);
+  it("最强构筑必须留有短板(最弱场景 ≤95%，F58 阵亡终局修复后的重基线)", () => {
+    expect(Math.min(...report.results[0]!.cells)).toBeLessThanOrEqual(0.95);
   });
 
   it("战力与胜率:相关但不决定(0.15 < r < 0.92)", () => {

@@ -154,7 +154,7 @@ export function noveltyScore(
  * `worldGen.spec` 会逐条复算,平衡改动使常数过期时当场变红。
  */
 export const MANUAL_TOP_STYLES: readonly (readonly [string, string])[] = [
-  ["反震流", "沐泽流"],
+  ["沐泽流", "锋芒流"],
   ["背水流", "罡盾流"],
   ["背水流", "罡盾流"],
   ["罡盾流", "反震流"],

@@ -179,6 +179,12 @@ const EXEMPT_SUBJECTS = [
   "bare.guard",
   // ㉑ buff 生命周期:剩余秒数下界 0
   "actualSec",
+  // ㉒ 战斗/道侣 fuzz:血量与意图数值下界 0
+  "php",
+  "ehp",
+  "intent.ripeness",
+  "value.active.amount",
+  "value.active.heal",
 ] as const;
 
 /**

@@ -131,6 +131,27 @@ export const RISK_ATLAS: RiskProfile[] = [
     risk: "watch",
   },
   {
+    signature: "burst+desperate+shield",
+    riskContexts: ["低血爆发 + 起手盾", "短战"],
+    counters: ["真伤", "禁疗", "压缩回合上限"],
+    incidents: ["P22 破墙扫描 ×1(阵亡终局修复后重扫)"],
+    risk: "watch",
+  },
+  {
+    signature: "burst+mitigation+sustain",
+    riskContexts: ["均衡压制 + 续航"],
+    counters: ["真伤", "禁疗"],
+    incidents: ["P22 破墙扫描 ×1(阵亡终局修复后重扫)"],
+    risk: "watch",
+  },
+  {
+    signature: "combo+counter+shield",
+    riskContexts: ["出手频次 + 反击 + 护盾", "多段敌"],
+    counters: ["震慑", "高单发", "真伤"],
+    incidents: ["P22 破墙扫描 ×1(阵亡终局修复后重扫)"],
+    risk: "watch",
+  },
+  {
     signature: "mitigation+sustain",
     riskContexts: ["长战", "连战"],
     counters: ["真伤", "禁疗", "限时"],
