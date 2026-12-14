@@ -162,6 +162,7 @@ import {
 } from "@/composables/useServiceWorkerUpdate";
 import { onBlockedSaveWrite, saveWriteFailure, subscribeSaveWriteFailure } from "@/utils/storage";
 import { engine } from "@/core/engine";
+import { repairReaderSaveShape } from "@/core/save";
 import { saveReader, saveWriterFree } from "@/core/singleWriter";
 import { settleReturn } from "@/composables/useReturnSettle";
 import { notify } from "@/core/notify";
@@ -380,14 +381,27 @@ onMounted(() => {
    * 落盘 —— 让引擎空转只会让这一页的数字慢慢跑到跟存档无关,玩家看到的是一份假读数。
    * 这一页仍可浏览(存档是打开那一刻的快照),但要写一句话说明为什么它不会保存。
    */
-  // 只读页不启引擎;「为什么不动」交给顶部那条常驻横幅(模板里),它不会像 toast 一样消失
-  if (!saveReader.value) engine.start();
+  /*
+   * 只读页不启引擎,但**修形要跑**:`sanitizeOfflineInputs()` 是 `engine.start()` 的第一步,
+   * 整段跳过引擎会让盘上「可解析但形状坏」的分片(如 `player.nemeses:null`)在只读页
+   * 一次都不修,真实消费侧在渲染期 `.filter` / `.map` 抛错、白屏(B34)。修形只改内存 ——
+   * 写盘早被 `main.ts` 的 `blockSaveWrites()` 挡住;专用入口还会把因此被拦下的写入通报
+   * 静音,不误报成玩家操作没保存。
+   */
+  if (saveReader.value) {
+    repairReaderSaveShape();
+  } else {
+    engine.start();
+  }
   /*
    * 归来一拍即收:寄卖自售、货架与悬赏换新、弟子归来 —— 全在 settleReturn 里,
-   * 只读页整段跳过(见该模块注释:存储层的闸挡不住内存结算)。
+   * 只读页的闸在各 store 自己身上(`sync` / `collectConsign` / `collectFinished`),
+   * 故这里照调不误;上面那一步修形先跑过,它们读到的已是被修回可用的形状。
    *
-   * **必须排在 engine.start() 之后**:引擎启动的第一步是 `sanitizeOfflineInputs()`
-   * (`core/engine.ts:62`),而这里直接读 market / bounty / apprentice 的持久化状态
+   * **必须排在修形之后**:引擎启动的第一步是 `sanitizeOfflineInputs()`
+   * (`core/engine.ts:62`),只读页没有 `engine.start()`,但上面走的
+   * `repairReaderSaveShape()` 是**同一条**修形链 —— 两种页面在这一拍都已是可用形状。
+   * 而这里直接读 market / bounty / apprentice 的持久化状态
    * (`consign` / `orders` / `apprentices`)。导入只校验 player / game 是对象,
    * 结构坏但可解析的分片(null / 非数组)照样能进档 —— 先跑这一句,`consign:null`
    * 就会抛 `TypeError`,把**同一个 onMounted 回调**打断,engine.start() 不再执行:

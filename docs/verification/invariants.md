@@ -105,7 +105,9 @@
   同一个回调，F42 症状复发）；导入两入口对 `game:null` 结论相反 —— 设置页判
   关键分片缺失并禁用，欢迎页却报导入成功，重载后 `started=false` 停在欢迎页，
   导入的角色不可达，且本作自己就能导出这样一份 `skipped:[]` 的「完整」备份。
-  另登记 B34–B38 五条边界，并把 I14-3 的措辞收窄（逐站隔离只到链内）。详见 §9。
+  另登记 B34–B38 五条边界，并把 I14-3 的措辞收窄（逐站隔离只到链内）。其中
+  B34（只读页不修形）与 B35（隔离坏片不进导出 skipped）已在第二十二批收尾修复。
+  详见 §9。
 
 ## 2. 方法与边界
 
@@ -1622,10 +1624,13 @@ F42 组合 / 单站隔离共 11 处判据当场红，两条守卫（合法 foe �
   **F49 修复前 `typeof null === "object"` 让 game:null 通过校验；设置页
   （missingCritical 含 player）拒收、欢迎页接受后 started=false —— 角色在盘上却
   进不去，再建号还会覆盖它；且本作自己导出的备份 `skipped:[]`。**
-- **I15-4 只读页 / 可见性两条旁路有边界**。只读页不跑任何修形（B34），坏档在
-  渲染期仍会抛；`hidden`/`beforeunload` 的盖章不保证与同一拍 flush 同批落盘
-  （B37），盘上最多落后 `ACTIVE_STAMP_MS`，方向安全。两条都只登记、不改。
-  **不变量不是"任何页面都不会抛" —— 这句话只对 writer 页成立。**
+- **I15-4 只读页也只修形、不写盘；可见性/卸载的盖章有边界**。只读页不启引擎，
+  但启动流程会先跑一次 `repairReaderSaveShape()`（`sanitizeOfflineInputs()` 的
+  纯内存版本，被拦下的写入通报静音；B34 已修，第二十二批）。`hidden`/`beforeunload`
+  的盖章不保证与同一拍 flush 同批落盘（B37），盘上最多落后 `ACTIVE_STAMP_MS`，
+  方向安全。
+  **不变量不是"任何页面都不会抛" —— 它要求那一拍先跑过修形链：writer 由
+  `engine.start()` 提供，reader 由 `repairReaderSaveShape()` 提供。**
 
 #### 反例与最小复现
 
@@ -1651,18 +1656,22 @@ F42 组合 / 单站隔离共 11 处判据当场红，两条守卫（合法 foe �
 
 #### 边界
 
-- **B34 只读页整条修形链不跑**：`App.vue` 只在 `!saveReader` 时 `engine.start()`
-  （第一步才是 `sanitizeOfflineInputs()`），`main.ts` 也只给 writer 跑
-  `prepareLocalSave()`。盘上 `player.nemeses=null` / `lastBattle.loot:"x"` 时，
-  reader 页的真实消费侧（`.filter` / `.map`）在渲染期抛错、白屏；同一份档在
-  writer 页会被修好。可达：writer 的修形尚未 flush（5s 窗口）时开第二页，
-  或 writer 写盘失败 / B31 晚翻只读。修复落点：reader 也跑一次内存修形，
-  但需先给 `onBlockedSaveWrite` 一个静默开关，别把修形写入误报成玩家操作。
-- **B35 启动隔离的坏分片不进导出 skipped**：`prepareLocalSave()` 把坏 JSON
-  移进 `corrupt.*` 并删主键；`buildExportSnapshot()` 只读主键，于是
-  `skipped=[]`、`data` 缺该片，导出像完整备份；损坏原文只在本机、不随备份走。
-  可达：存储损坏（截断/半写）→ 启动隔离 → 玩家点掉常驻提示后导出。
-  修复落点：隔离时记下 id，导出并入 skipped（或打包 `corrupt.*` 原文）。
+- **B34 只读页整条修形链不跑（已修，第二十二批）**：`App.vue` 原先只在
+  `!saveReader` 时 `engine.start()`（第一步才是 `sanitizeOfflineInputs()`），
+  `main.ts` 也只给 writer 跑 `prepareLocalSave()`。盘上 `player.nemeses=null` /
+  `lastBattle.loot:"x"` 时，reader 页的真实消费侧（`.filter` / `.map`）在渲染期
+  抛错、白屏；同一份档在 writer 页会被修好。可达：writer 的修形尚未 flush
+  （5s 窗口）时开第二页，或 writer 写盘失败 / B31 晚翻只读。修法：
+  `core/save.repairReaderSaveShape()` 在 reader 分支跑一次 `sanitizeOfflineInputs()`，
+  经 `utils/storage.withBlockedSaveNoticeMuted()` 把被拦下的写入通报静音；writer 的
+  `engine.start()` 不动。回归见 `startupChainFuzz.spec.ts` 的 B34 三条与
+  `storage.spec.ts` 的静音判据。
+- **B35 启动隔离的坏分片不进导出 skipped（已修，第二十二批）**：
+  `prepareLocalSave()` 把坏 JSON 移进 `corrupt.*` 并删主键；`buildExportSnapshot()`
+  原先只读主键，于是 `skipped=[]`、`data` 缺该片，导出像完整备份。可达：存储损坏
+  （截断/半写）→ 启动隔离 → 玩家点掉常驻提示后导出。修法：导出对每个分片探
+  `corrupt.` + 当前主键（基础备份键）（`hasCorruptBackup`），命中就并入 `skipped`；
+  损坏原文仍留本机、不装进 `data`。回归见 `startupChainFuzz.spec.ts` 的 B35 四条。
 - **B36 逐站隔离不覆盖结算消费者**（原 F47，潜在）：见上。若将来要修，需要
   「结算失败不推平 `lastActiveAt`」的持久水位（只回滚本次 stamp 无效——tick
   5s 后照盖），属设计改动；本轮只改文档口径。
@@ -1711,3 +1720,122 @@ bun scripts/docs-check.mjs                       exit=0
 spec 文件计数。故障注入：把四处修法临时撤回后，F48 / F49 的判据当场红；恢复后
 逐字 `cmp` 一致、全绿。未改 `core/offline.ts` / `stores/*`（B36 按裁决只收窄
 文档），B34–B38 只登记；未提交 git。
+
+#### 后续收尾（B34 / B35，第二十二批）
+
+第十五组登记的五条边界里，B34 / B35 在本批修掉；两者是**同一条事实在两处口径不同**：
+
+```text
+修形链          vs   只读页的启动路径     （writer 跑 sanitizeOfflineInputs，reader 一次都不跑）
+导出的 skipped  vs   盘上真实存在的坏片   （preflightScan 已隔离，导出仍声称完整）
+```
+
+- **I22-1 只读页的启动修形只改内存**。定义域：盘上「可解析但形状坏」的分片
+  （`player.nemeses:null` / `adventure.lastBattle.loot:"x"`）× 本页被
+  `acquireSaveWriterRole` 判成只读。断言：`repairReaderSaveShape()` 之后真实消费侧
+  （`nemeses.filter` / `loot.map`）不抛；17 片盘上原文逐字节不变；被拦下的写入不产生
+  `onBlockedSaveWrite` 通报；`App.vue` 的 writer 分支仍是 `engine.start()`。
+  **B34 修复前只读页一次修形都不跑，坏档在渲染期白屏。**
+- **I22-2 导出 skipped 覆盖三条缺片路**。定义域：正常档、坏 JSON 分片经
+  `prepareLocalSave()` 隔离、隔离后主键又被写者写回默认档、`game:null`（F49）。
+  断言：隔离过的分片一定出现在 `skipped` 里；`data` 不含损坏原文；原文仍在
+  `corrupt.*`；正常档 `skipped` 为空且备份文件里不出现该字段；只认当前前缀的
+  `corrupt.*`（改名前的 `corrupt.yunyin.*` 属上一版存档，不许把这一版说成缺片）。
+  **B35 修复前隔离坏片既不随备份走、也不点名，导出声称完整。**
+
+故障注入：撤回 `App.vue` 的 reader 分支 → 接线判据红；`repairReaderSaveShape()` 改成
+空转 → 渲染判据红；去掉静音 → 假通报 `[ 'xuanshu.player' ]`；删掉
+`buildExportSnapshot()` 的备份键点名 → `expected [] to deeply equal [ 'inventory' ]`。
+恢复后逐字 `cmp` 一致。相关 19 个 spec 全绿（`Test Files 19 passed` /
+`Tests 401 passed`），明细见 `docs/verification/property-tests.md` 第二十二批。
+未改 `core/offline.ts` / `stores/*`；不新增 spec 文件，spec 计数不变。
+
+### 第十六组（F50 / F51 / B39–B41）
+
+第十五组问的是「修形链外还有谁」；本组换的是**同一个事实，两个消费者说的是不是
+同一句话**：
+
+```text
+栈的文档契约    vs  两个消费者对 closeTopModal()===false 的解释（Esc / 安卓返回键）
+离场页的 watch  vs  目的页地址（谁有资格写 ?tab=）
+锁回调的时机    vs  只读收尾的四件事（封盘 / 停引擎 / 起探测 / 翻 ref）
+```
+
+#### 不变量（I16）
+
+- **I16-1 浮层栈 = 唯一顶层**。定义域：push / remove（任意层）/ 中途改 closable /
+  closeTop 的固定种子随机序列（24 轮 × 36 步）；Esc 的输入形状（栈空 / 可关顶层 /
+  不可关顶层 / isComposing / keyCode 229 / 非 Esc）。断言：`hasOpenModal()` 与栈长
+  逐位一致；`closeTopModal()` 只调用模型顶层的 `close`，栈空或顶层不可关时返回
+  false 且不碰任何一层；Esc 只关最上层且仅在真的关到时 `preventDefault`；输入法
+  组字中的 Esc（isComposing 或 keyCode 229）一次都不许关、不许 `preventDefault`。
+  **F51 修复前组字中的 Esc 会把浮层关掉。**
+- **I16-2 分册态只有一个写者：当前页**。定义域：`?tab=` ∈ {合法, 非法, 空串,
+  重复键→数组, 数字串, 合法+额外参数} × 变化来源 ∈ {本页换册, 外部导航到同页,
+  导航到别页, 导航到无分册页} × `history.state` 的坏形状。断言：本页换册地址用
+  replace 跟随且保留其它参数；离场页不再写目的页地址（目的页有 `?tab=` 原样保留、
+  无 `?tab=` 不新增）；坏值退默认册且不抛；`goBack` 恰好一个出口。
+  **F50 修复前离场页把旧默认册回写到新页，玄枢图「去试炼」静默落「道途」。**
+- **I16-3 迟到只读的收尾必须完整：不只是翻一个 ref**。定义域：锁回调的六种时机
+  × `query` 的坏答复。断言：回调在 500ms 前答 null → 只读；超时 → fail-open 写者；
+  超时后答 null → 只读且已排队写入不落盘、导入抛「只读」、清档返回 false、被拦下
+  的写入有通报；没有 LockManager / 问不出席位 → 既定的保守分支。
+  **B41 指出 App 侧还差「停引擎 + 起席位探测」两件，本轮只登记。**
+
+#### 反例与最小复现
+
+- **F50** 内存路由：`/inventory?tab=pill` 创建
+  `useRouteTab(INVENTORY_CHAPTERS,"equip")` → `router.push("/celestial?tab=trial")`。
+  旧落点 `/celestial?tab=equip`（equip 非法 → 默认「道途」），跳 `/home` 得
+  `/home?tab=equip`。修：创建时记 `route.name`，两处 watch 先核本页；回归
+  `routeTabStateFuzz.spec.ts`（目的页保留 / 无分册页不新增 / 本页换册与 replace 语义）。
+- **F51** import BaseModal 前桩 `window.addEventListener` 捕获模块级监听；压一层可关
+  浮层，派发 `{key:"Escape", isComposing:true}`：旧实现 close / preventDefault 各一次。
+  修：`onWindowKey` 前置 `if (e.isComposing || e.keyCode === 229) return;`；回归
+  `overlayStackFuzz.spec.ts` 的三条（isComposing / 229 / 普通 Esc 仍关）与一条同源
+  源码判据（浮层 Esc 与 `NavigationAtlas` 的寻册输入都读 isComposing）。
+
+#### 边界
+
+- **B39 坏值 `?tab=` 在选中册已是默认册时留在地址栏**（可达，不修）：页面照默认册读、
+  刷新仍落默认册；切去别的分册时才归一。登记这条是因为它是「页面与地址不一致」里
+  唯一被允许的一支；强行改写会给「地址始终规范化」立新契约，收益低于风险。
+- **B40 不可关顶层 + 安卓返回键**（原生，未修）：`modalStack` 文档说不可关层
+  「挡住这一下返回」，而 `ExitConfirmDialog` 在 `closeTopModal()` 返回 false 后
+  继续走「回根页 / 开暂别确认」—— 离线归来 / 突破结果这类必须作答的框上面会再叠
+  一层「暂别修行」。Web 没有这个键，只能真机验证；修复落点是在
+  `if (closeTopModal()) return;` 后补 `if (hasOpenModal()) return;`。
+- **B41 迟到的只读翻转只完成一半收尾**（可达但稀有，未修）：`blockSaveWrites()`
+  封住了盘，但 `App.vue` 在 onMounted 只读一次 `saveReader` —— 引擎心跳照跑
+  （内存数字与存档无关）、3 秒「席位空出」探测不启动（横幅永远停在「已在另一处
+  打开」）。可达性：`locks.request` 回调晚于 500ms（模块注释承认会发生）。修复
+  落点：`App.vue` 用 `watch(saveReader, …)`，翻转后 `engine.stop()` + 起
+  `writerWatch`。
+
+#### 误报排除（本组不重开）
+
+- **重复压栈**：`BaseModal` 只在 open 变 true 时压一次、false / 卸载各移除一次；
+  `modalStack` 不查重是 API 边界，不给纯数组加去重。
+- **无 LockManager fail-open / 问不出席位答 false**：`core/singleWriter` 文件头
+  写明的取舍，不是漏判。
+- **Windows Chrome 的组字 Esc 报 `key:"Process"`**：代码只认 `key === "Escape"`，
+  该平台本来就触发不到；修法覆盖的是 macOS Chrome/Safari 与 Safari 的 229 末键。
+  `NavigationAtlas` 的回车 / 方向键守卫只判 isComposing，不顺手加 229（既有口径）。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/fuzz                    Test Files 45 passed (45)
+相关既有 spec（18 个）                            Test Files 18 passed (18)
+bun run type-check                               exit=0
+bunx vp lint / vp fmt --check（本批改动文件）      0 warning / 0 error；格式正确
+bun scripts/docs-check.mjs                       exit=0
+```
+
+修复涉及 `src/composables/useRouteTab.ts`（F50）与
+`src/components/common/BaseModal.vue`（F51）；新增三个 fuzz spec；本页与
+`docs/verification/property-tests.md` 同步；B39–B41 只登记，未改
+`src/ui/modalStack.ts`、`src/core/singleWriter.ts`、`App.vue` 与路由表。故障注入：
+撤回两处修法 / 把取顶层改成 `[0]` / 删掉迟到分支的 `blockSaveWrites()`，对应判据
+当场红；恢复后逐字一致、全绿。README / `docs/development.md` 只同步 spec 文件计数
+（`docs-check` 核对 1048 / 968）。未提交 git。

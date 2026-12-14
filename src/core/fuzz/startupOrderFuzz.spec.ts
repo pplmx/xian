@@ -42,8 +42,9 @@
  * ## 修法（本批已按 Lead 授权落地）
  *
  * 把 `settleReturn` 整块挪到 `engine.start()` 之后：引擎先跑 `sanitizeOfflineInputs()`
- * 把档修成可用形状，这一拍才结算。只读页不启引擎，但 `settleReturn` 内四道
- * `saveReader` 闸让它在未修形状态上直接返回（本文件最后一条仍守着这一点）。
+ * 把档修成可用形状，这一拍才结算。只读页不启引擎，但启动流程现在会先跑一次内存修形
+ * （B34 的 `repairReaderSaveShape()`）；即便修形没跑成，`settleReturn` 内四道
+ * `saveReader` 闸也会让它在未修形状态上直接返回（本文件最后一条守着这一档）。
  *
  * ## 判据分工
  *
@@ -196,7 +197,11 @@ describe("F42 · 修形必须早于归来结算（App.vue 启动顺序）", () =
     expect(useApprenticeStore().apprentices[0]!.task, "已收割的差事还挂在弟子身上").toBeNull();
   });
 
-  it("只读页：不启引擎就没有修形，但四道 store 闸让坏档也不抛、不结算", () => {
+  it("只读页的兜底：修形没跑成时，四道 store 闸让坏档也不抛、不结算", () => {
+    /*
+     * App.vue 的只读页启动现在会先跑一次内存修形(B34)，故这条守的是**修形失败 /
+     * 没跑成**那一档：四道 store 闸自己拦下 sync 与收割，坏档不许抛、不许结算。
+     */
     seedSlice("market", {
       stock: null,
       stockedAt: 0,

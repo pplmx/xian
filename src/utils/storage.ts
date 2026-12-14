@@ -299,10 +299,39 @@ export function onBlockedSaveWrite(listener: BlockedWriteListener): () => void {
 }
 
 function announceBlockedWrite(key: string): void {
+  if (blockedNoticeMuted) return;
   const now = Date.now();
   if (now - lastBlockedNoticeAt < BLOCKED_NOTICE_WINDOW_MS) return;
   lastBlockedNoticeAt = now;
   for (const listener of blockedWriteListeners) listener(key);
+}
+
+/**
+ * 「写入被拦下」通报的静音开关与解除时刻。
+ *
+ * 只读页的启动修形(`core/save.repairReaderSaveShape`)不是玩家的操作,但它改的 store
+ * 状态会被 persist 插件排进写盘队列;闸拦下时 `onBlockedSaveWrite` 会按「玩家这一步
+ * 没有保存」喊一声 —— 那是一条误报。
+ */
+let blockedNoticeMuted = false;
+let blockedNoticeUnmute: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * 在当前这一拍里静音「写入被拦下」的通报。
+ *
+ * 为什么解除放在**一个宏任务之后**,而不是 `run` 一返回就解除:persist 订阅走 Vue
+ * 调度器,修形引起的写入落在同一拍的微任务里。同步解除会赶在那些写入前面;而一个
+ * 宏任务之后必然已跑完所有微任务 —— 玩家真正的操作发生在那之后,提示照常,不丢。
+ * 即便 `run` 抛错,解除也照常发生(不把整页的通报永久关掉)。
+ */
+export function withBlockedSaveNoticeMuted<T>(run: () => T): T {
+  blockedNoticeMuted = true;
+  if (blockedNoticeUnmute !== undefined) clearTimeout(blockedNoticeUnmute);
+  blockedNoticeUnmute = setTimeout(() => {
+    blockedNoticeMuted = false;
+    blockedNoticeUnmute = undefined;
+  }, 0);
+  return run();
 }
 
 /** 把本页切成只读:丢弃待写队列、停掉刷盘、此后所有写入(含删除)都是空操作 */
@@ -680,7 +709,8 @@ export interface ExportPayload {
   exportedAt: number;
   data: Record<string, unknown>;
   /**
-   * 导出时读不出、或关键分片形状不可用(game 缺失 / player 只剩 null)的名字。
+   * 导出时读不出、关键分片形状不可用(game 缺失 / player 只剩 null)、或启动时
+   * 已被隔离进 `corrupt.*` 的名字。
    *
    * `data` 里可能仍有该分片(player:null 会原样带进备份,由读档修形救成默认角色),
    * 但它在这份备份里不是一份**可用**的进度 —— 缺省才表示这份备份完整。
@@ -692,9 +722,31 @@ export interface ExportSnapshot {
   payload: ExportPayload;
   /**
    * 键还在、但读不出/解析失败的分片,以及关键分片形状不可用的名字(game 缺失、
-   * player 只剩 null)。这份备份明确不是完整的一份。
+   * player 只剩 null),以及启动时被隔离进 `corrupt.*` 的分片(原始内容不在备份里)。
+   * 这份备份明确不是完整的一份。
    */
   skipped: string[];
+}
+
+/**
+ * 该分片是否有启动隔离留下的坏档备份(`corrupt.` + 分片主键)。
+ *
+ * `preflightScan` 隔离坏片时,先把原文写进备份键、读回一致后才删主键 —— 故「备份键
+ * 存在」就是「这一片曾损坏、原始内容只在本机」的凭据。只读主键的导出会因此少一片
+ * 却声称完整(B35),所以导出要把「装了什么」和「缺了什么」分开问。
+ *
+ * 只探基础备份键就够:`backupCorruptValue` 总是先写这一枚,`.1` / `.2` 只在基础键
+ * 已被另一份原文占用时才出现 —— 基础键在,备份就在。也只看**当前前缀**:
+ * `preflightScan` 只隔离 `storageKey(id)`,改名前的 `corrupt.yunyin.*` 是旧版本
+ * 留下的,对应分片早已重新落盘,不该再把这版备份说成缺片。
+ */
+function hasCorruptBackup(id: string): boolean {
+  try {
+    return localStorage.getItem(`corrupt.${SAVE_PREFIX}${id}`) !== null;
+  } catch {
+    // 读不了就当没有:同一片若也读不出,它已经由下面的读路径进 skipped
+    return false;
+  }
 }
 
 /**
@@ -708,7 +760,16 @@ export function buildExportSnapshot(): ExportSnapshot {
   flushSaveWrites();
   const data: Record<string, unknown> = {};
   const skipped: string[] = [];
+  /** 同一片只点一次名:读不出、关键分片不可用、启动已隔离三条路可能都指到它 */
+  const markSkipped = (id: string): void => {
+    if (!skipped.includes(id)) skipped.push(id);
+  };
   for (const id of PERSISTED_STORES) {
+    /*
+     * 启动隔离掉的坏分片:主键已被搬进 `corrupt.*`,只看主键的导出会**少一片却
+     * 声称完整**。损坏原文不装进备份(它本来就不是一份可用进度),但必须点名。
+     */
+    if (hasCorruptBackup(id)) markSkipped(id);
     /*
      * 刷盘可能刚失败(存储满/被 WebView 拒绝),此时最新一版仍在 pending 里。
      * 必须走节流层的「读己所写」,否则玩家按提示导出的备份会悄悄退回上一版 ——
@@ -716,7 +777,7 @@ export function buildExportSnapshot(): ExportSnapshot {
      */
     const read = readThrottledValue(storageKey(id));
     if (!read.ok) {
-      skipped.push(id);
+      markSkipped(id);
       continue;
     }
     const raw = read.value;
@@ -725,7 +786,7 @@ export function buildExportSnapshot(): ExportSnapshot {
     try {
       parsed = JSON.parse(readSaveText(raw));
     } catch {
-      skipped.push(id);
+      markSkipped(id);
       continue;
     }
     /*
@@ -742,11 +803,11 @@ export function buildExportSnapshot(): ExportSnapshot {
      */
     if (id === "game") {
       if (parsed === null || typeof parsed !== "object") {
-        skipped.push(id);
+        markSkipped(id);
         continue;
       }
     } else if (id === "player" && parsed === null) {
-      skipped.push(id);
+      markSkipped(id);
     }
     data[id] = parsed;
   }

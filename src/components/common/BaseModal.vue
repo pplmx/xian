@@ -111,6 +111,18 @@
 import { closeTopModal, pushModal, removeModal, type ModalEntry } from "@/ui/modalStack";
 
 function onWindowKey(e: KeyboardEvent): void {
+  /*
+   * 输入法组字中的按键属于输入法,不是「关掉这一层」的命令。
+   *
+   * 中文输入法里按 Esc 是在取消组字(草稿还没上屏),浏览器仍会派发 keydown。
+   * 不挡这一下,玩家在玄枢图寻册、转世道号、试炼起名这些输入框里按 Esc 取消
+   * 组字,浮层会跟着关掉、输入一起丢。同一条纪律在 `NavigationAtlas` 的寻册
+   * 输入框(回车/方向键让给选字)与 `docs/design.md` 都已写明,这里漏了。
+   *
+   * `keyCode === 229` 是 Safari 的旧口径:组字的最后一个键可能以
+   * `isComposing: false` 派发,只有 229 认得出它仍是输入法的键。
+   */
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key !== "Escape") return;
   // 栈空、或顶层不可关(必须作答的结果框)时把 Esc 让回浏览器,不吞这一下
   if (closeTopModal()) e.preventDefault();

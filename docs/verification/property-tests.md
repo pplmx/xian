@@ -35,6 +35,15 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
 见「反例搜猎（第十五组）」。这一批复查 F46 的逐站隔离：隔离只保证**修形链内**
 不中断，结算消费者（`settleOffline` / `settleReturn`）仍在链外；另修掉「导入两个
 入口对 `game:null` 结论相反、自己导出的备份设置页拒收」。
+第二十二批不新开 spec，收掉第二十一批登记的两条可达边界：**B34** 只读页也跑一次
+内存修形（写盘闸照挡、被拦下的通报静音），**B35** 启动隔离的坏分片在导出 `skipped`
+里点名（数据仍不含坏片，原文留在 `corrupt.*`）。回归落在
+`startupChainFuzz.spec.ts`（行为 + 接线）与 `storage.spec.ts`（静音开关），
+见「第二十二批：B34/B35 收尾」。
+第二十三批再补 3 个 fuzz spec（浮层栈与 Esc 输入法 / 分册路由状态 / 单写者席位），
+见「反例搜猎（第十六组）」。这一批换的三对「被比对象」是：栈的文档契约 vs 两个
+消费者对 `false` 的解释、`useRouteTab` 的离场页 vs 目的页地址、锁回调的时机 vs
+只读收尾的完整性。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 49 个。
 
 ## 结论
@@ -167,12 +176,22 @@ F42 的修法把「先修形、再结算」钉住了顺序，但**修形链本�
   欢迎页却直调 `importSaveText` 报「导入成功」，重载后 `started=false` 停在欢迎页，
   导入的角色不可达（再建号还会覆盖它），且本作自己就能导出这样一份 `skipped:[]`
   的「完整」备份。另登记 5 条边界：**B34** 只读页整条修形链不跑、**B35** 启动隔离
-  的坏分片不进导出 `skipped`、**B36** 逐站隔离不覆盖结算消费者（任一结算消费站
-  sanitize 失败仍会连坐本次离线收益；当前 17 站无自然触发，由故障注入复现）、
+  的坏分片不进导出 `skipped`（这两条已在第二十二批修掉）、**B36** 逐站隔离不覆盖
+  结算消费者（任一结算消费站 sanitize 失败仍会连坐本次离线收益；当前 17 站无自然
+  触发，由故障注入复现）、
   **B37** 可见性/卸载的盖章不同批落盘、**B38** `game:{}` 这类「对象但没有
   started」的坏档两个入口都接受、导入后仍停在欢迎页（F49 门槛只看 typeof 的残留）。
   两条都先按旧实现复现红、再修最小根因、再跑绿；故障注入与范围见
   「反例搜猎（第十五组）」。
+- 第二十三批在 `src/core/fuzz/` 再补 3 个 spec（浮层栈与 Esc / 分册路由状态 /
+  单写者席位），搜出并修复 **2 条缺陷**：`useRouteTab` 的离屏页回写会覆盖目的页
+  的 `?tab=`（来源页停在非默认分册时，玄枢图 / Apex 的「去试炼」会静默落在
+  「道途」）；BaseModal 的模块级 Esc 监听不判输入法组字（取消组字会关浮层、丢草稿，
+  而同一个搜索框的回车 / 方向键早已让给输入法）。另登记 3 条边界：**B39** 坏值
+  `?tab=` 在选中册已是默认册时留在地址栏不改写、**B40** 安卓返回键对「不可关顶层」
+  仍继续走退出确认（与栈文档「挡住这一下返回」不一致，需真机验证）、**B41**
+  迟到的只读翻转只封写盘，引擎与「席位空出」探测不跟随。两条都先按旧实现复现红、
+  再修最小根因、再跑绿；故障注入与范围见「反例搜猎（第十六组）」。
 
 ```bash
 cd /workspace/xian
@@ -3252,8 +3271,8 @@ bunx vp fmt --check <本批 3 个文件>         All matched files use the corre
 | --- | --- | --- | --- | --- | --- |
 | F48 | **真缺陷**（启动链 / 兜底只到一半） | `market.sanitize` 抛错（模拟任一未来修形 bug）+ 盘上 `market.consign:null`；`engine.start()` 已吞掉修形异常并跑完 | 期望：`settleReturn` 抛错时只记诊断、onMounted 继续；实际：`App.vue` 的 `settleReturn(Date.now())` 在 try 之外，抛 `TypeError: consign.value is not iterable`，同一个 onMounted 回调中断 —— 之后的浮层挂载、全局键鼠监听、只读探测与 PWA 接管全部不执行（F42 的现场） | 需要 market / bounty / apprentice 任一站的 sanitize 抛错；F46 的隔离恰恰允许这种「半修形档」继续。当前 17 站无自然触发（见下「反空转」），故属**潜在**；F46 本身三天前就是一个自然触发 | `App.vue`：`settleReturn` 包 try/catch，catch 里 `console.error` + `recordRuntimeDiagnostic({info:"settle.return"})` + `ui.toast` 一次；`startupChainFuzz.spec.ts` 守「注入 market 抛错时 settleReturn 确实会抛」与「App.vue 的调用在 try 内、catch 记 settle.return」（源码判据，旧实现红） |
 | F49 | **真缺陷**（坏档 / 导入两入口相反 + 自导自拒） | 盘上 `xuanshu.game` 分片是合法 JSON `null`（`preflightScan` 因 `JSON.parse` 成功不隔离），`player` 正常 | 期望：导入口径只有一份，且导出不把「游戏读不进去」的档说成完整；实际：`exportSaveSnapshot()` 给 `skipped:[]`、`payload.data.game=null`；`inspectImportText(同一文件)` 判 `missingCritical:true`（设置页禁用「无法导入」）；欢迎页直调 `importSaveText` → **null（成功）**；重载后 `game.started=false` → 回欢迎页，导入的角色（`player.major=7`）在盘上却进不去，再建号会被 `initCharacter` 覆盖（`player:null` 同形：设置页按 critical 拒、欢迎页接受并按默认角色抢救） | 手改 / 半损坏 / 损坏后仍是合法 JSON 的坏档；导入支持明文 JSON，两个入口都能选到同一份文件。**本作自己**导出一份 `game:null` 的档就会得到这种「设置页拒收」的备份 | `validateImportPayload`：只把 `game` 的 null / 非对象判无效（`player:null`/缺栏仍接受，由 sanitize 修成默认角色）；`inspectImportText` 的 `missingCritical` 只看 `game`（player 缺失仍点名 skipped、但不置灰）；`buildExportSnapshot`：`game` 解析为 null / 非对象时 `skipped.push("game")` 且不写进 data，`player:null` 原样带进备份但点名 skipped；`savePlatform` 的不完整文案覆盖「形状不可用」；回归 `startupChainFuzz.spec.ts` 的 F49 两条 + `importCorruption.spec` 的 game:null 拒绝与缺 player 不再禁用 |
-| B34 | 边界（可达） | 盘上 `player.nemeses=null` / `adventure.lastBattle.loot:"x"` + 本页是只读页（多标签后来者） | 期望：只读页至少能安全浏览这份快照；实际：`App.vue` 只在 `!saveReader` 时 `engine.start()`，`main.ts` 又只给 writer 跑 `prepareLocalSave()` —— 只读页**一次修形都不跑**，真实消费侧（`nemeses.filter` / `loot.map`）在渲染期抛错、白屏 | writer 的修形尚未 flush（`SAVE_FLUSH_MS=5s` 窗口）时开第二页；或 writer 写盘失败 / B31 晚翻只读，盘上一直留着坏档。只读页不写盘，坏档修形本可以只在内存里做 | 登记不修。修复落点：`App.vue` 在 reader 分支也调一次 `sanitizeOfflineInputs()`（写盘已被 `blockSaveWrites()` 挡住），但要先给「只读页的修形写入」一个静默开关，别让 `onBlockedSaveWrite` 把它误报成玩家操作没保存 |
-| B35 | 边界（可达） | `xuanshu.inventory` 是坏 JSON → `prepareLocalSave()` 隔离 → 导出 | 期望：导出的「唯一保险」要么带上损坏原文，要么如实说缺了哪一片；实际：`buildExportSnapshot()` 只读主键，隔离后的 `skipped` 为空、`data` 无 inventory，导出像一份完整备份；损坏原文只留在本机 `corrupt.xuanshu.inventory`，不随备份走；导入这份备份时 inventory 静默回默认 | 存储损坏(截断/半写)是 `preflightScan` 存在的理由;玩家在设置页看到常驻提示、点「知道了」之后再导出，就会拿到一份看起来完整的缺片备份 | 登记不修。修复落点：`preflightScan`/`prepareLocalSave` 记下本次隔离的 id，`buildExportSnapshot` 把它并入 `skipped`（或把 `corrupt.*` 原文一并打包），与 `ExportPayload.skipped` 的注释同一口径 |
+| B34 | 边界（可达，已修） | 盘上 `player.nemeses=null` / `adventure.lastBattle.loot:"x"` + 本页是只读页（多标签后来者） | 期望：只读页至少能安全浏览这份快照；实际：`App.vue` 只在 `!saveReader` 时 `engine.start()`，`main.ts` 又只给 writer 跑 `prepareLocalSave()` —— 只读页**一次修形都不跑**，真实消费侧（`nemeses.filter` / `loot.map`）在渲染期抛错、白屏 | writer 的修形尚未 flush（`SAVE_FLUSH_MS=5s` 窗口）时开第二页；或 writer 写盘失败 / B31 晚翻只读，盘上一直留着坏档。只读页不写盘，坏档修形本可以只在内存里做 | 已修（第二十二批）：`core/save.repairReaderSaveShape()` 在 reader 分支跑一次 `sanitizeOfflineInputs()`，经 `withBlockedSaveNoticeMuted()` 静音拦截通报；`App.vue` 保留 writer 的 `engine.start()`。回归见 `startupChainFuzz.spec.ts` 的 B34 三条（渲染 / 接线 / 写盘闸）与 `storage.spec.ts` 的静音判据 |
+| B35 | 边界（可达，已修） | `xuanshu.inventory` 是坏 JSON → `prepareLocalSave()` 隔离 → 导出 | 期望：导出的「唯一保险」要么带上损坏原文，要么如实说缺了哪一片；实际：`buildExportSnapshot()` 只读主键，隔离后的 `skipped` 为空、`data` 无 inventory，导出像一份完整备份；损坏原文只留在本机 `corrupt.xuanshu.inventory`，不随备份走；导入这份备份时 inventory 静默回默认 | 存储损坏(截断/半写)是 `preflightScan` 存在的理由;玩家在设置页看到常驻提示、点「知道了」之后再导出，就会拿到一份看起来完整的缺片备份 | 已修（第二十二批）：`buildExportSnapshot()` 按 `hasCorruptBackup(id)`（探 `corrupt.` + 当前主键）把隔离坏片并入 `skipped`，数据仍不含坏片、原文仍留 `corrupt.*`；回归见 `startupChainFuzz.spec.ts` 的 B35 四条（隔离点名 / 正常档为空 / 写回默认档仍点名 / 旧前缀不算） |
 | B36 | 边界（潜在，原 F47） | `cultivation.sanitize` 抛错 + 盘上 `cultivation.buffs:null` × 2h 离线 | 期望（F46 文案）：修形失败不连坐整段离线结算；实际：逐站隔离只保证**链内**不中断 —— `settleOffline` 仍在同一段 try 里读未修好的字段，抛 `TypeError: list is not iterable`（`engineBuffs.expiredBuffNames` → `toEngine(null).map`）；`engine.start()` 的 catch 吞掉后仍 `game.stampActive(now)`，2h 修为 **+0**（对照 +1,513,505），`lastActiveAt` 已被推平 —— F46 的「收益永久丢失」原样保留 | 需要某个**被结算消费的站**（player / resources / dongfu / cultivation / adventure / lore / inventory / endgame / game）sanitize 抛错。本轮用两套生成器各扫 1,445（默认态）/ 2,436（富状态、嵌套路径、带真实历练会话/弟子/坊市/悬赏）个坏形状，**当前没有一站自然抛错** —— 等下一个 F46 类 bug 就复发 | **不改产品**。I14-3 与 F46 文档口径收窄为「只保证修形链内不连坐；结算消费者若仍读到未修好的字段，仍可能失败并吞掉本次离线收益」；`startupChainFuzz.spec.ts` 用故障注入把现状钉住（修好 stampActive 语义后该用例会红，提醒回来改登记） |
 | B37 | 边界（观测） | hidden / beforeunload 时刚好有一笔未进待刷队列的 `stampActive`（persist 订阅走 Vue 调度器，异步） | 期望（注释口径）：盖完时间戳再刷盘，盘上不落后；实际：本次 `flushSaveWrites()` 只写**已在队列里**的分片，刚 stamp 的那一枚要等下一次订阅调度才入队 —— 盘上最多落后 `ACTIVE_STAMP_MS`（5s）。方向安全：下次归来把这 ≤5s 算作离线（多给一点挂机收益），不会把缺席算进 `totalPlaySec` | 页面隐藏后立刻被系统冻结/关闭；页面留在后台时 5s 的节流定时器会把新盖章补上 | 登记不修。若要真修：`onVisibility`/`onUnload` 里 stamp 之后改用微任务再 flush，或给 persist 订阅 `flush:'sync'`（会改全局写盘节奏，需单独评估）。`startupChainFuzz.spec.ts` 的两条可见性用例钉住「最多落后一个盖章周期」 |
 | B38 | 边界（可达） | 导入信封 `data={game:{},player:{major:7}}`；`exportSaveSnapshot` 对盘上 `xuanshu.game="{}"` 也会产出同样一份 | 期望：F49 的同一原则（能开局的档才放行）；实际：`{}` / `[]` 都过 `typeof === "object"`，`validateImportPayload` 与 `inspectImportText` 都放行；导入成功、重载后 `started=false` 停在欢迎页，`player.major=7` 在盘上不可达（与 F49 同因：gate 只看 typeof，不看能否开局） | 手改 / 半损坏且恰好是 `{}` / `[]` 的 game 分片；`importCorruption.spec` 的 NASTY 本就把 `game:{}` 当「接受、修成形」，但 sanitize 修不出 `started` | 登记不修。彻底收口要判 `game.started === true`（或从 player 反推），会改动「半损坏档不许挡在门外」的既有口径，属新设计决策；`startupChainFuzz.spec.ts` 钉住现状 |
@@ -3369,6 +3388,248 @@ bun scripts/docs-check.mjs                 exit=0
 未改 `core/offline.ts` / `stores/*`（F47 按裁决只收窄文档，不改产品）；未动
 `package.json` / `vite.config.ts` / `scripts/test-report.mjs`；B34–B38 只登记；
 未提交 git。
+
+## 第二十二批：B34/B35 收尾（只读页内存修形 / 导出 skipped 点名）
+
+第二十一批把两条可达边界登记下来就停了。这一批把它们修掉 —— 两者的共同形状是
+**同一条事实在两处口径不同**：
+
+```text
+修形链           vs   只读页的启动路径     （writer 跑 sanitizeOfflineInputs，reader 一次都不跑）
+导出的 skipped   vs   盘上真实存在的坏片   （preflightScan 已隔离，导出仍声称完整）
+```
+
+### B34：只读页也跑一次内存修形
+
+- `core/save.ts` 新增 `repairReaderSaveShape()`：把 `sanitizeOfflineInputs()` 包进
+  存储层的一次性静音开关 `withBlockedSaveNoticeMuted()`。修形只改内存 —— 只读页的
+  `blockSaveWrites()` 早把写盘闸落下；但 persist 插件仍会把修形后的 store 状态排进
+  写盘队列，闸拦下时会经 `onBlockedSaveWrite` 按「玩家这一步没有保存」喊一声。
+- `utils/storage.ts` 的静音只覆盖**当前这一拍**：解除放在一个宏任务之后，因为
+  persist 订阅的写入落在同一拍的微任务里；玩家真正的操作发生在那之后，提示照常。
+- `App.vue` 的启动分支改成
+  `if (saveReader.value) repairReaderSaveShape(); else engine.start();` ——
+  writer 路径一字未动；只读页的修形排在 `settleReturn` 之前，market / bounty /
+  apprentice 的归来结算读到的已是修回可用的形状。
+
+### B35：隔离坏片进导出 skipped
+
+- `utils/storage.ts` 的 `buildExportSnapshot()` 对每个分片先问一句
+  `hasCorruptBackup(id)`（探 `corrupt.` + 当前主键，即基础备份键；`backupCorruptValue`
+  总是先写这一枚）。命中就并入 `skipped`，**不把损坏原文装进 `data`** —— 原文仍留在
+  本机 `corrupt.*`。
+- 为什么不记「本次启动隔离了谁」：备份键在重载、换标签页之后仍在，而模块级记录会
+  随页面丢失 —— 「启动隔离 → 玩家导出」之间隔着一次重载时，B35 的症状照样成立。
+  主键后来被写者写回默认档时也仍要点名：备份里那份是默认值，不是玩家的原始内容。
+
+### 回归（旧实现红）
+
+| 判据 | 位置 | 撤回修法后的红点 |
+| --- | --- | --- |
+| reader 坏档渲染不抛、writer 对照仍修形 | `startupChainFuzz.spec.ts` | 入口改成空转 → `nemeses.filter` / `loot.map` 两条消费侧错误原样出现 |
+| App 接线：reader 走专用入口、writer 仍 `engine.start()` | 同上（源码判据） | 恢复 `if (!saveReader.value) engine.start()` → 红 |
+| 只读页修形撞闸不误报、盘上零写入 | 同上 | 去掉静音 → 假通报 `[ 'xuanshu.player' ]` |
+| 静音只覆盖当前这一拍、下一拍照喊 | `storage.spec.ts` | 删掉 `announceBlockedWrite` 的静音判断 → 红 |
+| 隔离坏片进 `skipped`、数据无坏片、原文留 `corrupt.*` | `startupChainFuzz.spec.ts` | 删掉 `hasCorruptBackup` 点名 → `expected [] to deeply equal [ 'inventory' ]` |
+| 隔离后主键写回默认档仍点名 | 同上 | 同上 |
+| 改名前的 `corrupt.yunyin.*` 不算本版缺片 | 同上 | 守卫：旧前缀备份属于上一版存档 |
+| 正常档 `skipped` 为空 | 同上 | 守卫：不许误报缺片 |
+
+### 运行结果
+
+```bash
+bun run test -- src/core/fuzz/startupChainFuzz.spec.ts src/core/fuzz/startupOrderFuzz.spec.ts
+```
+
+```text
+startupChainFuzz.spec.ts    35 tests（原 30 + B34/B35 七条，撤掉两条现状钉住）
+startupOrderFuzz.spec.ts    10 tests
+utils/storage.spec.ts       11 tests
+```
+
+连同 `utils/storage.spec.ts` 与 16 个相关既有 spec（启动 / 存档往返 / 导入导出 /
+多标签 / 形式化 / 韧性）共 19 个一并跑：
+
+```text
+Test Files  19 passed (19)
+     Tests  401 passed (401)
+```
+
+```text
+bunx vp lint <本批改动文件>                0 warning / 0 error
+bunx vp fmt --check <本批改动文件>         All matched files use the correct format
+```
+
+### 范围证据
+
+```text
+ M src/App.vue                              ← B34:reader 分支走内存修形,writer 仍 engine.start
+ M src/core/save.ts                         ← B34:repairReaderSaveShape + 静音接线
+ M src/utils/storage.ts                     ← B34:withBlockedSaveNoticeMuted;B35:hasCorruptBackup 并入 skipped
+ M src/core/fuzz/startupChainFuzz.spec.ts   ← B34/B35 现状钉住改写为已修回归
+ M src/core/fuzz/startupOrderFuzz.spec.ts   ← 只读页兜底用例的措辞(修形已前移)
+ M src/utils/storage.spec.ts                ← B34:静音开关的单元判据
+ M docs/verification/property-tests.md      ← 本批 + 前言/表格状态
+ M docs/verification/invariants.md          ← §9 I15-4 与 B34/B35 状态
+```
+
+未改 `core/offline.ts` / `stores/*`（修形链本身没动）；未动 `package.json` /
+`vite.config.ts` / `scripts/test-report.mjs`；不新增 spec 文件（回归并入既有
+`startupChainFuzz.spec.ts` 与 `storage.spec.ts`），故 README / `docs/development.md`
+的 spec 计数不变；未提交 git。
+
+## 反例搜猎（第十六组：浮层栈与 Esc 输入法 / 分册路由状态 / 单写者席位）
+
+本组选的是三处**状态最密、而既有判据只停在手写样例或源码级**的模块。与前几组不同，
+这一批比的不是「某条数据与它的判据」，而是**两个消费者/两个 watch 对同一件事的解释**：
+
+```text
+栈的文档契约   vs   Esc 与安卓返回键对 closeTopModal()===false 的处理
+离场页的 watch vs   目的页地址（旧页把自己的默认册回写到新页）
+锁回调的时机   vs   只读收尾（封写盘 / 停引擎 / 起席位探测是四件事，翻 ref 只是其中一件）
+```
+
+### 模块与输入空间
+
+```text
+模块 A  浮层栈:push / remove(任意层) / 中途改 closable / closeTop 的随机序列
+         × Esc 的输入形状(栈空 / 可关顶层 / 不可关顶层 / isComposing / keyCode 229 / 非 Esc)
+模块 B  分册路由:地址 tab ∈ {合法, 非法, 空串, 重复键→数组, 数字串, 合法+额外参数}
+         × 变化来源 ∈ {本页换册, 外部导航到同页, 导航到别的分册页, 导航到无分册页}
+         × 历史语义(切册 replace) × goBack 的 history.state 坏形状
+模块 C  写者席位:locks.request 回调 ∈ {同步 granted/null, 100ms 后 null, 超时后 null,
+         超时后 granted, 永不回调, 没有 LockManager} × locks.query 坏答复
+         × 迟到只读之后的直写路径(导入 / 清档 / 已排队批刷)
+```
+
+### 发现列表
+
+| # | 分类 | 最小输入 | 期望 / 实际（旧实现） | 可达性 | 修法与回归 |
+| --- | --- | --- | --- | --- | --- |
+| F50 | **真缺陷**（路由状态 / 跨页回写） | `/inventory?tab=pill` 上创建 `useRouteTab(INVENTORY_CHAPTERS,"equip")`；随后 `router.push("/celestial?tab=trial")` | 期望落点 `/celestial?tab=trial`（试炼）；实际 `/celestial?tab=equip` —— `equip` 不在天界分册，静默落回默认「道途」。跳到无分册页同样被塞参数：`/home` → `/home?tab=equip` | 7 个 `useRouteTab` 页面任一停在非默认分册，再走带 `?tab=` 的跳转（玄枢图寻册、Apex 去处、资源去向）。`App.vue` 的 RouterView 是 `<Transition mode="out-in">`，旧页在离场动画期间一直挂载，两处 watch 都还活着 | `useRouteTab` 创建时记下 `route.name`，两处 watch 先核「还是本页吗」，离场页不再回写；本页换册行为不变。回归两条（目的页 `?tab=` 保留 / 无分册页不新增）+ 本页换册与 replace 语义。旧实现上红 |
+| F51 | **真缺陷**（键盘 / 输入法边界） | 压一层 `BaseModal`，派发 `{key:"Escape", isComposing:true}`；Safari 末键 `{isComposing:false, keyCode:229}` | 期望：不关浮层、不 `preventDefault`（这枚 Esc 属于输入法，是在取消组字）；实际：`close()` 调用一次、`preventDefault()` 一次 | 玄枢图搜索框（本身就在 BaseModal 里）、转世道号、试炼起名。macOS Chrome/Safari 的 IME 取消键以 `key:"Escape", isComposing:true` 派发；Safari 的末键可能 `isComposing:false` 而 `keyCode:229`（Windows Chrome 报 `key:"Process"`，本就不触发） | `onWindowKey` 前置 `if (e.isComposing || e.keyCode === 229) return;`；回归三条（isComposing / 229 / 普通 Esc 仍关）+ 一条「浮层 Esc 与寻册输入框同源读 isComposing」的源码判据。旧实现上红 |
+| B39 | 边界（可达，不修） | 地址 `?tab=nope`，而选中册本来就是默认册 | 页面照默认册读，地址栏保留 `nope` 不改写；切去别的分册时才会把地址归一 | 手改地址栏 / 分享被写坏的链接 | 登记不修：页面读数与地址唯一的分歧只在这个坏值本身，刷新仍落默认册；既不伪造地址也不跳页。若强行改写，等于给「地址始终规范化」立新契约，收益低于风险 |
+| B40 | 边界（原生返回键，未修） | 顶层是 `closable=false` 的必须作答结果框（离线归来 / 突破结果 / 际遇）时按安卓返回键 | 期望（`modalStack` 文档）：「不可关的顶层**挡住**这一下返回」；实际：`ExitConfirmDialog` 在 `closeTopModal()` 返回 false 后继续走「回根页 / 开暂别确认」，于是必须作答的结果框上再叠一层「暂别修行」 | 只在 Capacitor 原生返回键上可达（Web 没有这个键）；两个消费者对 `false` 的解释不一致，`modalStack.spec` 只测到「返回 false、不越过顶层」这一半 | 登记不修（需真机验证 + Lead 裁决）。修复落点：`ExitConfirmDialog.onBackButton` 在 `if (closeTopModal()) return;` 之后加一句 `if (hasOpenModal()) return;`（有不可关的顶层时吞掉返回） |
+| B41 | 边界（可达但稀有，未修） | 锁服务超过 500ms 才回 `ifAvailable` 回调，且结论是 null | 期望：迟到也只读 —— 封写盘、停引擎、启动「席位空出」探测；实际：`blockSaveWrites()` 封住了盘（不会两页互相覆盖），但 `App.vue` 在 onMounted 只读一次 `saveReader`，引擎心跳照跑（内存数字往前走、盘上一片不写），3 秒探测也不启动（横幅一辈子「已在另一处打开」） | 需要 `locks.request` 回调晚于 500ms（`core/singleWriter` 的注释自己承认主线程忙 / 锁服务被占时会发生）；同一台机上两页同时开才可能撞上 | 登记不修（Lead 裁决）。修复落点：`App.vue` 把只读分支改成 `watch(saveReader, …)`，翻转后 `engine.stop()` + 起 `writerWatch`；`writerRoleFuzz.spec` 钉住「迟到只读必须连写盘一起封」这半条，App 侧那半条没有可执行判据 |
+
+### 最小复现
+
+F50（内存路由 + `useRouteTab`，node 直接跑；`app.runWithContext` 等价于视图 setup）：
+
+```ts
+const router = createRouter({ history: createMemoryHistory(), routes: [...] });
+const app = createApp({ render: () => null });
+app.use(router);
+await router.push("/inventory?tab=pill");
+await router.isReady();
+const tab = app.runWithContext(() => useRouteTab(INVENTORY_CHAPTERS, "equip"));
+
+await router.push("/celestial?tab=trial");   // 玄枢图寻「试炼」的去处
+await drain();                                // 排空 Vue 微任务与 replace 的导航链
+// 旧：router.currentRoute.value.fullPath === "/celestial?tab=equip"
+// 新："/celestial?tab=trial"
+```
+
+F51（`BaseModal` 的 keydown 在模块 scope，import 前桩 window 才能拿到监听）：
+
+```ts
+vi.resetModules();
+vi.stubGlobal("window", { addEventListener: (type, fn) => { if (type === "keydown") handler = fn; } });
+await import("@/components/common/BaseModal.vue");
+const { pushModal } = await import("@/ui/modalStack");
+const entry = { closable: true, close: vi.fn() };
+pushModal(entry);
+
+handler({ key: "Escape", isComposing: true, preventDefault: vi.fn() });
+// 旧：entry.close 被调一次、preventDefault 被调一次
+// 新：两者都不发生；组字结束后的普通 Escape 才关
+```
+
+B41（`App.vue` 的只读分支是挂载时读一次，核心侧无法复现页面生命周期；下面是最短的可读证据）：
+
+```text
+src/App.vue  onMounted:  if (!saveReader.value) engine.start();
+                         if (saveReader.value) writerWatch = setInterval(...)
+core/singleWriter        超时 500ms → fail-open true；回调迟到 null → saveReader=true + blockSaveWrites()
+```
+
+### 故障注入（旧实现复现）
+
+四处都按「临时撤回修法 → 判据红 → 恢复后逐字一致 → 全绿」跑过：
+
+```text
+useRouteTab 两处 route.name 守卫撤回        F50 两条红：
+                                           expected '/celestial?tab=equip' to be '/celestial?tab=trial'
+                                           expected '/home?tab=equip' to be '/home'
+BaseModal 的 isComposing / 229 前置判断删除   F51 三条红（isComposing / keyCode 229 / 源码同源）
+modalStack 取顶层改成 activeModals[0]       随机序列对拍、Esc 只关顶层、重入顺序三条红
+singleWriter 迟到分支的 blockSaveWrites 删除 B41 的半条红：已排队的写入 5 秒后照样落盘
+```
+
+恢复方式：四处分别从临时备份 `cp` 回来，`git status --short` 与本轮改动清单逐行对齐；
+`bun run test -- src/core/fuzz` 重跑全绿。
+
+### 反空转与误报排除
+
+- **「两扇浮层可同时打开」不是本组的新反例**：BaseModal 本就没有互斥，顿悟 / 洞府巡游
+  的触发闸读 `hasOpenModal()`（`earlyGameService`），由 `eventNoClash.spec` 守着；
+  本轮没有找到新的「引擎事件盖在浮层上」的可达路径。
+- **同一层重复压栈是 API 边界，不是缺陷**：`BaseModal` 只在 `open` 变 true 时压一次、
+  变 false / 卸载各移除一次；`modalStack` 不查重。外部若真双压，一次 Esc 只关最上面
+  那一份，另一份留在栈里让「有浮层」恒为真 —— 这是使用约定，不给纯数组加去重。
+- **没有 LockManager 时 fail-open、问不出席位就答 false** 是 `core/singleWriter`
+  文件头写明的取舍（宁可不提示也不让玩家白刷新），不是漏判。
+- **B39 的地址残留不修**：非法值仍在地址栏时，页面与地址唯一的分歧就是那个坏值本身；
+  它不会把玩家送去别的册，刷新仍落默认册。
+- **F51 的平台差异**：Windows Chrome 把组字中的 Esc 报成 `key:"Process"`，代码只认
+  `key === "Escape"`，该平台本来就触发不到；修法覆盖的是 macOS Chrome/Safari 与
+  Safari 的 229 末键。`NavigationAtlas` 的回车 / 方向键守卫只判 `isComposing`，
+  没有跟着加 229 —— 那是另一处既有口径，本组不顺手改。
+
+### 运行结果
+
+```bash
+bun run test -- src/core/fuzz
+```
+
+```text
+Test Files  45 passed (45)
+```
+
+相关既有 spec（浮层 / 键盘 / 路由 / 多标签 / 只读 / 装帧，18 个）：
+
+```text
+ui/modalStack · ui/modalFocusReturn · ui/modalWorldInherit · ui/modalBackdropFit ·
+ui/atlas · ui/tabKeySingleSource · ui/eventNoClash · ui/navigation · ui/folioChrome ·
+core/uiLayering · core/earlyGameService · core/dailyRouteTab · core/singleWriter ·
+core/startupOrder · core/saveFailureNotice · router/guard · router/goBack · utils/storage
+→ Test Files 18 passed (18)
+```
+
+```text
+bun run type-check                            exit=0
+bunx vp lint <本批改动文件>                    0 warning / 0 error
+bunx vp fmt --check <本批改动文件>             All matched files use the correct format
+```
+
+### 范围证据
+
+```text
+ M src/composables/useRouteTab.ts            ← F50：记录 ownRouteName，两处 watch 先核本页
+ M src/components/common/BaseModal.vue       ← F51：模块级 keydown 前置 isComposing / 229 判断
+?? src/core/fuzz/routeTabStateFuzz.spec.ts   ← 模块 B（F50 回归 + 坏地址 + goBack 坏形状）
+?? src/core/fuzz/overlayStackFuzz.spec.ts    ← 模块 A（随机序列对拍 + Esc 输入形状 + F51 回归）
+?? src/core/fuzz/writerRoleFuzz.spec.ts      ← 模块 C（时机矩阵 + query 坏形状 + 迟到只读封盘）
+ M docs/verification/property-tests.md       ← 本节 + 前言 / 结论
+ M docs/verification/invariants.md           ← §9 第十六组（I16 / F50 / F51 / B39–B41）
+ M README.md / docs/development.md            ← 新增三个 spec 后的 spec 文件计数同步
+                                               （1045→1048 / 965→968，docs-check 核对）
+```
+
+未改 `src/ui/modalStack.ts`（B40 只登记）、`src/core/singleWriter.ts`（B41 只登记）、
+`App.vue` 与路由表；未动 `package.json` / `vite.config.ts` /
+`scripts/test-report.mjs`；B39–B41 只登记；未提交 git。工作区里
+`src/App.vue` / `src/core/save.ts` / `src/utils/storage.ts` 等改动属并行批次，不是本交付。
 
 ## 第十三批：反例搜猎缺陷属性化（F17–F21 / F23–F30）
 

@@ -9,6 +9,7 @@ import {
   migrateInventorySlice,
   SAVE_VERSION,
   validateImportPayload,
+  withBlockedSaveNoticeMuted,
   type ExportPayload,
 } from "@/utils/storage";
 import { encryptSave, readSaveText } from "@/utils/crypto";
@@ -16,6 +17,7 @@ import { realmLabel } from "@/data/realms";
 import { defineSaveFormat, runMigrations } from "wanxiang-engine";
 import { useGameStore } from "@/stores/game";
 import { engine } from "./engine";
+import { sanitizeOfflineInputs } from "./offline";
 import { notify } from "./notify";
 
 /**
@@ -54,6 +56,24 @@ function migrate(payload: ExportPayload): ExportPayload {
     };
   }
   return migrated;
+}
+
+/**
+ * 只读页(多标签后来者)的启动修形 —— 只改内存,一个字节都不落盘。
+ *
+ * 只读页不启引擎,而 `sanitizeOfflineInputs()` 是 `engine.start()` 的第一步 ——
+ * 于是「可解析但形状坏」的分片(`player.nemeses:null`、`adventure.lastBattle.loot:"x"`)
+ * 在只读页一次都不修,真实的消费侧(`nemeses.filter` / `loot.map`)在渲染期抛错、白屏。
+ * 同一份档在写者页会被修好,只读页却打不开 —— 而修形只改内存,写盘早被
+ * `blockSaveWrites()` 挡住,这件事本可以照做(B34)。
+ *
+ * 修形改动的 store 状态会被 persist 插件排进写盘队列,闸拦下时 `onBlockedSaveWrite`
+ * 会按「玩家这一步没有保存」喊一声 —— 启动修形不是玩家的操作,故经
+ * `withBlockedSaveNoticeMuted()` 把这一拍的拦截通报静音;玩家自己的操作发生在那之后,
+ * 提示照常。
+ */
+export function repairReaderSaveShape(): void {
+  withBlockedSaveNoticeMuted(sanitizeOfflineInputs);
 }
 
 export interface SaveExportSnapshot {

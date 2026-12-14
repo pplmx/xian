@@ -26,13 +26,15 @@
  *   × 无注入对照组(同形状由真 sanitize 修好:修为 +1,513,505)
  * ```
  *
- * 另外覆盖四条「读档链的旁路」(下面导出一段是修复前的旧读数):
+ * 另外覆盖四条「读档链的旁路」(导入 / 导出两段是修复前的旧读数):
  * ```text
  * 导入     : 盘上 game 分片为合法 JSON null(坏档,preflightScan 不隔离)
  *            → 本作自己导出的备份 skipped=[];inspectImportText 判关键分片缺失;
  *              欢迎页 importSaveText 接受;重载后 started=false,导入角色进不去
- * 导出     : 启动隔离掉的坏分片(preflightScan → corrupt.*)不出现在 skipped
+ * 导出     : 启动隔离掉的坏分片(preflightScan → corrupt.*)不进 skipped
+ *            → B35 已修:导出点名该片,数据仍不含坏片,原文留在 corrupt.*
  * 多标签   : 只读页跳过 engine.start → 整条 sanitize 链不跑,坏档在渲染期抛
+ *            → B34 已修:只读页也跑一次内存修形,写盘闸照挡,通报静音
  * 可见性   : hidden/beforeunload 时先盖章再刷盘;盘上最多落后一个盖章周期(B37)
  * ```
  *
@@ -47,8 +49,9 @@
  * - F49 真缺陷(可达·坏档,已修):导入两个入口对同一份文件结论相反;且本作能导出
  *   「设置页拒收」的备份。`game:null` 接受后并不存在"由 sanitize 修成形"。现口径:
  *   game 严格要求对象且非 null;player 维持可修(缺栏/null → 默认角色)。
- * - B34 边界:只读页(多标签后来者)不跑任何修形,坏档在渲染期抛。
- * - B35 边界:隔离掉的坏分片不随导出走、也不进 `skipped`。
+ * - B34 已修:只读页(多标签后来者)也跑一次 `repairReaderSaveShape()`(纯内存),
+ *   坏档不再在渲染期抛;修形引起的「写入被拦下」经静音开关吞掉,不误报成玩家操作。
+ * - B35 已修:被隔离进 `corrupt.*` 的坏分片在导出时点名进 `skipped`,数据仍不含坏片。
  * - B37 观测边界:hidden/beforeunload 的盖章不保证与同一拍 flush 同批落盘。
  * - B38 边界:F49 只把 game 的 null/非对象判无效;`game:{}` / `game:[]` 仍是
  *   「对象」,两个入口都接受,导入后同样 `started=false` 停在欢迎页。
@@ -69,9 +72,12 @@ import { bootStores, installStorage } from "@/test/specKit";
 import { readSource } from "@/test/readSource";
 import { stripComments } from "@/test/stripComments";
 import {
+  blockSaveWrites,
   buildExportSnapshot,
   clearAllSave,
   dropPendingWrites,
+  onBlockedSaveWrite,
+  PERSISTED_STORES,
   persistConfig,
   prepareLocalSave,
   storageKey,
@@ -80,7 +86,12 @@ import { readSaveText } from "@/utils/crypto";
 import { engine } from "@/core/engine";
 import { sanitizeOfflineInputs } from "@/core/offline";
 import { settleReturn } from "@/composables/useReturnSettle";
-import { exportSaveSnapshot, importSaveText, inspectImportText } from "@/core/save";
+import {
+  exportSaveSnapshot,
+  importSaveText,
+  inspectImportText,
+  repairReaderSaveShape,
+} from "@/core/save";
 import { resetSaveReader, saveReader } from "@/core/singleWriter";
 import { useGameStore } from "@/stores/game";
 import { usePlayerStore } from "@/stores/player";
@@ -431,29 +442,8 @@ describe("F49 · 导入两个入口同判:game 严格、player 维持可修", ()
   });
 });
 
-describe("B34 · 只读页(多标签后来者)整条修形链都不跑(现状钉住)", () => {
-  it("同一份坏档:writer 修形后可读,reader 渲染期抛", () => {
-    seedSlice("game", { started: true, lastActiveAt: Date.now(), totalPlaySec: 0 });
-    seedSlice("player", {
-      major: 3,
-      sub: 0,
-      nemeses: null,
-      linggen: null,
-    });
-    seedSlice("adventure", { lastBattle: { loot: "x" } });
-    bootStores();
-    // reader:App.vue 不调 engine.start,main.ts 也不跑 prepareLocalSave —— 修形一次都没跑
-    saveReader.value = true;
-    expect(consumerErrors(), "reader 页面对未修形的坏字段会在渲染期抛").not.toHaveLength(0);
-    // writer:同一份档跑修形链之后,同样的读法不抛
-    resetSaveReader();
-    sanitizeOfflineInputs();
-    expect(consumerErrors(), "writer 页会把这些字段修成可用形状").toEqual([]);
-  });
-});
-
-describe("B35 · 启动隔离掉的坏分片不随导出走、也不进 skipped(现状钉住)", () => {
-  it("inventory 坏 JSON 被隔离后,导出看起来是完整备份", () => {
+describe("B35 · 启动隔离掉的坏分片要进导出 skipped(已修)", () => {
+  it("inventory 坏 JSON 被隔离:导出点名 skipped,数据里没有坏片,原文留在 corrupt.*", () => {
     const corruptRaw = "{坏掉的 JSON";
     localStorage.setItem(persistConfig("game").key, JSON.stringify({ started: true }));
     localStorage.setItem(persistConfig("player").key, JSON.stringify({ major: 3 }));
@@ -464,10 +454,49 @@ describe("B35 · 启动隔离掉的坏分片不随导出走、也不进 skipped(
       corruptRaw,
     );
     const snapshot = buildExportSnapshot();
-    expect(snapshot.skipped, "现状:隔离掉的分片没有进 skipped —— 导出会声称完整").toEqual([]);
-    expect(snapshot.payload.data, "现状:备份里没有 inventory").not.toHaveProperty("inventory");
-    const raw = localStorage.getItem(`corrupt.${storageKey("inventory")}`);
-    expect(raw, "损坏原文只在本机,不随备份文件走").toBe(corruptRaw);
+    expect(
+      snapshot.skipped,
+      "隔离掉的分片必须进 skipped —— 只看主键的导出会少一片却声称完整",
+    ).toEqual(["inventory"]);
+    expect(snapshot.payload.skipped, "缺片事实要随备份文件一起走").toEqual(["inventory"]);
+    expect(snapshot.payload.data, "备份数据里不许掺坏片").not.toHaveProperty("inventory");
+    expect(localStorage.getItem(`corrupt.${storageKey("inventory")}`), "隔离原文仍留本机").toBe(
+      corruptRaw,
+    );
+    /*
+     * 导出的声明要与导入确认框同一口径:玩家把这份备份带回来时,得先知道背包那块
+     * 已经丢了 —— 而它不是关键分片,不能把整份备份挡在门外(与 F49 的 game 相对)。
+     */
+    const inspect = inspectImportText(exportSaveSnapshot().text);
+    expect(inspect?.skipped, "导入确认框要点名背包会回默认").toContain("inventory");
+    expect(inspect?.missingCritical, "背包缺失不是关键分片").toBe(false);
+  });
+
+  it("正常档 skipped 为空 —— 没有隔离记录就不许报缺片", () => {
+    localStorage.setItem(persistConfig("game").key, JSON.stringify({ started: true }));
+    localStorage.setItem(persistConfig("player").key, JSON.stringify({ major: 3 }));
+    const snapshot = buildExportSnapshot();
+    expect(snapshot.skipped, "正常档被报缺片会让玩家以为备份坏了").toEqual([]);
+    expect("skipped" in snapshot.payload, "空 skipped 不该写进备份文件").toBe(false);
+  });
+
+  it("隔离后主键又被写者写回默认档,导出仍点名 —— 原始内容不在备份里", () => {
+    localStorage.setItem(storageKey("inventory"), "{坏掉的 JSON");
+    expect(prepareLocalSave(), "前提:坏片先被隔离").toContain("inventory");
+    // 写者 5s 刷盘窗口里把修形后的默认背包落回主键:只看主键就会以为这片完好
+    localStorage.setItem(storageKey("inventory"), JSON.stringify({ items: [] }));
+    const snapshot = buildExportSnapshot();
+    expect(snapshot.skipped, "备份里这份背包是默认值,不是玩家的原始内容").toEqual(["inventory"]);
+    expect(snapshot.payload.data, "可解析的当前分片仍随备份走").toHaveProperty("inventory");
+  });
+
+  it("改名前的 corrupt.yunyin.* 不算本版缺片 —— 只认当前前缀的隔离", () => {
+    localStorage.setItem(persistConfig("game").key, JSON.stringify({ started: true }));
+    localStorage.setItem("corrupt.yunyin.inventory", "{更名前那份坏档");
+    expect(
+      buildExportSnapshot().skipped,
+      "旧前缀的备份属于上一版存档;当前分片没坏,不许把这一版备份说成缺片",
+    ).toEqual([]);
   });
 });
 
@@ -573,5 +602,80 @@ describe("可见性 / 卸载 · 盖章必须落在刷盘之前", () => {
     // 同 hidden:本次 flush 写不到刚 stamp 的那一枚,但它方向安全且只差一个周期
     expect(storedGame.lastActiveAt).toBeLessThanOrEqual(game.lastActiveAt);
     expect(Date.now() - storedGame.lastActiveAt).toBeLessThanOrEqual(ACTIVE_STAMP_MS + 1_000);
+  });
+});
+
+/*
+ * B34 的回归放在**文件末尾**:第三条会打开只读页的写盘总闸(`blockSaveWrites()` 不可逆),
+ * 后续用例若还指望写盘就会全红 —— 故本组必须是最后一段,别在它后面追加用例。
+ */
+describe("B34 · 只读页也跑一次内存修形(已修)", () => {
+  /** 盘上「可解析但形状坏」的三片 —— 只读页此前一次修形都不跑 */
+  function seedBadReaderSave(): void {
+    seedSlice("game", { started: true, lastActiveAt: Date.now(), totalPlaySec: 0 });
+    seedSlice("player", { major: 3, sub: 0, nemeses: null, linggen: null });
+    seedSlice("adventure", { lastBattle: { loot: "x" } });
+  }
+
+  /** 本作键域里 17 个分片的盘上原文 —— 只读页的修形不许动它一个字节 */
+  function diskSnapshot(): Record<string, string | null> {
+    const snap: Record<string, string | null> = {};
+    for (const id of PERSISTED_STORES) snap[id] = localStorage.getItem(storageKey(id));
+    return snap;
+  }
+
+  it("同一份坏档:reader 修形后渲染不抛,writer 对照仍修形", () => {
+    seedBadReaderSave();
+    bootStores();
+    saveReader.value = true;
+    expect(consumerErrors(), "只读页对未修形的坏字段会在渲染期抛 —— 白屏").not.toHaveLength(0);
+
+    const before = diskSnapshot();
+    repairReaderSaveShape();
+    expect(consumerErrors(), "只读页只需要修内存:修形后必须能安全浏览这份快照").toEqual([]);
+    expect(diskSnapshot(), "修形自己不改盘(写盘闸在,也不许靠它)").toEqual(before);
+
+    // writer 对照:盘上同一份坏档,engine.start() 的第一步仍是同一条修形链
+    dropPendingWrites();
+    bootStores();
+    resetSaveReader();
+    engine.start();
+    expect(consumerErrors(), "writer 的修形行为不许被 B34 改动").toEqual([]);
+  });
+
+  it("接线:reader 分支走专用入口、writer 分支仍是 engine.start();入口内静音通报", () => {
+    const app = stripComments(readSource("src/App.vue"));
+    expect(app, "只读页没有走内存修形入口 —— B34 复发").toMatch(
+      /saveReader\.value\)\s*\{\s*repairReaderSaveShape\(\)/,
+    );
+    expect(app, "写者分支不再启动引擎 —— writer 行为被改了").toMatch(
+      /else\s*\{\s*engine\.start\(\)/,
+    );
+    const save = stripComments(readSource("src/core/save.ts"));
+    expect(save, "只读页修形没有静音「写入被拦下」的通报 —— 会被误报成玩家操作没保存").toMatch(
+      /export function repairReaderSaveShape\(\)[^}]*withBlockedSaveNoticeMuted\(\s*sanitizeOfflineInputs\s*\)/,
+    );
+  });
+
+  it("生产路径:写盘闸拦住修形写入,且不弹「本页只读」,盘上一个字节不动", async () => {
+    seedBadReaderSave();
+    bootStores();
+    saveReader.value = true;
+    // main.ts 在只读页先 blockSaveWrites(),App 才挂载 —— 这里与之一致
+    blockSaveWrites();
+    const before = diskSnapshot();
+    const notices: string[] = [];
+    const off = onBlockedSaveWrite((key) => notices.push(key));
+    try {
+      repairReaderSaveShape();
+      // persist 插件把修形后的 store 状态排进写盘队列(异步)—— 等它真的撞上闸
+      await nextTick();
+      flushSaveWrites();
+      expect(consumerErrors(), "修形仍要生效:闸只挡写盘,不挡内存").toEqual([]);
+      expect(notices, "启动修形不是玩家的操作:不许报成「这一步没有保存」").toEqual([]);
+      expect(diskSnapshot(), "只读页的修形不许动盘上的存档").toEqual(before);
+    } finally {
+      off();
+    }
   });
 });

@@ -167,6 +167,36 @@ describe("只读页 · 被拦下的写入要说一声", () => {
     expect(seen).toEqual([]);
   });
 
+  it("启动修形的一次性静音:本拍的拦截不喊,下一拍照喊", async () => {
+    /*
+     * 只读页的启动修形(`core/save.repairReaderSaveShape`)不是玩家的操作,但它改的
+     * store 状态会被 persist 插件排进写盘队列 —— 闸拦下时就会按「玩家这一步没保存」
+     * 喊一声,那是误报。静音只覆盖**当前这一拍**:解除放在一个宏任务之后,因为那些
+     * 写入落在同一拍的微任务里(同步解除会赶在它们前面)。
+     */
+    vi.resetModules();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-03-01T00:00:00Z"));
+      const mod = await import("./storage");
+      const seen: string[] = [];
+      mod.onBlockedSaveWrite((key) => seen.push(key));
+      mod.blockSaveWrites();
+
+      mod.withBlockedSaveNoticeMuted(() => {
+        mod.persistConfig("game").storage.setItem("xuanshu.game", "{}");
+        mod.persistConfig("player").storage.setItem("xuanshu.player", "{}");
+      });
+      expect(seen, "启动修形不是玩家的操作:被拦下的写入不许喊").toEqual([]);
+
+      vi.runOnlyPendingTimers();
+      mod.persistConfig("bounty").storage.setItem("xuanshu.bounty", "{}");
+      expect(seen, "静音只覆盖当前这一拍,玩家自己的操作照常提示").toEqual(["xuanshu.bounty"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("退订之后不再收到通报", async () => {
     vi.resetModules();
     vi.useFakeTimers();
