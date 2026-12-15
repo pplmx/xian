@@ -30,23 +30,27 @@
 > 有效 raw、缺/坏归 0）、`player.heritageUses` 形状闭合与整链 `sanitizeOfflineInputs` 幂等
 > （NF-1~NF-10，F85/F86/B92 正式形式化，判据住 `src/core/formal/newSaveFieldsLaws.spec.ts`；
 > fuzz31 回归住 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`）。
+> 第十一轮审计修复：灵兽转世清零与旧兽拒绝、结缘时刻同源与双向补齐、转世天赋记新世、
+> 旧账缺时刻条目计入「早年所得」、`apexOfDaily` 当日板块三态、旧档补录不编当前道历
+> （PR-1~PR-2 / PM-1~PM-3 / NT-1 / LC-1~LC-2 / AX-1~AX-3 / BK-1~BK-5，共 16 条；
+> 判据住 `src/core/formal/audit11Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 47 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 48 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（276 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（292 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **276 条**：**266 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **292 条**：**282 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 276 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 292 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -91,6 +95,16 @@
   B12 的 13 组往返 / 22 格坏值与读异常 / 8 组键隔离与异常场景。全部通过、**未发现新反例**；
   B11 残余（declared skipped 与 data.game 冲突）按 Lead 裁决纳入 IM-4（`missingCritical`
   以实际 data 判定），不再登记为未证边界；未证边界见第四十一组与 §8。
+  **第四十二组新增 16 条**（PR-1~PR-2 / PM-1~PM-3 / NT-1 / LC-1~LC-2 / AX-1~AX-3 /
+  BK-1~BK-5，第十一轮审计修复 D1–D4 / B-apex / B-backfill 正式形式化）：把
+  efd5e776 / 26790f37 / 191320ca 的六组修复扩成显式命题与有限域全枚举 ——
+  转世灵兽清零 49 格 + 旧兽拒绝 44 格；结缘时刻同源 132 + 132 格 + sanitize 双向补齐
+  584 格；转世天赋记新世 32 格（真 `confirmReincarnation`）；旧账计数的 3^7 = 2,187 格
+  定义域矩阵 + 42 坏值形 + 2 孤儿口径，另 2,187 格真 Pinia 年谱分区与 LegacyView
+  三份 owned 接线；`apexOfDaily` 3,072 格三态全枚举 + sanitize 80 格 + 列表 1,024 格 /
+  两处旧档错位结算 / 源码同源；`collect` 42 + 14 格、`ownTitle` 174 格、
+  `progress.collect` 126 格、`syncLearnedGongfa`/`seedLoreIfNeeded` 272 格、
+  称号回填与新发 61 格。全部通过、**未发现新反例**；未证边界见第四十二组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -650,6 +664,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `localMidnightClockLaws.spec.ts` | 本地零点日钟（LM 组）：`nextLocalMidnightMs` 的下一零点 / 次日日号 / 25h 上界；`createTodayClock` 的零点翻页、23:59:50 相位、连续 5 日、停钟幂等、B90 父版本 30s 轮询差分与翻页闭式 | 3,652 日 × 5 时刻 = 18,260 点；逐小时 87,648 点 + 3,652 日界两侧；月界 120 / 年界 10 / 闰日 2 / 闰日前夜 2；3,652 日 × 2 起钟 = 7,304；3,652 日 9s/10s；3,652 起点 × 5 日 = 14,608 次翻页；停钟 7,304 格 / 25,564 次 stop；B90 3,652 日 × 2 相位 = 7,304 对；零点整 3,652 日 × 2 次 = 7,304；闭式 3,652 日 × 5 相位 = 18,260 格（7,304 恰零点 / 10,956 clamp） | 下限：=3,652 日 / ≥18,000 点 / ≥87,000 小时点 / ≥3,600 日末点 / ≥120 月界 / ≥10 年界 / ≥7,000 起钟 / ≥3,600 逐日 / ≥14,000 翻页 / ≥25,000 stop / ≥7,300 差分对 / ≥7,300 应用 / ≥18,000 相位格 |
 | `newSaveFieldsLaws.spec.ts` | 新增落盘字段（NF 组，F85/F86/B92）：同期换期幂等与真换期基准、doneTiers 值域夹取、insightSettled 四态、heritageUses 闭合、整链 sanitize 不动点、三条父版本差分 | NF-1 240 格（良形 192 / 空 done 边界 48）；NF-2 240 格；NF-3 38×4 + 12 = 164 格；NF-4 408 格；NF-5 1,088 格；NF-6 456 格；NF-7 288 组真导入链 × 3 次修形；NF-8 48 格（同期 24 / 换期 24）；NF-9 399 格（父/现差异 96）；NF-10 88 格（父违反 25） | 下限：NF-1 ≥192 + 48；NF-2 ≥240；NF-3 ≥150 + 12；NF-4 ≥408；NF-5 ≥1,080；NF-6 ≥384 + 50 + 12 + 10；NF-7 ≥288；NF-8 ≥24 / ≥18 / ≥24；NF-9 ≥399 / ≥90；NF-10 ≥88 / =25 |
 | `nameImportNoticeLaws.spec.ts` | B10/B11/B12 形式化（NL/IM/CN 组）：码点裁名 713 语料 × 22 max、nameLength 三方一致、setName 44 格真 Pinia；导入 inspect 的 90 格 exportedAt + 120 格 player 原始值 + 3,600 格全矩阵 + 9 坏文本 + 816 格 skipped 元数据；坏片提示往返 13 / 坏值 22 / 异常与键隔离 8 | NL-1 15,686 格；NL-2 713 格；NL-3 15,686 格 + 713 默认；NL-4 44 格；IM-1 90 格；IM-2 120 格；IM-3 3,609 格；IM-4 816 格；CN-1 13 格；CN-2 22 格；CN-3 8 场景；合计 >36,000 格 | 下限：NL-1 ≥15,000 / ≥700 语料 / ≥9,500 max>0 / ≥2,500 well-formed；NL-2 ≥700 / ≥400 代理对 / ≥550 孤立代理 / ≥250 无代理对；NL-3 ≥15,000 / ≥5,600 零格 / ≥6,500 饱和；NL-4 ≥40 / ≥8 / ≥30 / ≥25 / ≥2；IM-1 ≥90 / ≥45 / ≥30 / ≥60 / ≥18；IM-2 ≥120 / ≥60 / ≥16 / ≥40；IM-3 ≥3,600 / ≥1,000 / ≥100 / ≥100 / ≥100 / ≥1,200；IM-4 ≥800 / ≥200 / ≥100 / ≥100 / ≥60 / ≥30；CN-1 ≥12 / ≥10 / ≥4 / ≥17；CN-2 ≥20 / ≥22；CN-3 ≥8 |
+| `audit11Laws.spec.ts` | 第十一轮审计修复形式化（PR/PM/NT/LC/AX/BK 组）：转世灵兽清零与旧兽拒绝、结缘时刻同源与 sanitize 双向补齐、转世天赋记新世、旧账缺时刻计数与年谱分区、`apexOfDaily` 三态与列表/结算同源、`collect`/`ownTitle`/`progress.collect` 的 legacy 语义与三条旧档补录入口 | PR-1 49 格；PR-2 44 格；PM-1 132 格；PM-2 132 格；PM-3 584 格；NT-1 32 格；LC-1 2,231 格；LC-2 2,187 格；AX-1 3,072 格；AX-2 80 格；AX-3 1,028 格；BK-1 56 格；BK-2 174 格；BK-3 126 格；BK-4 272 格；BK-5 61 格；合计 10,260 格 / 检查 | 下限：PR-1 ≥49；PR-2 ≥44；PM-1 ≥132；PM-2 ≥132；PM-3 ≥584；NT-1 ≥32 + ≥32 天赋；LC-1 ≥2,231（2,187 + 42 + 2）；LC-2 ≥2,187 + 4 接线；AX-1 ≥3,072（显式 1,024 + 1,024；旧档反推 ≥512 + ≥256 + ≥256；回退 ≥128 + ≥128）；AX-2 ≥80；AX-3 ≥1,028；BK-1 ≥56；BK-2 ≥174；BK-3 ≥126；BK-4 ≥270（实际 272 = 92 + 99 + 77 + 4）；BK-5 ≥61 + ≥25 有主称号 |
 
 ## 5. 证明
 
@@ -1498,6 +1513,92 @@ B59  replay.attack={m:1,e:1e308} / artifacts[0].level=1e308
   保留，重复 forget 幂等，setItem 抛错保留旧提示，removeItem 抛错保留旧提示，无 localStorage
   时三入口静默且 recall 回 []。
 
+### 5.21 P21：第十一轮审计修复（D1–D4 / B-apex / B-backfill，第四十二组）
+
+本组把 efd5e776 / 26790f37 / 191320ca 的六组修复从「代表性回归」扩成显式命题 +
+有限域全枚举；判据住 `src/core/formal/audit11Laws.spec.ts`，不改产品源码。
+
+- **D1（PR-1 / PR-2）转世灵兽清零**：`player.rebirth`（`stores/player.ts:917-969`）在
+  第 944 行写 `petId = null`、第 945 行调 `useQuestsStore().resetPetsForRebirth()`。
+  `resetPetsForRebirth`（`stores/quests.ts:388-397`）把 `collections` 换成
+  `{ ...collections, pet: [] }`（其余六类数组原引用保留），清空 `petCompanions` /
+  `petMoments`，并把 `collectedMoment` 中所有 `pet:` 前缀键滤掉。故后置条件逐字段成立：
+  `petId=null`、`collections.pet=[]`、`petCompanions=[]`、`petMoments={}`、无 `pet:*`
+  收录时刻；非 pet 六类收录表 / 道历 / 收录时刻、`titlesOwned` / `titleMoments` /
+  `counters` 不动。PR-1 用 44 只灵兽单宠 + 5 组多宠（0/2/5/12/44 只）= 49 格验证。
+  `setPet`（`player.ts:627-645`）对非 null 走 `petOwnedState`（`player.ts:605-624`），
+  读 `collections.pet` 的 `includes` → 转世后旧兽 `false` 被拒且不写槽/不入册；
+  重新 `collect("pet")` 后 `true` 放行。PR-2 在 44 只灵兽上验证「旧兽拒 / 暂别放行 /
+  未收录兽拒 / 重新结缘后放行且时刻为新世」。
+- **D2（PM-1~PM-3）结缘时刻同源**：`quests.collect(category,id,moment)`
+  （`quests.ts:347-368`）仅在 `moment` 非空时写 `collectedMoment[key]=moment`，并在
+  `category==="pet" && !petMoments[id]` 时写 `petMoments[id]=moment`；已收录直接
+  `return false`，故重复收录不改写。`recordPetCompanion(id,moment)`（`quests.ts:377-383`）
+  只在新 id 时入册，且 `petMoments[id]` 已有值就保留更早时刻；`player.setPet` 走
+  `codexMomentOfPlayer` 调用它，因此「先收录 20 岁、后唤伴 50 岁」仍记 20 岁。
+  `quests.sanitize`（`quests.ts:127-234`）顺序是：先按 `petCompanions` 剪枝
+  `petMoments`（`:190`），再按 `keptKeys` 修形 `collectedMoment`，最后对
+  `collections.pet` 的每个 id 做「`fromCodex` 有而 `fromPet` 无 → 补 `petMoments`；
+  `fromPet` 有而 `fromCodex` 无 → 补 `collectedMoment[pet:id]`」的双向补齐
+  （`:224-233`）。PM-3 用 4 只灵兽 × 6 个收录时刻态（absent / 两个合法 / life=0 /
+  非数字 / 负年龄夹 0）× 6 个结缘时刻态 × 收录有无 × 相伴有无 = 576 格，加 8 个未知
+  id 格，逐格与独立参考模型（先剪枝、再修形、再对齐）比对 `petMoments` /
+  `collectedMoment` / `collections.equip`，并二次 `sanitize` 验证不动点。
+  **注意年龄夹取**：`asFiniteNumber(age,0,0)` 会把负年龄夹成 0，因此
+  `{life:2,age:-5}` 修形成 `{life:2,age:0}` 保留而非丢弃（本组参考模型显式覆盖此既有口径）。
+- **D3（NT-1）转世天赋记新世**：`confirmReincarnation`（`core/reincarnation.ts:305-421`）
+  先在循环里 `player.addTalent(id)`（不再 collect），执行完所有旧世结算后于第 419 行
+  `player.rebirth(view.nextLinggen)`，再于第 421 行 `for (const id of gained)
+  collect("talent", id)`。`collect` 读 `codexMomentOfPlayer(player)` =
+  `{ life: reincarnation.count + 1, age: Math.floor(player.age) }`；`rebirth` 已
+  `count+1` 且 `age=START_AGE`，故每枚新天赋的 `collectedMoment[talent:id]` 恰为新世
+  / 起始岁。NT-1 在 4 个旧世数（0/1/4/9）× 4 个旧境（0/2/4/7，决定 extraTalents
+  有无）× 2 个旧年龄（17/45）= 32 格真转世流程上验证：实际发出的全部天赋（choice +
+  extra）逐一记新世/起始岁、旧已拥有天赋的旧时刻不动、非天赋 sentinel 不动；另做
+  源码次序断言（`rebirth` 在 `collect("talent")` 之前）。
+- **D4（LC-1 / LC-2）旧账缺时刻计数**：`chronicleLegacyCount`
+  （`ui/lifeChronicle.ts:254-275`）= 三张道历表里 `readMoment` 读不出的值数加上
+  `owned.collections` 中不在 `collectionMoments` 的键数、
+  `owned.titles` 中不在 `titleMoments` 的 id 数、`owned.pets` 中不在 `petMoments`
+  的 id 数。在册条目若表里有坏值，`count` 记 1、
+  `in` 判为有故 `missing` 不重复记；若缺键只 `missing` 记 1。LC-1 对 3 条图鉴
+  （equip/pill/pet）+ 2 称号 + 2 灵兽（pet 与图鉴重叠）共 7 笔各三态（缺键 / 合法 /
+  坏值）= 3^7 = 2,187 格全枚举，另 14 个值形 × 3 表 = 42 格（含 undefined 键存在、
+  NaN/Infinity、分数取整、负年龄被 `readMoment` 判无效）与 2 组孤儿/无 owned 口径。
+  LC-2 在 2,187 格真 Pinia 状态上验证分区恒等式：`legacy + 年谱非 life 行 = 7`
+  （三张表与 owned 同域、无孤儿时），以及 `LegacyView.vue:1554-1564` 把
+  `collections` / `titlesOwned` / `petCompanions` 三份 owned 交给该函数。
+- **B-apex（AX-1~AX-3）当日板块三态**：`apexOfDaily`（`core/engineDailies.ts:49-57`）=
+  `apex !== undefined ? apex : done 含 d_soul ? true : done 含 d_break ? false :
+  atMaxRealm`。AX-1 对 9 个 token（8 条 `DAILY_TASKS` + `d_soul`）的全部 2^9 = 512 个
+  `done` 子集 × 2 `atMaxRealm` × 3 个 `apex` 态（undefined / false / true）= 3,072 格
+  全枚举，并统计分支：显式 1,024 + 1,024、旧档 d_soul 反推 ≥512（其中同时含 d_break
+  256）、仅 d_break 反推 ≥256、无 d_soul/d_break 回退 atMaxRealm 各 128。
+  `quests.sanitize`（`quests.ts:156-174`）只在 `typeof d.apex === "boolean"` 时保留
+  `apex`，坏值丢弃后 `apexOfDaily` 回退反推；AX-2 用 10 个 apex 值 × 4 个 done 形 ×
+  2 atMaxRealm = 80 格验证。AX-3 用 1,024 格 `dailyRowsOf(dailyStateOf(...), {},
+  apexOfDaily(...))` 验证列表恰为 `dailyTasksFor(inferred)` 的 8 条（`d_soul` 与
+  `d_break` 二选一；反推与当下状态不同的格数为 384）；另用两处旧档错位真 `track`
+  验证 `checkDaily` 读 `apexOfDaily`（满级旧档 `done=["d_break"]` 不结算 `d_soul`；
+  非满级旧档 `done=["d_soul"]` 不结算 `d_break`），并以源码断言确认首页
+  `HomeView.vue:729-733` 与 `progress.ts:369` 同源、无旧式 `daily.apex ??`。
+- **B-backfill（BK-1~BK-5）旧档补录不编当前道历**：`quests.collect` / `ownTitle`
+  的 `moment` 类型改为 `CodexMoment | null`（`quests.ts:339-368`），`null` 只入收录表
+  与 `collectedAt`，不写 `collectedMoment` / `titleMoments` / `petMoments`；已有收录
+  仍 `return false` 不改写（BK-1 7 类 × 2 id × 3 时刻 = 42 格 + 14 格已有真实时刻保留；
+  BK-2 29 称号 × 6 情形 = 174 格）。`progress.collect(category,id,legacy=false)`
+  （`progress.ts:427-430`）把 legacy 转成 `legacy ? null : codexMomentOfPlayer(...)`；
+  BK-3 7 类 × 2 id × 3 玩家道历 × 3 模式（true / false / 默认）= 126 格。
+  三个补录入口均传 legacy/null：`syncLearnedGongfa` 传 `collect("gongfa", id, true)`
+  （`gongfaService.ts:40`）；`seedLoreIfNeeded` 旧丹 `collect("pill",id,true)`、旧掌握度
+  `studyRecipe(id,0,true)`、旧可炼方 `studyRecipe(id, LEGACY_MASTERY, true)`
+  （`loreService.ts:459-487`，`studyRecipe` 第 260-263 行把 legacy 透传）；
+  `checkStateAchievements`（`progress.ts:283-295`）对 `titlesOwned` 缺的称号传
+  `fresh ? null : moment`。BK-4 在 92 部功法 + 99 个旧丹 + 77 个旧方 + 4 个已有道历
+  保留 = 272 格验证补录后无 `gongfa:*` / `pill:*` 道历；BK-5 在 29 枚称号回填 + 3 个
+  已入册缺时刻称号 + 29 次 `grantReward` 新发称号 = 61 格验证「回填不写、旧时刻不动、
+  新发仍写当前道历」。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2017,11 +2118,23 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   （由只读页路径与既有判据负责）；`recall` 读侧不去重（重复值只在手改存储时出现，写入侧
   `remember` 已去重）。本组未发现新反例；B11 残余（declared skipped 与 data.game 冲突）
   已按 Lead 裁决以「missingCritical 看实际 data」修复并纳入 IM-4，不再列为未证边界。
+- **第四十二组（第十一轮审计修复，PR / PM / NT / LC / AX / BK 组）已结清**：
+  16 条新不变量在定义域上通过，见第四十二组；定义域与枚举规模另见 §4 的
+  `audit11Laws.spec.ts` 行。未证边界明确划在七处：D1 的 `collectedAt` 里 `pet:*`
+  键不在清理字段清单内、留到下次 sanitize 才随 `keptKeys` 清掉；D2 的 `sanitize`
+  双向补齐只对仍在 `collections.pet` 的灵兽做，且 `petMoments` 仍先按 `petCompanions`
+  剪枝（孤儿结缘时刻不反向补进图鉴、不补造）；D2 两处已有合法时刻互不相同时保留
+  各自值、不互相覆盖；D3 只替换 `rerollMortalWorld` 且只断言实际发出的天赋，抽取分布
+  不在本组；D4 的在册清单按已去重集合计，重复 id、非整数/负年龄的 `readMoment` 取整
+  惯例与无 owned 口径的孤儿坏值另行登记；B-apex 旧档同时含 `d_soul` 与 `d_break` 时
+  按固定次序判满级板、显式布尔压过一切；B-backfill 的补录仍写 `collectedAt`（「新得」界）
+  且 `lore.seeded=true` 才隔离入门方子播种，新档播种与 `grantReward` 新发称号仍记当前
+  道历。本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十一组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十二组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -4548,7 +4661,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 276 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 292 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -5117,3 +5230,167 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 负责，不在本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的
 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）；`bun scripts/docs-check.mjs` 当前只报
 该计数漂移（全量 1163 → 1164、本作 1083 → 1084），本页自身路径引用已通过。
+
+### 第四十二组（第十一轮审计修复：D1–D4 / B-apex / B-backfill，PR / PM / NT / LC / AX / BK 组）
+
+第十一轮审计修了转世灵兽账、灵兽结缘时刻、转世天赋道历、旧账缺时刻计数、当日日课板块
+三态与旧档补录道历：`efd5e776`（D1–D4）、`26790f37`（B-apex）、`191320ca`（B-backfill）。
+此前 `src/core/audit11Residual.spec.ts` 与 `src/core/dailyBoardSwitch.spec.ts` 只有
+代表性回归；本组新增 `src/core/formal/audit11Laws.spec.ts`，把六组修复扩成显式命题 +
+有限定义域全枚举，**PR-1~PR-2 / PM-1~PM-3 / NT-1 / LC-1~LC-2 / AX-1~AX-3 / BK-1~BK-5
+共 16 条正式计入清单（276 → 292）**。本组未改产品源码、既有 spec、`package.json` /
+`vite.config.ts`，未提交 git（D5 主线赏格预览与 D6 往生暂停不在本组选题内）。
+
+```text
+命题域一（D1）        rebirth 清 petId / collections.pet / petCompanions / petMoments /
+                      collectedMoment pet:*；其他图鉴与称号不动；旧兽 / 未收录兽被
+                      setPet 拒、重新结缘后可再唤
+命题域二（D2）        collect(pet) 写 petMoments；recordPetCompanion 不覆盖更早时刻；
+                      sanitize 在「收录时刻 ↔ 结缘时刻」缺一边时互相补齐且幂等
+命题域三（D3）        confirmReincarnation 实际发出的每枚天赋记新世 / 起始岁，
+                      旧天赋与非天赋道历不动
+命题域四（D4）        chronicleLegacyCount 的 owned 缺时刻计数、坏值只计一次、
+                      年谱分区闭合、LegacyView 三份 owned 接线
+命题域五（B-apex）    apexOfDaily 显式布尔 / 旧档按 done 反推 / 当下 atMaxRealm 三态；
+                      sanitize 只保留 boolean；checkDaily 与首页 dailyRowsOf 同源
+命题域六（B-backfill） collect / ownTitle 的 null 时刻不写道历；progress.collect 的
+                      legacy 开关；syncLearnedGongfa / seedLoreIfNeeded /
+                      checkStateAchievements 三条补录入口不编当前道历，新获得仍记
+```
+
+#### 不变量（PR / PM / NT / LC / AX / BK）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| PR-1 | 转世清零五处灵兽账：`petId=null`、`collections.pet=[]`、`petCompanions=[]`、`petMoments={}`、`collectedMoment` 无 `pet:*` 键；非 pet 六类收录表 / 道历 / `collectedAt`、`titlesOwned` / `titleMoments` / `counters` 一字不动 | `src/stores/player.ts:917-969`（944-945）、`src/stores/quests.ts:388-397`、D1 `efd5e776` | 44 只灵兽单宠 + 5 组多宠（0/2/5/12/44 只）= 49 格真 Pinia；每格 6 类非灵兽图鉴 + 1 称号 + 4 项不动断言 | 源码逐字段后置条件 + 全枚举真 `player.rebirth` 调用 | 已证 |
+| PR-2 | `rebirth` 后 `setPet(旧兽)` 被拒且返回非空原因、槽位与相伴册 / 时刻不动；`setPet(null)` 放行；未收录兽被拒；重新 `collect("pet")` 后放行并写新世时刻 / 单条相伴册 | `src/stores/player.ts:605-645`（`petOwnedState` / `setPet`）、`src/stores/quests.ts:347-397`、`src/core/progress.ts:427-430`、D1 | 44 只灵兽 × 每格 5 次 `setPet` / 1 次重新结缘 = 44 格 | 真 Pinia 状态转移 + 拥有性门前后的正反断言 | 已证 |
+| PM-1 | `collect("pet")` 即写 `collectedMoment[pet:id]` 与 `petMoments[id]`，两处时刻同源等于 `{life:count+1, age}`；重复收录返回 false 且三处一字不改 | `src/stores/quests.ts:347-368`、`src/core/progress.ts:427-430`、D2 | 44 只灵兽 × 3 个玩家道历（life 1/2/5）= 132 格；每格另做一次重复收录 | 真 Pinia 全枚举 + 重复收录快照相等 | 已证 |
+| PM-2 | `recordPetCompanion` 同 id 只入册一次且不覆盖更早的 `petMoments`（空 id 不改）；`player.setPet` 在收录之后唤伴不把结缘时刻改晚；旧档已有更早 `petMoments` 时 collect / setPet 均保留它 | `src/stores/quests.ts:377-383`、`src/stores/player.ts:627-645`、`src/core/progress.ts` 的 `codexMomentOfPlayer`、D2 | 44 只灵兽 × 3 形态（直接连记 / 20 岁收录 50 岁唤伴 / 旧档更早时刻）= 132 格 | 真 Pinia 状态转移 + 逐字段快照 | 已证 |
+| PM-3 | `sanitize` 对 `collections.pet` 的 id 做双向补齐：收录道历有效而结缘时刻缺 → 补 `petMoments`；结缘时刻有效而收录道历缺 → 补 `collectedMoment[pet:id]`；两边都有则各自保留；坏值（life<1 / 非有限 → 0）被丢、负年龄按既有口径夹 0 保留；未知 id 被白名单清掉；二次修形是不动点 | `src/stores/quests.ts:127-234`（190 剪枝、224-233 对齐）、D2 | 4 只灵兽 × 6 收录态 × 6 结缘态 × 收录有无 × 相伴有无 = 576 格 + 8 个未知 id 格 = 584 格；每格二次 `sanitize` | 独立参考模型（剪枝 → 修形 → 对齐）逐格比对 `petMoments` / `collectedMoment` / 其他图鉴 + 不动点 | 已证（见未证边界） |
+| NT-1 | `confirmReincarnation` 实际发出的全部天赋（`extraTalents` + choice）都写入 `collectedMoment[talent:id] = {life: count+1, age: START_AGE}` 并进图鉴 / 宿慧；旧已拥有天赋的旧时刻、非天赋 sentinel 不动；源码中 `player.rebirth` 位于天赋 `collect` 之前 | `src/core/reincarnation.ts:305-421`（419-421）、`src/ui/codexMoment.ts`、D3 | 4 旧世数（0/1/4/9）× 4 旧境（0/2/4/7）× 2 旧年龄（17/45）= 32 格真转世；实际发出天赋总计 ≥32 枚 | 真 `prepareReincarnation → confirmReincarnation` 全枚举 + 源码次序断言；只替换无关的 `rerollMortalWorld` | 已证 |
+| LC-1 | `chronicleLegacyCount` = 三张表读不出时刻的值数 + owned 三清单中表里缺键的条目数；在册条目坏值只计一次（`count` 计、`missing` 不重计）；`owned` 省略时只数表内坏值；`readMoment` 的取整 / 负年龄边界按既有定义 | `src/ui/lifeChronicle.ts:254-275`、D4 | 3 条图鉴 + 2 称号 + 2 灵兽（图鉴 pet 与相伴册重叠）各三态（缺键 / 合法 / 坏值）= 3^7 = 2,187 格；14 个值形 × 3 表 = 42 格（undefined 键 / NaN / Infinity / 分数 / 负年龄 / 合法）；2 组孤儿与 owned 口径 = 2,231 格 | 独立计数公式逐格全枚举 + 坏值形态分类 + 孤儿 / 缺键正反对照 | 已证 |
+| LC-2 | 真 Pinia 状态上的年谱分区：`legacy + 年谱非 life 行 = 在册笔数`（表与 owned 同域、无孤儿）；无 owned 时只数表内坏值；`LegacyView` 把 `quests.collections` / `titlesOwned` / `petCompanions` 三份 owned 交给 `chronicleLegacyCount` | `src/ui/lifeChronicle.ts:254-275`、`src/views/LegacyView.vue:1554-1564`、D4 | 七笔在册账（equip / pill / pet 图鉴 + 2 称号 + 2 相伴）各三态 = 3^7 = 2,187 格真 store；4 条源码接线断言 | 真 Pinia 状态赋值 + `buildLifeChronicle` / `chronicleLegacyCount` 双读分区等式 + 源码片段扫描 | 已证 |
+| AX-1 | `apexOfDaily(daily, atMaxRealm)` 三态：显式 `apex` 布尔恒压过 `done` 与当下状态；缺 `apex` 时 `done` 含 `d_soul` → true（同时含 `d_break` 亦按此优先）；否则含 `d_break` → false；两者皆无 → `atMaxRealm` | `src/core/engineDailies.ts:49-57`、`src/data/quests.ts:293-332`、`26790f37` | 9 个 token（8 条 `DAILY_TASKS` + `d_soul`）× 2^9 = 512 个 `done` 子集 × 2 `atMaxRealm` × 3 个 apex 态 = 3,072 格；分支计数：显式 true 1,024 / false 1,024、旧档 d_soul ≥512（含双 token 256）、仅 d_break ≥256、回退 true/false 各 ≥128 | 三态闭式逐格全枚举 + 分支格数下限 | 已证（双 token 次序见未证边界） |
+| AX-2 | `quests.sanitize` 只在 `typeof daily.apex === "boolean"` 时保留该字段；非布尔（null / 0 / 1 / 字符串 / 对象 / 数组）一律丢弃，随后 `apexOfDaily` 按旧档反推；布尔显式值保留后独立于 done / atMaxRealm | `src/stores/quests.ts:156-174`、`src/core/engineDailies.ts:49-57`、`26790f37` | 10 个 apex 值（true/false/undefined/null/0/1/"true"/"false"/{}/[]）× 4 个 done 形 × 2 atMaxRealm = 80 格真 `quests.sanitize` | 真 Pinia 全枚举 + 与 AX-1 三态闭式同判 | 已证 |
+| AX-3 | 首页 `dailyRowsOf` 按 `apexOfDaily` 选板：对旧档缺 apex 的任意 done 子集，列表恰为 `dailyTasksFor(inferred)` 的 8 条，`d_soul` 出现 ⇔ inferred、`d_break` 出现 ⇔ !inferred；旧档错位真 `track` 不误结算另一板块（满级 + `done=["d_break"]` 不结算 d_soul；非满级 + `done=["d_soul"]` 不结算 d_break）；首页与 `checkDaily` 源码同源且无 `daily.apex ??` | `src/core/engineDailies.ts:59-122`、`src/core/progress.ts:361-383`（369）、`src/views/HomeView.vue:729-733`、`26790f37` | 512 done 子集 × 2 atMaxRealm = 1,024 格列表；2 格真 `track` 结算（成就 / 主线预置已完结以隔离奖励）；2 条源码断言 = 1,028 格 / 检查；反推与当下状态不同 384 格 | 全枚举列表 + 真 Pinia 状态转移（`track`）+ 源码断言 | 已证 |
+| BK-1 | `quests.collect(category,id,null)` 入收录表与 `collectedAt`、不写 `collectedMoment`（pet 也不写 `petMoments`）；非 null 写当前/传入时刻（pet 同时写 `petMoments`）；非 pet 不碰 `petMoments`；重复收录返回 false 不改写；`null` 补录不擦已有真实时刻 | `src/stores/quests.ts:347-368`、`191320ca` | 7 个图鉴类 × 2 个真实 id × 3 个时刻（null / 两个合法）= 42 格 + 7 类 × 2 id 已有真实时刻保留 = 14 格 = 56 格；每格另做重复收录快照 | 真 Pinia 全枚举 + 逐字段快照 | 已证 |
+| BK-2 | `quests.ownTitle(id, null)` 新入册不写 `titleMoments`；非 null 新入册写时刻；已拥有（无论有无时刻）返回 false，不重复入册、不补造时刻、不覆盖已有旧时刻 | `src/stores/quests.ts:339-345`、`191320ca` | 29 枚称号 × 6 情形（缺省+null / 缺省+moment / 已有时刻+null / 已有时刻+新时刻 / 缺时刻已有+新时刻 / 缺时刻已有+null）= 174 格 | 真 Pinia 全枚举 + 精确后置条件 | 已证 |
+| BK-3 | `progress.collect(category,id,legacy)`：默认与 `legacy=false` 写 `codexMomentOfPlayer(player)`（`life=count+1, age=floor(age)`），pet 另同写 `petMoments`；`legacy=true` 不写任何道历，只入收录表与 `collectedAt`；跨 7 类一致 | `src/core/progress.ts:427-430`、`src/ui/codexMoment.ts`、`191320ca` | 7 类 × 2 id × 3 个玩家道历（含 age 41.9 取整）× 3 模式（true / false / 默认）= 126 格真 Pinia | 全枚举 + 与 `codexMomentOfPlayer` 独立期望比对 | 已证 |
+| BK-4 | 旧档物品补录不编当前道历：`syncLearnedGongfa` 对已习得未收录功法传 legacy，补入 `collections.gongfa` 且无 `gongfa:*` 道历、二次调用幂等；`seedLoreIfNeeded` 对旧背包丹药与旧掌握度丹方道歉 legacy，补入 `collections.pill` 且无 `pill:*` 道历；已有真实时刻不被擦 | `src/core/gongfaService.ts:35-45`、`src/core/loreService.ts:260-263,454-488`、`src/core/progress.ts:427-430`、`191320ca` | 92 部功法 + 99 个旧丹 + 77 个旧方（`PILLS.filter(p=>p.recipe)`）+ 4 格已有道历保留 = 272 格真 Pinia；每功法格另做二次补录 | 真 store 全枚举 + 逐类无 `collectedMoment` 断言 + 幂等 | 已证 |
+| BK-5 | 称号旧档回填不写时刻：`checkStateAchievements` 对已达成且带 `titleId` 的成就补齐 `titlesOwned`，缺的时刻不补造、已有时刻不动、二次补扫幂等；已入册但缺时刻的称号仍留空；`grantReward` 新发称号仍记当前道历 | `src/core/progress.ts:277-296`（283-295 称号回填、`grantReward` 第 140-143 行）、`191320ca` | 29 枚称号逐一回填 + 3 格已入册缺时刻 + 29 次 `grantReward` 新发 = 61 格真 Pinia；带称号奖励的成就 ≥25 | 真 `checkStateAchievements` / `grantReward` 全枚举 + 幂等快照 | 已证 |
+
+#### 证明要点
+
+- **PR 组的字段级后置条件**：`resetPetsForRebirth` 只有 4 条赋值：`collections` 浅拷贝且
+  只把 `pet` 置空（故其余六类数组原样保留）、`petCompanions=[]`、`petMoments={}`、
+  `collectedMoment` 仅保留不以 `pet:` 开头的键。`player.rebirth` 先写 `petId=null` 再
+  调它，故 49 格上五处灵兽账必空、六类非灵兽图鉴与称号 / 计数器必等；`setPet` 与
+  `sanitize` 共用 `petOwnedState`，转世后 `collections.pet` 为空数组，非 null 请求的
+  `includes` 为 false → 拒绝且不写槽 / 不记相伴。重新 `collect("pet")` 恢复拥有后再唤，
+  相伴册只一条、时刻为重新收录那一刻（PR-2 的 44 格正反都核）。
+- **PM 组的同源与对齐**：`collect` 的 `moment` 非空时先写 `collectedMoment`，并在
+  `!petMoments[id]` 时写同一对象值；`recordPetCompanion` 只在 id 未入册时追加，且
+  `petMoments[id]` 已存在则不覆盖 —— 两处都只在**缺**的时候写，故同源且保留更早时刻。
+  `sanitize` 的 576 格由独立参考模型逐格复算：先按 `petCompanions` 过滤并 `floor` 合法
+  时刻，再按 `keptKeys` 修形 `collectedMoment`，最后只对 `collections.pet` 中 id 做
+  「一边缺则补、两边有则不互相覆盖」；第二次 `sanitize` 的四个字段与应用参考输出都
+  逐字相等。坏值口径按代码：`asFiniteNumber(...,0,0)` 夹到非负、life<1 丢弃，
+  `age=-5` 被夹成 0 保留（模型一致）；未知灵兽 id 在 8 格里从三张表与 `collectedMoment`
+  全部消失。
+- **NT 组的次序论证**：D3 的修复只改了 `confirmReincarnation` 中天赋 `collect` 的位置：
+  先 `addTalent`，再在旧世结算（资源 / 背包 / 功法 / 冒险 / 道侣 / 洞府 / 弟子 / 镇压等）
+  之后 `player.rebirth`，最后 `collect("talent")`。`collect` 读 `player.reincarnation.count+1`
+  与 `floor(player.age)`；`rebirth` 已把 count 加一、age 设为 START_AGE，故写下的 life
+  恰为新世号（恒比旧世号大 1）、age 为起始岁。32 格真流程中每格都核对实际发出的
+  `extraTalents` + choice 列表逐一有图鉴 / 宿慧与正确时刻；既有的两枚旧天赋时刻与
+  equip sentinel 逐格不变；源码断言的 `rebirth` 下标严格小于天赋 collect 下标。
+- **LC 组的计数代数**：`readMoment` 要求对象、有限 life/age、`trunc(life) ≥ 1` 且
+  `trunc(age) ≥ 0`；`chronicleLegacyCount` 的第一项数三张表里读不出的**值**，
+  后三项只数 `owned` 里表里**缺键**的条目；两者互斥（键在表里时不论值好坏都只由第一项
+  计一次），故坏值不会重复计。3^7 矩阵直接编码每笔账三态并核对精确和；42 格值形覆盖
+  undefined 键存在 / null / 原始值 / 数组 / 空对象 / NaN / Infinity / 缺 age / 分数 /
+  负年龄；LC-2 在真 store 账上验证 `legacy + 年谱非 life 行 = 7`（年谱只收有效时刻，
+  `readMoment` 与 `sanitize` 的合法域在全合法/全坏矩阵上同口径）。
+- **B-apex 的三态决策表**：实现是两条连续三目：`apex !== undefined` 直接返回（显式
+  boolean）；否则 `done.includes("d_soul")` 返回 true；否则 `done.includes("d_break")`
+  返回 false；否则 `atMaxRealm`。AX-1 对 512 个子集 × 2 个状态 × 3 个 apex 态展开，
+  三种输入（显式 / 旧档反推 / 回退）各分支格数与直方一致。`sanitize` 只在
+  `typeof d?.apex === "boolean"` 时写入该字段，故坏值后 `apex` 为 undefined、
+  `apexOfDaily` 自动进入反推支；AX-2 的 80 格逐格核对。AX-3 的三处消费同源：列表走
+  `dailyRowsOf(..., apexOfDaily(...))`、结算走 `checkDaily`、首页同上，源码断言与
+  两处旧档错位真 `track`（隔离成就 / 主线奖励通道后核对 `daily.done` 与 `wudao`
+  未变）共同钉死。
+- **B-backfill 的空值语义**：`collect` / `ownTitle` 的 `if (moment)` 把 null 变成纯
+  「入册」路径 —— 仍写 `collections` 与 `collectedAt`，但不碰三张道历表；已有收录的
+  `return false` 在任何写入之前，故已有真实时刻不被补录擦除。BK-1 / BK-2 / BK-3 在
+  7 类 × 2 id 与 29 称号、3 个玩家道历的全部组合上验证同一语义。BK-4 / BK-5 则调用
+ 真实补录入口：`syncLearnedGongfa` 逐部补录并二次幂等、`seedLoreIfNeeded` 在
+  `seeded=true` 早退前逐丹逐方补录、`checkStateAchievements` 逐枚补称号，三者均无
+  世界道历写入；新品路径（`grantReward` 29 枚称号）仍写当前 `{life,age}`。
+
+#### 未证边界与误报排除
+
+- **D1 的 `collectedAt` 残留**：`resetPetsForRebirth` 只清 D1 列举的 `petId` /
+  `collections.pet` / `petCompanions` / `petMoments` / `collectedMoment pet:*`；
+  `collectedAt` 的 `pet:*` 键未在转世时删除，直到下一次 `sanitize` 按 `keptKeys`
+  才被清掉。因此内存态在转世后到下次读档 / 修形前，`hasCollectionNew` 可能被旧 pet
+  时间戳影响；这是既有字段清单外的残留观察，未作为反例或产品缺陷处理，也不声称
+  「`collectedAt` 随转世清零」。
+- **D2 双向补齐的方向前提**：`sanitize` 先以 `petCompanions` 剪枝 `petMoments`，
+  再只对 `collections.pet` 中的 id 互相补齐。因此 `petMoments` → `collectedMoment`
+  的方向要求该 id 同时仍在 `collections.pet` 且能通过 `petCompanions` 剪枝；不在
+  `petCompanions` 的孤儿结缘时刻会被既有白名单修形丢弃，不会反向补进图鉴（旧档里
+  `petMoments` 与 `petCompanions` 由同一写入点产生，故不构成可达旧档的形状）。
+  两边都有合法时刻但值不同时两者各自保留、不互相覆盖；坏值夹取 `age<0 → 0` 后保留
+  也按既有口径记入参考模型而非当作新缺陷。
+- **D3 的边界**：`vi.mock` 只替换与本命题无关的 `rerollMortalWorld`（换界生成）；
+  天赋抽取的分布 / 权重由既有牌堆与 `reincarnationConfirm.spec` 等守，本组只证
+  「实际发出者必记新世 / 起始岁」。`gained` 中出现已在图鉴但不在宿慧的异常天赋
+  属旧档不一致域，未纳入本组（正常路径两者同步）。
+- **D4 的边界**：3^7 矩阵的每个 owned 清单都是去重集合（产品 store 已由
+  `uniqueKnown` / `includes` 保证唯一）；若手工传入重复 id，`missing` 会按重数计，
+  不在本组域内。`readMoment` 对分数取整（`trunc`）与负年龄判无效是既有读取口径，
+  42 格坏值形已覆盖其分类；表里出现不在 owned 的坏值会计入（与旧实现「数三张表里
+  没时刻的笔」一致），孤儿测试明确钉住这一点。`owned` 省略时只数表内坏值，不数
+  表外缺键。
+- **B-apex 的边界**：旧档 `done` 同时含 `d_soul` 与 `d_break` 时实现先判 `d_soul`
+  → 满级板；这是注释写明的固定次序，不称其为「正确反推」（旧档同日既领过两块板
+  的历史状态无唯一真值），AX-1 将其作为 256 格优先分支钉死。显式 `apex` 布尔恒
+  压过 done 与当下状态（即使 done 里含另一板块任务）；`sanitize` 的非布尔值一律
+  丢弃（域内坏值 10 种）；`rolloverDaily` 同期保留旧 `apex`（含旧档 undefined）的
+  行为归 B18 / NF-1 已有判据，本组只证 `apexOfDaily` 的输入输出与两处消费。
+- **B-backfill 的边界**：补录仍写 `collectedAt = Date.now()`（图鉴「新得」界），
+  B-backfill 的「不编道历」专指世界内 `collectedMoment` / `titleMoments`；
+  `seedLoreIfNeeded` 在 `lore.seeded=false` 时会给新档播种入门方子（`studyRecipe`
+  默认 legacy=false，写当前道历），本组 BK-4 用 `seeded=true` 隔离「旧档补录」语义，
+  不把新档播种当反例。称号回填测试把成就全集预置为已达成以隔离 `checkAchievements`
+  的新解锁奖励通道；新解锁称号仍由 `grantReward` 记时刻（BK-5 29 格覆盖）。
+  `ownTitle` 对未知称号 id / `collect` 对未知条目 id 属类型外调用，不在本组域内。
+- 本组**未发现新反例**；D1–D4 与 B-apex / B-backfill 的六个缺陷标签已由上述 16 条
+  有限域命题覆盖。D5（主线赏格预览按目标境界折实）与 D6（往生期间暂停引擎）不在
+  本任务选题内，未在本组形式化。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit11Laws.spec.ts  16 tests 全绿 / exit=0（1.52s、1.65s）
+bun run test -- src/core/formal                               48 文件 / 391 tests 全绿 / exit=0（16.50s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit11Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit11Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit11Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit11Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。deps 无新增；并行任务若改动其他文件不在
+本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数
+漂移，按范围未改那两份文档（属 Lead 维护），`bun scripts/docs-check.mjs` 当前只报该漂移
+（全量 1165 → 1166、本作 1085 → 1086）；本页自身路径引用与枚举记号已通过 rumdl。

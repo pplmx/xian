@@ -394,6 +394,11 @@ export const useQuestsStore = defineStore(
         if (!key.startsWith("pet:")) next[key] = moment;
       }
       collectedMoment.value = next;
+      const nextAt: Record<string, number> = {};
+      for (const [key, ts] of Object.entries(collectedAt.value)) {
+        if (!key.startsWith("pet:")) nextAt[key] = ts;
+      }
+      collectedAt.value = nextAt;
     }
 
     /**

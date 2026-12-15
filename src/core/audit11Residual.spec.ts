@@ -42,6 +42,7 @@ describe("D1 灵兽随皮囊散去", () => {
     expect(quests.petCompanions, "相伴名录仍留着旧兽").toEqual([]);
     expect(quests.petMoments, "结缘时刻仍留着旧兽").toEqual({});
     expect(quests.collectedMoment[`pet:${petId}`], "图鉴道历仍留着旧兽").toBeUndefined();
+    expect(quests.collectedAt[`pet:${petId}`], "新得时刻仍留着旧兽").toBeUndefined();
     expect(player.setPet(petId), "旧兽仍能被唤回").not.toBeNull();
   });
 });
