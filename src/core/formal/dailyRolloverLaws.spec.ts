@@ -46,7 +46,7 @@
  *   DR-7  F84 未过度拦截：同日题首次可应战并只成功一次，二次返回 null 不扣不发；
  *         换日后新题可再战一次，first_daily 只记一次。
  *   DR-8  未择道途时 undertakeDaily 不扣不发：返回 null、道源不变、不标记完成、
- *         里程碑/道痕/纪录为空、无提示；同条件择道后正对照可成功。
+ *         里程碑/道痕/纪录为空、只提示「尚未择定道途」；同条件择道后正对照可成功。
  *   DR-9  同日失败不记完成、可自费重试；重试成功照赏并只记一次。
  *   DR-10 F83 父版本差分：父版本（3824e53f）track 不先换期 ⇒ 昨日板被今天首笔补完、
  *         日期停留昨日、发昨日赏，随后周期换期把今日进度抹成 0；现实现四项都修回。
@@ -934,7 +934,7 @@ describe("日课先换期与跨日旧题拒绝（DR 组）", () => {
     expect(new Set(rewards).size, "样本日的赏额应覆盖不同值").toBeGreaterThan(1);
   });
 
-  it("DR-8 未择道途时 undertakeDaily 不扣不发、不标记完成且无提示；同条件择道后正对照可成", () => {
+  it("DR-8 未择道途时 undertakeDaily 不扣不发、不标记完成且只提示未择道途；同条件择道后正对照可成", () => {
     const days = [20270625, 20270627, 20280229, 20300108];
     const sources = [0, CHALLENGE_ENTRY_COST - 1, CHALLENGE_ENTRY_COST, 1000];
     let cases = 0;
@@ -961,7 +961,9 @@ describe("日课先换期与跨日旧题拒绝（DR 组）", () => {
         expect(endgame.marks, `${label} 不落道痕`).toEqual([]);
         expect(endgame.records, `${label} 不写纪录`).toEqual({});
         expect(isolatedResources(), `${label} 资源不变`).toEqual(resBefore);
-        expect(toastTexts(), `${label} 未择道途静默早退`).toEqual([]);
+        expect(toastTexts(), `${label} 未择道途应只提示一句`).toEqual([
+          "尚未择定道途,无法应战今日天道",
+        ]);
         expect(player.major, `${label} 玩家状态未被结算改写`).toBe(15);
         cases += 1;
       }

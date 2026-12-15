@@ -123,6 +123,10 @@ export function undertakeDaily(daily: DailyChallenge): ExpeditionResult | null {
     notify("今日天道已了,明日再会", "info");
     return null;
   }
+  if (!endgame.daoPath) {
+    notify("尚未择定道途,无法应战今日天道", "warn");
+    return null;
+  }
   const result = undertakeChallenge(daily.draft, daily.verdict, { isDaily: true });
   if (result?.report.cleared) {
     endgame.markDailyDone(daily.day);

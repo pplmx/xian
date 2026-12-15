@@ -80,4 +80,10 @@ describe("今日天道 · 界面不再把无题说成未择道途", () => {
     expect(home).toContain("rolloverDailyIfNeeded()");
     expect(home, "今日天道待办应空闲时求值，不挡首屏").toContain("requestIdleCallback");
   });
+
+  it("未择道途应战今日天道时给出一句明确提示（B91）", () => {
+    const src = readSource("src/core/dailyChallenge.ts");
+    expect(src, "未择道途仍然静默返回").toContain("尚未择定道途,无法应战今日天道");
+    expect(src).toContain("if (!endgame.daoPath)");
+  });
 });
