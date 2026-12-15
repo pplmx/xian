@@ -457,15 +457,22 @@ const autoClaimable = computed(() =>
 function claimAllAuto(): void {
   const ready = autoClaimable.value;
   if (!ready.length) return;
+  const board = bounty.orders;
   let count = 0;
   let stone = gn(0);
   let wudao = 0;
   for (const o of ready) {
-    const r = bounty.claim(o.idx);
-    if (r !== "ok") continue;
+    /*
+     * 批量交货必须整批落在「玩家看到的那一版」上：第一单若已过期，store 会 sync
+     * 出新板；后续单此时已指向没看过的新板，不能再替玩家交（B16）。
+     * 回执也只读每一单的实际入账，不沿用旧对象的面值。
+     */
+    if (bounty.orders !== board) break;
+    const r = bounty.claimWithReceipt(o.idx);
+    if (r.code !== "ok") continue;
     count += 1;
-    stone = add(stone, o.reward);
-    if (o.extra > 0) wudao += o.extra;
+    stone = add(stone, r.stone);
+    wudao += r.wudao;
   }
   if (!count) return;
   const parts = [`已交货 ${count} 单`];

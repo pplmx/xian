@@ -2169,7 +2169,7 @@ F14/F15 覆盖，称号 / 成就另有 `titleLadder`、`titleProgress`、`titleR
 | # | 模块 | 结论 | 一句话 |
 | --- | --- | --- | --- |
 | F30 | 灵根 / 五行 | **真缺陷，已修复（坏档）** | `player.sanitize()` 对 `linggen.roots[*].element` 只判 string，不判是不是 `ElementId`；`bogus` 修形后原样留下，人物页的 `ELEMENTS[root.element]` 与渡劫预览的 `ELEMENT_AFFINITY[el]` 取到 undefined 当场抛错 |
-| B16 | 悬赏 / 贡器 | 边界（未修） | `MarketView.claimAllAuto` 在换版瞬间只被第一单的 `expired` 挡下；后续单看到的是新板，会替玩家交掉他没看过的单（实测第二单扣了 30 玄铁并成交） |
+| B16 | 悬赏 / 贡器 | **已修（视图整批同一版）** | `claimAllAuto` 先记 `board = bounty.orders`，逐单前板变即 break；回执改读 `claimWithReceipt` 实际入账，不再沿用旧单 reward |
 | B17 | 悬赏 / 贡器 | 边界（未修） | 坏档 pill 单的 `kindId` 认不得时 `sanitize()` 仍保留：「需 3 nope，缺 3」一直挂到换版；对照坊市货架修形会丢弃认不得的 `pillId` |
 | B18 | 主线 / 日课 | 边界（未修） | 满级换板当天，先以非满级领完常规 8 条、再突破到 20 境圆满，满级新增的 `d_soul` 仍可结算 —— 那一天实际领到 9 条 |
 
@@ -2208,7 +2208,7 @@ importSaveText → bootStores → player.sanitize()（engine.start 的 sanitizeO
 合法根、顺序、`gradeName`、`growthMult` 一律原样；`roots` 全坏时清成 `[]`
 （无灵根是合法中性态）。回归见 `linggenElementFuzz.spec.ts` 的 F30。
 
-### B16：一键交的换版竞态
+### B16：一键交的换版竞态（已修）
 
 **最小输入。** 悬赏板已是旧版（玩家正看着它）；把 `bountyAt` 拨到窗口外，行囊
 100 灵草 + 100 玄铁；依次 `bounty.claim(0)`、`bounty.claim(1)`。
@@ -2219,11 +2219,11 @@ claim(1) → "ok"      （before === orders.value，换版保护不再触发）
 玄铁 100 → 70，成交的是新板上玩家没看过的那张单
 ```
 
-**为什么门店层修不了。** `stores/bounty.ts` 的 `before.length > 0 && orders.value !== before`
+**门店层修不了、视图已修。** `stores/bounty.ts` 的 `before.length > 0 && orders.value !== before`
 只能识别「这一次调用发生在换版当刻」；调用方是一批时，第一单已经把板换掉，第二单看到
-的就是「新板 = before」，没有落差可判。修复应在 `MarketView.claimAllAuto` 里先记一次
-`bounty.orders` 引用，循环里板一变就停（并把已成交的赏按**实际**单面值重算，而不是
-沿用旧对象）。本轮登记、不改视图（Lead 决定只登记）。
+的就是「新板 = before」，没有落差可判。修复在 `MarketView.claimAllAuto`：先记
+`const board = bounty.orders`，逐单前 `bounty.orders !== board` 即 break；回执改用
+`claimWithReceipt(o.idx)` 的实际 stone/wudao，不再累加旧单 `o.reward`。
 
 **影响。** 换版每 4 小时一次；只有玩家恰好在这一秒点「一键交」且后面还有可交的单才会
 触发。后果是替玩家交掉新板上没看过的货（灵草 / 玄铁 / 丹药类型可能已换）、总账提示

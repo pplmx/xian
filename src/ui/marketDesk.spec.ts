@@ -477,3 +477,18 @@ describe("坊市悬赏 · 四单全交后不印「0/0 单」", () => {
     expect(arcade, "市桥图零开单时不再印 0/0").toMatch(/赏[\s\S]{0,120}bountiesTotal > 0/);
   });
 });
+
+describe("B16 一键交不跨换版", () => {
+  it("claimAllAuto 先记板引用，板一变就停；回执读 BountyReceipt 实际入账", () => {
+    const view = source("src/views/MarketView.vue");
+    const at = view.indexOf("function claimAllAuto");
+    expect(at, "找不到 claimAllAuto").toBeGreaterThan(0);
+    const body = view.slice(at, at + 1400);
+    expect(body).toContain("const board = bounty.orders");
+    expect(body, "换版后仍继续交新板").toContain("if (bounty.orders !== board) break;");
+    expect(body).toContain("bounty.claimWithReceipt(o.idx)");
+    expect(body).toContain("add(stone, r.stone)");
+    expect(body).toContain("wudao += r.wudao");
+    expect(body, "仍沿用旧单 reward").not.toContain("o.reward");
+  });
+});
