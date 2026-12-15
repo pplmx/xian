@@ -480,7 +480,7 @@ import { formatDuration } from "@/utils/format";
 import { playerTier, rewardText, rewardTextAtTier, rolloverDailyIfNeeded } from "@/core/progress";
 import { modsText } from "@/data/statNames";
 import { isRetreating } from "@/core/earlyGameService";
-import { dailyRowsOf, dailyStateOf } from "@/core/engineDailies";
+import { apexOfDaily, dailyRowsOf, dailyStateOf } from "@/core/engineDailies";
 import { todayChallenge } from "@/core/dailyChallenge";
 import { mainQuestAt } from "@/core/engineChain";
 import GameIcon from "@/components/common/GameIcon.vue";
@@ -726,7 +726,11 @@ const mainRewardTier = computed(() => {
 
 const dailyRows = computed(() =>
   // 与发赏判定同源:进度 = 今日增量,`done` = 本期已经结算过
-  dailyRowsOf(dailyStateOf(quests.daily), quests.counters, quests.daily.apex ?? player.atMaxRealm),
+  dailyRowsOf(
+    dailyStateOf(quests.daily),
+    quests.counters,
+    apexOfDaily(quests.daily, player.atMaxRealm),
+  ),
 );
 /** 今日日课是否全毕:三条各结清才算(不给唯一解 —— 没定义日课就不报) */
 const dailyAllDone = computed(

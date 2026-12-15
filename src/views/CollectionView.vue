@@ -646,7 +646,7 @@ const gateEls = useTemplateRef<HTMLButtonElement[]>("gateEls");
 
 type AchievementRow = AchievementProgressRow & { direction: string; rewardText: string };
 
-/** 品质型成就的进度只看当前持有最高品质；它是 "现持" 口径，不是历史最高记录。 */
+/** 品质型成就的进度读历世峰值（qualityPeak）；达成前写「曾持」，不是此刻背包。 */
 /*
  * 品质读数 —— 「持有过最高的那一件」,不是「此刻包里最高的那一件」。
  * 分解会把那一件从 items 里拿掉,就地 reduce 会让进度条倒退;

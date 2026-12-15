@@ -45,7 +45,7 @@ describe("成就进度 · 从条件与当前状态派生", () => {
       current: 6,
       target: 7,
       gap: 1,
-      label: "现持 天品 → 仙品",
+      label: "曾持 天品 → 仙品",
     });
   });
 

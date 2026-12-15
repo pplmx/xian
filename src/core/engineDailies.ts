@@ -42,6 +42,20 @@ function boardOf(tasks: DailyTaskDef[]) {
 const DAILY_BOARD = boardOf(DAILY_TASKS);
 const APEX_BOARD = boardOf(dailyTasksFor(true));
 
+/**
+ * 当日板块：新档由换期写入 `apex`；旧档缺这栏时从已领任务反推（领过
+ * `d_soul` 是满级板、领过 `d_break` 是常规板），都认不出才按当下状态（B-apex）。
+ */
+export function apexOfDaily(
+  daily: { done: readonly string[]; apex?: boolean },
+  atMaxRealm: boolean,
+): boolean {
+  if (daily.apex !== undefined) return daily.apex;
+  if (daily.done.includes("d_soul")) return true;
+  if (daily.done.includes("d_break")) return false;
+  return atMaxRealm;
+}
+
 /** 该用哪一块板 —— 与 `dailyTasksFor` 同一条判据,不在这里另算 */
 function boardFor(atMaxRealm: boolean) {
   return atMaxRealm ? APEX_BOARD : DAILY_BOARD;

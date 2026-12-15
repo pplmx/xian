@@ -20,7 +20,13 @@ import { modsText } from "@/data/statNames";
 import { qualityDef } from "@/data/qualities";
 import { pillDef } from "@/data/pills";
 import { stoneByTier } from "./formulas";
-import { dailyShapeOf, dailyStateOf, dailyTaskDef, settleDailies } from "./engineDailies";
+import {
+  apexOfDaily,
+  dailyShapeOf,
+  dailyStateOf,
+  dailyTaskDef,
+  settleDailies,
+} from "./engineDailies";
 import { saveReader } from "./singleWriter";
 import { advanceMainChain, mainQuestDefById } from "./engineChain";
 import {
@@ -356,7 +362,7 @@ function checkDaily(): void {
   const settled = settleDailies(
     dailyStateOf(quests.daily),
     quests.counters,
-    quests.daily.apex ?? usePlayerStore().atMaxRealm,
+    apexOfDaily(quests.daily, usePlayerStore().atMaxRealm),
   );
   if (settled.settled.length === 0) return;
   const tier = playerTier();

@@ -81,10 +81,12 @@ function conditionProgress(
   if (cond.type === "quality") {
     const target = clampInt(cond.rank, 0, QUALITIES.length - 1);
     const current = clampInt(state.maxQualityRank, 0, QUALITIES.length - 1);
+    // state.maxQualityRank 是历世峰值（qualityPeak），不是当下背包；未达成时
+    // 用「曾持」而不是「现持」，避免分解后仍被读成此刻持有（D7）
     const label =
       current >= target
         ? `已持 ${qualityName(current)}`
-        : `现持 ${qualityName(current)} → ${qualityName(target)}`;
+        : `曾持 ${qualityName(current)} → ${qualityName(target)}`;
     return progressFields(current, target, label);
   }
 

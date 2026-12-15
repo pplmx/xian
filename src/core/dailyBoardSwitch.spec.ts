@@ -8,6 +8,7 @@ import { readSource } from "@/test/readSource";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
 import { DAILY_TASKS } from "@/data/quests";
+import { apexOfDaily } from "./engineDailies";
 import { track } from "./progress";
 import { todayStr } from "@/utils/time";
 
@@ -56,10 +57,16 @@ describe("日课板块 · 当日定住（B18）", () => {
     expect(quests.daily.apex, "真换期应按当下状态选板").toBe(true);
   });
 
+  it("旧档缺 apex：已领 d_break 推回常规板，不补领 d_soul", () => {
+    expect(apexOfDaily({ done: ["d_break"] }, true)).toBe(false);
+    expect(apexOfDaily({ done: ["d_soul"] }, false)).toBe(true);
+    expect(apexOfDaily({ done: [] }, true)).toBe(true);
+  });
+
   it("首页与结算都读当日板块，不直接读 player.atMaxRealm", () => {
     const home = readSource("src/views/HomeView.vue");
     const progress = readSource("src/core/progress.ts");
-    expect(home).toContain("quests.daily.apex ?? player.atMaxRealm");
-    expect(progress).toContain("quests.daily.apex ?? usePlayerStore().atMaxRealm");
+    expect(home).toContain("apexOfDaily(quests.daily, player.atMaxRealm)");
+    expect(progress).toContain("apexOfDaily(quests.daily, usePlayerStore().atMaxRealm)");
   });
 });

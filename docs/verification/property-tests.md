@@ -8271,3 +8271,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   仅恢复自己挂起的那一次，快照与确认落账不再被弹窗期间的时间推进打穿。
 - D7（品质成就「现持」读历世峰值）、D8（nextStep 指向无领取动作的收藏）与
   B-apex/B-linggen 按边界登记，未改产品。
+
+## 第六十八批：审计边界收口（D7 / B-apex）
+
+- **D7 品质成就文案**：进度读的是历世峰值 `qualityPeak`，达成前写「曾持」而非
+  「现持」（分解后不再被读成此刻持有）；`achievementProgress.spec` 同步。
+- **B-apex 旧档板块反推**：`apexOfDaily` 在 `daily.apex` 缺失时从已领任务反推
+  （`d_soul` → 满级板、`d_break` → 常规板，认不出才用当前 `atMaxRealm`）；
+  `checkDaily` 与首页 `dailyRowsOf` 都改用该函数，旧档转世/突破当天不再多领一条。
+  `dailyBoardSwitch.spec` 补 `apexOfDaily` 三态回归。
