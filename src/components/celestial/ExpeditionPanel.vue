@@ -222,15 +222,17 @@
           </p>
           <button
             class="btn-seal mt-2.5 w-full !py-2 !text-title"
-            :disabled="run !== null || daoEntryShort(world.entryCost) > 0"
+            :disabled="!endgame.daoPath || run !== null || daoEntryShort(world.entryCost) > 0"
             @click="openPrep(world.id)"
           >
             {{
-              run
-                ? "远征在途"
-                : daoEntryShort(world.entryCost) > 0
-                  ? `尚差 ${daoEntryShort(world.entryCost)} 道源`
-                  : `启 程(道源 ${world.entryCost} · 破界底赏 ${world.rewardDaoSource})`
+              !endgame.daoPath
+                ? "先择道途"
+                : run
+                  ? "远征在途"
+                  : daoEntryShort(world.entryCost) > 0
+                    ? `尚差 ${daoEntryShort(world.entryCost)} 道源`
+                    : `启 程(道源 ${world.entryCost} · 破界底赏 ${world.rewardDaoSource})`
             }}
           </button>
           <!--
@@ -305,23 +307,29 @@
             <div class="mt-2.5 flex gap-2">
               <button
                 class="btn-seal flex-1 !py-2 !text-title"
-                :disabled="run !== null || daoEntryShort(endgame.voidWorld.entryCost) > 0"
+                :disabled="
+                  !endgame.daoPath || run !== null || daoEntryShort(endgame.voidWorld.entryCost) > 0
+                "
                 @click="openPrep('void')"
               >
                 {{
-                  run
-                    ? "远征在途"
-                    : daoEntryShort(endgame.voidWorld.entryCost) > 0
-                      ? `尚差 ${daoEntryShort(endgame.voidWorld.entryCost)} 道源`
-                      : `启 程(道源 ${endgame.voidWorld.entryCost} · 破界底赏 ${endgame.voidWorld.rewardDaoSource})`
+                  !endgame.daoPath
+                    ? "先择道途"
+                    : run
+                      ? "远征在途"
+                      : daoEntryShort(endgame.voidWorld.entryCost) > 0
+                        ? `尚差 ${daoEntryShort(endgame.voidWorld.entryCost)} 道源`
+                        : `启 程(道源 ${endgame.voidWorld.entryCost} · 破界底赏 ${endgame.voidWorld.rewardDaoSource})`
                 }}
               </button>
               <button
                 class="btn-ghost !px-3 !text-body"
-                :disabled="voidRerollShort > 0"
+                :disabled="!endgame.daoPath || voidRerollLocked || voidRerollShort > 0"
                 @click="rerollVoidWorld()"
               >
-                <template v-if="voidRerollShort > 0">尚差 {{ voidRerollShort }} 道源</template>
+                <template v-if="!endgame.daoPath">先择道途</template>
+                <template v-else-if="voidRerollLocked">远征在途</template>
+                <template v-else-if="voidRerollShort > 0">尚差 {{ voidRerollShort }} 道源</template>
                 <template v-else>再窥({{ VOID_REROLL_COST }})</template>
               </button>
             </div>
@@ -332,10 +340,12 @@
             </p>
             <button
               class="btn-ghost mt-2.5 w-full !py-2 !text-body"
-              :disabled="voidRerollShort > 0"
+              :disabled="!endgame.daoPath || voidRerollLocked || voidRerollShort > 0"
               @click="rerollVoidWorld()"
             >
-              <template v-if="voidRerollShort > 0">尚差 {{ voidRerollShort }} 道源</template>
+              <template v-if="!endgame.daoPath">先择道途</template>
+              <template v-else-if="voidRerollLocked">远征在途</template>
+              <template v-else-if="voidRerollShort > 0">尚差 {{ voidRerollShort }} 道源</template>
               <template v-else>窥探虚界(道源 {{ VOID_REROLL_COST }})</template>
             </button>
           </template>
@@ -499,8 +509,15 @@
         >
         入界道源与沿途道源尽付东流 —— 战果与纪录不保
       </p>
-      <button class="btn-seal w-full" :disabled="expeditionEntryShort > 0" @click="depart">
-        <template v-if="expeditionEntryShort > 0">尚差 {{ expeditionEntryShort }} 道源</template>
+      <button
+        class="btn-seal w-full"
+        :disabled="!endgame.daoPath || expeditionEntryShort > 0"
+        @click="depart"
+      >
+        <template v-if="!endgame.daoPath">先择道途</template>
+        <template v-else-if="expeditionEntryShort > 0"
+          >尚差 {{ expeditionEntryShort }} 道源</template
+        >
         <template v-else
           >启 程(入界 {{ prepWorld?.entryCost }} 道源){{
             selectedPact ? ` · 携「${selectedPact.name}」` : ""
@@ -621,6 +638,8 @@ function openPrep(id: string): void {
 
 // ---- 进行中远征 ----
 const run = computed(() => endgame.worldRun);
+/** 虚界远征在途：再窥会被 core 拒绝，按钮先置灰（B4） */
+const voidRerollLocked = computed(() => endgame.worldRun?.worldId === "void");
 /**
  * 速战之赏读数 —— 纯函数在 `ui/slaughterSpeed`,这里只接线。
  *

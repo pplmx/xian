@@ -8381,3 +8381,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   `player.currentRegionEvent` 取到 `regionEventDef(...).eventMult` 传入。
 - 激活古墓时际遇率确为基准的 ×1.5；`audit13Residual.spec` 补「古墓激活 +
   1.5 倍率」与三处调用点源判据。
+
+## 第七十八批：远征/虚界按钮与 core 拒绝同源（B4）
+
+- 未择道途时，普通天界/虚界的「启程」与底部「启程」按钮原先仍可点，点了才被
+  `startWorldExpedition` 拒绝；现在一律置灰并写「先择道途」。
+- 虚界远征在途时，两个「再窥」按钮原先仍可点，点了才被 `rerollVoidWorld` 拒绝；
+  新增 `voidRerollLocked = endgame.worldRun?.worldId === "void"`，置灰并写「远征在途」。
+- 无可付道源时仍保留原「尚差 N 道源」；`audit13Residual.spec` 补源判据。

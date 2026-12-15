@@ -3586,7 +3586,9 @@ describe("界面分层 · 浮层只有一个出处", () => {
     // 与另三路同形按钮完全相反:远征正跑时立约被静默置灰、而试炼/变数/今题
     // 依旧可点,玩家看不出凭什么。四路都是即时单场,统一都不受远征在途拦。
     // 远征域拆出后:守 run 的两键随本体走 ExpeditionPanel
-    expect(exped?.src, "启程/破界两键仍要守 run(它们是真远征)").toMatch(/:disabled="run !== null/);
+    expect(exped?.src, "启程/破界两键仍要守 run(它们是真远征)").toMatch(
+      /:disabled="[^"]*run !== null/,
+    );
     // 立约钮随试炼域在 TrialPanel,负断言随本体走
     const cel = fileAt("components/celestial/TrialPanel.vue");
     expect(cel?.src, "立约不许再挂 run 锁 —— 与试炼/变数/今题同族即时单场").not.toMatch(

@@ -171,3 +171,17 @@ describe("B1 古墓 eventMult 真正进入际遇率", () => {
     expect(view).toContain("regionEventDef(regionEv.eventId, player.major)?.eventMult");
   });
 });
+
+describe("B4 远征/虚界按钮与 core 拒绝同源", () => {
+  it("未择道途/虚界在途时按钮置灰并说明原因", () => {
+    const panel = readSource("src/components/celestial/ExpeditionPanel.vue");
+    expect(panel).toContain(
+      'const voidRerollLocked = computed(() => endgame.worldRun?.worldId === "void")',
+    );
+    expect(panel).toContain("!endgame.daoPath || voidRerollLocked || voidRerollShort > 0");
+    expect(panel).toContain("!endgame.daoPath || run !== null || daoEntryShort");
+    expect(panel).toContain("!endgame.daoPath || expeditionEntryShort > 0");
+    expect(panel).toContain('<template v-if="!endgame.daoPath">先择道途</template>');
+    expect(panel).toContain('<template v-else-if="voidRerollLocked">远征在途</template>');
+  });
+});
