@@ -134,7 +134,7 @@ export interface ImportInspect {
   name: string;
   realmLabel: string;
   version: number;
-  exportedAt: number;
+  exportedAt: number | null;
   /** 备份版本高于当前游戏:确认前就该亮出来,别等点完「用这份替换」才弹错 */
   tooNew: boolean;
   /** 导出时缺失的分片:导入后这些部分会回到默认值 */
@@ -178,7 +178,16 @@ export function inspectImportText(text: string): ImportInspect | null {
     // 与导入路径同一处常量:认更名前导出的旧标识,老玩家那份 .save 不该因改名作废
     const game = (parsed as { game?: unknown }).game;
     if (game !== "xuanshu" && game !== LEGACY_GAME_ID) return null;
-    if (typeof parsed.version !== "number" || typeof parsed.exportedAt !== "number") return null;
+    if (typeof parsed.version !== "number") return null;
+    /*
+     * `exportedAt` 只是展示用元数据：`validateImportPayload` / `importSaveText` 从不
+     * 要求它，确认框若把它当门槛，同一份文件就会「欢迎页能导、设置页拒收」（B11）。
+     * 缺/坏时留空，由界面不印导出时间。
+     */
+    const exportedAt =
+      typeof parsed.exportedAt === "number" && Number.isFinite(parsed.exportedAt)
+        ? parsed.exportedAt
+        : null;
     const tooNew = parsed.version > SAVE_VERSION;
     const data =
       typeof parsed.data === "object" && parsed.data !== null
@@ -208,7 +217,7 @@ export function inspectImportText(text: string): ImportInspect | null {
       name: typeof player?.name === "string" && player.name ? player.name : "无名散修",
       realmLabel: realmLabel(major, sub),
       version: parsed.version as number,
-      exportedAt: parsed.exportedAt,
+      exportedAt,
       tooNew,
       skipped,
       missingCritical,

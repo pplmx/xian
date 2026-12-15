@@ -8223,3 +8223,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   建号页与转世页去掉 `:maxlength`，改为 `@input` 时按码点裁剪。
 - 计数文案读 `PLAYER_NAME_MAX` / `NAME_MAX`，不再写死 8；`audit10Residual`
   覆盖「10 个 emoji → 8 个完整码点」「setName 同口径」「两页不再用 maxlength」。
+
+## 第六十四批：缺 exportedAt 的档两处同判（B11）
+
+- `inspectImportText` 不再把 `exportedAt` 当门槛：缺/坏时返回 `exportedAt: null`，
+  确认框照常摊开底细；`validateImportPayload` 本来就不查它，故设置页与欢迎页
+  对同一份文件给出同一结论（此前设置页拒收、欢迎页接受）。
+- `ImportInspect.exportedAt` 改为可空；设置页只在有值时印「导出 <时间>」。
+- `audit10Residual.spec` 补「缺 exportedAt：校验放行 / inspect 非空 / exportedAt=null /
+  界面条件渲染」回归。

@@ -567,7 +567,9 @@
           :class="importInspect.tooNew ? 'text-cinnabar' : 'text-ink-faint'"
         >
           <span>备份 v{{ importInspect.version }}</span>
-          <span>导出 {{ formatClock(importInspect.exportedAt) }}</span>
+          <span v-if="importInspect.exportedAt !== null"
+            >导出 {{ formatClock(importInspect.exportedAt) }}</span
+          >
           <span v-if="importInspect.tooNew">高于当前 v{{ SAVE_VERSION }},无法导入</span>
         </p>
         <p

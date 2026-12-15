@@ -64,6 +64,23 @@ describe("D3 坏 createProfile 由 sanitize 丢弃", () => {
   });
 });
 
+describe("B11 缺 exportedAt 的档：确认框与导入判同一结论", () => {
+  it("缺 exportedAt 时 inspect 仍给底细（exportedAt=null），导入校验也放行", async () => {
+    const { inspectImportText, importRejectReason } = await import("./save");
+    const text = JSON.stringify({
+      game: "xuanshu",
+      version: 1,
+      data: { player: { name: "无时间", major: 1, sub: 0 }, game: { started: true } },
+    });
+    expect(importRejectReason(text), "导入校验拒绝了缺 exportedAt 的档").toBeNull();
+    const info = inspectImportText(text);
+    expect(info, "确认框把缺 exportedAt 的档挡在门外").not.toBeNull();
+    expect(info!.exportedAt).toBeNull();
+    const settings = readSource("src/views/SettingsView.vue");
+    expect(settings).toContain('v-if="importInspect.exportedAt !== null"');
+  });
+});
+
 describe("D4/D5 突破结果与道号占位符", () => {
   it("突破失败只印当前境，不再印「同境 → 同境」；成功仍印前后境", () => {
     const src = readSource("src/components/cultivation/BreakthroughResultDialog.vue");
