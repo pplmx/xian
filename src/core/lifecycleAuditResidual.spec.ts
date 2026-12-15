@@ -72,6 +72,21 @@ describe("欢迎页导入 · 读文件失败必须有回执", () => {
   });
 });
 
+describe("第十轮观察收口 · 欢迎页转场定时器 / 往生文案", () => {
+  it("WelcomeView 卸载时清掉 2.5s 转场定时器，重复确认不叠表", () => {
+    const src = readSource("src/views/WelcomeView.vue");
+    expect(src).toContain("let startTimer");
+    expect(src).toContain("clearTimeout(startTimer)");
+    expect(src).toContain("onUnmounted");
+  });
+
+  it("RebirthDialog 不再绝对地说「功法回一层」", () => {
+    const src = readSource("src/components/character/RebirthDialog.vue");
+    expect(src).toContain("未带走的功法回一层");
+    expect(src).not.toContain("放得下什么：功法回一层");
+  });
+});
+
 describe("D4 清档半途失败恢复已删分片", () => {
   it("removeItem 对某片抛错时，clearAllSave 返回 false 且已删分片恢复", () => {
     const disk = new Map<string, string>([

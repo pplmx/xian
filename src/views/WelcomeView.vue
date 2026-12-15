@@ -130,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useTemplateRef } from "vue";
+import { onUnmounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import { useSettingsStore } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
@@ -177,11 +177,21 @@ function onStart(): void {
   agreeOpen.value = true;
 }
 
+/** 开场转场定时器：卸载/重复确认都要收掉，不能让它追着已离开的页面跳路由 */
+let startTimer: ReturnType<typeof setTimeout> | undefined;
+
+onUnmounted(() => {
+  if (startTimer !== undefined) clearTimeout(startTimer);
+  startTimer = undefined;
+});
+
 function confirmStart(): void {
   settings.privacyAccepted = true;
   agreeOpen.value = false;
   warpRef.value?.show({ title: "云深不知处", subtitle: "一念修行 · 仙路自此始" });
-  setTimeout(() => {
+  if (startTimer !== undefined) clearTimeout(startTimer);
+  startTimer = setTimeout(() => {
+    startTimer = undefined;
     void router.push("/create");
   }, 2500);
 }

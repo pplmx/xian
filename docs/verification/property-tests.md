@@ -8206,3 +8206,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D5**：道号输入框占位符改为「留白沿用「旧号」」，不再显示新草稿。
 - B10（字数与码元口径）、B11（exportedAt 两处口径）、B12（坏片提示内存态）、
   B13（「功法回一层」措辞）按边界登记，未改产品。
+
+## 第六十二批：第十轮观察收口
+
+- **W1 欢迎页转场定时器**：`confirmStart` 的 2.5s `setTimeout` 收进 `startTimer`，
+  组件卸载与重复确认都会 `clearTimeout`；失败/离开后不再追着跳 `/create`。
+  `lifecycleAuditResidual.spec` 补源码判据。
+- **B13 往生文案**：`RebirthDialog` 的「功法回一层」改为「未带走的功法回一层」，
+  在百世老修（留一部）与大乘道统（原样带走）下不再绝对撒谎；
+  `ReincarnationDialog` 的 `gongfaKeep` 行早已按 `keepAll/keepOneId` 分支。
