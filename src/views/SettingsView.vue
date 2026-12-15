@@ -340,7 +340,7 @@
               <button
                 class="settings-archive__acknowledge"
                 type="button"
-                @click="ui.corruptedNotice = []"
+                @click="acknowledgeCorrupted()"
               >
                 知道了
               </button>
@@ -619,6 +619,7 @@ import { useGameStore } from "@/stores/game";
 import { useUiStore } from "@/stores/ui";
 import { engine } from "@/core/engine";
 import { saveReader } from "@/core/singleWriter";
+import { forgetCorruptedNotice } from "@/utils/storage";
 import {
   finishSaveImport,
   importSaveText,
@@ -683,6 +684,11 @@ const corruptKeys = computed(() =>
 );
 /** 备份写不进时,preflightScan 会保留原分片供下次重试 */
 const sourceKeys = computed(() => corruptedNotice.value.map(storageKey).join("、"));
+
+function acknowledgeCorrupted(): void {
+  ui.corruptedNotice = [];
+  forgetCorruptedNotice();
+}
 
 /** 最近一条异常(诊断块里只展示这一条,其余随复制/导出带走) */
 const latestError = computed(() => diag.errors[diag.errors.length - 1] ?? null);

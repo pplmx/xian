@@ -8232,3 +8232,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - `ImportInspect.exportedAt` 改为可空；设置页只在有值时印「导出 <时间>」。
 - `audit10Residual.spec` 补「缺 exportedAt：校验放行 / inspect 非空 / exportedAt=null /
   界面条件渲染」回归。
+
+## 第六十五批：坏片提示跨重启保留（B12）
+
+- `preflightScan` 首次隔离坏分片后，下一次启动扫不到坏片，`corruptedNotice`
+  只剩内存态、「知道了」之前重启就消失（`game` 坏片时设置页还被挡在欢迎页）。
+- 本作键域内新增 `xuanshu.notice.corrupt` 作持久备注：`rememberCorruptedNotice`
+  合并上次 + 本次坏片，`recallCorruptedNotice` 启动读回，设置页「知道了」调
+  `forgetCorruptedNotice` 清掉；重置/导入随本作键域一起清理。
+- `audit10Residual.spec` 补 remember/recall/forget 往返与坏值回空、main/settings
+  读写同源判据。

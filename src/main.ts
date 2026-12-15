@@ -8,7 +8,12 @@ import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { Capacitor } from "@capacitor/core";
 import App from "./App.vue";
 import { router } from "./router";
-import { blockSaveWrites, prepareLocalSave } from "./utils/storage";
+import {
+  blockSaveWrites,
+  prepareLocalSave,
+  recallCorruptedNotice,
+  rememberCorruptedNotice,
+} from "./utils/storage";
 import { acquireSaveWriterRole } from "./core/singleWriter";
 import { recordRuntimeDiagnostic, summarizeError } from "./core/diagnostics";
 import { useUiStore } from "./stores/ui";
@@ -75,8 +80,10 @@ app.mount("#app");
  */
 scheduleLateKaiFaces();
 
-if (corrupted.length > 0) {
-  useUiStore().corruptedNotice = corrupted;
+const corruptNotice = isSaveWriter ? [...new Set([...recallCorruptedNotice(), ...corrupted])] : [];
+if (corruptNotice.length > 0) {
+  useUiStore().corruptedNotice = corruptNotice;
+  rememberCorruptedNotice(corruptNotice);
   useUiStore().toast("检测到部分存档数据异常,已跳过损坏内容,原档保留在本机", "warn");
 }
 

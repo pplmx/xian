@@ -3,7 +3,7 @@
  * D1 往生三程可退出、D2 转世清旧世离线回执、D3 坏 createProfile 不崩、
  * D4 突破失败不印「→ 同境」、D5 道号留白占位符不再显示新草稿。
  */
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
 import { readSource } from "@/test/readSource";
 import { useGameStore } from "@/stores/game";
@@ -78,6 +78,43 @@ describe("B11 缺 exportedAt 的档：确认框与导入判同一结论", () => 
     expect(info!.exportedAt).toBeNull();
     const settings = readSource("src/views/SettingsView.vue");
     expect(settings).toContain('v-if="importInspect.exportedAt !== null"');
+  });
+});
+
+describe("B12 坏片提示跨重启保留，直到玩家确认", () => {
+  it("remember → recall 往返；forget 后清空；值不是数组时回空", async () => {
+    const { rememberCorruptedNotice, recallCorruptedNotice, forgetCorruptedNotice } =
+      await import("@/utils/storage");
+    const disk = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => void disk.set(k, v),
+      removeItem: (k: string) => void disk.delete(k),
+      key: (i: number) => [...disk.keys()][i] ?? null,
+      get length() {
+        return disk.size;
+      },
+      clear: () => disk.clear(),
+    });
+    try {
+      rememberCorruptedNotice(["player", "quests", "player"]);
+      expect(recallCorruptedNotice()).toEqual(["player", "quests"]);
+      forgetCorruptedNotice();
+      expect(recallCorruptedNotice()).toEqual([]);
+      disk.set("xuanshu.notice.corrupt", JSON.stringify({ bad: true }));
+      expect(recallCorruptedNotice()).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("main 合并上次提示，设置页确认时清掉持久记录", async () => {
+    const main = readSource("src/main.ts");
+    expect(main).toContain("recallCorruptedNotice()");
+    expect(main).toContain("rememberCorruptedNotice(corruptNotice)");
+    const settings = readSource("src/views/SettingsView.vue");
+    expect(settings).toContain("forgetCorruptedNotice()");
+    expect(settings).toContain("acknowledgeCorrupted()");
   });
 });
 

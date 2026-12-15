@@ -625,6 +625,43 @@ export function prepareLocalSave(): string[] {
   return [...corrupted];
 }
 
+/**
+ * 坏片提示跨重启保留（B12）：`preflightScan` 首次已把坏分片隔离成 `corrupt.*`
+ * 备份并移走主键，重启后扫描不到坏片，提示会「第一次有、之后消失」，玩家回头
+ * 找原因时只剩一句「灵石怎么没了」。把已报告的 store id 记在本作键域里，
+ * 直到玩家在设置页点「知道了」；重置/导入会随本作键域一起清掉。
+ */
+const CORRUPT_NOTICE_KEY = `${SAVE_PREFIX}notice.corrupt`;
+
+export function recallCorruptedNotice(): string[] {
+  try {
+    const raw = localStorage.getItem(CORRUPT_NOTICE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberCorruptedNotice(ids: readonly string[]): void {
+  if (writesBlocked || ids.length === 0) return;
+  try {
+    localStorage.setItem(CORRUPT_NOTICE_KEY, JSON.stringify([...new Set(ids)]));
+  } catch {
+    // 写不进就只保留本次内存提示；不因一条备注挡住启动
+  }
+}
+
+export function forgetCorruptedNotice(): void {
+  if (writesBlocked) return;
+  try {
+    localStorage.removeItem(CORRUPT_NOTICE_KEY);
+  } catch {
+    // 删不掉下一次仍会提示；比静默丢掉记录安全
+  }
+}
+
 function migrateLegacyPrefixSafely(): void {
   try {
     migrateLegacyPrefix();
