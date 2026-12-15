@@ -1648,25 +1648,28 @@ const modeRows = computed(() => {
           boss: foeSet.boss,
           plannedBattles: plan.battles,
           rules: tripRules,
+          winsBefore: region ? adventure.winsIn(region.id) : 0,
+          cleared: region ? adventure.cleared.includes(region.id) : false,
         })
       : null;
+    const rewardTotal = rewardLineFor(m.id, region).total;
     return exploreModeRow({
       plan,
       materialsPerBattle: expectedMaterialsPerBattle({
         bias: currentWorldBias(),
         mods: player.finalStats.mods,
-        rewardMult: EXPLORE_MODES[m.id].rewardMult,
+        rewardMult: rewardTotal,
         isBoss: false,
         luck: 0,
       }),
       equipBattlesPerPiece: expectedEquipmentBattlesPerPiece({
         mods: player.finalStats.mods,
-        rewardMult: EXPLORE_MODES[m.id].rewardMult,
+        rewardMult: rewardTotal,
         isBoss: false,
       }),
       pillBattlesPerPiece: expectedPillBattlesPerPiece({
         bias: currentWorldBias(),
-        rewardMult: EXPLORE_MODES[m.id].rewardMult,
+        rewardMult: rewardTotal,
         isBoss: false,
       }),
       risk: m.risk,
@@ -1700,10 +1703,8 @@ const modeRows = computed(() => {
        * 一直在到账、界面一个字都没说。危险那一半说了、收益那一半没说,
        * 比两边都不说更糟(见 `rewardLineFor` 的注释)。
        */
-      ...(() => {
-        const r = rewardLineFor(m.id, region);
-        return { rewardTotal: r.total };
-      })(),
+      rewardTotal,
+      expectedWins: viability?.expectedWins ?? plan.battles,
       /*
        * 行囊还能再装几件 —— 整趟的装备期望远超这个数时,模式窗要把差额说出来。
        * 只算**包里的**,不算已穿在身上的(那 120 格是包,不是全身)。

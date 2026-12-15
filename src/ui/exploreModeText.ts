@@ -182,9 +182,13 @@ export function exploreModeRow(input: {
   viabilityText?: string | null;
   /** 这一档是否「多半走不完 / 必败」—— 由 `core/tripViability` 的读数给出 */
   viabilityHopeless?: boolean;
+  /** 预计能打赢几场（tripViability.expectedWins）；不给退回计划场次 */
+  expectedWins?: number;
 }): ExploreModeRow {
   const { plan } = input;
   const mode = EXPLORE_MODES[plan.mode];
+  // 整趟产出按「打得赢几场」算，而不是计划场次（D3；p=0 时产出应为 0）
+  const tripBattles = Math.max(0, input.expectedWins ?? plan.battles);
   return {
     id: plan.mode,
     name: mode.name,
@@ -195,16 +199,16 @@ export function exploreModeRow(input: {
     events: plan.events,
     cadenceText: `约每 ${countText(plan.cadenceSec)} 秒一场`,
     materialsPerBattle: countText(input.materialsPerBattle),
-    materialsPerTrip: countText(input.materialsPerBattle * plan.battles),
-    equipPerTrip: perTrip(input.equipBattlesPerPiece, plan.battles),
+    materialsPerTrip: countText(input.materialsPerBattle * tripBattles),
+    equipPerTrip: perTrip(input.equipBattlesPerPiece, tripBattles),
     equipOverflow: Math.max(
       0,
       Math.round(
-        (input.equipBattlesPerPiece ? plan.battles / input.equipBattlesPerPiece : 0) -
+        (input.equipBattlesPerPiece ? tripBattles / input.equipBattlesPerPiece : 0) -
           Math.max(0, input.bagFree),
       ),
     ),
-    pillPerTrip: perTrip(input.pillBattlesPerPiece, plan.battles),
+    pillPerTrip: perTrip(input.pillBattlesPerPiece, tripBattles),
     rewardMult: mode.rewardMult,
     dangerMult: mode.dangerMult,
     rewardTotal: input.rewardTotal ?? mode.rewardMult,

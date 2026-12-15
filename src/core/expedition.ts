@@ -301,10 +301,7 @@ function fightStep(
     ...run,
     rows: [...run.rows, row],
     totalRounds: run.totalRounds + result.rounds,
-    carriedHpPct: Math.min(
-      startCap,
-      result.playerHpPct + world.healBetweenPct * (baseRules?.healMult ?? 1),
-    ),
+    carriedHpPct: Math.min(startCap, result.playerHpPct + world.healBetweenPct),
   };
   const pact = run.pactId ? pactDef(run.pactId) : undefined;
   const outcome = (type: StepOutcome["type"], rewardDaoSource: number): StepOutcome => ({
@@ -764,7 +761,12 @@ export function forecastExpedition(
   const pact = pactId ? pactDef(pactId) : undefined;
   // 预估须与真打同源:择了门就把门也算进去,否则玩家看到的胜算与实战不符
   const rules = chainRules(currentDaoRules(), world.rules, pactRules(pact), gateRulesOf(gateId));
-  const opts = pact?.special === "endHp80" ? { minHpAfterFight: PACT_END_HP_FLOOR } : {};
+  const baseOpts = pact?.special === "endHp80" ? { minHpAfterFight: PACT_END_HP_FLOOR } : {};
+  const opts = {
+    ...baseOpts,
+    // 与实战 fightStep 的逐胜叠层同源（D6）：推演缺了这一项会低报剑道/杀伐道胜率
+    perWinPlayerMods: perWinModsOf(useEndgameStore().daoPath),
+  };
   /**
    * 推演用的种子。
    *
@@ -822,7 +824,8 @@ export function forecastExpedition(
     let wins = 0;
     const styleRng = rngFor(pi + 1);
     for (let i = 0; i < 5; i += 1) {
-      if (runGauntlet(styleSnap, simFoes, rules, world.healBetweenPct, styleRng, opts).cleared)
+      // 可行流派是「标准模拟空间」：保留旧口径，不把玩家道途的逐胜叠层算进流派比较
+      if (runGauntlet(styleSnap, simFoes, rules, world.healBetweenPct, styleRng, baseOpts).cleared)
         wins += 1;
     }
     if (wins / 5 >= 0.4) viableStyles += 1;

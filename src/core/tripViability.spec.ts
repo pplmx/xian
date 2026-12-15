@@ -118,6 +118,7 @@ describe("这一趟能走多远 · 读数", () => {
       surviveChance: 0,
       retention: 2 / 247,
       blocker: "none" as const,
+      bossIn: null,
     };
     const text = tripViabilityText(v)!;
     expect(text).toContain("多半走不完");

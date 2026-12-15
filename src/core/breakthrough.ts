@@ -362,6 +362,7 @@ export function attemptBreakthrough(): BreakthroughView | null {
 
   let success: boolean;
   let tribulationLog: string[] = [];
+  let prepUsed = false;
   /**
    * 这一场渡劫掷中的劫型 —— 小境界突破没有劫,给空串。
    *
@@ -378,6 +379,7 @@ export function attemptBreakthrough(): BreakthroughView | null {
     if (success) track("tribulations");
   } else {
     // 无劫突破消费掉就绪的准备加成(info.rate 已并入,见 breakthroughInfo peek)
+    prepUsed = breakthroughPrepState().ready;
     consumeBreakthroughPrep();
     success = rng.chance(info.rate);
   }
@@ -468,7 +470,6 @@ export function attemptBreakthrough(): BreakthroughView | null {
      * 准备状态一定已是空的(判定时取走了),所以照实说「要再准备一次」——
      * 若哪天结算改成失败返还,这条会自己变得不再成立,判据与代码一起提醒。
      */
-    const prepUsed = !breakthroughPrepState().ready;
     const parts: string[] = [];
     if (sparedByHeritage) {
       parts.push("渡劫跬步护住了这一身修为");

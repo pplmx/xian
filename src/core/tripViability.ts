@@ -91,10 +91,16 @@ export interface TripViability {
    * 而玩家真实遭遇的是「打到第 10 胜就断」。
    */
   blocker: "none" | "mob" | "boss";
+  /** 还要赢几场才遇首领（0=下一战即是；null=已靖/无首领） */
+  bossIn: number | null;
 }
 
 export interface TripViabilityInput {
   playerSnap: CombatantSnap;
+  /** 本世已在这片地界赢了几场（adventure.winsIn） */
+  winsBefore?: number;
+  /** 已靖：不再出区域之主 */
+  cleared?: boolean;
   /** 普通战的敌人快照 —— 从本世路线取（与 `runBattle` 的 `placeContent` 同源） */
   foes: readonly CombatantSnap[];
   /**
@@ -133,7 +139,13 @@ export interface TripViabilityInput {
  * 每场都独立掷（与 `runBattle` 的独立结算一致），故「活到第 k 场」的概率是
  * 前面每一场胜率之积 —— 逐场累乘就是它的期望形式。
  */
-function simulateTrip(input: { mobRate: number; bossRate: number | null; planned: number }): {
+function simulateTrip(input: {
+  mobRate: number;
+  bossRate: number | null;
+  planned: number;
+  winsBefore?: number;
+  cleared?: boolean;
+}): {
   expectedBattles: number;
   expectedWins: number;
   surviveChance: number;
@@ -141,16 +153,20 @@ function simulateTrip(input: { mobRate: number; bossRate: number | null; planned
 } {
   const { mobRate, bossRate, planned } = input;
   let battles = 0;
-  let wins = 0;
+  let wins = Math.max(0, Math.floor(input.winsBefore ?? 0));
   let alive = 1; // 「活到这一场之前」的概率
   let expectedBattles = 0;
   let expectedWins = 0;
-  let bossSeen = false;
+  let bossSeen = input.cleared === true;
   /** 死掉的那一场是首领还是小怪 */
   let diedAt: TripViability["blocker"] = "none";
 
   while (battles < planned && alive > 0) {
-    const isBoss = bossRate !== null && !bossSeen && wins + 1 === EXPLORE_BOSS_AFTER_WINS;
+    // 已累计的胜场来自 adventure.winsIn：winsBefore=10 时下一战就是首领（D2）
+    const isBoss =
+      bossRate !== null &&
+      !bossSeen &&
+      (wins >= EXPLORE_BOSS_AFTER_WINS || wins + 1 === EXPLORE_BOSS_AFTER_WINS);
     const rate = isBoss ? bossRate : mobRate;
     // 活到这一场的概率 = 之前全胜的概率；这一场本身的期望就从它算起
     expectedBattles += alive;
@@ -166,6 +182,8 @@ function simulateTrip(input: { mobRate: number; bossRate: number | null; planned
     alive *= rate;
     battles += 1;
     wins += 1; // 只累乘「活下来」的那一支；胜场统计走上面的期望
+    // once 节奏：击败首领即靖，此后不再出首领
+    if (isBoss) bossSeen = true;
   }
   return {
     expectedBattles,
@@ -184,6 +202,8 @@ export function tripViability(input: TripViabilityInput): TripViability {
   const n = hasFoes ? Math.max(1, Math.floor(input.samples ?? TRIP_PROBE_SAMPLES)) : 0;
   const rng = new RandomService(mulberry32(input.seed ?? 20261114));
   const boss = input.boss ?? null;
+  const winsBefore = Math.max(0, Math.floor(input.winsBefore ?? 0));
+  const cleared = input.cleared === true;
 
   let wins = 0;
   for (let i = 0; i < n; i += 1) {
@@ -198,7 +218,7 @@ export function tripViability(input: TripViabilityInput): TripViability {
    * 取样场数可比照小怪,因为这一项唯一的用途是「打不打得过它」这个二值判断。
    */
   let bossRate: number | null = null;
-  if (boss && n > 0) {
+  if (boss && n > 0 && !cleared) {
     let bossWins = 0;
     for (let i = 0; i < n; i += 1) {
       if (resolveCombat({ ...input.playerSnap }, { ...boss }, rng, input.rules).win) bossWins += 1;
@@ -206,7 +226,13 @@ export function tripViability(input: TripViabilityInput): TripViability {
     bossRate = bossWins / n;
   }
 
-  const sim = simulateTrip({ mobRate, bossRate, planned });
+  const sim = simulateTrip({ mobRate, bossRate, planned, winsBefore, cleared });
+  const bossIn =
+    bossRate === null
+      ? null
+      : winsBefore >= EXPLORE_BOSS_AFTER_WINS
+        ? 0
+        : EXPLORE_BOSS_AFTER_WINS - winsBefore;
   const survivalOfFull = planned === 0 ? 1 : sim.surviveChance;
   return {
     battleWinRate: mobRate,
@@ -224,6 +250,7 @@ export function tripViability(input: TripViabilityInput): TripViability {
             ? "mob"
             : "none"
           : "none",
+    bossIn,
   };
 }
 
@@ -267,6 +294,9 @@ export function tripViabilityText(v: TripViability): string | null {
     v.bossWinRate <= 0.05 &&
     v.expectedWins <= EXPLORE_BOSS_AFTER_WINS
   ) {
+    if (v.bossIn === 0) return `单场 ${pct}% · 下一战即是此地之主`;
+    if (v.bossIn !== null && v.bossIn !== EXPLORE_BOSS_AFTER_WINS)
+      return `单场 ${pct}% · 打不过此地之主 · 再胜 ${v.bossIn} 场遇首领`;
     return `单场 ${pct}% · 打不过此地之主 · 攒到第 ${EXPLORE_BOSS_AFTER_WINS} 胜就断`;
   }
   if (v.surviveChance >= 0.5) {

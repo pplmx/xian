@@ -6382,3 +6382,1201 @@ Space（普通链接 Space 不激活），且未判 `e.repeat`，属于低危行
    后再夹。
 9. **遗留**：§107 的两个修复副作用；D1–D7 修复后需由 Lead 重建 `dist/` 并跑完整
    `layout-check` / `ui-smoke` 或至少定向真浏览器复核，再决定是否把对应判据入仓。
+
+# 第十三轮：战斗 / 历练 / 秘境 / 突破 / 渡劫 读数与结算同源审计（基线 HEAD `b8c7b497`）
+
+基线 HEAD `b8c7b497`（审计开始时工作区干净）。本轮只读：未改产品源码、未提交 git；
+唯一仓库改动是本文件。所有 `file:line` 按基线 HEAD 引用；写入时工作区出现 Lead 的
+并发修复（非本任务所写，见 §一百一十六 116.2）。真缺陷已先报 Lead；临时探针 spec
+全部跑完即删（未入库、未保留）。
+
+## 一百零九、结论摘要（第十三轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead，基线实测） | 9 | D1 远征场间回血被 `healMult` 再折一次；D2 出行窗「打不打得过」忽略累计胜场/已靖；D3 出行窗整趟产出未乘期望胜场；D4 区域事件 `rewardMult` 未进整趟产出；D5 突破/渡劫失败弹窗「下一次突破仍需重新准备」恒真且大关不适用；D6 远征天道推演漏逐胜叠层；D7 异途契敌人层级 +1 未接离线与出行窗；D8 渡劫择日把今日劫型解法套给未来日；D9 渡劫择日 day 编号被预过滤重复天时压缩 |
+| 新登记边界 / 观察 | 4 | B1 古墓 `eventMult=1.5` 无消费点；B2 战斗日志漏被动回血/吸血/溢疗成盾；B3 `CombatPanel` 超 100 行战报的回放终点/计数；B4 远征准备「启程」与虚界「再窥」的可点后拒 |
+| 误报排除 / 已守复核 | 12 类 | 出行规模账、秘境预览/实战/战利/终层/逐出/弃境、秘境 healMult 边界、突破实扣与渡劫数学同源、结果弹窗、引气静养/面壁、战斗 stats 与日志伤害和、掉落漏斗与重复法宝折悟道、重复领取/失败回滚等 |
+
+九条真缺陷的共同形状是**界面读数的装配点与结算输入不同源**：要么预估少乘一个
+实际结算会乘的倍率（D1、D4、D6、D7），要么预估用了一套过时的输入状态（D2、D3、
+D8、D9），要么弹窗文案的条件与结算分支不是同一件事（D5）。它们之所以没被既有
+判据拦住，是因为既有 spec 每条只钉了「函数本身算得对」或「文案里有没有那句话」，
+没有一条把**装配点的实参**和**结算点的实参**对在一起。
+
+## 一百一十、口径与覆盖
+
+```text
+任务        第十三轮 UI 同源审计：战斗 / 历练 / 秘境 / 远征 / 突破 / 渡劫 读数与结算
+历练        core/{exploration,explorationPlan,tripViability,loot,regionEvent,offline}.ts
+            views/AdventureView.vue、components/adventure/{CombatPanel,BattleIntelPanel,SecretRealmCard}.vue
+            stores/adventure.ts、ui/{adventureText,exploreModeText}.ts
+秘境        core/secretRealm.ts、data/secretRealms.ts、SecretRealmCard.vue
+远征        core/{expedition,gauntlet,daoDepth,endgameService}.ts、data/endgame.ts
+            components/celestial/ExpeditionPanel.vue、views/CelestialView.vue
+突破 / 渡劫  core/{breakthrough,tribulationDecision,earlyGameService,linggenAffinity,weather,qiRepair,faceWall}.ts
+            components/cultivation/{BreakthroughCard,TribulationPanel,BreakthroughResultDialog}.vue
+            ui/{heavenInsightPreview,heavenInsightPreview 等}.ts、views/CultivationView.vue
+战斗        core/{combat,battleAnalysis,formulas}.ts、ui/{combatChips,combatLogTone}.ts
+            CombatPanel.vue / BattleIntelPanel.vue
+奖励与掉落   core/{loot,eventEngine,offline,secretRealm,expedition}.ts、stores/{inventory,resources}.ts
+参考档案    第四 ~ 第十二轮本文件、docs/design.md:4599-4680、14180-14240、docs/development.md:8890-8960、
+            21135-21175、docs/verification/property-tests.md:2750-2830、invariants.md:428,536,881,2210,2293
+```
+
+覆盖的既有判据（本轮实跑）：`tripViability.spec`、`explorationPlan.spec`、
+`exploration.spec`、`exploreModes.spec`、`secretRealm.spec`、`secretRealmHealScope.spec`、
+`secretRealmCostScaling.spec`、`expedition.spec`、`expeditionPrep.spec`、
+`breakthroughFlow.spec`、`breakthroughNext.spec`、`breakthroughCost.spec`、
+`breakthroughRateCap.spec`、`combat.spec`、`combatLogEvents.spec`、`battleAnalysis.spec`、
+`battleStatsDisplay.spec`、`ui/tribulationWaitPayoff.spec`、`ui/breakthroughFailInjury.spec`、
+`regionEvent.spec`、`phase31LinkAudit.spec`、`trialEncounterBind.spec`、
+`lifeTrialService.spec`、`loot.spec`、`engineDropsParity.spec`、`engineSettlementParity.spec`、
+`adventureRewardLine.spec`、`adventurePreviewCaveat.spec`。
+
+## 一百一十一、审计表
+
+`判定` 列：真缺陷 / 边界 / 已守 / 观察。行号按基线 HEAD `b8c7b497`。
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 出行窗规模账：时长、场次、际遇 | `core/explorationPlan.ts:57-95`、`AdventureView.vue:1620-1642` | `encountersIn = floor(时长×speed/间隔)`；`events = round(encounters×chance)`；`battles+events=encounters`；四档严格递增（`explorationPlan.spec` 16 条） | 已守 |
+| 2 | 出行窗期望产出（不含事件倍率时） | `core/loot.ts:416-563`、`AdventureView.vue:1655-1671` | 材料/装备/丹药三处 `expected*` 与 `afterWin` 的人 `dropEntriesFor` 同表；`rewardMult` 一致时逐项对上 | 已守（事件日见 D4） |
+| 3 | 出行窗「收益 ×N · 敌势 ×N」来源 | `AdventureView.vue:1556-1578,1680-1709`、layout-check 妖潮场景 | `rewardTotal = 档位×事件`、`dangerTotal = 档位×灵兽×事件`；真渲染验妖潮日报 ×1.2（layout-check） | 已守（但整趟产出未跟，见 D4） |
+| 4 | 出行窗「打不打得过」算术与文案分档 | `core/tripViability.ts:113-235,246-289` | p=0→期望胜场 0、排到 1 场；p=1→plan；三档文本（必败/首领必败/打满/多半走不完）由 `expectedWins/surviveChance` 读 | 算术与分档已守 |
+| 5 | 出行窗首领门槛 | `core/tripViability.ts:153,265-271`、`core/exploration.ts:383-384`、`CombatPanel.vue:586` | 窗里固定「第 10 胜出首领」；实际 `winsUntilRegionBoss(regionWins, cleared)`；已靖为 null、累计 10 胜时下一战即首领；CombatPanel 读的是实际值 | **真缺陷 D2** |
+| 6 | 出行窗「整趟约 N 件」乘子 | `core/tripViability.ts:82-86`、`ui/exploreModeText.ts:198-207`、`AdventureView.vue:1645-1671` | 文档与提交声称乘子必须是期望胜场；`expectedWins/retention` 全仓无 UI 消费；`exploreModeRow` 恒乘 `plan.battles`。弱号 p=0 仍印「整趟约 装备 40.9 件…」 | **真缺陷 D3** |
+| 7 | 区域事件 `rewardMult` 进整趟产出 | `AdventureView.vue:1655-1670`、`core/exploration.ts:462-465` | 收益格已报妖潮 ×1.2；实际 `afterWin` 吃 `mode×regReward`；三处 `expected*` 只传档位倍率，少报 10–20% | **真缺陷 D4** |
+| 8 | 异途契敌人层级 +1 | `core/lifeTrialService.ts:52-54`、`core/exploration.ts:421`、`core/offline.ts:504,543`、`AdventureView.vue:1612` | 在线 `runBattle` 加 `lifeTrialEnemyTierBonus()`；离线小怪/首领与出行窗 `tripFoeSnaps` 都用 `region.tier` 原值 | **真缺陷 D7** |
+| 9 | 区域事件 `eventMult`（事件率修正） | `core/regionEvent.ts:40,53,66`、`core/exploration.ts:616-621`、`phase31LinkAudit.spec.ts:143-146` | 古墓开启 `eventMult=1.5`；全仓无消费点；激活古墓后 `exploreEventChance` 前后同为 0.176 | **边界 B1** |
+| 10 | 战斗后会话账与收尾回执 | `core/exploration.ts:197-252,454-481`、`ui/adventureText.ts:23-91` | session 的灵石/修为/悟道/拾获/尘取 `afterWin` 真实入账与连胜赏格；`stopExploration` 的 `lastTrip` 同源；`exploration.spec` 27 条 | 已守 |
+| 11 | 收兵二段确认与「算不算一趟」 | `CombatPanel.vue:515-545`、`core/exploration.ts:202` | `leaveAskText` 从 `EXPLORE_TRIP_MIN_BATTLES` 现算，与 `track("explores")` 门槛同数；有真浏览器既有门 | 已守 |
+| 12 | 历练的体力 / 次数门槛 | 全仓 grep `stamina` / `energy` / 历练次数 | 本作不存在体力或历练次数门槛；只有已殁、闭关、在途、路线/已靖四类门，均在 `startExploration` 与 `chooseMode` 报因 | 观察（无此机制，非缺口） |
+| 13 | 秘境入界门槛、代价与「尚差」 | `core/secretRealm.ts:139-185`、`SecretRealmCard.vue:246-289`、`secretRealmCostScaling.spec` | `canPay` / `payText` / `entryCostOf` 与 `enterSecretRealm` 共用同一代价函数；灵石按 tier、道源按 `daoSourceCostAt` 抬；付不起报差额且不落状态 | 已守 |
+| 14 | 秘境预览与实战同源（敌/层规则/携带气血） | `core/secretRealm.ts:301-356,359-373`、`SecretRealmCard.vue:62-105` | 入/再入时定档 `state.foe`；`layerRules = min(本境 startCap, carried)`；预览与实战同 `state.foe`、同 `rules`；预览用局部随机流不耗实战骰子 | 已守 |
+| 15 | 秘境战利 / 终层奖励 / 逐出文案 | `core/secretRealm.ts:276-290,376-422`、`SecretRealmCard.vue:90-110` | 预览 `secretLayerReward(tier, layer, def.rewardMult)` 与实发同函数；终层悟道 `SECRET_FINAL_WUDAO`、逐出 `SECRET_MAX_LOSSES` 现算；`lossesLeft` 与 `fightSecretLayer` 同式 | 已守 |
+| 16 | 秘境「战内禁疗」vs 层间回血 | `core/secretRealm.ts:330-334,393,420`、`secretRealmHealScope.spec` | `rules.healMult` 只乘 `healSelf`；层间 `healBetweenPct` 不乘；四个禁疗 desc 已点明「战内」 | 已守 |
+| 17 | 秘境重复进入 / 终层清空 / 弃境 | `core/secretRealm.ts:183-185,383-391,425-428` | 已在境中拒绝；终层胜后 `setSecretRealm(null)`；再调 `fightSecretLayer` 返回 null；弃境清状态而战利不退 | 已守 |
+| 18 | 远征入界扣费与不足拒绝 | `core/expedition.ts:372-376`、`expedition.spec` | 扣的正是 `world.entryCost`；道源不足拒绝且不记账；`addDaoSource` 为 0 时不开船 | 已守 |
+| 19 | 远征规则同源（道途×世界×契约×门×节点） | `core/expedition.ts:162-186`、`expeditionRules` 弃用点、`qimenGateFuzz` | 实战 `fightStep`、预览 `previewFight`、`forecastExpedition` 与 `expedition.spec` 共用 `expeditionRules`；门/节点覆盖顺序同一链 | 已守 |
+| 20 | 天机透视（单场预览） | `core/expedition.ts:540-620`、`expeditionPrep.spec` | `withCarriedHp` 将残血带入；`runSnap` 吃封印与逐胜叠层；`previewRngFor` 局部流不推进实战；赤炎天/血契预警已报出 | 已守 |
+| 21 | 远征场间回血 × `healMult` | `core/expedition.ts:304-307`、`core/gauntlet.ts:375`、`docs/verification/property-tests.md:2757-2820` | 实际 `carriedHpPct = min(startCap, hp + healBetween × healMult)`；`runGauntlet`（推演/平衡门）与秘境都不乘；提交 `7feb5e0c` 明言已回滚；种子 1 实测赤炎天 hp 0.292791→0.617791（应 0.792791），血契→0.292791 | **真缺陷 D1** |
+| 22 | 远征天道推演逐胜叠层 | `core/expedition.ts:764-829`、`explore.ts:143-149,328`、`challenge.ts:172` | 实战 `runSnap` 加 `perWinModsOf(daoPath) × winStacks`；`forecastExpedition` 两处 `runGauntlet` 的 opts 无 `perWinPlayerMods`；赤炎天剑道 0.625→0.875、4★→5★ | **真缺陷 D6** |
+| 23 | 远征沿途道源 / 破界底赏 / 契约 / 星象 / 速战赏 | `core/expedition.ts:208-264,328-332`、`ExpeditionPanel.vue:120-185,540-600` | `settle = floor((rewardDaoSource + bonus) × pact.sourceMult × (1+speedBonus) × starFavor)`；星象只 starTied 世界且夹 [1,1.25]；面板/预告同源 | 已守 |
+| 24 | 远征失败 / 契约违例 / 中道而返 | `core/expedition.ts:270-340,430-436`、`ExpeditionPanel.vue` | 首战败/契约违例/界主败都清 `worldRun` 并记痕；中道不退并提示沿途道源尽失；`lost`/`pactBroken` 返回 reward 0 | 已守 |
+| 25 | 远征按钮禁用与原因 | `ExpeditionPanel.vue:205-310,540-570`、`core/expedition.ts:359-376,707-720` | 在途/道源短置灰并报「尚差」；未择道途时「启程」仍亮、点后 toast 拒；虚界在途时「再窥」仍亮、点后 toast 拒 | **边界 B4**（低危） |
+| 26 | 破境门槛与实扣灵气 | `core/breakthrough.ts:237-275,351-362`、`breakthroughFlow.spec` | `breakthroughInfo().ready/reason/qiCost` 与尝试分支同一判定；尝试先扣 `qiCost`；不足/修为未满不扣一分 | 已守 |
+| 27 | 小进阶成功率、封顶、准备与天时 | `core/breakthrough.ts:243-263`、`BreakthroughCard.vue:36-117,325-375` | rateRaw/rate/rateOverflow 计算与 `BT_MAX_RATE` 同源；准备加成仅在 ready 时并入；天时也进破境幕；`expectedTries` 读同 rate | 已守 |
+| 28 | 失败代价：修为折损 / 重伤 / 渡劫跬步 | `core/breakthrough.ts:444-500`、`BreakthroughCard.vue:205-230` | `breakthroughFailLoss(refund)` 与结算同一乘法；`loseExpPct` 实扣；`injury` buff 与文案的时长/词条同源；`sparedByHeritage` 与扣修为同值 | 已守（除 D5） |
+| 29 | 突破失败弹窗「下一次突破仍需重新准备」 | `core/breakthrough.ts:372-383,471,494`、`BreakthroughCard.vue:285-300`、`docs/design.md:14192` | `prepUsed = !breakthroughPrepState().ready` 恒真；静坐未就绪失败后 prep 仍 sitting；渡劫分支从不 `consumeBreakthroughPrep` 且大关隐藏准备区；四种情形都印该句 | **真缺陷 D5** |
+| 30 | 渡劫预览与结算数学同源 | `core/tribulationDecision.ts`、`core/breakthrough.ts:288-340`、`TribulationPanel.vue` | 共享 `sustainScore/guardScore/settlementResist/waveDamage/tribReduction/tribLowHpReduction/statFoldAt/currentTribulationRelief`；`runTribulation` 用 `targetMajor`、`todayWeather(targetMajor)`、`currentStatGuard`；劫型由结算回传、弹窗不重掷 | 已守 |
+| 31 | 渡劫结果弹窗 | `BreakthroughResultDialog.vue`、`core/breakthrough.ts:385-512` | 成功 / 失败标题、印面、大境 lore、劫相 `kind`、战报 `tribulationLog`、`nextStep` 均来自同一 `view`；第 10 轮 D4「失败印 X→X」修复复核仍在 | 已守（D5 除外） |
+| 32 | 渡劫「等一天值不值」未来日解法通道 | `BreakthroughCard.vue:496-508`、`ui/heavenInsightPreview.ts:176-238` | 调用方取今日劫型 `kind` 的 `currentTribulationRelief` 传给全部未来日；未来日劫型变则解法通道变；实测明日「中等 55.04%」实为「可渡 64.72%」，最优日从第 2 天错成第 4 天 | **真缺陷 D8** |
+| 33 | 渡劫「等一天值不值」day 编号 / 视野 | `BreakthroughCard.vue:497-500`、`ui/heavenInsightPreview.ts:211-235` | 调用方先滤掉全部与今日同名的天时，函数再按过滤后下标 +1；重复天时后的日子报早；实测第 5 天的 lingyu 报成第 3 天，horizonDays 4 | **真缺陷 D9** |
+| 34 | 引气静养 / 面壁破执 | `core/qiRepair.ts`、`core/faceWall.ts`、`CultivationView.vue:290-350` | `qiRepairView` 与 `repairWithQi` 共用 `isInjured`/`qiRepairCost`；`faceWallView` 与 `faceWallWithQi` 共用 `faceWallCost`；档位由 `faceWallRewardFor(heartDemonSpan())` 同源现算；差额/ETA 现算 | 已守 |
+| 35 | 战斗伤害、护盾、治疗、状态与结果同源 | `core/combat.ts:260-810`、`core/battleAnalysis.ts:216-320`、`CombatPanel.vue` | `CombatResult.stats` 由同一 `applyDamage/healSelf/gainShield` 累加；日志伤害行合计与 `stats.dealt/taken` 同源；`battleDataRows` 全读 `result.stats`；`combatLogEvents.spec`、`battleAnalysis.spec` 绿 | 已守（静默回血见 B2） |
+| 36 | 战斗日志漏被动回血 / 吸血 / 溢疗成盾 | `core/combat.ts:368-385,496-500,563-566` | 50 回合 regen 0.05 + lifesteal 0.3 对局：`stats.player.healed≈2087`、102 行日志中 0 行治疗/回血；`overhealShield` 与枯泽削盾同样不落字；与同文件 690 行自述纪律不一致 | **边界 B2** |
+| 37 | 超 100 行战报的回放终点与计数 | `CombatPanel.vue:430-433,445,764` | 上述 50 回合对局实际产生 102 行；`displayed` 到 100 时 `playbackDone` 即 true，`跳过播放` 消失、标题停在 `100 / 100 行`，而定时器仍继续播第 101–102 行 | **边界 B3** |
+| 38 | 掉落回执与唯一漏斗 | `core/loot.ts:156-260,416-563`、`engineDropsParity.spec`、`engineSettlementParity.spec` | 装备只走 `EQUIP_INTAKE`；灵石取 `STONE_SETTLEMENT` 实际入账；残页/丹药/法宝与重复法宝折悟道同回执；尘按折算实发；`DropSummary` 各字段与行囊/资源账同源 | 已守 |
+| 39 | 奖励重复领取 / 失败回滚 | `core/secretRealm.ts:183-185,383-391`、`core/expedition.ts:372-376,707-720`、`core/loot.ts` | 秘境已在不可重入、终层清空后再调用 null；远征在途拒/虚界失败退款/挑战变数先验后扣；`acquireEquipment(keepExactly)` 满包失败由调用方退款；本轮未发现新的重复领取或回滚缺口 | 已守 |
+| 40 | 「拾获」件数口径 | `core/loot.ts:61,594-629`、`engineDropsParity.spec:337`、`eventEngine.spec:167,299` | 按命中/堆叠计：残页×4 记 1 件、重复法宝记 0 件、自动回收装备仍计 1 件（与离线/事件同口径），既有判据钉死 | 已守（口径，非缺陷） |
+
+## 一百一十二、真缺陷（D1–D9，基线实测）
+
+### 112.1 D1 远征场间回血被 `healMult` 再折一次：血契实战封死场间回血
+
+**实现。** `fightStep` 结算下一场携带气血时：
+
+```ts
+// src/core/expedition.ts:304-307（基线）
+carriedHpPct: Math.min(
+  startCap,
+  result.playerHpPct + world.healBetweenPct * (baseRules?.healMult ?? 1),
+),
+```
+
+**同一概念的其他三处口径。**
+
+- `core/gauntlet.ts:375`（`forecastExpedition`、试炼、天道变数、忆战、重写、挑战与
+  平衡审计全走它）：`carried = Math.min(startCap, result.playerHpPct + healBetweenPct)`，
+  **不乘** `rules.healMult`。
+- `core/secretRealm.ts:393,420`：层间回血同样**不乘** `rules.healMult`；
+  `secretRealmHealScope.spec` 明文把两条机制分开：`rules.healMult` 是战斗之内的
+  每一口治疗，`healBetweenPct` 是层间回血。
+- `docs/verification/property-tests.md:2757-2820` 与 `invariants.md:2293`
+  记录并证明「`healMult` 全仓唯一消费点是 `core/combat.ts` 的 `healSelf`」。
+- 提交 `7feb5e0c` 的 message 明写：「血契 #1（场间回血乘 healMult）已试并回滚：
+  实测令赤炎天可行流派从 ≥3 掉到 1-2、血契×赤炎天无解，踩 balance 护栏……
+  证血契不封场间回血是设计平衡，卡面『一切治疗无效』偏强属文案口径，暂不改。」
+  该提交的 diff 却把 `* (baseRules?.healMult ?? 1)` 留在了 `fightStep`。
+
+**实测（R1，真 Pinia + `startWorldExpedition`，全局 rng 钉 seed=1）。**
+
+```text
+场景：赤炎天 / 真仙(major=9, sub=9) / 5 件细品 tier20 / 剑道 / 入界价照扣
+无契：  首战胜后 hpLeftPct 0.2927908447327953
+        实际 carriedHpPct 0.6177908447327953  (= hp + 0.5 × 0.65)
+        按设计/推演应为    0.7927908447327954  (= hp + 0.5)
+血契：  首战胜后 hpLeftPct 0.2927908447327953
+        实际 carriedHpPct 0.2927908447327953  (= hp，场间回血被 healMult=0 吃光)
+        按设计/推演应为    0.7927908447327954
+```
+
+**影响。** 实战远征比「天道推演（`forecastExpedition`）」「试炼/变数推演」与全部
+平衡门更严：赤炎天、星陨天、无生天（healMult 0.65/0.75/0.3）等世界场间恢复被
+二次折减；血契在实战中出现「场间回血也被封」这一本应被回滚的效果，且不会被任何
+现有 spec 发现（它们都跑 `runGauntlet`，不跑 `fightStep`）。
+
+**修复建议（本任务只报告）。** 把 `expedition.ts:306` 回滚成
+`result.playerHpPct + world.healBetweenPct`，与 `gauntlet.ts:375`、秘境和
+property-tests 的已证口径对齐；补一条「真 `fightStep` 的 `carriedHpPct` 等于
+同状态 `runGauntlet` 的场间携带」行为判据（覆盖 healMult≠1 与血契）。
+
+### 112.2 D2 历练出行窗的「打不打得过」忽略累计胜场与已靖状态
+
+**实现。** `tripViability.simulateTrip` 固定按「**本趟**第 10 胜出首领」模拟：
+
+```ts
+// core/tripViability.ts:153
+const isBoss = bossRate !== null && !bossSeen && wins + 1 === EXPLORE_BOSS_AFTER_WINS;
+// core/tripViability.ts:265-271
+if (v.bossWinRate !== null && v.bossWinRate <= 0.05 &&
+    v.expectedWins <= EXPLORE_BOSS_AFTER_WINS)
+  return `单场 ${pct}% · 打不过此地之主 · 攒到第 ${EXPLORE_BOSS_AFTER_WINS} 胜就断`;
+```
+
+而实际战斗的门槛是**地界累计胜场**与**是否已靖**，且同一屏的 CombatPanel 读的
+也是后者：
+
+```ts
+// core/exploration.ts:383-384
+const bossDue =
+  winsUntilRegionBoss(adventure.winsIn(region.id), adventure.cleared.includes(region.id)) === 0;
+// components/adventure/CombatPanel.vue:586
+return winsUntilRegionBoss(adventure.winsIn(r.id), adventure.cleared.includes(r.id));
+```
+
+`AdventureView.vue:1645-1651` 调 `tripViability` 时也没有把 `regionWins`/`cleared`
+或「首领还差几胜」传进去；`tripFoeSnaps` 对任何地界都无条件构造 `boss` 快照。
+
+**实测（R2，真 Pinia `useAdventureStore` + `winsUntilRegionBoss` + `tripViability`）。**
+
+```text
+场景：strong 玩家（小怪全胜）、boss 必败、plannedBattles=124
+regionWins=10、cleared=false：
+  实际 winsUntilRegionBoss = 0      （下一战即首领；CombatPanel 会写「下一战即是首领」）
+  出行窗 tripViability      = expectedWins 9 / blocker "boss"
+  tripViabilityText         = 单场 100% · 打不过此地之主 · 攒到第 10 胜就断
+regionWins=10、cleared=true：
+  实际 winsUntilRegionBoss = null   （已靖，不再有首领；可回刷杂兵/拾遗）
+  出行窗仍报同一句 + 仍按首领会断在 9 胜
+```
+
+**影响。** 已靖地界（每日挂机最常去的地方）被出行窗告知「打不过此地之主」，而
+实际根本没有首领；累计胜场已满 10（下一战就是首领）的地界，出行窗却仍说「攒到
+第 10 胜就断」，让准备就绪的玩家误以为还有 9 胜缓冲。这是 **D3 之外**的错误：
+即便 D3 把乘子改成 expectedWins（期望胜场），首领门槛错了，expectedWins 与三档
+文案仍然错。
+
+**修复建议。** 给 `tripViability` 传入 `regionWins`/`cleared`（或直接传
+`winsUntilRegionBoss` 的剩余值 `remaining`，null=无首领），用
+`remaining === null ? 无首领 : 本趟赢满 remaining 场后下一战为首领` 逐场推进；
+文案里的「第 N 胜」改为「再赢 N 胜」或按实际 remaining 现算；`AdventureView`
+的 `boss` 快照只在未靖时传。补两条判据：已靖无首领、累计 10 胜时下一战即首领。
+
+### 112.3 D3 出行窗「整趟约 N 件」仍是计划场次的数，没有乘期望胜场 / `retention`
+
+**承诺。** `docs/design.md:4599-4680` 与提交 `8cc016ae` 声称已修掉这个谎：
+
+```text
+第三版还顺带修掉一个更隐蔽的错:掉落只在胜局结算(afterWin),故「整趟约 N 件」的
+乘子必须是期望胜场,不是期望场次。p=0 时前者是 0、后者是 1 —— 拿错那个,
+就会印出「打不过,但整趟约能拿 N 件」—— 正是这一轮要修的那个谎。
+```
+
+`core/tripViability.ts:75-86` 也写着 `expectedWins` 才是「整趟约 N 件」的正确乘子、
+`retention = expectedWins / plannedBattles` 是真值折算系数。
+
+**实现。** `tripViability.expectedWins` / `retention` 在整个 `src/` 中除了
+`tripViability.ts` 自己，**没有任何消费者**（grep 验证）。出行窗仍把 `plan.battles`
+传进 `exploreModeRow`：
+
+```ts
+// ui/exploreModeText.ts:198-207（基线）
+materialsPerTrip: countText(input.materialsPerBattle * plan.battles),
+equipPerTrip: perTrip(input.equipBattlesPerPiece, plan.battles),
+pillPerTrip: perTrip(input.pillBattlesPerPiece, plan.battles),
+```
+
+而 `AdventureView.vue:1645-1671` 只把 `viabilityText` 传下去，`expectedWins` 没传。
+
+**实测（R3，纯函数 `exploreTripPlan` + `tripViability` + `exploreModeRow`）。**
+
+```text
+plan = exploreTripPlan({ mode:"normal", petId:null, mods:{}, eventChance:0.1 })
+       → battles 135
+weak 玩家（p=0）：expectedWins 0 / retention 0 / blocker "mob"
+viabilityText = 单场必败 · 整趟会在第一场结束
+同卡 haulParts = 整趟约 · 装备 40.9 件 · 丹药 10.8 枚 · 材料 230 件
+```
+
+**影响。** 新号在「必败」档看到的「单场必败 · 整趟会在第一场结束」与上方
+「整趟约 · 装备 40.9 件…」仍在同一张卡上打架；「多半走不完」档的产出也没有按
+期望胜场打折，玩家会高估这一档的收益（高估幅度随生存率下降可达数倍）。
+
+**修复建议。** 把 `expectedWins`（或 `retention`）传入 `exploreModeRow` 并让
+`materialsPerTrip/equipPerTrip/pillPerTrip/equipOverflow` 都改用 `expectedWins`
+（缺省退回 `plan.battles` 以兼容既有纯函数用例）；若产品想保留「全胜前提的计划产出」
+文案，需明确改措辞（如「全胜时约」）而不是继续写「整趟约」。补判据：p=0 时三项
+产出均为 0 / 「—」；p=1 时等于计划值；「多半走不完」时产出与 `expectedWins` 同乘。
+
+### 112.4 D4 区域事件的 `rewardMult` 只进了「收益 ×N」格，没进整趟产出
+
+**实现。** 出行窗里收益格已按上轮（第 392 轮）修成「档位 × 区域事件」：
+
+```ts
+// AdventureView.vue:1556-1578 rewardLineFor（基线）
+return { total: Number((modeMult * evMult).toFixed(2)) };
+```
+
+但三处整趟期望仍只传档位倍率：
+
+```ts
+// AdventureView.vue:1655-1670（基线）
+materialsPerBattle: expectedMaterialsPerBattle({
+  ...,
+  rewardMult: EXPLORE_MODES[m.id].rewardMult,   // ← 少了 regReward
+  ...
+}),
+equipBattlesPerPiece: expectedEquipmentBattlesPerPiece({
+  ...,
+  rewardMult: EXPLORE_MODES[m.id].rewardMult,   // ← 少了 regReward
+}),
+pillBattlesPerPiece: expectedPillBattlesPerPiece({
+  ...,
+  rewardMult: EXPLORE_MODES[m.id].rewardMult,   // ← 少了 regReward
+}),
+```
+
+实际结算与离线结算都乘了区域事件：
+
+```ts
+// core/exploration.ts:462-465（在线）
+const regReward = regEv ? (regionEventDef(regEv.eventId)?.rewardMult ?? 1) : 1;
+const drops = afterWin(region, modeDef.rewardMult * regReward, ...);
+// core/offline.ts:508-627（离线）同样有 modeDef.rewardMult * regionEventReward
+```
+
+**实测（R4，纯函数 `regionEventDef` + `expected*`）。**
+
+```text
+事件：妖潮 rewardMult = 1.2（寻常游历）
+rewardTotal（界面已报）= 1.2
+materialsPerBattle   无事件 1.7 → 含事件应 2.0
+equipBattlesPerPiece 无事件 3.3 → 含事件应 2.8（每件需场次更少 = 更多件）
+pillBattlesPerPiece  无事件 12.5 → 含事件应 10.4
+```
+
+**影响。** 妖潮日/古墓日/商队遇袭日，同一张卡上一行写「收益 ×1.2」、下一行整趟
+产出仍按 ×1.0 印；与上轮「危险摊了收益没摊」是同一条纪律的反面（这次收益格摊了，
+产出格没摊）。`layout-check` 的妖潮场景只断言 `rewardTotal` 与 `> 档位倍率`，
+不核整趟产出，所以不红。
+
+**修复建议。** 用 `rewardTotal`（或 `EXPLORE_MODES[m.id].rewardMult * evRewardMult`）
+传给三处 `expected*`；补判据在妖潮/古墓下核材料、装备、丹药期望随事件倍率同比例
+变化（注意 `expectedMaterialsPerBattle` 会把各概率钳到 1，倍率很高时非线性）。
+
+### 112.5 D5 突破 / 渡劫失败弹窗的「下一次突破仍需重新准备」恒真，且渡劫不适用
+
+**实现。** `attemptBreakthrough` 只在**非渡劫**分支消费准备：
+
+```ts
+// core/breakthrough.ts:372-383（基线）
+if (info.needTribulation) {
+  const result = runTribulation(player.major + 1);
+  ...
+} else {
+  consumeBreakthroughPrep();   // ← 仅此处消费
+  success = rng.chance(info.rate);
+}
+...
+// core/breakthrough.ts:471（基线）
+const prepUsed = !breakthroughPrepState().ready;
+...
+// core/breakthrough.ts:494
+if (prepUsed) parts.push("下一次突破仍需重新准备");
+```
+
+`consumeBreakthroughPrep()` 消费后就绪态必为空；未做准备的玩家 `ready` 也是
+false；静坐未满 3 分钟时 `ready` 也是 false。因此 `prepUsed` 在**所有失败路径
+恒为 true**。而渡劫（大关）不但不消费准备，`BreakthroughCard` 在大关还整段隐藏
+准备区（`v-if="!btInfo.needTribulation"`），准备加成从不参与 `runTribulation`。
+`docs/design.md:14192` 把「渡劫失败……取走准备加成……三句都对」当成既成事实，
+与实现不符。
+
+**实测（R5，真 Pinia + `attemptBreakthrough`，固定 rng 强制失败）。**
+
+```text
+① 小境界失败、从未准备（prepBefore.ready=false，prepAfter.ready=false）：
+   nextStep = 修为折损 18% · 伤势 2分30秒 —— 修炼速度 -50% · 攻击 -20% · 防御 -20% · 下一次突破仍需重新准备
+② 小境界失败、准备就绪（prepBefore.ready=true, bonus=0.08）：
+   prepAfter.ready=false；nextStep 同上（这一支确实被取走）
+③ 小境界失败、静坐未就绪（prepAfter = sitting:true, remainingSec=1000）：
+   准备**没有被取走**，nextStep 仍写「下一次突破仍需重新准备」
+④ 渡劫失败（needTribulation=true，从未准备）：
+   nextStep 同上，含「下一次突破仍需重新准备」——但大关不读准备、也不让准备
+```
+
+**影响。** 玩家在失败屏（全屏弹窗盖住修行页）被要求「重新准备」：
+
+- 从未准备过的人会以为刚刚白丢了一份准备；
+- 静坐中失败的人明明还挂着准备，却被催去重新准备；
+- 渡劫失败的人按提示去准备，回到大关页却根本找不到准备入口，准备对下一次
+  渡劫也毫无作用。
+
+**修复建议。** 在消费前取 `prepUsed = info.prep.ready`（或取
+`consumeBreakthroughPrep()` 的返回值），只在本支真正消费、或至少在
+`!info.needTribulation` 时才附这句；大关的 `nextStep` 换成与渡劫相关的下一步
+（如补抗性/等天时/备丹药），或留空。同步修正 `docs/design.md:14192` 与
+`breakthroughNext.spec` 的「三件都报了」口径。
+
+### 112.6 D6 远征「天道推演」漏掉剑道 / 杀伐道逐胜叠层
+
+**实现。** 实战远征的玩家快照每胜叠一层：
+
+```ts
+// core/expedition.ts:143-149
+function runSnap(run: WorldRunState): CombatantSnap {
+  ...
+  const perWin = perWinModsOf(useEndgameStore().daoPath);
+  if (perWin && run.winStacks > 0) mods = stackedMods(mods, perWin, run.winStacks);
+  ...
+}
+// core/expedition.ts:275,328
+const result = resolveCombat(runSnap(run), foe, rng, fightRules);
+...
+next.winStacks += 1;
+```
+
+天道推演 `forecastExpedition` 的两处 `runGauntlet`（基线 807、829 行）：
+`opts` 只有 `endHp80` 时的 `minHpAfterFight`，**没有** `perWinPlayerMods`：
+
+```ts
+// core/expedition.ts:767（基线）
+const opts = pact?.special === "endHp80" ? { minHpAfterFight: PACT_END_HP_FLOOR } : {};
+// :807 / :829
+runGauntlet(snap, playerFoes, rules, world.healBetweenPct, playerRng, opts)
+runGauntlet(styleSnap, simFoes, rules, world.healBetweenPct, styleRng, opts)
+```
+
+作为对照，`challenge.ts:172` 与 `endgameService.ts:374-385`（重写/试炼）都传了
+`perWinPlayerMods: perWinModsOf(endgame.daoPath)`。同一局内的单场预览
+`previewFight` 走 `runSnap(run)`，反而**会**计入叠层 —— 同一趟远征，准备窗的
+「天道推演」与战中的「天机」对同一构筑给出两套口径。
+
+**实测（R6，真 Pinia，赤炎天 / 真仙 / 7 件细品 tier20 / 剑道 / 无契约）。**
+
+```text
+forecastExpedition("chiyan", null)（基线）
+  → difficulty "略占上风" · stars "★★★★☆" · viableStyles 4
+同输入、同种子（seedBase = id.length×1009 + name.length×7），按 forecast 自己
+的 8 次 runGauntlet 推演：
+  无 perWinPlayerMods → 0.625
+  有 SWORD_PER_WIN    → 0.875
+0.875 应对应 difficulty "稳操胜券"、stars "★★★★★"
+```
+
+其他档位（探针扫到的命中）：万刃天/真仙/9 件 heaven tier22 0→0.5；万刃天/
+major10/9 件 heaven tier22 0→0.875；万刃天/major12/9 件 divine tier20 0.125→0.75。
+即剑道/杀伐道玩家在天道推演里被系统性低报，高难界整档翻转。
+
+**修复建议。** 在 `forecastExpedition` 的 `runGauntlet` 传入
+`perWinPlayerMods: perWinModsOf(endgame.daoPath)`。需要留意「预计可行流派」那组
+是否该吃玩家道途（见 §一百一十六 116.2 的并发修复观察）；至少「当前构筑相性/
+此行 difficulty/stars」这组必须与实战同源，并补一条「forecast 的推演与真
+`fightStep` 在剑道/杀伐道逐胜叠层下同向」的判据。
+
+### 112.7 D7 逆旅契「异途契」的敌人层级 +1 只在在线战斗生效
+
+**实现。** 异途契（`data/lifeTrials.ts:217-224`，42 道果）承诺
+「本世每场敌人层级 +1 —— 平时遇不到的东西」，机制字段
+`extraEnemyTier: 1` 经 `lifeTrialEnemyTierBonus()` 读。全仓唯一消费点只有在线
+`runBattle`：
+
+```ts
+// core/exploration.ts:421
+const enemyTier = region.tier + lifeTrialEnemyTierBonus();
+const eSnap = makeEnemySnap(eDef, enemyTier, dangerFactor, foeOrigin);
+```
+
+而离线结算（分别对应首领战与普通战）与出行窗的敌情预估都直接传 `region.tier`：
+
+```ts
+// core/offline.ts:504 / :543
+makeEnemySnap(foe, region.tier, dangerFactor, foeOrigin)
+makeEnemySnap(mobDef, region.tier, dangerFactor, foeOrigin)
+// views/AdventureView.vue:1612（tripFoeSnaps）
+.map((def) => makeEnemySnap(def, region.tier, dangerFactor, foeOrigin));
+```
+
+`core/exploration.ts:348` 的 `explorationRules` 已经包含
+`lifeTrialRules()`，所以其他逆旅契的战斗规则离线会生效，唯独「换敌人层级」
+这一项在离线与预估都漏了。
+
+**实测（R7，真 Pinia + 源码对账）。**
+
+```text
+tr_yu（异途契）：
+  activeLifeTrial().ruleText = 本世每场敌人层级 +1 —— 平时遇不到的东西
+  lifeTrialEnemyTierBonus() = 1
+  赤目野狼：region.tier=1 时 base atk 11.772 / maxHp 132.435
+            tier+1 时 boosted atk 17.989 / maxHp 202.378
+  源码：offline.ts 无 lifeTrialEnemyTierBonus；AdventureView.vue 无；
+        exploration.ts 有（仅 :421 一处）
+```
+
+**影响。** 签了异途契的玩家在线挨 +1 层敌人，关掉页面挂机的整段离线结算按原层
+敌人算，离线成了绕过契约惩罚的漏洞；出行窗「打不打得过」与整趟产出也按更弱的
+敌人预估。由于离线占本作最大时段，这条契约的「纯逆境」定价明显落空。
+
+**修复建议。** 抽一个唯一入口 `enemyTierFor(region)`（或给三处 `makeEnemySnap`
+统一传 `region.tier + lifeTrialEnemyTierBonus()`），把离线首领/小怪与
+`tripFoeSnaps` 接上；补判据：`tr_yu` 下离线胜率与出行窗敌群的 tier 都随
+`extraEnemyTier` 抬高，且在线与离线同源。
+
+### 112.8 D8 渡劫「等一天值不值」把今日劫型的灵根解法套给所有未来日
+
+**实现。** 破境卡的 `waitPayoff` 只取今日劫型算一次 relief：
+
+```ts
+// components/cultivation/BreakthroughCard.vue:496-508（基线）
+const todayId = todayWeather(targetMajor).id;
+const future = upcomingWeather(6, targetMajor).map((w) => w.id).filter((id) => id !== todayId);
+const kind = rollTribulation(targetMajor);
+return bestDayToBreakThrough(targetMajor, player.finalStats.mods,
+  currentTribulationRelief(player, kind), todayId, future, currentStatGuard(player));
+```
+
+`bestDayToBreakThrough` 对每个未来日会用 `tribulationKindFor(targetMajor, wid)`
+算劫型，但 `relief` 仍用调用方传进来的**同一个**对象：
+
+```ts
+// ui/heavenInsightPreview.ts:183-198,211-223
+const planOn = (weatherId) => buildTribulationPlan(targetMajor, mods,
+  tribulationKindFor(targetMajor, weatherId), relief, w.tribulationMult, stat);
+```
+
+灵根解法通道是按劫型给的（`core/linggenAffinity.ts:60-78`：火→裂魂、水/风→重压、
+土/雷→雷鸣、金/暗→铁躯、木/冰→逆流、混沌通吃）。未来日一旦换了劫型，正确的
+relief 会变号或归零，而这里仍沿用一个。
+
+**实测（R8，真 Pinia `totalPlaySec=0`，major=0/sub=9 → targetMajor=1，火灵根，
+词条 critRate 0.16 / damageBonus 0.1）。**
+
+```text
+今日 lingyu → heavyrush；未来六日:
+  day1 xiaguang → thunder，day2 leiming → soulrend，
+  day3 gangfeng → thunder，day4 yueshi → ironbody，day5 chiyang → thunder
+火灵根对 soulrend 有 burstTierBonus=1；今日 heavyrush 的 relief 为全零。
+界面（错误地把今日 relief 套给每一天）：
+  今日 38.39% 高风险；day2 leiming 55.04% 中等；day4 yueshi 63.43% 可渡；
+  bestDay = 4，提示「等4天可到「可渡」63% · 今日「高风险」38%」
+按每日劫型取该日 relief 的真实推演：
+  day2 leiming 64.72% 可渡（应是最优日）；day4 yueshi 63.43% 可渡
+  → 实际上最优是第 2 天（65%），界面却叫玩家等 4 天（63%）
+```
+
+**影响。** 带非混沌灵根的玩家，在「等一天值不值」里看到的未来日把握和档位会被
+系统性算错（可能低报，也可能高报——取决于今日劫型与火/水/土等根对应的解法通道）；
+最优日与等待天数也会被指错。`tribulationWaitPayoff.spec` 全用 `NO_RELIEF` 测，
+没覆盖带灵根的情形。
+
+**修复建议。** 让 `bestDayToBreakThrough` 接收「按劫型取 relief」的回调/灵根根元素，
+逐日调用 `tribulationRelief(rootElements(roots), kind)`（或由调用方每天先算好
+`{weatherId, kind, relief}` 再传入）；`BreakthroughCard` 传玩家灵根而不是今日
+kind 的单一 relief。补一条带火/木灵根、未来日劫型与今日不同的判据，断言
+`days[*].rate/verdict` 与当日 `buildTribulationPlan` 同值。
+
+### 112.9 D9 渡劫择日行的 `day` 编号被预过滤重复天时压缩
+
+**实现。** 调用方先把与今日**同名**的所有天时都滤掉，再交给
+`bestDayToBreakThrough`：
+
+```ts
+// components/cultivation/BreakthroughCard.vue:497-500（基线）
+const future = upcomingWeather(6, targetMajor)
+  .map((w) => w.id)
+  .filter((id) => id !== todayId);
+```
+
+而 `bestDayToBreakThrough` 用**传入数组的下标 + 1** 作为「第几天」：
+
+```ts
+// ui/heavenInsightPreview.ts:211-218
+for (const [i, wid] of upcomingWeatherIds.entries()) {
+  ...
+  const row: DayPayoff = { day: i + 1, weatherId: wid, ... };
+}
+```
+
+`upcomingWeather(6, major)` 返回的是 `[今天, 明天, …, 第 5 天]` 的**原始日历序**；
+本来只需 `.slice(1)` 保留空位，函数内部自己有 `if (wid === todayWeatherId) continue;`
+跳过重复天时、且 `day` 仍等于原始下标。调用方提前 `filter` 把空位删掉后，所有位于
+重复天时之后的日子都被报早；`horizonDays = 1 + upcomingWeatherIds.length` 也被
+压短。
+
+**实测（R9，`totalPlaySec = 9×86400`，`targetMajor=4`，`mods={tribulationResist:0.35,
+damageReduction:0.25, shieldOnStart:0.2, regenPerRound:0.04}`）。**
+
+```text
+upcomingWeather(6, 4) = [qinghe, chiyang, qinghe, tianlang, qinghe, lingyu]
+调用方 filter 后传入     = [chiyang, tianlang, lingyu]
+bestDayToBreakThrough 返回：
+  days = [{day:0 qinghe 可渡 79.44%}, {day:1 chiyang 可渡 79.44%},
+          {day:2 tianlang 可渡 79.44%}, {day:3 lingyu 稳渡 81.93%}]
+  bestDay = 3，bestVerdict = 稳渡，horizonDays = 4
+界面文案（按模板）：「等3天可到「稳渡」81.93% · 今日「可渡」79.44%」
+真实日历： 第 3 天是 qinghe（与今日同天时，结果同今日），
+           lingyu 在第 5 天；真正需要等 5 天，且 horizon 是 6 天
+```
+
+**影响。** 当窗口里重复出现今日天时时（人间界 5 条天时池，清和占 30%，6 天窗口
+重复并不罕见），「等 N 天」给出的天数会比真实日历早 1~2 天；玩家按提示在第 3 天
+去渡，撞上的是与今天相同的清和天，白等两天。`tribulationWaitPayoff.spec` 里
+「与今天同天时的那几天被跳过」的用例测的是函数内部跳过（`day` 保持原始下标），
+没测调用方预过滤后的压缩，所以不红。
+
+**修复建议。** `BreakthroughCard` 改为传 `upcomingWeather(6, targetMajor).map(w =>
+w.id).slice(1)`（保留空位，由 `bestDayToBreakThrough` 自己跳过重复天时），或把
+`bestDayToBreakThrough` 的入参改为 `{weatherId, day}[]` 由调用方给真实日偏移；
+`horizonDays` 相应按原始窗口长度计算。补一条带重复天时的真实窗口判据，断言
+`bestDay` 对应的日历日与 `upcomingWeather` 数组下标一致。
+
+## 一百一十三、边界与观察（B1–B4）
+
+### 113.1 B1 古墓开启的 `eventMult = 1.5` 全仓零消费
+
+`data`（实际在 `core/regionEvent.ts:40,51-53,66`）定义了 `eventMult`，古墓开启
+为 1.5；文件头注释写「古墓开启 —— 事件率↑,稀有掉落↑」，`phase31LinkAudit.spec:143-146`
+还以「区域事件改变生态维度(事件率)」为名断言 `gumu.eventMult > 1`。但全仓
+`eventMult` 仅出现在 `regionEvent.ts` 定义处、`phase31LinkAudit.spec` 与
+`regionEvent.spec` 的同字段比较里；`exploreEventChance`（在线/离线/出行窗共用）
+从不读当前区域事件：
+
+```ts
+// core/exploration.ts:616-621（基线）
+return EXPLORE_EVENT_CHANCE * (1 + modOf(mods, "eventLuck") + mansionEventLuck(regionId, totalPlaySec));
+```
+
+**实测（R10，真 Pinia）。** `player.setRegionEvent({regionId:"qingyun", eventId:"gumu", endsAt: Date.now()+600_000})` 前后，`exploreEventChance("qingyun", {}, 0)` 均为 `0.17600000000000002`；`regionEventDef("gumu").eventMult === 1.5`。
+
+**影响与建议。** 古墓开启的「际遇更频繁」实际不存在，只有 reward/danger 两个
+倍率生效；在线、离线、出行窗「途中约 K 次际遇」都同样不含它（因此三处彼此一致的
+是「漏同一项」，不是同源正确）。需产品裁决：接入 `exploreEventChance`（需同步
+在线/离线/出行窗与事件率平衡），或删除该字段与 `phase31LinkAudit` 的「事件率」
+说法，避免数据与判据互相作证一个不存在的机制。
+
+### 113.2 B2 战斗日志漏掉被动回血 / 吸血 / 溢疗成盾对气血护盾的改变
+
+`core/combat.ts:690` 附近的自述纪律是「改了气血/护盾就要有一行说得出发生了什么」
+（此前为 drain/shield/bleed 补过日志）。但仍有几处静默改动：
+
+- `regenPerRound`（`combat.ts:563-566`）：`healSelf(self, mulN(maxHp, regen))`，无 `push`。
+- `lifesteal`（`combat.ts:496-500`）：`healSelf(attacker, mulN(dmg, ls))`，无 `push`。
+- `overhealShield`（`combat.ts:378-382`）：溢疗转盾无 `push`；
+  枯泽回春的护盾减半（`kuze`）同样不落字。
+
+**实测（R11，纯函数 `resolveCombat` 固定随机流）。** 玩家
+`{ regenPerRound: 0.05, lifesteal: 0.3 }` 对木桩打满 50 回合：`stats.player.healed`
+≈ `2087`，日志 102 行中治疗/回血/吸取相关行数为 0；血条随 `php` 上升但读不出原因。
+建议要么给每回合回血/吸血加短行（注意长局刷屏：可仿 long 印「第 N 次」压缩），
+要么在战斗分析里单列「被动回复（无行）」并写进契约；否则同文件 690 行的纪律
+只守住了主动技能那一半。
+
+### 113.3 B3 `CombatPanel` 超过 100 行的战报：`跳过播放` 提前消失、计数停在 `100 / 100`
+
+`BATTLE_LOG_MAX = 100`，`displayed` 只保留最近 100 行（`CombatPanel.vue:764`），
+而 `playbackDone` 用 `displayed.length >= Math.min(total, BATTLE_LOG_MAX)` 判定
+（`:430-433`）。实测战斗日志可以超过 100 行：R11 的 50 回合普通对局（无技能、
+无法宝）已产生 102 行；有连击/法宝/多段的战斗只会更长。到达第 100 行后
+`playbackDone` 变 true，`跳过播放 »` 消失、标题显示 `100 / 100 行`，但
+`setInterval` 仍继续播放第 101、102 行。建议把 `playbackDone` 改为基于
+`idx >= entries.length`（或已消费的原始行数），并把标题改成「最近 100 行 · 共
+N 行」；或让 `BATTLE_LOG_MAX` 的注释不再声称「最长的一场完整摊开」。
+
+### 113.4 B4 远征准备「启程」/ 虚界「再窥」在会被引擎拒绝时仍可点
+
+- 未择道途时：`ExpeditionPanel.vue:205-310` 的「启程」按钮只看
+  `run !== null || daoEntryShort(entryCost) > 0`；玩家在天界页未择道途但已有道源
+  （熔炉可先换道源）时可打开准备窗并点「启程」，`startWorldExpedition` 才以
+  「先择道途,方可踏天」拒绝（`expedition.ts:359-362`）。准备窗里的「天道推演」
+  也按 `currentDaoRules()`（无道途）算一份可能误导的预估。
+- 虚界远征在途时：`ExpeditionPanel.vue` 的「再窥」按钮仍可按（只要道源够），
+  `rerollVoidWorld` 才以「虚界远征在途,此界尚不能散去」拒绝（`expedition.ts:701-704`）。
+
+两者都有 toast 报因、无资源损失，属「可点但会拒」的轻微问题；按本仓既有
+「付不起就置灰并列差」的纪律，可把 daoPath 与在途虚界纳入禁用条件，或在按钮旁
+直接写明原因。
+
+## 一百一十四、误报排除 / 已守复核
+
+以下逐项核过、**未发现**与结算不一致，记录以免重复审计：
+
+1. **秘境入界代价与差额**：`SecretRealmCard.canPay/payText` 与
+   `enterSecretRealm` 共用 `entryCostOf`、`resources.hasStone`/`endgame.spendDaoSource`；
+   付不起报差额，卡面「尚差」与 toast 同数；灵石按 `tierOfMajor`、道源按
+   `daoSourceCostAt` 抬（`secretRealmCostScaling.spec` 8 条绿）。
+2. **秘境预览与实战**：`state.foe` 在入/再入时定档，预览与 `fightSecretLayer`
+   同用 `state.foe` + `layerRules(state)`（`min(本境 startCap, carriedHpPct)`）；
+   预览用 `previewRngFor` 局部流不消耗实战全局 rng；`lossesLeft`、`healBetweenPct`、
+   终层奖励与实发同式。
+3. **秘境战利 / 终层 / 逐出**：`secretLayerReward`、`SECRET_FINAL_WUDAO`、
+   `SECRET_MAX_LOSSES` 均从同一数据现算；`fightSecretLayer` 胜/败分支与卡片
+   「灵石+灵草」「再败 N 场逐出」一致。
+4. **秘境 healMult 与层间回血的范围**：`secretRealmHealScope.spec` 已钉死
+   `healMult` 只作用于战内、层间用 `healBetweenPct`；四个「禁疗」类 desc 已点明
+   「战内」。D1 正是远征没沿用这一口径。
+5. **突破门槛与实扣**：`breakthroughInfo().ready/reason/qiCost` 与
+   `attemptBreakthrough` 的判定/扣灵气同一份；修为未满、灵气不足、已至大道尽头
+   时一分不扣、不进境；`breakthroughFlow.spec` 覆盖成功/失败出参。
+6. **突破失败代价**：`breakthroughFailLoss(refund)` 与结算同一乘法（含 0.8 封顶）；
+   `loseExpPct` 实扣；`addBuff("injury")` 与卡面 `modsText`/时长同源；
+   `consumeHeritageUse("dubu")` 与「渡劫跬步护住」同值；准备就绪时的 rate
+   并入与消费同一函数（D5 只管 `prepUsed` 文案条件与渡劫无关）。
+7. **渡劫预览与结算**：`currentTribulationPlan` 与 `runTribulation` 共用
+   `sustainScore/guardScore/settlementResist/tribReduction/tribLowHpReduction/
+   waveDamage/statFoldAt/currentTribulationRelief`；结算按 `targetMajor` 取天时、
+   `todayWeather(targetMajor).tribulationMult`、`currentStatGuard`；`rollTribulation`
+   结果随 `view.kind` 回传，弹窗不重掷。`TribulationPanel` 的六项读数直接调这批
+   函数，不再另抄系数。
+8. **突破结果框**：成功/失败标题、印面（破/境名/滞）、大境 lore、劫相
+   `sceneTerrainOfTribulation(view.kind)`、`tribulationLog`、`nextStep` 都由
+   `BreakthroughView` 给；第 10 轮 D4 的失败箭头修复（成功才印 `fromLabel → toLabel`）
+   复核仍在。
+9. **战斗遥测与日志**：`CombatResult.stats.player/healed/dealt/taken/shieldAbsorbed/
+   dodges/stunnedTurns` 等由 `applyDamage/healSelf/gainShield` 同一次结算累加；
+   攻/防/盾/治疗/技能/法宝/状态/闪避/暴击/连击/反击/相位都有落字（`combatLogEvents.spec`、
+   `battleAnalysis.spec`）；`battleDataRows` 的「总输出/总承伤/治疗量/护盾吸收」等
+   全部读 `stats`，`analyzeBattle` 两套归因同源；`CombatPanel` 的 `php/ehp` 取
+   当前日志条的快照，末条与 `result.playerHpPct` 同源。
+10. **掉落与回执**：装备统一走 `EQUIP_INTAKE`（见证→自动回收→腾位→折算），
+    灵石取 `STONE_SETTLEMENT` 的实际回执，丹药/残页/法宝与重复法宝折悟道、尘
+   分别记在同一次 `DropSummary`；历练会话账取 `afterWin` 的 `drops.items/stone/exp/
+    wudao/dust`，不再自算；离线与事件走同一漏斗；`engineDropsParity` 逐骰子、
+    逐文案对账，`engineSettlementParity` 对账灵石落账。
+11. **奖励重复领取 / 失败回滚**：秘境已在境拒、终层清状态、再调返回 null；远征
+    在途拒、首战/中途失败清 run 并记痕；`rerollVoidWorld` 生成失败退款；
+    `challengeMutation` 先验规则后扣道源；`acquireEquipment(keepExactly)` 满包
+    不入包并由调用方退款；`startWorldExpedition` 封印失败在扣费前返回。
+12. **无体力/次数门槛**：全仓没有 stamina/energy/每日历练次数等机制；历练只有
+    已殁、闭关、在途、路线/已靖、境界/前置等门，`chooseMode`/`startExploration`
+    都给了可见原因（闭关/已殁/在途/路锁等）。
+
+## 一百一十五、可执行最小复现
+
+以下探针均在基线 `b8c7b497` 用临时 spec 实跑并已删除；把片段落到
+临时探针（已删）后跑 `vp test run <临时 spec>` 即可
+复现（R1、R6 需真 Pinia）。为避免跨文件夹具，片段自带最小快照/装备夹具。
+
+### 115.1 R1（D1）：远征场间回血被 `healMult` 再折一次
+
+```ts
+// 临时 spec；全局 rng 的 rand 钉成 mulberry32(1) 使读数可复现
+import { describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { usePlayerStore } from "@/stores/player";
+import { useInventoryStore } from "@/stores/inventory";
+import { useEndgameStore } from "@/stores/endgame";
+import { startWorldExpedition } from "@/core/expedition";
+import { celestialWorldDef } from "@/data/endgame";
+import { rng, mulberry32 } from "@/utils/random";
+import type { EquipSlot, EquipmentInstance } from "@/types";
+
+const TOP5 = ["w_jiujie", "h_zichen", "b_taiqing", "wr_jieyun", "bl_yunlei"];
+const SLOTS: EquipSlot[] = ["weapon", "head", "body", "wrist", "belt"];
+function seat(): void {
+  setActivePinia(createPinia());
+  const player = usePlayerStore();
+  player.initCharacter("自检", { roots: [{ element: "wood", aptitude: 90 }] } as never);
+  player.major = 9; player.sub = 9;
+  const inv = useInventoryStore();
+  inv.items = TOP5.map((templateId, i): EquipmentInstance => ({
+    uid: `x${i}`, templateId, quality: "fine", tier: 20, level: 5,
+    affixes: [{ id: "atk4", roll: 0.8 }, { id: "hp4", roll: 0.6 }, { id: "def4", roll: 0.6 }],
+  }));
+  inv.items.forEach((it, i) => inv.equip(it.uid, SLOTS[i]!));
+  useEndgameStore().daoPath = "sword";
+  useEndgameStore().daoSource = 5000;
+}
+
+describe("D1", () => {
+  it("fightStep 乘了 healMult，forecast/设计没有", () => {
+    (rng as unknown as { rand: () => number }).rand = mulberry32(1);
+    seat();
+    const w = celestialWorldDef("chiyan")!;
+    const out = startWorldExpedition("chiyan", null);
+    const run = useEndgameStore().worldRun!;
+    const hp = run.rows[0]!.hpLeftPct;
+    expect(out?.type).toBe("advance");
+    expect(hp).toBeLessThan(0.9);
+    // 实测：hp=0.2927908447327953 → carried=0.6177908447327953
+    expect(run.carriedHpPct).toBeCloseTo(Math.min(1, hp + w.healBetweenPct * 0.65), 12);
+    expect(Math.min(1, hp + w.healBetweenPct)).toBeGreaterThan(run.carriedHpPct + 0.1);
+    // 血契（healMult=0）：场间回血全被吃掉，而设计/推演说场间回血不归 healMult 管
+    (rng as unknown as { rand: () => number }).rand = mulberry32(1);
+    seat();
+    const out2 = startWorldExpedition("chiyan", "xue");
+    const run2 = useEndgameStore().worldRun!;
+    expect(out2?.type).toBe("advance");
+    expect(run2.carriedHpPct).toBeCloseTo(run2.rows[0]!.hpLeftPct, 12);
+    expect(Math.min(1, run2.rows[0]!.hpLeftPct + w.healBetweenPct)).toBeGreaterThan(run2.carriedHpPct + 0.1);
+  });
+});
+```
+
+实测读数：无契 `hpLeftPct=0.2927908447327953`、`carriedHpPct=0.6177908447327953`；
+血契 `hpLeftPct=0.2927908447327953`、`carriedHpPct=0.2927908447327953`；
+按 `runGauntlet`/设计应为 `0.7927908447327954`。
+
+### 115.2 R2（D2）：已靖 / 累计胜场与出行窗首领模拟不一致
+
+```ts
+import { describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { gn } from "@/utils/gnum";
+import { useAdventureStore } from "@/stores/adventure";
+import { winsUntilRegionBoss } from "@/core/exploration";
+import { tripViability, tripViabilityText } from "@/core/tripViability";
+import type { CombatantSnap } from "@/types";
+
+const snap = (power: number, isPlayer: boolean): CombatantSnap => ({
+  name: isPlayer ? "试剑人" : "试刀鬼", icon: "user", isPlayer,
+  attack: gn(12 * power), defense: gn(6 * power), maxHp: gn(300 * power),
+  speed: 1, mods: {}, skills: [{ name: "试招", mult: 1.4, rate: 0.3 }],
+});
+const strong = snap(60, true), foe = snap(1, false), boss = snap(2000, false);
+
+describe("D2", () => {
+  it("已靖无首领、累计 10 胜下一战即首领，而 tripViability 仍报第 10 胜", () => {
+    setActivePinia(createPinia());
+    const adv = useAdventureStore();
+    adv.addRegionWins("qingyun", 10);
+    expect(winsUntilRegionBoss(adv.winsIn("qingyun"), adv.cleared.includes("qingyun"))).toBe(0);
+    const v = tripViability({ playerSnap: strong, foes: [foe], boss, plannedBattles: 124 });
+    expect(v.expectedWins).toBeCloseTo(9, 6);
+    expect(tripViabilityText(v)).toContain("攒到第 10 胜就断");
+    adv.markCleared("qingyun");
+    expect(winsUntilRegionBoss(adv.winsIn("qingyun"), adv.cleared.includes("qingyun"))).toBeNull();
+    expect(tripViabilityText(v)).toContain("打不过此地之主"); // 已靖却仍报有首领
+  });
+});
+```
+
+实测读数：`winsUntilRegionBoss(10,false)=0`、`(10,true)=null`；
+`expectedWins=9`；`tripViabilityText = 单场 100% · 打不过此地之主 · 攒到第 10 胜就断`
+（两种状态同一句）。
+
+### 115.3 R3（D3）：期望胜场为 0 时整趟产出仍按计划场次
+
+```ts
+// 在 R2 的 snap/strong/foe 基础上
+import { exploreTripPlan } from "@/core/explorationPlan";
+import { expectedMaterialsPerBattle, expectedEquipmentBattlesPerPiece, expectedPillBattlesPerPiece } from "@/core/loot";
+import { exploreModeRow, tripHaulParts } from "@/ui/exploreModeText";
+import { EXPLORE_MODES } from "@/data/constants";
+
+it("D3 p=0 的整趟产出仍非 0", () => {
+  const weak = snap(0.05, true);
+  const plan = exploreTripPlan({ mode: "normal", petId: null, mods: {}, eventChance: 0.1 });
+  const v = tripViability({ playerSnap: weak, foes: [foe], boss, plannedBattles: plan.battles });
+  const row = exploreModeRow({
+    plan,
+    materialsPerBattle: expectedMaterialsPerBattle({ mods: {}, rewardMult: EXPLORE_MODES.normal.rewardMult, isBoss: false, luck: 0 }),
+    equipBattlesPerPiece: expectedEquipmentBattlesPerPiece({ mods: {}, rewardMult: EXPLORE_MODES.normal.rewardMult, isBoss: false }),
+    pillBattlesPerPiece: expectedPillBattlesPerPiece({ rewardMult: EXPLORE_MODES.normal.rewardMult, isBoss: false }),
+    risk: "安稳", bagFree: 120,
+    viabilityText: tripViabilityText(v), viabilityHopeless: true,
+  });
+  expect(v.expectedWins).toBe(0);
+  expect(tripViabilityText(v)).toContain("第一场结束");
+  expect(row.materialsPerTrip).not.toBe("0"); // 基线：230
+  console.log(tripHaulParts(row)); // 整趟约 / 装备 40.9 件 / 丹药 10.8 枚 / 材料 230 件
+});
+```
+
+实测读数：`plan.battles=135`、`expectedWins=0`、`retention=0`、
+`viabilityText="单场必败 · 整趟会在第一场结束"`、`haulParts=['整趟约','装备 40.9 件',
+'丹药 10.8 枚','材料 230 件']`。
+
+### 115.4 R4（D4）：妖潮日整趟产出仍按档位倍率
+
+```ts
+it("D4 妖潮事件倍率没进 expected*", () => {
+  const ev = regionEventDef("yaochao")!;
+  const mode = EXPLORE_MODES.normal.rewardMult;
+  const base = expectedMaterialsPerBattle({ mods: {}, rewardMult: mode, isBoss: false, luck: 0 });
+  const withEvent = expectedMaterialsPerBattle({ mods: {}, rewardMult: mode * ev.rewardMult, isBoss: false, luck: 0 });
+  expect(ev.rewardMult).toBe(1.2);
+  expect(Number((mode * ev.rewardMult).toFixed(2))).toBe(1.2); // 界面 rewardTotal
+  expect([base, withEvent]).toEqual([1.7, 2]);
+  const eqBase = expectedEquipmentBattlesPerPiece({ mods: {}, rewardMult: mode, isBoss: false });
+  const eqEvent = expectedEquipmentBattlesPerPiece({ mods: {}, rewardMult: mode * ev.rewardMult, isBoss: false });
+  expect([eqBase, eqEvent]).toEqual([3.3, 2.8]);
+  const pillBase = expectedPillBattlesPerPiece({ rewardMult: mode, isBoss: false });
+  const pillEvent = expectedPillBattlesPerPiece({ rewardMult: mode * ev.rewardMult, isBoss: false });
+  expect([pillBase, pillEvent]).toEqual([12.5, 10.4]);
+});
+// 替代码读 AdventureView.modeRows：三处 expected* 的 rewardMult 是 EXPLORE_MODES[m.id].rewardMult，
+// 而 rewardTotal 由 rewardLineFor 给出 1.2；实际 afterWin 用 modeDef.rewardMult * regReward。
+```
+
+### 115.5 R5（D5）：失败弹窗「下一次突破仍需重新准备」恒真
+
+```ts
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { attemptBreakthrough, breakthroughInfo } from "@/core/breakthrough";
+import { breakthroughPrepState } from "@/core/earlyGameService";
+import { usePlayerStore } from "@/stores/player";
+import { useResourcesStore } from "@/stores/resources";
+import { rng } from "@/utils/random";
+
+function readyBreak(major: number, sub: number): void {
+  const p = usePlayerStore(), r = useResourcesStore();
+  p.$patch({ major, sub, exp: { m: 1, e: 12 } });
+  r.$patch({ qi: 0 });
+  r.setQi(breakthroughInfo().qiCost, p.qiCapValue);
+}
+beforeEach(() => {
+  setActivePinia(createPinia());
+  vi.restoreAllMocks();
+  vi.spyOn(rng, "chance").mockReturnValue(false); // 小进阶必败
+  vi.spyOn(rng, "float").mockReturnValue(1.15);   // 渡劫取最大伤害
+});
+
+it("D5 无准备 / 静坐中 / 渡劫失败都印「重新准备」", () => {
+  readyBreak(0, 3);
+  let v = attemptBreakthrough()!;
+  expect(v.success).toBe(false);
+  expect(v.nextStep).toContain("下一次突破仍需重新准备"); // 从未准备
+
+  setActivePinia(createPinia());
+  readyBreak(0, 3);
+  usePlayerStore().setBreakthroughPrep({ bonus: 0.05, readyAt: Date.now() + 999_999, kind: "pill" });
+  v = attemptBreakthrough()!;
+  expect(breakthroughPrepState().sitting).toBe(true); // 没被取走
+  expect(v.nextStep).toContain("下一次突破仍需重新准备");
+
+  setActivePinia(createPinia());
+  readyBreak(0, 9);
+  v = attemptBreakthrough()!;
+  expect(breakthroughInfo().needTribulation).toBe(true);
+  expect(v.success).toBe(false);
+  expect(v.nextStep).toContain("下一次突破仍需重新准备"); // 大关不读准备
+});
+```
+
+实测：四态（含准备就绪失败）`nextStep` 均为
+`修为折损 18% · 伤势 2分30秒 —— 修炼速度 -50% · 攻击 -20% · 防御 -20% · 下一次突破仍需重新准备`。
+
+### 115.6 R6（D6）：天道推演漏 `perWinPlayerMods`
+
+```ts
+// 夹具：major=9/sub=9、7 件细品 tier=20（MORTAL_TOP.slice(0,7)）、daoPath="sword"、道源 5000、赤炎天
+// 装备/词条夹具与 expedition.spec.ts 的 seated 相同；这里是推演对照
+import { forecastExpedition, expeditionForecastFoes } from "@/core/expedition";
+import { celestialFoeCaliber, runGauntlet, worldFoeSnap, mergeRules } from "@/core/gauntlet";
+import { currentDaoRules } from "@/core/endgameService";
+import { buildPlayerSnap } from "@/core/playerSnap";
+import { SWORD_PER_WIN } from "@/core/daoDepth";
+import { celestialWorldDef } from "@/data/endgame";
+import { mulberry32, RandomService } from "@/utils/random";
+import { useEndgameStore } from "@/stores/endgame";
+import { usePlayerStore } from "@/stores/player";
+
+// ...先按 expedition.spec.ts 的 seated(9, MORTAL_TOP.slice(0, 7), "fine", 20) 摆好玩家，daoPath="sword"
+const w = celestialWorldDef("chiyan")!;
+const f = forecastExpedition("chiyan", null)!;
+expect(f.difficulty).toBe("略占上风"); // 基线
+expect(f.stars).toBe("★★★★☆");
+const { ref, judgement } = celestialFoeCaliber(9, usePlayerStore().celestialStats.mods, w.anchorTier);
+const snap = buildPlayerSnap(true);
+const foes = expeditionForecastFoes(w).map((shape) => worldFoeSnap(shape, ref, 1, judgement));
+const rules = mergeRules(currentDaoRules(), w.rules);
+const seedBase = w.id.length * 1009 + w.name.length * 7;
+const rateOf = (perWin: boolean) => {
+  const rng = new RandomService(mulberry32(seedBase)); // forecast 的 rngFor(0)
+  let clears = 0;
+  for (let i = 0; i < 8; i += 1) {
+    if (runGauntlet(snap, foes, rules, w.healBetweenPct, rng,
+      perWin ? { perWinPlayerMods: SWORD_PER_WIN } : {}).cleared) clears += 1;
+  }
+  return clears / 8;
+};
+expect(rateOf(false)).toBe(0.625);
+expect(rateOf(true)).toBe(0.875); // 对应 稳操胜券 ★★★★★
+```
+
+### 115.7 R7（D7）：异途契层级 +1 只在 `exploration.ts` 消费
+
+```ts
+import { readSource } from "@/test/readSource";
+import { createPinia, setActivePinia } from "pinia";
+import { activeLifeTrial, lifeTrialEnemyTierBonus } from "@/core/lifeTrialService";
+import { makeEnemySnap } from "@/core/combat";
+import { enemyDef } from "@/data/enemies";
+import { regionDef } from "@/data/regions";
+import { usePlayerStore } from "@/stores/player";
+
+it("D7 offline/AdventureView 漏 lifeTrialEnemyTierBonus", () => {
+  setActivePinia(createPinia());
+  usePlayerStore().reincarnation.trial = { trialId: "tr_yu", at: Date.now(), paid: 42 } as never;
+  expect(activeLifeTrial()!.name).toBe("异途契");
+  expect(lifeTrialEnemyTierBonus()).toBe(1);
+  const tier = regionDef("qingyun")!.tier;
+  const base = makeEnemySnap(enemyDef("e_wolf")!, tier, 1);
+  const boosted = makeEnemySnap(enemyDef("e_wolf")!, tier + 1, 1);
+  expect(boosted.attack.m).toBeGreaterThan(base.attack.m);
+  expect(readSource("src/core/offline.ts")).not.toContain("lifeTrialEnemyTierBonus");
+  expect(readSource("src/views/AdventureView.vue")).not.toContain("lifeTrialEnemyTierBonus");
+  expect(readSource("src/core/exploration.ts")).toContain("lifeTrialEnemyTierBonus()");
+});
+```
+
+实测：base atk `11.772` / maxHp `132.435` → boosted atk `17.989` / maxHp `202.378`。
+
+### 115.8 R8（D8）：未来日解法通道用今日劫型
+
+```ts
+import { createPinia, setActivePinia } from "pinia";
+import { useGameStore } from "@/stores/game";
+import { usePlayerStore } from "@/stores/player";
+import { upcomingWeather, weatherDef } from "@/core/weather";
+import { bestDayToBreakThrough } from "@/ui/heavenInsightPreview";
+import {
+  buildTribulationPlan, currentStatGuard, currentTribulationRelief,
+  tribulationKindFor, tribulationTargetMajor, verdictLabel,
+} from "@/core/tribulationDecision";
+import { tribulationRelief } from "@/core/linggenAffinity";
+
+it("D8 今日 heavyrush 的零 relief 套到明日 soulrend", () => {
+  setActivePinia(createPinia());
+  const game = useGameStore();
+  const player = usePlayerStore();
+  player.major = 0; player.sub = 9;
+  player.linggen = { roots: [{ element: "fire", aptitude: 100 }] } as never;
+  game.totalPlaySec = 0;
+  const target = tribulationTargetMajor(player); // 1
+  const mods = { critRate: 0.16, damageBonus: 0.1 };
+  const up = upcomingWeather(6, target).map((w) => w.id);
+  const todayId = up[0]!;
+  const future = up.slice(1).filter((id) => id !== todayId);
+  const todayKind = tribulationKindFor(target, todayId);
+  const stat = currentStatGuard(player);
+  const soa = bestDayToBreakThrough(target, mods,
+    currentTribulationRelief(player, todayKind), todayId, future, stat)!;
+  const todayRelief = currentTribulationRelief(player, todayKind);
+  const day2Actual = buildTribulationPlan(target, mods,
+    tribulationKindFor(target, "leiming"),
+    tribulationRelief([player.linggen!.roots[0]!.element], "soulrend"),
+    weatherDef("leiming")!.tribulationMult, stat);
+  expect(soa.days.find((d) => d.weatherId === "leiming")!.rate).toBeCloseTo(0.5504, 3);
+  expect(day2Actual.expectedRate).toBeCloseTo(0.6472, 3);
+  expect(verdictLabel(day2Actual.verdict)).toBe("可渡");
+  expect(soa.bestDay).toBe(4); // 真实最优是第 2 天（0.6472 > day4 0.6343）
+});
+```
+
+### 115.9 R9（D9）：重复天时被预过滤后 `day` 提前
+
+```ts
+import { NO_RELIEF } from "@/data/linggenAffinity";
+import { NO_STAT_GUARD } from "@/core/tribulationDecision";
+
+it("D9 第 5 天的 lingyu 报成第 3 天", () => {
+  setActivePinia(createPinia());
+  useGameStore().totalPlaySec = 9 * 86400;
+  const up = upcomingWeather(6, 4).map((w) => w.id);
+  // [qinghe, chiyang, qinghe, tianlang, qinghe, lingyu]
+  const todayId = up[0]!;
+  const future = up.slice(1).filter((id) => id !== todayId);
+  const mods = { tribulationResist: 0.35, damageReduction: 0.25, shieldOnStart: 0.2, regenPerRound: 0.04 };
+  const res = bestDayToBreakThrough(4, mods, NO_RELIEF, todayId, future, NO_STAT_GUARD)!;
+  expect(up).toEqual(["qinghe", "chiyang", "qinghe", "tianlang", "qinghe", "lingyu"]);
+  expect(future).toEqual(["chiyang", "tianlang", "lingyu"]);
+  expect(res.bestDay).toBe(3);
+  expect(res.days.find((d) => d.day === res.bestDay)!.weatherId).toBe("lingyu");
+  expect(up.indexOf("lingyu")).toBe(5); // 真实第 5 天
+  expect(res.horizonDays).toBe(4);      // 6 天窗口被压成 4
+});
+```
+
+### 115.10 R10（B1/B2）：eventMult 空转与战斗日志漏被动回血
+
+```ts
+import { exploreEventChance } from "@/core/exploration";
+import { regionEventDef } from "@/core/regionEvent";
+import { resolveCombat } from "@/core/combat";
+import { RandomService } from "@/utils/random";
+import { gn } from "@/utils/gnum";
+
+it("B1 古墓 eventMult=1.5 不改事件率", () => {
+  setActivePinia(createPinia());
+  useGameStore().totalPlaySec = 0;
+  const before = exploreEventChance("qingyun", {}, 0);
+  usePlayerStore().setRegionEvent({ regionId: "qingyun", eventId: "gumu", endsAt: Date.now() + 600_000 });
+  const after = exploreEventChance("qingyun", {}, 0);
+  expect(regionEventDef("gumu")!.eventMult).toBe(1.5);
+  expect(after).toBe(before); // 0.17600000000000002
+});
+
+it("B2 regen/lifesteal 改了气血却无日志行，且长局可超 100 行", () => {
+  const mk = (isPlayer: boolean, mods: object = {}) => ({
+    name: isPlayer ? "试剑人" : "木桩", icon: "x", isPlayer, speed: 4,
+    attack: gn(isPlayer ? 100 : 50), defense: gn(10), maxHp: gn(5000),
+    mods, skills: [],
+  });
+  const r = resolveCombat(mk(true, { regenPerRound: 0.05, lifesteal: 0.3 }), mk(false),
+    new RandomService(() => 0.5));
+  expect(r.stats!.player.healed.m).toBeGreaterThan(0);
+  expect(r.log.filter((l) => /恢复|回血|愈|吸取|治疗/.test(l.text ?? ""))).toHaveLength(0);
+  expect(r.log.length).toBeGreaterThan(100); // 50 回合普通对局即 102 行（B3）
+});
+```
+
+## 一百一十六、运行结果与范围证据
+
+### 116.1 本轮实际跑过的
+
+基准 HEAD `b8c7b497`（相关 spec / 探针均在并发修复出现前或独立夹具上跑完）。
+
+```text
+1) 临时探针 5 个（__audit13Probe / __audit13Relief / __audit13Exp / __audit13More / __audit13D1），
+   逐个 `vp test run <临时 spec>`：
+   - D5 4 态、D2/D3/D4、eventMult、天气 day 标签/relief：10 passed / 1 passed / 3 passed / 3 passed / 1 passed
+   - D1 确定性种子：seed=1 hp 0.2927908447327953 → carried 0.6177908447327953（应 0.7927908447327954）；
+     血契 carried 0.2927908447327953（同上 hp），按设计应 0.7927908447327954
+   - D6 搜档：chiyan/剑道 7 件 fine tier20：noPerWin 0.625 → withPerWin 0.875，forecast 4★/略占上风
+   - 所有探针 spec 跑完已删除，未修改任何产品源码
+2) 相关既有 spec 28 个文件（列表见 §一百一十）：
+   npx vp test run <28 files> → 28 passed / 340 tests passed，退出码 0
+3) 收尾时（工作区已有 Lead 并发修复 + 新增 audit13Residual.spec.ts）复跑：
+   npx vp test run <上述 28 文件 + src/core/audit13Residual.spec.ts>
+   → 29 passed / 345 tests passed，退出码 0
+4) 类型检查：
+   npx vue-tsc -b → 退出码 0，无输出（基线与收尾各跑一次，均退出 0）
+5) 文档检查（写入本追加节后）：
+   npx rumdl check docs/verification/copy-vs-settlement.md → 退出码 0（见下方补记）
+```
+
+补记（文档检查）：
+
+```text
+npx rumdl check docs/verification/copy-vs-settlement.md
+首次 MD032（列表前缺空行，D5 的「影响」段）→ 补空行后重跑：退出码 0
+```
+
+### 116.2 工作区 / 并行改动
+
+审计开始与探针阶段工作区干净（`git status --short` 为空，HEAD `b8c7b497`）。在
+写完初版读数、向 Lead 报告之后，收尾时工作区出现 Lead 的并发修改（非本任务所写，
+本任务未触碰）。初版并发改动是 4 个源文件；随后 Lead 又补了其余修复与文档/截图/计数，
+收尾时状态为：
+
+```text
+ M README.md、docs/development.md、docs/verification/property-tests.md
+ M images/app/*.webp、scripts/test-report.mjs
+ M src/core/breakthrough.ts、src/core/expedition.ts
+ M src/ui/exploreModeText.ts、src/views/AdventureView.vue
+?? src/core/audit13Residual.spec.ts
+```
+
+其中与报告缺陷对应的并发修复（按收尾时 diff 核对）：
+
+- D1：`expedition.ts` 的 `fightStep` 已回滚成 `result.playerHpPct + world.healBetweenPct`
+  （不再乘 `healMult`）。
+- D3：`ui/exploreModeText.ts` 增加可选 `expectedWins`，整趟产出/溢包按它（缺省仍
+  `plan.battles`）；`AdventureView.vue` 传入 `expectedWins: viability?.expectedWins ?? plan.battles`。
+- D4：`AdventureView.vue` 先取 `rewardTotal = rewardLineFor(...).total`，三处
+  `expected*` 的 `rewardMult` 改传它。
+- D5：`breakthrough.ts` 增加 `prepUsed = false`，仅非渡劫分支 `prepUsed =
+  breakthroughPrepState().ready`（消费前取），移除失败分支里恒真的
+  `prepUsed = !breakthroughPrepState().ready`。
+- D6：`forecastExpedition` 的共享 `opts` 增加
+  `perWinPlayerMods: perWinModsOf(useEndgameStore().daoPath)`；留意该 `opts` 同时
+  传给玩家与「预计可行流派」的标准流派推演——若「可行流派」按设计不该吃玩家的
+  道途叠层，需拆成两份 opts（建议 Lead 裁决）。
+- 新增 `src/core/audit13Residual.spec.ts`：对 D1/D3/D4/D5/D6 的源判据与
+  `exploreModeRow` 的 `expectedWins` 行为判据（非本任务所写）。
+
+收尾时 **D2、D7、D8、D9 与 B1–B4 未见工作区修复**。本报告 §一百一十二 的基线
+复现读数与 §一百一十五 的片段均按**基线**写，不是对当前工作区修复的复验；并发
+修复的行为正确性、是否需把 D2/D7/D8/D9 的判据补入 `audit13Residual` 由 Lead 收口
+时裁决。收尾复跑的 29 个 spec（含新增 `audit13Residual.spec.ts`）345 tests 与
+`npx vue-tsc -b` 均在当前工作区通过；本任务未改这些文件，也未重建 `dist/`。
+
+### 116.3 没跑的
+
+- 全量 `vp test`（只跑了上述 28 个相关 spec 文件）、`vp check` 全仓门禁与
+  `vp fmt --check`；未跑完整 `rumdl` 全仓扫描（只检查本文件）。
+- `layout-check` / `ui-smoke` / `offline-check` 真浏览器巡游与 `vp build`；本轮没有
+  改 UI 源码，只做静态对账与临时 spec，因此未重建 `dist/`。
+- 真实浏览器里「等一天值不值」的渲染验证；D8/D9 只在纯函数 + 出参层面复现。
+- 未对产品源码做故障注入或修复；未提交 git；未新增/保留 spec 文件。
+
+### 116.4 范围证据
+
+- 本任务唯一仓库改动：`docs/verification/copy-vs-settlement.md`（本追加节）。
+- 基线 HEAD `b8c7b497`；审计开始 `git status --short` 为空。收尾时工作区另有
+  §116.2 列出的 Lead 并发修改（源文件、文档、截图、计数脚本与新增 spec）；
+  本任务未触碰它们，唯一改动仍是本文件。
+- 临时探针 spec 5 个（临时探针（已删）、
+  临时探针（已删）、临时探针（已删）、临时探针（已删）、
+  临时探针（已删））均已删除；`.vitest/vitest-report.json` 为 vitest
+  reporter 副产物（未纳入交付，未提交）。
+- 已查既有档案：本文件第四、第五、第八、第十、第十一、第十二轮；`docs/design.md`
+  的出行窗（4599-4680）、渡劫择日（4020-4100）、突破失败（14180-14240）与
+  `docs/development.md` 第 155/390/392 轮、`docs/verification/property-tests.md`
+  2750-2830、`invariants.md` 428/536/881/2210/2293。D1–D9、B1–B4 均未在既有
+  报告里出现；其中 D1 与 `property-tests.md:2808` 的「healMult 全仓唯一消费点」
+  直接冲突，D3 与 `design.md:4656` 声称已修的乘子直接冲突，D5 与
+  `design.md:14192` 的「三件都报了/三句都对」冲突。
+
+## 一百一十七、判据建议与遗留
+
+1. **D1**：把 `fightStep` 的 `carriedHpPct` 与「同状态 `runGauntlet` 的场间携带」
+   锁成一条行为判据（覆盖赤炎天/星陨天/无生天、血契与其他 healMult 规则）；
+   同时回滚 `expedition.ts:306` 的 `* healMult`，保持 `healMult` 只在
+   `combat.ts` 的 `healSelf` 消费（与 property-tests/invariants 的已证口径一致）。
+2. **D2**：`tripViability` 增加累计胜场/已靖输入（或由调用方传
+   `winsUntilRegionBoss` 的剩余值）；判据至少覆盖「已靖无首领」「累计满 10 胜
+   下一战首领」「累计 3 胜时首领在第 7 胜后」；断言出行窗首领文案与 CombatPanel
+   `bossIn` 同源。
+3. **D3**：把 `expectedWins`（或 `retention`）接进 `exploreModeRow` 的整趟产出与
+   溢包；判据覆盖 p=0→产出 0/—、p=1→等于计划、中间 p→与 `expectedWins` 同乘；
+   若产品坚持「全胜计划」语义，则把文案改成有前提的措辞。
+4. **D4**：三处 `expected*` 使用含事件倍率的 `rewardTotal`（或区分基础/实发两组
+   读数）；判据在妖潮/古墓下核整趟产出与收益格的倍率一致，并更新 layout-check
+   或 `adventureRewardLine.spec` 增加产出对账。
+5. **D5**：`prepUsed` 改为「消费前 info.prep.ready」或「consume 返回的已取加成」；
+   渡劫分支不打印准备句；同步修订 `docs/design.md:14192` 与
+   `breakthroughNext.spec` 的「三件都报了」；判据覆盖无准备、静坐未就绪、准备
+   就绪、渡劫失败四态。
+6. **D6**：在 `forecastExpedition` 传 `perWinPlayerMods`（如要保留标准流派空间，
+   则只对玩家推演传、流派推演另起一份 opts）；判据断言剑道/杀伐道下 forecast 的
+   stars/difficulty 随逐胜叠层变化，并与 `previewFight`/实战的叠层一致。
+7. **D7**：抽统一「本世敌人层级」入口（`region.tier + lifeTrialEnemyTierBonus()`）
+   接到离线小怪/首领、`tripFoeSnaps` 与在线；判据在 `tr_yu` 下核离线与出行窗的
+   敌群 tier/属性确实抬高，防止未来再漏第三处。
+8. **D8 / D9**：`bestDayToBreakThrough` 改成按每日劫型取 relief（或由调用方传
+   逐日 `{weatherId, day, relief}`）；调用方传未预过滤的
+   `upcomingWeather(...).slice(1)` 或带原始 day 的数组；判据覆盖带火/木灵根与
+   「窗口内重复今日天时」两类真实日程，断言 day 编号、最优日、horizonDays 都与
+   日历口径一致。
+9. **B1–B4**：B1 决定接 `eventMult` 进 `exploreEventChance` 还是删字段/删审计
+   说法；B2 给被动回血/吸血/溢疗加日志或在战斗分析单列（且把长局刷屏的压缩写进
+   契约）；B3 `playbackDone` 改按消费行数判定、文案改「最近 100 行 / 共 N 行」；
+   B4 把「未择道途」「虚界在途」纳入远征准备/再窥按钮的禁用条件或就地写明原因。
+10. **遗留**：§116.2 的 4 个并发修复文件需由 Lead 复核并跑相关 spec；其中
+    D6 的共享 `opts` 是否应作用于「预计可行流派」、D4 的 `rewardTotal` 四舍五入
+    （2 位小数）是否影响期望读数，建议一并裁决。本轮未做真浏览器验证与全量门禁。

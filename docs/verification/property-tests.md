@@ -8335,3 +8335,23 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B5 玄枢图当前项**：搜索结果 `RouterLink` 显式绑 `:aria-current="isCurrentResult(result) ? 'page' : undefined"`，
   与 `data-atlas-result-current` / 「在」标记同源，不再由 RouterLink 自带的同路由判定分叉。
 - `audit12Residual.spec` 补两条源判据。
+
+## 第七十五批：战斗/历练/秘境/突破/渡劫审计（第十三轮 D1/D3/D4/D5/D6）
+
+`audit13Residual.spec.ts`（5 条）收口第十三轮的高优先修复：
+
+- **D1 场间回血**：`fightStep` 的 carriedHp 只加 `world.healBetweenPct`，不再乘
+  `healMult`；血契等只折战斗内治疗（healSelf），不再意外封掉场间回血。
+- **D3 整趟产出**：`exploreModeRow` 接 `expectedWins`，材料/装备/丹药/溢出都按
+  预计能赢的场次算；p=0 时整趟产出为 0。`AdventureView` 传 `viability.expectedWins`。
+- **D4 事件收益进产出**：`AdventureView` 先算 `rewardTotal = rewardLineFor(...).total`，
+  三个 expected* 都读它，妖潮等区域事件不再只进「收益 ×1.2」格。
+- **D5 失败弹窗**：`prepUsed` 由无劫分支实际 `breakthroughPrepState().ready` 决定；
+  渡劫失败/本来没准备不再印「下一次突破仍需重新准备」。
+- **D2 首领位置**：`tripViability` 接 `winsBefore` / `cleared`，`simulateTrip` 按累计
+  胜场判断下一战是否首领（`winsBefore=10` 时下一战即首领），已靖不再出首领；
+  `tripViabilityText` 用 `bossIn` 说「下一战即是此地之主 / 再胜 N 场遇首领」，不再
+  恒说「攒到第 10 胜就断」；`AdventureView` 传 `adventure.winsIn` 与 `cleared`。
+- **D6 远征推演**：`forecastExpedition` 的玩家推演 opts 传
+  `perWinPlayerMods: perWinModsOf(daoPath)`，与实战逐胜叠层同源；「可行流派」
+  仍走 `baseOpts`（旧标准模拟口径不被玩家道途污染）。
