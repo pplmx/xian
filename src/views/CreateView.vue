@@ -46,10 +46,10 @@
           <div class="opening-create__name-row">
             <input
               v-model="name"
-              :maxlength="PLAYER_NAME_MAX"
               aria-label="道号"
               class="opening-create__name-input text-[16px]"
               placeholder="取一个道号"
+              @input="name = clipName(name)"
             />
             <button
               class="btn-ghost opening-create__name-roll"
@@ -181,6 +181,7 @@ import { seedLoreIfNeeded } from "@/core/loreService";
 import { equipmentTemplate } from "@/data/equipment";
 import { useGameStore } from "@/stores/game";
 import { PLAYER_NAME_MAX, usePlayerStore } from "@/stores/player";
+import { clipName, nameLength } from "@/utils/nameLimit";
 import { useCultivationStore } from "@/stores/cultivation";
 import { useInventoryStore } from "@/stores/inventory";
 import { useUiStore } from "@/stores/ui";
@@ -200,8 +201,8 @@ const name = ref(randomDaoName(rng));
 if (!game.createProfile) game.setCreateProfile(rollLinggen(rng));
 const profile = computed(() => game.createProfile!);
 const nameFact = computed(() => {
-  const length = [...name.value.trim()].length;
-  return length > 0 ? `${length} / 8 字` : "可留白";
+  const length = nameLength(name.value.trim());
+  return length > 0 ? `${length} / ${PLAYER_NAME_MAX} 字` : "可留白";
 });
 const rerollsLeft = computed(() => game.createRerolls);
 const unlimitedReroll = computed(() => rerollsLeft.value === null);
@@ -244,7 +245,7 @@ function randomName(): void {
 function begin(): void {
   if (starting.value) return;
   starting.value = true;
-  const finalName = name.value.trim().slice(0, PLAYER_NAME_MAX) || "无名散修";
+  const finalName = clipName(name.value.trim(), PLAYER_NAME_MAX) || "无名散修";
   player.initCharacter(finalName, profile.value);
   learnGongfa("m_taixuan");
   cultivation.equipMain("m_taixuan");

@@ -12,6 +12,7 @@ import { useUiStore } from "@/stores/ui";
 import { prepareReincarnation, confirmReincarnation } from "./reincarnation";
 import { rollLinggen } from "./linggenGen";
 import { RandomService, mulberry32 } from "@/utils/random";
+import { clipName, nameLength, NAME_MAX } from "@/utils/nameLimit";
 
 describe("D1 往生三程有退回本世的入口", () => {
   it("回照与择生两程都有 cancelRebirth 按钮，只收预览不落账", () => {
@@ -78,5 +79,39 @@ describe("D4/D5 突破结果与道号占位符", () => {
     const src = readSource("src/components/character/ReincarnationDialog.vue");
     expect(src).toContain("留白沿用「${player.name || '旧号'}」");
     expect(src, "占位符又变回新草稿").not.toContain(':placeholder="view.nameDraft"');
+  });
+});
+
+describe("B10 道号按码点计数与裁剪", () => {
+  it("emoji 按一个字算：10 个裁成 8 个完整码点，不切代理对", () => {
+    const raw = "😀".repeat(10);
+    const clipped = clipName(raw);
+    expect(nameLength(clipped), "裁剪后不是 8 个字").toBe(NAME_MAX);
+    expect(
+      [...clipped].every((c) => c === "😀"),
+      "代理对被切成了半个字符",
+    ).toBe(true);
+    expect(nameLength(raw), "计数口径应等于码点数").toBe(10);
+  });
+
+  it("player.setName 用同一码点裁剪", () => {
+    setActivePinia(createPinia());
+    const player = usePlayerStore();
+    player.initCharacter("旧名", rollLinggen(new RandomService(mulberry32(7))));
+    player.setName("😀".repeat(10));
+    expect(nameLength(player.name)).toBe(NAME_MAX);
+    expect(player.name).toBe("😀".repeat(NAME_MAX));
+  });
+
+  it("建号页与转世页不再用 UTF-16 maxlength，且计数读 PLAYER_NAME_MAX", () => {
+    const create = readSource("src/views/CreateView.vue");
+    expect(create).not.toContain(':maxlength="PLAYER_NAME_MAX"');
+    expect(create).toContain("clipName(name)");
+    expect(create).toContain("nameLength(name.value.trim())");
+    expect(create).toContain("${length} / ${PLAYER_NAME_MAX} 字");
+    const reinc = readSource("src/components/character/ReincarnationDialog.vue");
+    expect(reinc).not.toContain(':maxlength="NAME_MAX"');
+    expect(reinc).toContain("nameDraft = clipName(nameDraft)");
+    expect(reinc).toContain("最多 ${NAME_MAX} 字");
   });
 });

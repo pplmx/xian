@@ -23,3 +23,19 @@
  * 故现在:定义一处,六处调用。
  */
 export const NAME_MAX = 8;
+
+/**
+ * 按「字」（Unicode 码点）裁名，而不是 UTF-16 码元。
+ *
+ * 一个 emoji 占两个码元：`maxlength=8` + `slice(0,8)` 会让 4 个 emoji 就读满、
+ * 还可能把代理对切成半个字符；名字的口径既然是「最多八字」，输入、计数、
+ * 落账三处都按码点走（B10）。
+ */
+export function clipName(text: string, max = NAME_MAX): string {
+  return [...text].slice(0, Math.max(0, Math.floor(max))).join("");
+}
+
+/** 名字的「字数」——与 `clipName` 同一码点口径 */
+export function nameLength(text: string): number {
+  return [...text].length;
+}

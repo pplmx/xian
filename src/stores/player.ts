@@ -1,6 +1,6 @@
 /** 玩家状态 —— 境界 / 修为 / 寿元 / 灵根 / 最终属性汇总 */
 import { defineStore } from "pinia";
-import { NAME_MAX } from "@/utils/nameLimit";
+import { NAME_MAX, clipName } from "@/utils/nameLimit";
 import { computed, ref } from "vue";
 import type {
   CombatantSnap,
@@ -588,7 +588,7 @@ export const usePlayerStore = defineStore(
     function setName(newName: string): void {
       const trimmed = newName.trim();
       if (!trimmed) return;
-      name.value = trimmed.slice(0, PLAYER_NAME_MAX);
+      name.value = clipName(trimmed, PLAYER_NAME_MAX);
     }
 
     function setTitle(id: string | null): void {
@@ -1015,7 +1015,7 @@ export const usePlayerStore = defineStore(
       {
         const raw: unknown = name.value;
         const text = typeof raw === "string" ? raw.trim() : "";
-        name.value = text ? text.slice(0, PLAYER_NAME_MAX) : DEFAULT_PLAYER_NAME;
+        name.value = text ? clipName(text, PLAYER_NAME_MAX) : DEFAULT_PLAYER_NAME;
       }
       /*
        * 修为是累计量，负值不是「欠修为」而是坏值（B53）：负尾数归零，正常档的

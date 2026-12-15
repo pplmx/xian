@@ -561,16 +561,16 @@
           data-character-chapter-head
           index="贰"
           title="新一世的道号"
-          hint="道号随这一副皮囊可重拟，最多八字；留白不填，便沿用旧号。"
+          :hint="`道号随这一副皮囊可重拟，最多 ${NAME_MAX} 字；留白不填，便沿用旧号。`"
           fact="可留白"
         />
         <div class="reincarnation-name__row">
           <input
             v-model="nameDraft"
-            :maxlength="NAME_MAX"
             aria-label="新一世的道号"
             class="reincarnation-name__input text-[16px]"
             :placeholder="`留白沿用「${player.name || '旧号'}」`"
+            @input="nameDraft = clipName(nameDraft)"
           />
           <button
             type="button"
@@ -789,6 +789,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { NAME_MAX, clipName } from "@/utils/nameLimit";
 import { multText } from "@/ui/multText";
 import { linggenCompare } from "@/ui/linggenCompare";
 import { useRouter } from "vue-router";
@@ -822,7 +823,6 @@ import InkScene from "@/components/common/InkScene.vue";
 import GameIcon from "@/components/common/GameIcon.vue";
 import FolioChapterHead from "@/components/common/FolioChapterHead.vue";
 import ReincarnationStageRail from "@/components/character/ReincarnationStageRail.vue";
-import { NAME_MAX } from "@/utils/nameLimit";
 
 const ui = useUiStore();
 const player = usePlayerStore();

@@ -8215,3 +8215,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B13 往生文案**：`RebirthDialog` 的「功法回一层」改为「未带走的功法回一层」，
   在百世老修（留一部）与大乘道统（原样带走）下不再绝对撒谎；
   `ReincarnationDialog` 的 `gongfaKeep` 行早已按 `keepAll/keepOneId` 分支。
+
+## 第六十三批：道号长度按码点（B10）
+
+- `utils/nameLimit` 新增 `clipName` / `nameLength`：按 Unicode 码点裁剪与计数，
+  不再用 UTF-16 `slice`；`player.setName`、读档修形、建号页、转世页统一走它；
+  建号页与转世页去掉 `:maxlength`，改为 `@input` 时按码点裁剪。
+- 计数文案读 `PLAYER_NAME_MAX` / `NAME_MAX`，不再写死 8；`audit10Residual`
+  覆盖「10 个 emoji → 8 个完整码点」「setName 同口径」「两页不再用 maxlength」。

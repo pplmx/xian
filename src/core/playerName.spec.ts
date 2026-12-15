@@ -61,9 +61,11 @@ describe("名字的长度 · 上限只有一个来源", () => {
     expect(block, "setName 里要裁").toContain("PLAYER_NAME_MAX");
   });
 
-  it("创建页那两处 slice 也读同一个常数", () => {
+  it("创建页按码点裁剪也读同一个常数", () => {
     const view = readSource("src/views/CreateView.vue");
-    expect(view, "提交时也要按同一上限裁").toMatch(/slice\(0,\s*PLAYER_NAME_MAX\)/);
+    expect(view, "提交时也要按同一上限裁（按码点）").toContain(
+      "clipName(name.value.trim(), PLAYER_NAME_MAX)",
+    );
     expect(view, "不许再手写 slice(0, 8)").not.toMatch(/slice\(0,\s*8\)/);
   });
 });
