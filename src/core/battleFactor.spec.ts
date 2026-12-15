@@ -35,7 +35,9 @@ describe("战斗危险因子 · 同源函数", () => {
     expect(exploration).toContain("dangerFactorFor");
     expect(exploration).toContain("explorationFoeDanger");
     expect(offline).toContain("explorationFoeDanger");
-    expect(offline).toContain("makeEnemySnap(mobDef, region.tier, dangerFactor, foeOrigin)");
+    expect(offline).toMatch(
+      /makeEnemySnap\(\s*mobDef,\s*region\.tier \+ lifeTrialEnemyTierBonus\(\),\s*dangerFactor,\s*foeOrigin,?\s*\)/,
+    );
     // 原内联常数((region.danger - 1) * 0.05)不得再出现在离线结算里
     expect(offline).not.toContain("1 + (region.danger - 1) * 0.05");
   });

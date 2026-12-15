@@ -105,3 +105,29 @@ describe("D2 出行窗首领位置跟累计胜场/已靖走", () => {
     expect(src).toContain("bossIn");
   });
 });
+
+describe("D7/D8/D9 逆旅契敌阶、劫日 relief 与日序", () => {
+  it("离线与出行窗的敌群也吃逆旅契敌阶 +1", () => {
+    const offline = readSource("src/core/offline.ts");
+    expect(offline).toContain("region.tier + lifeTrialEnemyTierBonus()");
+    expect(offline).toContain('import { lifeTrialEnemyTierBonus } from "./lifeTrialService"');
+    const view = readSource("src/views/AdventureView.vue");
+    expect(view).toContain("region.tier + lifeTrialEnemyTierBonus()");
+    expect(view).toContain("lifeTrialEnemyTierBonus } from");
+  });
+
+  it("bestDay 支持按日劫型 relief，BreakthroughCard 按当日劫型传", () => {
+    const preview = readSource("src/ui/heavenInsightPreview.ts");
+    expect(preview).toContain("reliefOf?: (weatherId: string) => TribulationRelief");
+    expect(preview).toContain("reliefOf ? reliefOf(weatherId) : relief");
+    const card = readSource("src/components/cultivation/BreakthroughCard.vue");
+    expect(card).toContain("tribulationKindFor(targetMajor, weatherId)");
+    expect(card).toContain("(weatherId) => currentTribulationRelief(player, tribulationKindFor");
+  });
+
+  it("择日行只去掉今天的第一条，不再按 id 过滤重复天时", () => {
+    const card = readSource("src/components/cultivation/BreakthroughCard.vue");
+    expect(card).toContain(".slice(1)");
+    expect(card, "重复天时仍被按 id 整体滤掉").not.toContain(".filter((id) => id !== todayId)");
+  });
+});

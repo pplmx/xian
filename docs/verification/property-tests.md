@@ -8355,3 +8355,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D6 远征推演**：`forecastExpedition` 的玩家推演 opts 传
   `perWinPlayerMods: perWinModsOf(daoPath)`，与实战逐胜叠层同源；「可行流派」
   仍走 `baseOpts`（旧标准模拟口径不被玩家道途污染）。
+- **D7 逆旅契敌阶**：`offline.ts` 两处 `makeEnemySnap` 与 `AdventureView.tripFoeSnaps`
+  都改为 `region.tier + lifeTrialEnemyTierBonus()`，与在线 `exploration.ts` 同源；
+  离线/出行窗不再按低一层敌群算。
+- **D8 劫日 relief**：`bestDayToBreakThrough` 增加可选 `reliefOf(weatherId)`；
+  `BreakthroughCard` 按当日 `tribulationKindFor` 重算灵根解法，不再把今日劫型的
+  relief 套给未来日。
+- **D9 择日日序**：`BreakthroughCard` 只 `slice(1)` 去掉今天第一条，不再按
+  `id !== todayId` 过滤所有重复天时；后面的日子不再被报早。

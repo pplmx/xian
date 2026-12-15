@@ -171,6 +171,8 @@ export function bestDayToBreakThrough(
   todayWeatherId: string = "",
   upcomingWeatherIds: readonly string[] = [],
   stat: TribStatGuard = NO_STAT_GUARD,
+  /** 每一天的灵根解法随劫型变化（D8）；不给则沿用同一份 relief（旧口径） */
+  reliefOf?: (weatherId: string) => TribulationRelief,
 ): TribulationWaitPayoff | null {
   if (!Number.isFinite(targetMajor) || targetMajor < 0) return null;
   if (upcomingWeatherIds.length === 0) return null;
@@ -183,7 +185,7 @@ export function bestDayToBreakThrough(
       targetMajor,
       mods,
       tribulationKindFor(targetMajor, weatherId),
-      relief,
+      reliefOf ? reliefOf(weatherId) : relief,
       w.tribulationMult,
       stat,
     );

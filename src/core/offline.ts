@@ -2,6 +2,7 @@
  * 离线结算 —— 「归来」系统
  * 与在线 Tick 共用同一套公式,按封顶时长折算收益
  */
+import { lifeTrialEnemyTierBonus } from "./lifeTrialService";
 import type { EnemyDef, EventDef, OfflineSummary, SmallResourceId } from "@/types";
 import { add, gn, gnZero, isZero, mulN, sub } from "@/utils/gnum";
 import {
@@ -501,7 +502,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
       const fightFoe = (foe: EnemyDef) =>
         resolveCombat(
           buildPlayerSnap(),
-          makeEnemySnap(foe, region.tier, dangerFactor, foeOrigin),
+          makeEnemySnap(foe, region.tier + lifeTrialEnemyTierBonus(), dangerFactor, foeOrigin),
           rng,
           explorationRules(),
         );
@@ -540,7 +541,12 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         const winRate = mobDef
           ? sampleWinRateRaw(
               buildPlayerSnap(),
-              makeEnemySnap(mobDef, region.tier, dangerFactor, foeOrigin),
+              makeEnemySnap(
+                mobDef,
+                region.tier + lifeTrialEnemyTierBonus(),
+                dangerFactor,
+                foeOrigin,
+              ),
               rng,
               3,
               explorationRules(),

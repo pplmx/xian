@@ -1009,7 +1009,7 @@ import {
   visibleRegionRows,
   worldView,
 } from "@/core/mortalWorldService";
-import { activeLifeTrial } from "@/core/lifeTrialService";
+import { activeLifeTrial, lifeTrialEnemyTierBonus } from "@/core/lifeTrialService";
 import { biasEffectOf } from "@/core/mortalBias";
 import { regionEventDef } from "@/core/regionEvent";
 import { isRetreating } from "@/core/earlyGameService";
@@ -1609,9 +1609,13 @@ function tripFoeSnaps(
   const foes = [...new Set(content.enemies)]
     .map((id) => enemyDef(id))
     .filter((def): def is NonNullable<typeof def> => Boolean(def))
-    .map((def) => makeEnemySnap(def, region.tier, dangerFactor, foeOrigin));
+    .map((def) =>
+      makeEnemySnap(def, region.tier + lifeTrialEnemyTierBonus(), dangerFactor, foeOrigin),
+    );
   const bossDef = content.boss ? enemyDef(content.boss) : undefined;
-  const boss = bossDef ? makeEnemySnap(bossDef, region.tier, dangerFactor, foeOrigin) : null;
+  const boss = bossDef
+    ? makeEnemySnap(bossDef, region.tier + lifeTrialEnemyTierBonus(), dangerFactor, foeOrigin)
+    : null;
   return { foes, boss };
 }
 

@@ -277,7 +277,7 @@ import {
 import { todayWeather, upcomingWeather } from "@/core/weather";
 import { stageAt } from "@/data/samsara";
 import { totalInsight } from "@/core/samsaraService";
-import { rollTribulation } from "@/core/tribulationDecision";
+import { rollTribulation, tribulationKindFor } from "@/core/tribulationDecision";
 import { bestDayToBreakThrough, nextTribulationPreview } from "@/ui/heavenInsightPreview";
 import { prepareBreakthrough, pillPrepShortfall } from "@/core/earlyGameService";
 import { toNum } from "@/utils/gnum";
@@ -494,10 +494,10 @@ const waitPayoff = computed(() => {
    * 这与 TribulationPanel 的 tribTargetMajor 是同一条口径（见 tribPanelWeatherMajor.spec）。
    */
   const todayId = todayWeather(targetMajor).id;
+  // 第一条是今天：只去掉它，不能再按 id 过滤（重复天时会把后面的日子提前，D9）
   const future = upcomingWeather(6, targetMajor)
     .map((w) => w.id)
-    // 第一条就是今天,`bestDayToBreakThrough` 自己会把它放进 days[0]
-    .filter((id) => id !== todayId);
+    .slice(1);
   const kind = rollTribulation(targetMajor);
   return bestDayToBreakThrough(
     targetMajor,
@@ -506,6 +506,8 @@ const waitPayoff = computed(() => {
     todayId,
     future,
     currentStatGuard(player),
+    // 未来日劫型可能变，灵根解法要按当日劫型算（D8）
+    (weatherId) => currentTribulationRelief(player, tribulationKindFor(targetMajor, weatherId)),
   );
 });
 
