@@ -74,8 +74,6 @@ export interface NextStepInput {
   betterEquipAvailable: boolean;
   /** 法宝位有空且手里有法宝没上阵 */
   artifactSeatOpen: boolean;
-  /** 有没有未领的成就/任务赏 */
-  rewardReady: boolean;
   /** 已到终局(此生道途已定) */
   endgameReached: boolean;
 }
@@ -113,9 +111,6 @@ export function nextStepsOf(input: NextStepInput): NextStep[] {
   }
   if (input.endgameReached) {
     out.push({ id: "endgame", text: "此生道途已定,可谋来世", route: "legacy" });
-  }
-  if (input.rewardReady) {
-    out.push({ id: "reward", text: "有赏未领", route: "collection" });
   }
   if (input.dongfuAffordable) {
     out.push({ id: "dongfu", text: "洞府有可收的一笔", route: "dongfu" });
@@ -167,7 +162,7 @@ export function nextStepForPage(
  * ```text
  *   玩家站在历练页
  *     际遇挂着     （最高优先级，指向 adventure = 本页）  → 被滤掉
- *     有赏未领     （指向 collection）                    → 本该说，却没人去取
+ *     洞府有可收的一笔（指向 dongfu）                     → 本该说，却没人去取
  *   -> 这一页一句话都不显示
  * ```
  *

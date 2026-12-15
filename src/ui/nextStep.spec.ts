@@ -24,7 +24,6 @@ const base: NextStepInput = {
   dongfuAffordable: false,
   betterEquipAvailable: false,
   artifactSeatOpen: false,
-  rewardReady: false,
   endgameReached: false,
 };
 
@@ -51,15 +50,10 @@ describe("此刻最该做的一件事 · 优先级", () => {
     expect(step?.id).toBe("breakthrough");
   });
 
-  it("终点已至排在未领的赏之前 —— 该谋来世,不是继续攒", () => {
-    const step = nextStepsOf(withX({ endgameReached: true, rewardReady: true }))[0];
+  it("终点已至排在洞府收账之前 —— 该谋来世,不是继续攒", () => {
+    const step = nextStepsOf(withX({ endgameReached: true, dongfuAffordable: true }))[0];
     expect(step?.id).toBe("endgame");
     expect(step?.route).toBe("legacy");
-  });
-
-  it("未领的赏排在洞府收账之前", () => {
-    const step = nextStepsOf(withX({ rewardReady: true, dongfuAffordable: true }))[0];
-    expect(step?.id).toBe("reward");
   });
 
   it("洞府收账排在法宝空位之前", () => {
@@ -80,7 +74,7 @@ describe("此刻最该做的一件事 · 优先级", () => {
 });
 
 describe("此刻最该做的一件事 · 只吐一条", () => {
-  it("九项全开时也只有一条", () => {
+  it("八项全开时也只有一条", () => {
     const step = nextStepsOf({
       major: 9,
       expFull: true,
@@ -91,7 +85,6 @@ describe("此刻最该做的一件事 · 只吐一条", () => {
       dongfuAffordable: true,
       betterEquipAvailable: true,
       artifactSeatOpen: true,
-      rewardReady: true,
       endgameReached: true,
     })[0];
     expect(step).not.toBeNull();
@@ -133,7 +126,6 @@ describe("此刻最该做的一件事 · 措辞", () => {
       explore: "此程未完,且先走完",
       breakthrough: "关隘已开,可去破境",
       endgame: "此生道途已定,可谋来世",
-      reward: "有赏未领",
       dongfu: "洞府有可收的一笔",
       artifact: "法宝有位,尚缺一件上阵",
       equip: "行囊里有未上阵的一件",
@@ -144,7 +136,6 @@ describe("此刻最该做的一件事 · 措辞", () => {
       withX({ exploring: true }),
       withX({ expFull: true, breakthroughReady: true }),
       withX({ endgameReached: true }),
-      withX({ rewardReady: true }),
       withX({ dongfuAffordable: true }),
       withX({ artifactSeatOpen: true }),
       withX({ betterEquipAvailable: true }),
@@ -167,7 +158,6 @@ describe("此刻最该做的一件事 · 措辞", () => {
       withX({ exploring: true }),
       withX({ expFull: true, breakthroughReady: true }),
       withX({ endgameReached: true }),
-      withX({ rewardReady: true }),
       withX({ dongfuAffordable: true }),
       withX({ artifactSeatOpen: true }),
       withX({ betterEquipAvailable: true }),
@@ -187,7 +177,6 @@ describe("此刻最该做的一件事 · 措辞", () => {
       withX({ exploring: true }),
       withX({ expFull: true, breakthroughReady: true }),
       withX({ endgameReached: true }),
-      withX({ rewardReady: true }),
       withX({ dongfuAffordable: true }),
       withX({ artifactSeatOpen: true }),
       withX({ betterEquipAvailable: true }),

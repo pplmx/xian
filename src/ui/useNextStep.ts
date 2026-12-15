@@ -28,7 +28,6 @@ import { useInventoryStore } from "@/stores/inventory";
 import { buildingDef, BUILDINGS } from "@/data/buildings";
 import { buildingUpgradeInfo } from "@/core/buildingService";
 import { breakthroughInfo } from "@/core/breakthrough";
-import { currentMainQuestProgress } from "@/core/questProgress";
 import { artifactSeatCap } from "@/core/loadoutService";
 import { useEndgameStore } from "@/stores/endgame";
 import {
@@ -121,8 +120,6 @@ export function currentNextStepInput(): NextStepInput {
       return inventory.items.some((it) => !worn.has(it.uid));
     })(),
     artifactSeatOpen: anyArtifactSeatOpen(),
-    // 未领的赏:与领赏判定同一份 —— 主线任务进度说 done,就是 done
-    rewardReady: currentMainQuestProgress()?.done === true,
     /*
      * 此生道途已定 —— 道途一旦选定就不可改(来世方可另择,见 chooseDaoPath 的提示),
      * 故「选过了」就是「终局已至」。判定读 endgame store 上的那份状态,

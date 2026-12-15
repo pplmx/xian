@@ -8280,3 +8280,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   （`d_soul` → 满级板、`d_break` → 常规板，认不出才用当前 `atMaxRealm`）；
   `checkDaily` 与首页 `dailyRowsOf` 都改用该函数，旧档转世/突破当天不再多领一条。
   `dailyBoardSwitch.spec` 补 `apexOfDaily` 三态回归。
+
+## 第六十九批：眉批不再提示「有赏未领」（D8）
+
+- 本作所有奖励自动入账、收藏页没有领取动作；`nextStep` 仍会在主线完成态输出
+  「有赏未领」并指向 collection，玩家去了无事可做。
+- 修复：从 `NextStepInput` 与 `useNextStep` 删除 `rewardReady` 分支与来源；
+  眉批只保留真正可执行的动作（际遇/历练/破境/洞府/法宝/装备/破境条件/终局）。
+  `nextStep.spec`、`nextStepSamePageFallback.spec`、`nextStepSources.spec` 同步，
+  同页回退用例改用洞府收账作为非本页建议。

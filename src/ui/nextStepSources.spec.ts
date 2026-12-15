@@ -10,7 +10,6 @@
  *
  * ## 这一轮找到的三个来源
  *
- *   rewardReady       —— `currentMainQuestProgress()?.done`(与领赏判定同一份)
  *   artifactSeatOpen  —— 持有数 > 上阵数,且上阵数 < 席位上限
  *   betterEquipAvailable —— 行囊里有没穿上的
  *
@@ -36,11 +35,11 @@ describe("眉批三项取数 · 不许再有写死的 false", () => {
     expect(src, "要读道途").toContain("endgame.daoPath");
   });
 
-  it("rewardReady / artifactSeatOpen / betterEquipAvailable 三项都接了真来源", () => {
+  it("artifactSeatOpen / betterEquipAvailable 两项都接了真来源", () => {
     const src = readSource("src/ui/useNextStep.ts")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
-    for (const field of ["rewardReady", "artifactSeatOpen", "betterEquipAvailable"]) {
+    for (const field of ["artifactSeatOpen", "betterEquipAvailable"]) {
       /*
        * 只看这一项的赋值:取到 `field:` 到该行结束。写死 false 的形态是
        * `field: false,` —— 那就是上一轮留空的坑,这轮不许回来。
@@ -56,8 +55,6 @@ describe("眉批三项取数 · 不许再有写死的 false", () => {
 
   it("每一项都走既有的判定,不另造一套", () => {
     const src = readSource("src/ui/useNextStep.ts");
-    // 未领的赏:与领赏判定同一份
-    expect(src, "未领的赏要读主线任务进度").toContain("currentMainQuestProgress(");
     // 法宝席位:上限来自 data/artifacts 的同一处
     expect(src, "法宝席位上限要读共享函数").toContain("artifactSeatCap(");
   });
