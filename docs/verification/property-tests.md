@@ -8192,3 +8192,17 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 迟到翻只读时也冻在翻转当刻。这样只读页跨零点不会把今日天道/日课卡滚到一张
 本页永远写不回去的今日账（`rolloverDailyIfNeeded` 已按 D2 直接返回）。
 `lifecycleAuditResidual.spec` 补三条源码判据；写者页仍按本地零点定时器翻页。
+
+## 第六十一批：开场/转世/突破审计（第十轮 D1~D5）
+
+`audit10Residual.spec.ts`（7 条）收口第十轮审计：
+
+- **D1**：`ReincarnationDialog` 回照、择生两程各加「暂不往生，留在本世」；
+  `cancelRebirth` 只清 `ui.reincarnation`，不落账；寿终路径清掉 view 后回到辞世屏。
+- **D2**：`confirmReincarnation` 调 `showOfflineSummary(null)`，旧世离线回执随旧世收卷。
+- **D3**：`game.sanitize` 校验 `createProfile` 的 roots（元素须在 `ELEMENTS`、资质有限）、
+  `gradeName`、`growthMult>0`；坏形状整份丢弃，建号页重掷。
+- **D4**：`BreakthroughResultDialog` 仅成功时印「前境 → 后境」；失败只印当前境。
+- **D5**：道号输入框占位符改为「留白沿用「旧号」」，不再显示新草稿。
+- B10（字数与码元口径）、B11（exportedAt 两处口径）、B12（坏片提示内存态）、
+  B13（「功法回一层」措辞）按边界登记，未改产品。

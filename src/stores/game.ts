@@ -3,8 +3,34 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { persistConfig, SAVE_VERSION } from "@/utils/storage";
 import { CREATE_REROLL_QUOTA } from "@/data/constants";
-import type { LinggenProfile } from "@/types";
+import type { LinggenProfile, SpiritRoot } from "@/types";
+import { ELEMENTS } from "@/data/linggen";
 import { asFiniteNumber, asNonNegInt, asObjectOrNull } from "@/utils/saveShape";
+
+/**
+ * 建号草稿的读档闭合（D3）：CreateView 直接读 `profile.roots.length` 与
+ * `growthMult.toFixed(2)`；只判 `asObjectOrNull` 会让 `{gradeName:"玄灵根"}`
+ * 进入建号页后当场 TypeError。坏形状整份丢弃，建号页会重新掷一副。
+ */
+function validCreateProfile(raw: unknown): LinggenProfile | null {
+  const p = asObjectOrNull<{ roots?: unknown; gradeName?: unknown; growthMult?: unknown }>(raw);
+  if (!p) return null;
+  const roots: SpiritRoot[] = [];
+  if (Array.isArray(p.roots)) {
+    for (const item of p.roots) {
+      const r = asObjectOrNull<{ element?: unknown; aptitude?: unknown }>(item);
+      if (!r || typeof r.element !== "string") continue;
+      if (!Object.prototype.hasOwnProperty.call(ELEMENTS, r.element)) continue;
+      if (typeof r.aptitude !== "number" || !Number.isFinite(r.aptitude)) continue;
+      roots.push({ element: r.element as SpiritRoot["element"], aptitude: r.aptitude });
+    }
+  }
+  const gradeName = typeof p.gradeName === "string" ? p.gradeName : "";
+  const growthMult =
+    typeof p.growthMult === "number" && Number.isFinite(p.growthMult) ? p.growthMult : NaN;
+  if (roots.length === 0 || !gradeName || !(growthMult > 0)) return null;
+  return { roots, gradeName, growthMult };
+}
 
 export const useGameStore = defineStore(
   "game",
@@ -49,7 +75,7 @@ export const useGameStore = defineStore(
               CREATE_REROLL_QUOTA,
               Math.max(0, Math.floor(asFiniteNumber(createRerolls.value, CREATE_REROLL_QUOTA, 0))),
             );
-      createProfile.value = asObjectOrNull<LinggenProfile>(createProfile.value);
+      createProfile.value = validCreateProfile(createProfile.value);
     }
 
     /** 记下当前掷出的灵根(不扣次数,扣次数由 spendCreateReroll 负责) */

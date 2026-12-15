@@ -42,7 +42,12 @@ import { abandonExpedition } from "./expedition";
 import { gnZero } from "@/utils/gnum";
 import { librarySubGongfaSlots } from "@/data/buildings";
 import { notify } from "./notify";
-import { currentReincarnationView, setDeathDialog, setReincarnationView } from "./uiPort";
+import {
+  currentReincarnationView,
+  setDeathDialog,
+  setReincarnationView,
+  showOfflineSummary,
+} from "./uiPort";
 
 /** 至少金丹境方可主动兵解 */
 export const MANUAL_REBIRTH_MIN_MAJOR = 2;
@@ -443,6 +448,8 @@ export function confirmReincarnation(
   recordMilestone("first_rebirth");
   track("reincarnations");
   setDeathDialog(false);
+  // 旧世的离线回执随旧世一起收卷：新世已换岁数/修为，留着那屏数字只会对不上（D2）
+  showOfflineSummary(null);
   notify("一梦轮回,你在玄枢山下再度睁开双眼", "rare");
   if (view.stageAdvanced) notify(`宿慧渐厚,你已是「${view.stageName}」`, "rare");
   if (recognized > 0) notify(`睁眼之际,${recognized} 味灵材的名字自行浮上心头`, "info");

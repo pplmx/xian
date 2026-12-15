@@ -4162,3 +4162,691 @@ bun run type-check（vue-tsc -b）
    - §75.5 迟到只读 fail-open 已刷出的写无法撤回（B31/B41 取舍）。
    - §75.6 欢迎页 `reader.onerror` 缺回执；可顺手对齐设置页的 toast。
    - B22（暂停=时间停止）与 B37（盖章异步）的既有取舍不改判；B41 迟到只读收尾保持。
+
+# 第十轮：开场 / 创角 / 转世 / 更新提示与错误回执同源审计（基线 HEAD `39475603`）
+
+本轮只读审计：专查开场与创角（欢迎页 / 建号页，含导入失败回执、校验失败原因、重复点击与
+按钮禁用）、转世（兵解往生帖与往生三程：预览 vs 确认后的实际结算、不可用原因、取消 / 关闭）、
+必须作答框（UpdatePrompt、离线归来、突破结果、际遇、入山契、登临真仙导览、限时机缘卷）的
+关闭路径与返回键，以及空态 / 错误态（坏档、导入拒绝、离线提示）。审计阶段只读、未改产品
+源码；本任务只追加本文件，临时探针跑完已删；不提交 git。基线工作区干净，HEAD `39475603`。
+审计期间 Lead 已在主工作区修复 D1–D5（`ReincarnationDialog.vue`、`BreakthroughResultDialog.vue`、
+`core/reincarnation.ts`、`core/uiPort.ts`、`stores/game.ts`，并新增 `src/core/audit10Residual.spec.ts`
+及配套 README / development / property-tests / test-report 改动，这些改动均非本任务所写）；
+本报告的行号与探针读数按基线 HEAD 记录，修复落地与复验见 §八十九。
+
+先查档案：本文件第五轮（按钮 `:disabled` 36 个 .vue / 76 个绑定，含 CreateView、
+RebirthDialog、ReincarnationDialog 的门）、第六轮（空闲 / 回执）、第七轮、第八轮、第九轮
+（暂停 / 导入 / 切后台）；`docs/verification/invariants.md` 的 B35 / B37 / B38 / B40 / B41 /
+F48 / F49 / TL-4；`docs/verification/property-tests.md` 的 F17–F19、F49、B38、
+§「发现的疑点」第 1 条（`exportedAt` 口径差）；`docs/development.md` 的「转世三程的弹窗链」
+与「第 199 轮：走一遍新玩家的第一段路」。已登记项不重报。
+
+## 八十、结论摘要（第十轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（已报 Lead，Lead 已在工作区修复，见 §八十九） | 5 | D1 手动往生三程无取消 / 退出入口，与两句「仍可停步 / 回到这一页」承诺相悖；D2 离线中寿元走尽时旧世回执在转世后仍留、数字已清零，且两扇必须作答框叠开；D3 坏档 / 导入档的 `game.createProfile` 坏形状会打崩建号页；D4 突破失败结果框印「炼气·四层 → 炼气·四层」；D5 择生道号留白时的占位符是新随机草稿，实际落账是旧号 |
+| 边界（按 Lead 裁决登记，见 §八十四） | 4 | B10 建号字数读数与输入上限单位 / 常数不同源；B11 `exportedAt` 口径差（沿用 `property-tests.md:7108` 疑点 1，本轮复核为欢迎页收、设置页拒）；B12 坏片提示只在隔离当次启动存在、重启即消失且 `game` 坏片时设置页不可达；B13「功法回一层」在百世老修 / 大乘道统下不成立 |
+| 观察（低危，未计缺陷） | 1 | W1 欢迎页 2.5s 转场定时器不随卸载清理 |
+| 误报排除 / 已守复核 | 8 类 | 欢迎页导入失败回执（`onerror` 已修）与暂停配对；CreateView 重复点击 / 重掷 / 额度禁用的同源门；转世预览 vs 结算（道果 / 宿慧 / 阶名 / 材料 / 功法层数 / 灵根）；转世确认门与空池放行；必须作答框的关闭按钮 + Esc / 安卓返回（B40）；UpdatePrompt 状态机与「稍后」记账；OfflineRewardDialog 数值为前后差额；空态与 EventDialog 超时自动结算回执 |
+
+五条真缺陷的共同形状是**「承诺已写在界面上，但可走通的路径里没有对应的那个动作 / 那一份
+事实」**：
+
+```text
+D1  文案说「往生三程里仍可停步 / 此前都还来得及回到这一页」，三程却全是 closable=false，
+    唯一清 view 的代码在不可逆的 confirmReincarnation 里
+D2  离线卷与往生卷都从 core 同拍发出、都 closable=false，但转世不清 offlineSummary，
+    归来卷也不随旧世结算作废
+D3  game.sanitize 只把 createProfile 判成「是不是对象」，建号页当成 LinggenProfile 直接读
+D4  失败时 core 把 toLabel 填成当前境（注释称「不用它」），模板却无条件打印 from → to
+D5  hint 说留白沿用旧号，输入框的 placeholder 却写 view.nameDraft（新随机草稿）
+```
+
+## 八十一、口径与覆盖
+
+```text
+开场       WelcomeView onStart / confirmStart / OpeningPact（勾选门、再想想、Esc / 返回）
+           欢迎页导入 onFilePicked（onload / onerror / finishSaveImport / 回执层级）
+           隐私 / 关于对话框；WarpPortal 转场（2.5s）；highlights 与 REALMS / WORLDS 同源
+创角       CreateView name / nameFact / maxlength / trim+slice / 随机取号 / 逆天改命 / 额度尽
+           begin()：starting、开局赠礼顺序、SpiritRootReveal、worldEnter、重复点击
+           坏档 createProfile 的形状与开局渲染读取
+转世       RebirthDialog：canRebirth 门槛、military 往生帖、逆旅契签立、兵解转世 → prepare
+           ReincarnationDialog：辞世 / 回照 / 择生三程、confirmGate、gongfaKeep、floorBrief、
+           灵根对照、道果落账、道号输入、命题 / 天赋空态、取消 / 回退 / 确认
+           core/reincarnation prepareReincarnation / confirmReincarnation 的每个字段
+更新提示   App updateReady / onUpdateLater；useServiceWorkerUpdate 全部状态机
+必须作答   UpdatePrompt（非 modal）、OfflineRewardDialog、BreakthroughResultDialog、
+           三程 ReincarnationDialog、EventDialog、OpeningPact、TutorialDialog、
+           OpportunityScroll、BaseModal 栈与 ExitConfirmDialog 返回键
+离线       settleOffline 的 diedInAbsence / notes / summary / capped；setup 的摘要逐项
+突破       attemptBreakthrough 成功 / 失败两个 view；BreakthroughResultDialog 全部文案
+坏档       prepareLocalSave / preflightScan / corruptedNotice / SettingsView 损坏提示；
+           导入链 importSaveText / inspectImportText / validateImportPayload / importRejectReason
+```
+
+覆盖的源码面：`src/views/{WelcomeView,CreateView,SettingsView}.vue`、
+`src/components/character/{RebirthDialog,ReincarnationDialog,ReincarnationStageRail}.vue`、
+`src/components/common/{UpdatePrompt,BaseModal,ExitConfirmDialog,SpiritRootReveal,WarpPortal,ToastHost,PrivacyDialog,AboutDialog,FolioChapterHead}.vue`、
+`src/components/opening/{OpeningPact,OpeningBackdrop}.vue`、
+`src/components/offline/OfflineRewardDialog.vue`、
+`src/components/cultivation/BreakthroughResultDialog.vue`、
+`src/components/adventure/EventDialog.vue`、`src/components/earlygame/OpportunityScroll.vue`、
+`src/components/celestial/TutorialDialog.vue`、`src/App.vue`、`src/main.ts`、
+`src/router/{index,guard}.ts`、`src/stores/{ui,game,player,settings,resources}.ts`、
+`src/core/{reincarnation,breakthrough,offline,engine,save,uiPort,progress}.ts`、
+`src/ui/{modalStack,reincarnationDesk,unit?}.ts`（实际：`modalStack.ts`、`reincarnationDesk.ts`）、
+`src/utils/{storage,nameLimit,random,gnum,format}.ts`、
+`src/composables/useServiceWorkerUpdate.ts`、`src/data/{samsara,realms,constants}.ts`。
+
+## 八十二、审计表
+
+行号按基线 HEAD `39475603` 核对。`判定` 列：真缺陷 / 边界 / 已守 / 误报排除 / 观察。
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 结算对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 欢迎页「启封入山」→ 入山契 | `WelcomeView.vue:172-187`、`OpeningPact.vue:85-90` | 未勾选时「署印入山」`:disabled="!agreed"`，`confirmPact` 再 `if (!agreed.value) return`；开契重置勾选（`watch open`） | 已守（`openingConsentGate` / `openingDesk` 通过） |
+| 2 | 欢迎页导入：读文件失败回执 | `WelcomeView.vue:193-214` | `reader.onerror` 发 toast「这个文件读不出来,换一个再试」；`onload` 内才 `engine.pause()`，失败 `engine.resume()`；`input.value=""` 允许重选 | 已守（第九轮 §75.6 的缺口已修；暂停配对正确） |
+| 3 | 欢迎页导入：校验失败原因 | `WelcomeView.vue:197-206`、`core/save.ts:92-130` | 解析 / 标识 / 版本 / 数据段 / `game` / `player` 各有独立错误句；失败 toast + resume；成功 `finishSaveImport` 共用收尾 | 已守（错误句与 Settings 同一函数） |
+| 4 | 欢迎页导入 vs 设置页导入：`exportedAt` | `WelcomeView.vue:200`、`SettingsView.vue:868-885`、`core/save.ts:181` | 欢迎直调 `importSaveText`（`validateImportPayload` 不看 `exportedAt`）；设置走 `inspectImportText`（要求数字 `exportedAt`，否则不开框并按 `importRejectReason ?? "这份存档无法导入"` 回执） | 既有登记（B11；`property-tests.md:7108` 疑点 1） |
+| 5 | 欢迎页转场定时器 | `WelcomeView.vue:180-187` | `setTimeout(() => router.push("/create"), 2500)` 未保存句柄 / 未在卸载清理；转场层 `pointer-events:none` | 观察 W1（低危，见 §84.5） |
+| 6 | 欢迎页首屏数字 / 三则 | `WelcomeView.vue:16,28,38,42,166-170` | `WORLDS.length`、`REALMS.length` 现读数据；三则与机制一致 | 已守 |
+| 7 | 建号页道号字数读数 | `CreateView.vue:43-49,202-205` | `nameFact` 按 `trim()` 后码点计数，输入框 `maxlength=PLAYER_NAME_MAX` 按 UTF-16 码元；`"8 字"` 与「最多八字」写死 | 边界 B10（见 §84.1） |
+| 8 | 建号页道号落名 | `CreateView.vue:43,247`、`stores/player.ts:588-592` | 留白 / 全空白 → `"无名散修"`；`trim().slice(0, PLAYER_NAME_MAX)`；与 hint 一致（除 B10 的单位 / 常数问题） | 已守 |
+| 9 | 建号页重复点击 / 重掷 / 额度穷尽 | `CreateView.vue:129-135,214-219,233-238,244-264` | `starting` 先置真、`begin` 再挡；按钮 `:disabled="starting"`；`reroll` 同守 `starting || rerollExhausted` 且按钮灰、文案「额度已尽」；`begin` 只发一次开局赠礼 | 已守（第五轮 #50/#51 复核；`openingGift` 通过） |
+| 10 | 建号页坏档 `createProfile` | `stores/game.ts:52`、`CreateView.vue:82,106,200-201` | `asObjectOrNull` 放行 `{gradeName:"玄灵根"}` 这类对象；建号页直接读 `roots.length` / `growthMult.toFixed` | **真缺陷 D3**（见 §83.3） |
+| 11 | 创角成功转场 / `worldEnter` | `CreateView.vue:244-263`、`HomeView.vue:499-501`、`SpiritRootReveal.vue:67-117` | 赠礼 → `markStarted` → toast；`worldEnter` 由首页读后清空；鉴定动画卸载后不再回调 | 已守（`openingGift`、`SpiritRootReveal` 卸载防御） |
+| 12 | 兵解往生帖门槛与不可用原因 | `RebirthDialog.vue:39-46,477-485`、`core/reincarnation.ts:48` | `canRebirth = major >= MANUAL_REBIRTH_MIN_MAJOR`；按钮禁用 + 门句「尚差 N 境」；`rebirth()` 再兜一次 toast；`MANUAL_REBIRTH_MIN_MAJOR` 与 `REALMS[...]` 同源 | 已守（第五轮 #17 复核） |
+| 13 | 逆旅契不可用原因 | `RebirthDialog.vue:343-351`、`core/lifeTrialService.ts:103-114` | 按钮 `:disabled="!canSignLifeTrial(t.id)"`；`trialCostText` 给「此生已签 / 尚差 N 道果 / N 道果」；道果不足与已签同源 | 已守（规则非纯逆境属数据层，第五轮 #18） |
+| 14 | 手动兵解 → 往生三程的取消 / 关闭 | `RebirthDialog.vue:57,294,477-484`；`ReincarnationDialog.vue:3,127,375,765,918-928`；`core/reincarnation.ts:294` | 文案承诺「此前都还来得及回到这一页」「往生三程里仍可停步」；三程全 `:closable="false"`、无 `@close`；唯一清 `ui.reincarnation` 是 `confirmReincarnation`；第三程只能回退到第二程 | **真缺陷 D1**（见 §83.1） |
+| 15 | 往生三程：预览 vs 确认后的结算 | `core/reincarnation.ts:151-244,280-449`、`ReincarnationDialog.vue:145-733` | 道果 / 宿慧 / 阶名 / `knownMaterials` / `gongfaKeep` / `nextLinggen` / `extraTalents` 的预告与 `confirmReincarnation` 共用同一份输入与判断 | 已守（`reincarnationConfirm`、`reincarnationPreviewFuzz` F17–F19、`reincarnationViewFields`；本轮复核通过） |
+| 16 | 转世确认门与空池 | `ReincarnationDialog.vue:585-590,729-751,845-847`、`reincarnationDesk.ts:141-167` | 有可选天赋未选 → 禁用 +「先择一先天之姿（N 项可选）」；池空 → 可落子 +「先天之姿已尽，可直接落子」；`confirm()` 再挡一次 | 已守（`reincarnationDesk` 通过；第五轮 #19 复核） |
+| 17 | 择生道号留白与占位符 | `ReincarnationDialog.vue:556,560-566`、`core/reincarnation.ts:432` | hint「留白不填，便沿用旧号」；`nameDraft=""` → 不 `setName`（沿用旧号）；但 `:placeholder="view.nameDraft"` 显示新随机草稿 | **真缺陷 D5**（见 §83.5） |
+| 18 | 转世摘要「功法回一层」 | `RebirthDialog.vue:294`、`ReincarnationDialog.vue:98`、`data/samsara.ts:95-101`、`core/reincarnation.ts:371-375` | 百世老修 `keepOneGongfa`、大乘道统 `keepsAllGongfa` 会留层数；两句摘要写成绝对「回一层」；详细账在回照屏 `gongfaKeep` | 边界 B13（见 §84.4） |
+| 19 | 转世空态 / 材料 / 地板 / 灵根对照 | `ReincarnationDialog.vue:186-200,279-290,489-525,588-590,681-682`、`reincarnationDesk.ts:236-284` | 无题 / 未竟 / 已破各有文案；天赋池空 / 无题可立有说明；地板与掷点同源快照；`linggenCompare` 任一侧缺则整块不出 | 已守（`reincarnationFloor`、`linggenCompare` 通过） |
+| 20 | 离线归来：数值 / 时间 / 上限 / 寿元 | `core/offline.ts:864-940`、`OfflineRewardDialog.vue`、`offlineLedger.spec` / `offlineCap.spec` | 各资源项是结算前后差额；`capped` 与 `cappedSeconds` 同源；逝去寿元 / 剩余寿元分别走 `yearsDeltaShown` / `yearsLeftShown`；`收下` 清 `ui.offlineSummary` | 已守（`offlineLedger` 7 条、`offlineCap` 通过） |
+| 21 | 离线中寿元走尽 → 往生卷与旧世归来卷 | `core/offline.ts:171,864,934-936`、`core/engine.ts:109`、`stores/ui.ts:34`、`ReincarnationDialog.vue:918-928`、`OfflineRewardDialog.vue:315-316` | 同拍写入 `ui.offlineSummary` 与 `ui.deathDialog`；两扇都 `closable=false`；`confirmReincarnation` 不清 `ui.offlineSummary`；App 中两扇由不同异步分块挂载，DOM 顺序取决于解析先后 | **真缺陷 D2**（见 §83.2） |
+| 22 | UpdatePrompt：显示 / 刷新 / 稍后 | `App.vue:123,339-342`、`UpdatePrompt.vue`、`useServiceWorkerUpdate.ts` | `visible` 由 `updateReady` 控制；「稍后」熄灭并记账；「刷新」在重载前记账并补发 `SKIP_WAITING`；下一版重新提示；`stop()` 摘监听 | 已守（`useServiceWorkerUpdate.spec` 通过；非 modal，返回键交给 ExitConfirmDialog，不误关） |
+| 23 | 突破结果框：成功 / 失败 / 关闭 | `core/breakthrough.ts:351-512`、`BreakthroughResultDialog.vue:1-180` | 成功与失败标题 / 印面 / 大境 lore / 劫相 / 消息均由 core 给；「继续问道 / 收拾心情」清 `ui.breakthrough`；失败箭头仍打印 `fromLabel → toLabel`，两值相同 | 成功部分已守；失败箭头为 **真缺陷 D4**（见 §83.4） |
+| 24 | 必须作答框的 Esc / 安卓返回 | `BaseModal.vue:150-175`、`modalStack.ts:37-43`、`ExitConfirmDialog.vue:50-69` | 顶层 `closable=false` 时 `closeTopModal()` 返回 false；安卓返回先 `closeTopModal`、再 `hasOpenModal` 挡下；按钮在 footer 各自关闭 store 状态 | 已守（`modalStack` 6 条 + B40 源码判据） |
+| 25 | 际遇超时自动结算的回执 | `core/exploration.ts:668-705`、`EventDialog.vue:290-340`、`announceAutoResolution` | 超时走 `autoResolveEvent` + `announceAutoResolution` toast，`pendingEventId` 清空使 modal 关闭，不是静默吞掉 | 已守（既有设计；非本轮缺陷） |
+| 26 | 入山契 / 登临真仙 / 限时机缘的必须作答路径 | `OpeningPact.vue:80-100`、`TutorialDialog.vue`、`OpportunityScroll.vue:68-80`、`earlyGameService` | 各有「再想想 / 知道了 / emit leave」等明确作答按钮；`closable=false` 与 Esc / 返回拦截一致 | 已守 |
+| 27 | 坏片提示的持久性 | `main.ts:30,78-81`、`utils/storage.ts:509-534,619-626`、`SettingsView.vue:330-346` | `prepareLocalSave` 只在隔离当次返回坏片；第二次启动主键已被移走 → 返回空数组；`corruptedNotice` 是内存 ref；`game` 分片坏时 `started=false`、`routeAdmit` 把 `/settings` 送回欢迎页 | 边界 B12（见 §84.3） |
+| 28 | 空态 / 离线 / 网络提示 | `WelcomeView.vue`、`OfflineRewardDialog.vue`、`App.vue:67-86` | 存档空态走欢迎页；只读页常驻横幅；离线无网络依赖（零外部请求），无在线 / 离线切换提示；`UpdatePrompt` 只报 SW 新版 | 误报排除（无「网络提示」承诺；离线正常） |
+
+## 八十三、真缺陷（新发现，已报 Lead；Lead 已在工作区修复，见 §八十九）
+
+### 83.1 D1 手动往生三程没有取消 / 退出入口，与「仍可停步 / 回到这一页」相反
+
+**承诺侧。**
+
+- `src/components/character/RebirthDialog.vue:57`：
+  「下一屏只作回顾;真正不可撤回的落子,是末程的『踏入轮回』。**此前都还来得及回到这一页**。」
+- 同文件 `:294`：
+  「先看清此生带得走什么、放得下什么：功法回一层,法宝归尘,余者随皮囊散去。**往生三程里仍可停步**,最后一步才会真正落定。」
+- `src/components/character/ReincarnationDialog.vue:77` 也写「尚未写入轮回。真正不可撤回的落子，是三程末的『踏入轮回』。」
+
+**实现侧。**
+
+- `RebirthDialog.vue:477-484` 的 `rebirth()`：`emit("close"); prepareReincarnation();` —— 往生帖关闭后直接进第二程（`docs/development.md` 的「转世三程的弹窗链」也记着：点过 `data-rebirth-enter` 后第一程不再渲染，直接到 `review`）。
+- 三程的三个 `BaseModal` 全写 `:closable="false"`（`ReincarnationDialog.vue:3、127、375`），组件内**没有任何 `@close`**；`BaseModal` 的遮罩点击与 Esc 都被 `modalStack.closeTopModal()` 拦下（`modalStack.ts:37-43`），安卓返回由 `ExitConfirmDialog.vue:50-69` 的 `hasOpenModal()` 挡下（B40）。
+- 组件里唯一的「退路」是第三程的「再看一眼回照」（`:765`，`step = 'review'`）以及第二程的「往生 · 择生」（`:361`）；**没有任何按钮把 `step` / `view` 退回游戏**，也没有任何入口清 `ui.reincarnation`。
+- 实测（探针 P1）：`player.dead === false`、`prepareReincarnation()` 之后 `ui.deathDialog === false`、`ui.reincarnation !== null`；扫描 `src` 全部非 spec 源码，能清 `ui.reincarnation` 的只有 `core/reincarnation.ts:294` 的 `setReincarnationView(null)`，它位于 `confirmReincarnation` 内（确认即不可逆）。
+
+**影响。** 手动兵解（练气以外的金丹及以上玩家点「轮 回 → 兵解转世」）一旦进入第二程，就**没有 UI 出口**：要么一路按到「踏入轮回」把洞府 / 灵脉 / 灵兽 / 弟子 / 资源清空，要么刷新页面 / 杀进程（刷新会丢已掷好的灵根、天赋、草稿与预览；APK 里没有刷新键）。这与往生帖的两句承诺直接相悖，且比死亡路径更严重：死亡路径本就无可取消，手动路径是玩家主动打开、本来可以「不转」。
+
+**建议修法（等 Lead 裁决）。** 在 `ReincarnationDialog` 第二 / 三程给一个「暂不入轮回」入口，仅在 `!player.dead`（手动路径）显示，点击后清 `ui.reincarnation`（可经 `uiPort` 新开一个 `cancelReincarnation` / `setReincarnationView(null)` 之外的专用口）并回人物页；死亡路径保持不可关。补判据：手动 prepare 后取消 → `ui.reincarnation === null` 且玩家资源 / 年龄 / 灵根未变；死亡路径无取消入口（或取消按钮仅在 `!dead` 渲染）。
+
+**Lead 修复（工作区，见 §89）。** `ReincarnationDialog.vue` 回照 / 择生两程各加「暂不往生，留在本世」按钮（`:369`、`:780`，`data-reincarnation-cancel`）；`cancelRebirth()`（`:935`）只清 `ui.reincarnation` 与本地草稿，不调 `confirmReincarnation`。寿终路径里 `deathDialog` 仍为真，清掉 view 后回到第一程「辞世」屏；手动路径则关闭三程回到本世（未落账）。
+
+### 83.2 D2 离线中寿元走尽：旧世归来回执在转世后仍弹出，数字已被清零
+
+**入口。** `core/offline.ts:171` 计算 `diedInAbsence`，`:864` `markDead()`，`:934-936` 在 `dtSec >= OFFLINE_MODAL_MIN_SECONDS` 时 `showOfflineSummary(summary)`；同一段结算随后由 `core/engine.ts:109`（或 `:243` 的后台长停摆路径）遇到 `player.dead && !deathAnnounced` → `setDeathDialog(true)`。于是 `ui.offlineSummary`（`stores/ui.ts:34`）与 `ui.deathDialog` 同拍立起。
+
+**两扇必须作答框。**
+
+- `OfflineRewardDialog.vue:2` `:closable="false"`，唯一关闭是 footer「收 下」→ `ui.offlineSummary = null`（`:315-316`）。
+- `ReincarnationDialog.vue` 三程全 `:closable="false"`；死亡路径确认时 `confirmReincarnation` 在 `core/reincarnation.ts:445` 只清 `deathDialog`，**不清 `ui.offlineSummary`**。
+- `App.vue:126-137` 中 `OfflineRewardDialog` / `ReincarnationDialog` 是两个 `defineAsyncComponent`，各自 Teleport 到 body、同为 `z-50`；谁在视觉上压住谁取决于两个异步分块解析 / 挂载的先后，**没有显式排序或互斥**。若往生卷在上（或即使在下，玩家先处理往生卷），玩家转世后 `ui.offlineSummary` 仍在，旧世归来卷随即在**新一世**弹出来。
+
+**实测（探针 P4，真 Pinia + 真 `settleOffline` + 真 `prepareReincarnation` / `confirmReincarnation`）。** 夹具：20 小时缺席、寿限前余 1 载、灵石 50,000。读数：
+
+```text
+settleOffline(now):
+  player.dead = true
+  ui.offlineSummary != null
+  summary.notes 含「寿元在途中走尽」
+  summary.ageYears = 1
+  summary.exp = { m: 1.3931538937756103, e: 6 }
+  summary.stone = 0（这一档短线无战斗产出）
+ui.deathDialog = true → prepareReincarnation → confirmReincarnation(null, null, "新号"):
+  ui.deathDialog = false
+  ui.reincarnation = null
+  ui.offlineSummary 仍非空，ageYears 仍为 1、exp 仍是旧世那一份
+  player.age = 16（START_AGE）
+  player.exp = { m: 0, e: 0 }
+```
+
+**影响。** 玩家完成转世、进入新一世后，屏幕上仍是「入 账 修为 +1.39e6」的旧世卷轴，而这份修为与寿元早已被「转世清空今生」全部抹掉——同一屏两本账；且旧世寿元流逝 / 「寿元在途中走尽」的注记挂在新世人物上。若两扇框同时挂起，还可能出现「转世完才看到前世离线收益」或「处理离线卷后才看到死亡卷」的不确定顺序。
+
+**建议修法（等 Lead 裁决）。** 在 `confirmReincarnation` 里清 `ui.offlineSummary`（并入 `setDeathDialog(false)` 同批），或在 `settleOffline` 的 `diedInAbsence` 分支不排队旧世归来卷（把寿终说明交给往生卷 / 世界通报），并让「必须作答」的跨模块入口显式排序（App 里两扇框互斥，而不是靠异步包的解析顺序）。补判据：`diedInAbsence` 的 `settleOffline` + `confirmReincarnation` 之后 `ui.offlineSummary === null`，且新世资源 / 年龄 / 修为不被旧世回执描述。
+
+**Lead 修复（工作区，见 §89）。** `core/reincarnation.ts:450-452` 在 `confirmReincarnation` 内、`setDeathDialog(false)` 之后调用 `showOfflineSummary(null)`；`core/uiPort.ts:49` 的 `showOfflineSummary` 签名放宽为 `OfflineSummary | null`（传 `null` 收起）。修复后真实 `diedInAbsence` 离线结算 + 转世探针确认 `ui.offlineSummary === null`。
+
+### 83.3 D3 坏档 / 导入档 `game.createProfile` 为对象但形状不对 → 建号页渲染抛错
+
+**实现。** `stores/game.ts:52`：
+
+```ts
+createProfile.value = asObjectOrNull<LinggenProfile>(createProfile.value);
+```
+
+`asObjectOrNull` 只要求「非 null 的对象」；`CreateView.vue:200` 也只判 `if (!game.createProfile)`，于是 `{gradeName:"玄灵根"}`、`{a:null}` 这类对象都被当成一副合法灵根。建号页的读取点：
+
+```text
+CreateView.vue:82    :data-root-count="profile.roots.length"
+CreateView.vue:106   ×{{ profile.growthMult.toFixed(2) }}
+CreateView.vue:231   tendencyLines(rootElements(profile.roots))
+CreateView.vue:260   ui.worldEnter = `…${profile.value.growthMult.toFixed(2)}`
+```
+
+**实测（探针 P3，真导入链 `importSaveText → bootStores → sanitizeOfflineInputs`）。** 信封
+`{game:"xuanshu", version:2, exportedAt:now, data:{game:{started:false, createProfile:{gradeName:"玄灵根"}}, player:{major:0}}}`：
+
+```text
+importSaveText(payload) === null            // 校验通过（validateImportPayload 只看 game 是对象）
+game.started === false                      // 合法落在欢迎页
+game.createProfile === { gradeName: "玄灵根" }   // sanitize 后原样保留
+profile.gradeName 读取 → "玄灵根"
+profile.roots.length 读取 → TypeError: Cannot read properties of undefined (reading 'length')
+```
+
+**可达性。** 手改 / 导入一份 `game` 为对象但 `createProfile` 形状坏的档（`validateImportPayload` 只要求 `data.game` 是对象，见 `utils/storage.ts:842-865`）；或旧版本草稿字段改变后留下的旧对象。正常开局由 `rollLinggen` 生成的草稿形状合法，不会触发。`playwright` 门口也覆盖不到「导入坏档 → 进建号页」。
+
+**影响。** 玩家点「启封入山」进 `/create` 时渲染抛错（Vue 全局 `errorHandler` 记一笔并 toast「出现异常,已记入留档」，建号页无法完成），开局流程卡死。与已登记 B38（`game:{}` / `game:[]` 停在欢迎页、角色不可达）不同：这一形状会通过欢迎页并进入建号页才崩。
+
+**建议修法。** 在 `game.sanitize` 校验 `createProfile` 的 `gradeName` / `growthMult` / `roots` 形状（元素必须是已知 `ELEMENT` 且 `aptitude` 为有限数），坏形状整块置 `null` 由建号页重新掷；或在 `CreateView` 的 `if (!game.createProfile)` 处先做同一形状检查。补判据：对 `createProfile` 传对象形状（含 `{}`、`{gradeName:"x"}`）后，建号页读取表达式不抛，且坏草稿被重掷。
+
+**Lead 修复（工作区，见 §89）。** `stores/game.ts:15-35` 新增 `validCreateProfile`，`:78` 在 `sanitize` 中用它对 `createProfile` 做形状闭合（`roots` 元素须在 `ELEMENTS`、资质有限，`gradeName` 非空，`growthMult > 0`），坏形状整份置 `null`，建号页 `CreateView.vue:200` 随即重新掷一副；`audit10Residual.spec` 与本轮导入链复验均通过。
+
+### 83.4 D4 突破失败结果框印出「X → X」
+
+**实现。** `core/breakthrough.ts:493-501` 的失败分支把 `toLabel` 填成 `player.realmName`：
+
+```ts
+fromLabel,                     // 失败前取的当前境
+toLabel: player.realmName,     // 失败后同一境；注释：「失败时印面走「滞」,不用它;类型要求完整故给当前那一境」
+toRealmName: player.realm.name,
+```
+
+而 `BreakthroughResultDialog.vue:109-117` 对 `fromLabel → toLabel` 这一行**没有成功 / 失败分支**（仅 `toLabel` 的颜色按 `view.success` 切换）：
+
+```html
+<p class="mt-1 text-title text-ink-soft">
+  {{ view.fromLabel }}
+  <span class="mx-1 text-ink-faint">→</span>
+  <span :class="view.success ? 'text-cinnabar font-kai' : 'text-ink-faint'">{{ view.toLabel }}</span>
+</p>
+```
+
+**实测（探针 P5，真 `attemptBreakthrough`，固定随机源强制失败）。** 夹具 `major=0, sub=3, exp=1e12, qi=99999`，`breakthroughInfo().ready === true`、`needTribulation === false`：
+
+```text
+{"fromLabel":"炼气·四层","toLabel":"炼气·四层"}
+```
+
+框上渲染即「炼气·四层 → 炼气·四层」——与「突破失败」标题并排，既不是真相（没有跨到任何境），也让玩家怀疑是不是自己看错了。
+
+**影响。** 每一次突破失败都会出现（小层失败占多数，且失败率在后期不低）。金额 / 属性本身没有错，属于低危但必然可见的文案与读数矛盾；并且与 core 注释的「失败不用它」相违背。
+
+**建议修法。** 失败时隐藏箭头行（`v-if="view.success"`），或由 core 在失败 view 上给出**本来要去的那一境**作为 `toLabel`（需保证类型与来源）；补判据：失败 view 渲染内容不含相同两境的箭号，或 `toLabel` 对应 `realmDef(major+1)`。
+
+**Lead 修复（工作区，见 §89）。** `BreakthroughResultDialog.vue:112-117` 改为成功才印 `fromLabel → toLabel`，失败只印当前境（`<template v-else>{{ view.fromLabel }}</template>`）；core 失败分支的 `toLabel` 不再被模板读取。
+
+### 83.5 D5 择生道号留白：占位符显示新随机草稿，实际落账沿用旧号
+
+**实现与承诺。** `ReincarnationDialog.vue:556` 的 hint 写「道号随这一副皮囊可重拟，最多八字；**留白不填，便沿用旧号**」；输入框 `:565` 却是 `:placeholder="view.nameDraft"`，而 `view.nameDraft` 是 `prepareReincarnation()` 用 `rollReincarnateName()` 掷出的**新随机道号**（`core/reincarnation.ts:240`）。`watch(view)` 把输入初值也设成 `view.nameDraft`（`:930-938`）。
+
+**实际落账。** `ReincarnationDialog.vue:918-928` 把 `nameDraft.value`（清空时为 `""`）传给 `confirmReincarnation`；`core/reincarnation.ts:432`：
+
+```ts
+if (nextName && nextName.trim()) player.setName(nextName.trim());
+```
+
+空串不调用 `setName`，因此**沿用旧号**。
+
+**实测（探针 P2，真 Pinia）。** 旧名「旧号」，prepare 后 `view.review.name === "旧号"`、`view.nameDraft !== "旧号"`（随机草稿）；`confirmReincarnation(null, null, "")` 后 `player.name === "旧号"`。而玩家清空输入框后在占位符里看到的是 `view.nameDraft`（新草稿），不是将要沿用的「旧号」。
+
+**影响。** 所见非所得：玩家若想沿用旧号，按 hint 清空输入框，却在字段里看到新随机名「清虚真人」的占位提示，提交后名字变成旧号；若想用草稿，看到草稿占位却可能以为会生效。影响仅限新一世道号，低危，但正好落在「不可逆确认前所见即所得」的契约上。
+
+**建议修法。** placeholder 改成旧号（`view.review.name`，空名时给中性占位），或在占位符文案中明确「留白沿用旧号」并展示旧号；补判据断言 placeholder 的来源就是 `confirmReincarnation` 在空串时的落名。
+
+**Lead 修复（工作区，见 §89）。** `ReincarnationDialog.vue:573` 的占位符改为 `` `留白沿用「${player.name || '旧号'}」` ``，与实际「留白沿用旧号」的结算一致，不再显示新随机草稿。
+
+## 八十四、边界与既有登记
+
+Lead 裁决：D1–D5 按真缺陷修复（§八十九）；B10–B13 按边界登记（`docs/verification/property-tests.md` 第六十一批，未改产品）；W1 为低危观察。以下仍列证据与最小复现。
+
+### 84.1 B10 建号字数读数与输入上限不同源（外加硬编码 8）
+
+`CreateView.vue:202-205` 的 `nameFact`：`[...name.value.trim()].length` → `${length} / 8 字`；`:49` 的 `:maxlength="PLAYER_NAME_MAX"` 与 `:247` 的 `.trim().slice(0, PLAYER_NAME_MAX)` 都按 UTF-16 码元。`"8 字"`、`:43` 的「最多八字」与 `ReincarnationDialog.vue:556` 的「最多八字」是写死的 8，而 `utils/nameLimit.ts:25` 的 `NAME_MAX` 才是上限来源；`core/nameLimit.spec.ts` 只守 `maxlength` 与 `slice(0, 8)`，不守文案里的 8。
+
+实测（探针 P6，纯函数）：
+
+```text
+"😀😀😀😀".length === 8                      // 输入框已达 maxlength=8（UTF-16 码元）
+nameFact("😀😀😀😀") === "4 / 8 字"           // 计数器只看码点，显示还有一半
+nameFact("  张三") === "2 / 8 字"             // trim 后计数，但 maxlength 把空格也算进去
+"1234567😀".trim().slice(0, 8) 末字符是 0xD83D  // 可截出半个代理对（坏道号）
+```
+
+当前 `NAME_MAX === 8`，所以「8 字 / 最多八字」此刻不是错字；但它和 `PLAYER_NAME_MAX = NAME_MAX` 形成「改常数就撒谎」的双账。建议：计数与截断统一用同一单位（建议按玩家感知的码点做 `Array.from`，或明确输入按 UTF-16 并以码元计数），并让文案从 `NAME_MAX` 派生（如 `最多${cnNumber(NAME_MAX)}字` / 计数用 `NAME_MAX`），补一条同时看 `maxlength`、`nameFact`、`slice` 与文案常数的判据。
+
+### 84.2 B11 `exportedAt` 口径差（既有登记，本轮复核）
+
+`docs/verification/property-tests.md:7108-7112` 已把 `importRejectReason`（`validateImportPayload` 不看 `exportedAt`）与 `inspectImportText`（`save.ts:181` 要求 `typeof exportedAt === "number"`）的口径差列为「未修疑点」。本轮它落到两个界面入口上，实测（探针 P7）：
+
+```text
+envelope: {game:"xuanshu", version:2, data:{game:{started:true}, player:{name:"无印记",major:2,sub:1}}}
+importRejectReason(text) === null            // 导入校验放行
+inspectImportText(text) === null             // 设置页确认框不开
+importSaveText(text) === null                // 欢迎页（WelcomeView.vue:200）直接导入成功
+SettingsView onFilePicked → importInspect=null → toast(importRejectReason(text) ?? "这份存档无法导入")
+                                          → "这份存档无法导入"
+```
+
+真实导出一定带数字 `exportedAt`，正常路径不可达；手改 / 非本作 / 半损坏文件可触发两入口结论相反。按既有登记不重报为新缺陷，留给产品决定是否统一 `validateImportPayload` 与 `inspectImportText` 对 `exportedAt` 的要求（并注意欢迎页没有确认框、直接替换无档状态，口径若统一应同时覆盖两个入口）。
+
+### 84.3 B12 坏片提示只在隔离当次启动存在；`game` 坏片时设置页不可达
+
+- `main.ts:30`：`const corrupted = isSaveWriter ? prepareLocalSave() : [];`；`:78-81`：仅当 `corrupted.length > 0` 写 `ui.corruptedNotice` 并发 2.6s toast。
+- `utils/storage.ts:509-534` 的 `preflightScan` 把坏 JSON 的主键搬到 `corrupt.*` 后删除主键；`prepareLocalSave`（`:619-626`）第二次启动时主键已不存在，返回空数组（探针 P8 实测：`first = ["player"]`，`second = []`）。
+- `SettingsView.vue:330-346` 的常驻说明只读内存 `ui.corruptedNotice`（`ui.ts:50`，不持久化），因此**重启页面后提示消失**，只剩 `corrupt.*` 备份键与导出时 `hasCorruptBackup` 点名的 `skipped`。若坏的是 `game` 分片，`game.started` 为 false，`router/guard.ts:19-32` 把 `/settings` 也送回 `/welcome`，玩家在欢迎页只看到那一次 toast，没有路径查看「哪一片坏了、备份键在哪」。
+- 既有 B38 是 `game:{}` / `game:[]` 停在欢迎页；本条是**提示的生命周期**问题，可与 B38 一同裁决。
+
+建议产品决定：启动时由 `corrupt.*` 现状派生常驻提示（而非只在隔离当次）、或在欢迎页给可展开的损坏说明 / 恢复入口；避免「重启后只发现数据少了，却无人解释」。
+
+### 84.4 B13 「功法回一层」的绝对说法在高层阶 / 传承下不成立
+
+- 宣称：`RebirthDialog.vue:294`「功法回一层,法宝归尘,余者随皮囊散去」；`ReincarnationDialog.vue:98`「功法只折层数」。
+- 结算：`core/reincarnation.ts:371-375` 调 `carryGongfa(..., stageForCarry.keepOneGongfa, keepsAllGongfa(heritage))`；`data/samsara.ts:95-101` 的百世老修 `keepOneGongfa: true` 保一门层数，`keepsAllGongfa`（大乘道统）全带；预告 `gongfaKeep`（`reincarnation.ts:223-236`，回照屏 `ReincarnationDialog.vue:279-290`）才说真话。
+- 判定：仅影响已达到百世老修 / 持有大乘道统的玩家；往生帖与第一程的摘要是**少说了一点好事**（不是多报损失），且第二程会给出准确明细。建议把两句改成有保留的说法（如「通常回一层，传承与阶位另有可留」）或直接引用 `gongfaKeep` 口径；不列为真缺陷。
+
+### 84.5 观察 W1：欢迎页 2.5s 转场定时器不随卸载清理
+
+`WelcomeView.vue:180-187` 的 `confirmStart()` 里 `setTimeout(() => void router.push("/create"), 2500)` 没有保存句柄、没有在 `onUnmounted` 清掉；`WarpPortal` 的 `show()` 注释说「约 2.6s 后自动隐藏」，实际也依赖欢迎页卸载（`WarpPortal.vue:41-49`）。正常路径下 2.5s 内玩家仍在 `/welcome`，定时器到点跳 `/create` 后组件卸载，没有问题；但 `WarpPortal` 的 `.warp-overlay` 是 `pointer-events:none`（`:124`），若玩家在转场中通过键盘 / 返回键 / 点击穿透触发了别的路由，或重复点「启封入山」后在 2.5s 内回到 `/welcome`，旧定时器仍会把页面推到 `/create`。低危，未记为缺陷；建议保存 timer 在卸载时清理并让 `WarpPortal` 按注释自行收尾。
+
+## 八十五、误报排除 / 已守复核
+
+1. **欢迎页导入失败回执**：第九轮 §75.6 指出的 `reader.onerror` 缺口已在 `WelcomeView.vue:209-211` 补上；`onerror` 不暂停引擎（暂停在 `onload` 内），不存在 resume 泄漏；失败时 `importOpen` 框仍开着、ToastHost 在 `z-70` 压在 `BaseModal` 的 `z-50` 上，回执可见；`input.value=""` 在所有出口之前复位，可重复选同一文件。`onload` 失败会 `toast(err) + engine.resume()`，与 SettingsView 的错误句同出 `validateImportPayload`。属已守，不再列缺口。
+2. **CreateView 重复点击与按钮禁用**：`starting` 在 `begin()` 第一行置真，`begin` 自己再判；按钮 `:disabled="starting"` 并把文案改成「灵 根 鉴 定 中……」；`reroll` 守 `starting || rerollExhausted`，按钮同名禁用，文案「逆天改命(额度已尽)」；`OpeningPact` 的 `agreed` 双重守卫与 `watch(open)` 复位都在。第五轮 #46 / #50 / #51 的复核结论仍成立，`openingGift` / `openingConsentGate` / `openingDesk` 全绿。
+3. **转世预览 vs 确认后的实际结算**：`reincarnationConfirm.spec` 的 30 组随机状态逐条核对道果 / 宿慧总量 / 阶名 / 名号 / 功法层数；`reincarnationPreviewFuzz.spec` 核过 F17（真仙道痕补认 `knownMaterials`）、F18（补认现量宿慧 → `insightAfter` / `toNextStage`）、F19（坏 `vow` 修形）；`reincarnationViewFields.spec` 核过 view 无死字段。本轮另跑自定义探针确认 `nextLinggen` / `gongfaKeep` / `extraTalents` 的路径与 `confirmReincarnation` 同源；`reincarnationConfirm` 12 条、`reincarnationPreviewFuzz`、`reincarnationViewFields` 3 条全绿。预览与结算**没有**新分叉（D5 是输入占位符，不是结算数值）。
+4. **转世确认门的不可用原因与空池**：`reincarnationConfirmGate` 在 `choiceCount===0` 时放行（`empty`），有可选但未选时禁用并写「先择一先天之姿（N 项可选）」，选中后 `ready`；`confirm()` 再判 `disabled`。`talentChoices.length === 0` 的空态、`themeDefs.length === 0` 的空态、`reviewTheme` 缺失的近空态都有文案。`reincarnationDesk` 4 条全绿。
+5. **必须作答框的关闭与返回键**：`OfflineRewardDialog`、`BreakthroughResultDialog`、三程 `ReincarnationDialog`、`EventDialog`、`OpeningPact`、`TutorialDialog`、`OpportunityScroll` 全为 `:closable="false"`，各有 footer / 正文按钮关闭 store 状态；`BaseModal` 的 `onBackdrop` 受 `closable` 保护，Esc 走模块级 `closeTopModal()`，安卓返回由 `ExitConfirmDialog` 先问 `closeTopModal()` 再以 `hasOpenModal()` 拦截（B40）。`modalStack.spec.ts` 6 条全绿；`uiLayering.spec` 的「弹窗必须写明 @close 或 :closable=false」仍成立。D1 的缺口不在栈机制，而在「手动路径没有给出可执行取消动作」。
+6. **UpdatePrompt 状态机**：`useServiceWorkerUpdate.spec` 全部通过（controller 门、installed / redundant / stop 摘监听、CDN 翻版按「不同」提示、`defer()` 只挡同一版、记账）；`App.vue` 的 `onUpdateLater` 熄灭 banner + `defer()`，`reload()` 先记账再补发 `SKIP_WAITING` 再 reload。`UpdatePrompt` 是叶级横幅而非 modal，Esc / 返回键不越权关闭它，也不影响下面必须作答框的栈顶判定。
+7. **离线归来数值同源与封顶**：`offlineLedger.spec` 7 条（60h 逐项实际差额、寿元流逝、封顶不改变差额口径、顶栏与卷轴共用 `yearsShown`）、`offlineCap.spec` 全绿；`summary.stone` / `exp` / `ageYears` 等确为结算前后差额；`diedInAbsence` 的注记「寿元在途中走尽」实测存在（P4）。D2 是这份正确回执的**生命周期**问题，不是数值本身。
+8. **空态 / EventDialog 自动结算 / 网络离线**：`EventDialog` 超时由 `tickExploration` → `autoResolveEvent` + `announceAutoResolution`（toast）收尾，`pendingEventId` 清空使 dialog 关闭，不是静默；`OpeningPact` / `TutorialDialog` / `OpportunityScroll` 均有作答键。本作没有在线 / 离线切换的承诺与网络提示（隐私声明「不加载外部脚本、不发外部请求」，离线是常态），无「缺一条网络提示」的缺陷；`UpdatePrompt` 只描述 SW 新版本。未做真浏览器 / 离线门验证，见 §87.2。
+
+## 八十六、可执行最小复现
+
+以下 8 条探针在基线 HEAD `39475603` 的干净工作区以真 Pinia / 真导入链 / 真 `settleOffline` / 真 `attemptBreakthrough` / 纯函数运行；临时 spec 全部通过（8 tests），跑完已删除。命令模板：
+
+```bash
+cd /workspace/xian
+vp test run <临时 spec>
+```
+
+> **与修复的关系**：R1–R5 是基线 HEAD 上 D1–D5 的缺陷复现；Lead 已在工作区修复 D1–D5（§八十九），修复后按这些断言会得到相反结果（多出取消入口、转世清掉旧世回执、坏草稿置 `null`、失败不印箭头、占位符改文案）。R6–R8 对应仍按边界登记的 B10–B12，行为不变。修复后的复验记录见 §87.1 与 §八十九。
+
+### R1（D1）：手动往生后无取消入口（真 Pinia + 源码对账）
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { readSource, walkFiles, isSourceFile } from "@/test/readSource";
+import { useGameStore } from "@/stores/game";
+import { usePlayerStore } from "@/stores/player";
+import { useUiStore } from "@/stores/ui";
+import { prepareReincarnation } from "@/core/reincarnation";
+
+resetPinia();
+useUiStore();
+useGameStore().markStarted();
+const player = usePlayerStore();
+player.initCharacter("旧号", rollLinggen(new RandomService(mulberry32(7))));
+player.major = 3;
+const ui = useUiStore();
+
+prepareReincarnation();
+expect(player.dead).toBe(false);
+expect(ui.deathDialog).toBe(false);
+expect(ui.reincarnation).not.toBeNull();
+
+const clears: string[] = [];
+for (const f of walkFiles("src", isSourceFile)) {
+  const src = readSource(f);
+  const rel = f.replace(process.cwd() + "/", "");
+  if (/setReincarnationView\(\s*null\s*\)/.test(src)) clears.push(`${rel}: setReincarnationView(null)`);
+  if (/\.reincarnation\s*=\s*null/.test(src)) clears.push(`${rel}: .reincarnation = null`);
+}
+expect(clears).toEqual(["src/core/reincarnation.ts: setReincarnationView(null)"]);
+const dlg = readSource("src/components/character/ReincarnationDialog.vue");
+expect((dlg.match(/:closable="false"/g) ?? []).length).toBe(3);
+expect(dlg).not.toContain("@close=");
+const rebirth = readSource("src/components/character/RebirthDialog.vue");
+expect(rebirth).toContain("回到这一页");
+expect(rebirth).toContain("仍可停步");
+```
+
+实测读数：`clears = ["src/core/reincarnation.ts: setReincarnationView(null)"]`，三程 `closable=false` 计数 3、无 `@close`。
+
+### R2（D2）：离线寿终后转世，旧世离线回执仍留
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { settleOffline } from "@/core/offline";
+import { prepareReincarnation, confirmReincarnation } from "@/core/reincarnation";
+import { useGameStore } from "@/stores/game";
+import { usePlayerStore } from "@/stores/player";
+import { useUiStore } from "@/stores/ui";
+import { useResourcesStore } from "@/stores/resources";
+import { gn } from "@/utils/gnum";
+
+resetPinia();
+const ui = useUiStore();
+const game = useGameStore();
+game.markStarted();
+const player = usePlayerStore();
+player.initCharacter("旧号", rollLinggen(new RandomService(mulberry32(13))));
+player.major = 3;
+player.age = player.lifespanMax - 1;
+game.lastActiveAt = Date.now() - 20 * 3600 * 1000;
+useResourcesStore().spiritStone = gn(50_000);
+
+const summary = settleOffline(Date.now())!;
+expect(player.dead).toBe(true);
+expect(ui.offlineSummary).not.toBeNull();
+expect(summary.notes.join("\n")).toContain("寿元在途中走尽");
+const ages = { summaryAge: summary.ageYears, expM: summary.exp.m };
+ui.deathDialog = true;
+prepareReincarnation();
+confirmReincarnation(null, null, "新号");
+expect(ui.deathDialog).toBe(false);
+expect(ui.reincarnation).toBeNull();
+expect(ui.offlineSummary).not.toBeNull();   // 旧世回执没有随转世清掉
+expect(player.age).toBe(16);                // START_AGE
+expect(player.exp.m).toBe(0);               // 旧世修为已被转世清零
+```
+
+实测读数：
+
+```text
+{"summaryAgeYears":1,"ageAfterRebirth":16,
+ "summaryExp":{"m":1.3931538937756103,"e":6},"expAfterRebirth":{"m":0,"e":0},
+ "ui.offlineSummary":"仍非空（ageYears=1、exp 同旧世）"}
+```
+
+### R3（D3）：坏 `createProfile` 过导入 / 修形，建号页读取抛错
+
+```ts
+import { installStorage, bootStores } from "@/test/specKit";
+import { clearAllSave, dropPendingWrites, SAVE_VERSION } from "@/utils/storage";
+import { importSaveText } from "@/core/save";
+import { sanitizeOfflineInputs } from "@/core/offline";
+import { useGameStore } from "@/stores/game";
+
+installStorage();
+dropPendingWrites();
+clearAllSave();
+const payload = JSON.stringify({
+  game: "xuanshu",
+  version: SAVE_VERSION,
+  exportedAt: Date.now(),
+  data: {
+    game: { started: false, createProfile: { gradeName: "玄灵根" } },
+    player: { major: 0 },
+  },
+});
+expect(importSaveText(payload)).toBeNull();       // 校验放行
+bootStores();
+sanitizeOfflineInputs();
+const game = useGameStore();
+expect(game.started).toBe(false);
+const profile = game.createProfile!;
+expect(profile).toEqual({ gradeName: "玄灵根" });  // sanitize 不修剪对象形状
+expect(() => (profile as { roots: { length: number } }).roots.length).toThrow(TypeError);
+expect(() => (profile as { growthMult: number }).growthMult.toFixed(2)).toThrow(TypeError);
+```
+
+实测读数：`importSaveText === null`、`game.createProfile = { gradeName: "玄灵根" }`、`roots.length` 抛
+`TypeError: Cannot read properties of undefined (reading 'length')`。
+
+### R4（D4）：失败突破 view 的 `fromLabel === toLabel`
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { rng, RandomService, mulberry32 } from "@/utils/random";
+import { rollLinggen } from "@/core/linggenGen";
+import { attemptBreakthrough, breakthroughInfo } from "@/core/breakthrough";
+import { gn } from "@/utils/gnum";
+import { usePlayerStore } from "@/stores/player";
+import { useResourcesStore } from "@/stores/resources";
+
+resetPinia();
+useUiStore(); // 让 uiPort 有落点
+const player = usePlayerStore();
+player.initCharacter("测", rollLinggen(new RandomService(mulberry32(21))));
+player.major = 0; player.sub = 3; player.exp = gn(1e12);
+useResourcesStore().setQi(99999, player.qiCapValue);
+expect(breakthroughInfo().ready).toBe(true);
+const raw = rng as unknown as { rand: () => number };
+const original = raw.rand;
+raw.rand = () => 0.999; // 强制失败
+let view!: ReturnType<typeof attemptBreakthrough>;
+try { view = attemptBreakthrough(); } finally { raw.rand = original; }
+expect(view!.success).toBe(false);
+expect(view!.fromLabel).toBe(view!.toLabel); // "炼气·四层" === "炼气·四层"
+```
+
+实测读数：`{"fromLabel":"炼气·四层","toLabel":"炼气·四层"}`；模板 `BreakthroughResultDialog.vue:109-117` 的箭头块无 `v-if="view.success"`（只有 `:class` 使用 `view.success`）。
+
+### R5（D5）：清空道号沿用旧号，但占位符是随机草稿
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { prepareReincarnation, confirmReincarnation } from "@/core/reincarnation";
+import { readSource } from "@/test/readSource";
+// 旧号「旧号」，seedCharacter(11) 同 R1；prepare 后：
+const view = prepareReincarnation();
+expect(view.review.name).toBe("旧号");
+expect(view.nameDraft).not.toBe("旧号");
+confirmReincarnation(null, null, "");
+expect(usePlayerStore().name).toBe("旧号");   // 实际：留白沿用旧号
+const dlg = readSource("src/components/character/ReincarnationDialog.vue");
+expect(dlg).toContain(':placeholder="view.nameDraft"'); // 占位符：新草稿
+expect(dlg).toContain("留白不填，便沿用旧号");
+```
+
+实测读数：`view.review.name = "旧号"`、`view.nameDraft ≠ "旧号"`、`confirm(null, null, "")` 后 `player.name = "旧号"`；模板占位符源为 `view.nameDraft`。
+
+### R6（B10）：建号字数计数、码元上限与硬编码 8
+
+```ts
+import { readSource } from "@/test/readSource";
+
+const factOf = (name: string): string => {
+  const length = [...name.trim()].length;
+  return length > 0 ? `${length} / 8 字` : "可留白";
+};
+expect("😀😀😀😀".length).toBe(8);             // maxlength=8（UTF-16 码元）已满
+expect(factOf("😀😀😀😀")).toBe("4 / 8 字");   // 计数器按码点只报一半
+expect(factOf("  张三")).toBe("2 / 8 字");     // trim 后计数，但 maxlength 计了空格
+const cut = "1234567😀".trim().slice(0, 8);    // slice 按码元，可截出半个代理对
+expect(cut.charCodeAt(cut.length - 1) >= 0xd800 && cut.charCodeAt(cut.length - 1) <= 0xdbff).toBe(true);
+
+const create = readSource("src/views/CreateView.vue");
+expect(create).toContain("`${length} / 8 字`");
+expect(create).toContain('hint="最多八字。留白不填，便以「无名散修」入卷。"');
+expect(create).toContain(':maxlength="PLAYER_NAME_MAX"');
+expect(readSource("src/components/character/ReincarnationDialog.vue")).toContain("最多八字");
+```
+
+实测读数：emoji 读数 `"4 / 8 字"`、空格串 `"2 / 8 字"`、slice 末字符为高代理 `0xD83D`。
+
+### R7（B11，既有疑点）：`exportedAt` 缺失时欢迎页收、设置页拒
+
+```ts
+import { installStorage } from "@/test/specKit";
+import { clearAllSave, dropPendingWrites, SAVE_VERSION } from "@/utils/storage";
+import { importRejectReason, importSaveText, inspectImportText } from "@/core/save";
+
+installStorage(); dropPendingWrites(); clearAllSave();
+const text = JSON.stringify({
+  game: "xuanshu", version: SAVE_VERSION,
+  data: { game: { started: true }, player: { name: "无印记", major: 2, sub: 1 } },
+});
+expect(importRejectReason(text)).toBeNull();   // 导入校验不看 exportedAt
+expect(inspectImportText(text)).toBeNull();    // 设置页确认框要求数字 exportedAt
+expect(importSaveText(text)).toBeNull();       // 欢迎页直接导入成功
+expect(importRejectReason(text) ?? "这份存档无法导入").toBe("这份存档无法导入");
+```
+
+实测读数：`{"importRejectReason":null,"inspect":null,"importSaveText":null,"settingsToast":"这份存档无法导入"}`。
+
+### R8（B12）：坏片提示不是持久的
+
+```ts
+import { installStorage } from "@/test/specKit";
+import { clearAllSave, dropPendingWrites, prepareLocalSave, storageKey } from "@/utils/storage";
+
+installStorage(); dropPendingWrites(); clearAllSave();
+localStorage.setItem(storageKey("player"), "{broken");
+expect(prepareLocalSave()).toContain("player");                 // 首次启动：隔离并提示
+expect(localStorage.getItem(`corrupt.${storageKey("player")}`)).not.toBeNull();
+expect(localStorage.getItem(storageKey("player"))).toBeNull();
+expect(prepareLocalSave()).toEqual([]);                         // 重启：不再报告
+```
+
+实测读数：`{"first":["player"],"second":[]}`。
+
+## 八十七、运行结果与范围证据
+
+### 87.1 本轮实际跑过的
+
+```text
+基线（HEAD 39475603）临时探针（真 Pinia / 真导入链 / 真 settleOffline / 真 attemptBreakthrough）
+  临时探针（已删除）
+  Test Files  1 passed (1)；Tests  8 passed (8)；Duration 3.13s；exit=0
+基线相关既有 spec 批（32 文件）：
+  reincarnationConfirm / reincarnationViewFields / reincarnationLedgerCount /
+  fuzz:reincarnationPreviewFuzz / ui:reincarnationDesk / ui:reincarnationOpen /
+  ui:reincarnationWarning / ui:reincarnationBacktrack / ui:reincarnationFloor /
+  ui:reincarnationScene / stores:game / stores:player.rebirth /
+  ui:openingDesk / ui:openingConsentGate / ui:openingStepCount / ui:openingGift /
+  core:openingJourney / core:nameLimit / core:playerName / core:playerNameSanitize /
+  core:importCorruption / core:saveRoundTrip / property:saveImport /
+  fuzz:startupChainFuzz / ui:modalStack / composables:useServiceWorkerUpdate /
+  core:offlineLedger / core:offlineCap / ui:offlineScene /
+  ui:breakthroughSeal / ui:breakthroughLore / core:breakthroughFeedback
+  Test Files  32 passed (32)；Tests 253 passed (253)；Duration 2.76s；exit=0
+
+Lead 修复后复验（HEAD 仍 39475603 + 工作区未提交改动）
+  src/core/audit10Residual.spec.ts（Lead 新增 7 条）+ 上述 32 文件
+  Test Files  33 passed (33)；Tests 260 passed (260)；Duration 1.12s；exit=0
+  修复后临时行为探针（5 tests：D1 取消状态 / D2 真离线寿终链 / D3 真导入链 /
+  D4 失败模板 / D5 留白沿用旧号），已删除；Test Files 1 passed；Tests 5 passed；exit=0
+  bun run type-check（vue-tsc -b）→ exit=0
+  rumdl check docs/verification/copy-vs-settlement.md → Success: No issues found in 1 file；exit=0
+  bunx --no-install rumdl check（仓库 devDependency 0.3.0，docs-check 用的那把）→
+    Success: No issues found in 44 files；exit=0
+  全局 /root/.local/bin/rumdl 0.4.2 check → exit=1：3/44 文件 109 条 MD076（既有
+    packages/engine/CHANGELOG.md、docs/design.md、docs/development.md；本报告文件不在其中）
+  bun scripts/docs-check.mjs → exit=0（修掉已删探针的 inline 反引号路径后）
+```
+
+说明：`vp test run ...` 由 Vite+ 内置 runner 执行，会打印「You are running `vp test` as a Vite+ built-in command」提示。探针用的 `vi.mock("@/core/mortalWorldService", ... rerollMortalWorld: () => null)` 与既有 `reincarnationConfirm.spec` 同款，只为跳过换世界重试，不改被测逻辑。
+
+### 87.2 没跑的
+
+- 全量 `vp test`、`vp check` 全仓门禁（仅跑了相关 33 个 spec、`type-check` 与 `docs-check`；仓库锁定的 `bunx --no-install rumdl` 0.3.0 全仓通过，机器上另装的全局 rumdl 0.4.2 对 3 个既有文件报 109 条 MD076，不在本报告文件）。
+- 真浏览器门：`layout-check` / `ui-smoke` / `offline-check`；因此 D1 的「没有取消按钮」在基线与修复后均按源码 + 状态探针判定（修复后临时探针验证 `cancelRebirth` 只清 view、死亡路径留在辞世屏，未挂载 DOM 真点按钮）；D3 的建号页崩按 `CreateView` 的读取表达式 + 全局 `errorHandler` 行为判定（修复后走真导入链验证草稿被 `game.sanitize` 丢弃为 `null`）；D2 的「两扇框谁在上」按 App 的异步挂载与 DOM 顺序分析，未在同一真浏览器里量两种顺序。
+- 真机安卓返回键与 APK 行为、CSP / 离线 PWA 实测、git 提交与推送不在本轮范围；本任务未改产品源码，故未做产品故障注入；Lead 的修复已在工作区由新增 spec + 本轮临时探针复验（§八十九）。
+
+### 87.3 范围证据
+
+- 工作区在基线 `39475603` 干净；本任务唯一仓库改动是本文件（`docs/verification/copy-vs-settlement.md`）；未改产品源码；未新增 spec；临时探针文件（已删除，未入库）；未提交 git。
+- 工作区另有 Lead 的 D1–D5 修复（`src/components/character/ReincarnationDialog.vue`、`src/components/cultivation/BreakthroughResultDialog.vue`、`src/core/reincarnation.ts`、`src/core/uiPort.ts`、`src/stores/game.ts`）、新增 `src/core/audit10Residual.spec.ts`，以及配套 `README.md`、`docs/development.md`、`docs/verification/property-tests.md`、`scripts/test-report.mjs` 改动；这些均非本任务所写，不计入本任务 diff。
+- 读过的源码面见 §八十一；已复核的既有结论：本文件第五轮 #17 / #18 / #19 / #46 / #50 / #51、第六 / 七 / 八 / 九轮相关条目；`docs/verification/invariants.md` B35 / B37 / B38 / B40 / B41 / F48 / F49 / TL-4；`docs/verification/property-tests.md` F17–F19、F49、B38、§7108 疑点 1、第六十一批；`docs/development.md` 转世三程弹窗链 / 第 199 轮开局走查。
+
+## 八十八、判据建议与遗留
+
+> 修复状态：D1–D5 已由 Lead 在工作区修复并复验（§八十九）；下面 1–5 是本轮审计留下的**行为判据建议与残余风险**（Lead 的新增 spec 主要覆盖 D2/D3 状态与 D1/D4/D5 源码），6–9 是仍开放的边界建议。
+
+1. **D1（手动转世可取消）**：在 `ReincarnationDialog` 的第二 / 三程增加仅 `!player.dead` 可用的退出动作（清 `ui.reincarnation` 并回游戏），保留死亡路径不可关；补状态判据：手动 prepare 后取消 → 玩家状态逐字段不变、`ui.reincarnation === null`；死亡路径没有取消入口。`reincarnationBacktrack.spec` 现在只守 `step` 能回 `review`，需把「三程可停步 / 回到往生帖」也纳入（或修正文案以匹配单向流程，二者选一，不能一真一假）。
+2. **D2（离线寿终 + 转世回执）**：若要在转世后保留旧世卷，需在 `confirmReincarnation` 时清 `ui.offlineSummary`（或写入一条「旧世回执已随轮回散去」的说明）；若要让玩家先看离线卷，则两扇必须作答框要有明确的先后（如 `OfflineRewardDialog` 先于往生卷立起、关闭后才开往生卷）。判据：`diedInAbsence` 的 `settleOffline` + `confirmReincarnation` 后 `ui.offlineSummary` 不得仍描述旧世修为 / 寿元；两扇同时打开时栈顶唯一且关闭后不弹出过期回执。
+3. **D3（坏 `createProfile`）**：要么在 `game.sanitize()` 里校验 `LinggenProfile` 形状（坏则置 `null`，建号页重掷），要么在 `CreateView` 进入前同口径校验；补「坏草稿 → 建号页可渲染」的 store + 读取判据。注意 `sanitizeTotalLaws` / `saveEnvelopeShapeFuzz` 目前只把 `createProfile` 当对象 / 原始值灌入，未覆盖「对象但缺字段」后视图读取抛错。
+4. **D4（失败箭头）**：失败分支隐藏 `from → to`，或由 core 给真正的目标境（`realmDef(major + 1)` / `targetLabel`）而不是当前境；补判据：失败 view 下模板不出现两个相同标签的箭头（或 `toLabel` 不等于 `fromLabel` 且有来源）。
+5. **D5（择生占位符）**：placeholder 改为 `view.review.name`（旧号）或明确写「留白沿用旧号：{旧号}」；补判据：清空输入后的显示名 === `confirmReincarnation(null, null, "")` 后的 `player.name`。
+6. **B10（建号字数）**：统一码点 / 码元的计数与截断（含 `slice` 截断代理对），并让「最多八字」「N / 8 字」从 `NAME_MAX` 派生；补一条同时检查计数口径、输入上限、截断与文案常数的判据（现有 `nameLimit.spec` 只守 maxlength / slice）。
+7. **B11（`exportedAt`）**：留给产品裁决，若要统一，需同时考虑欢迎页（直接替换无档状态）与设置页（确认框底细只显示数字时间）两条入口的文案与行为。
+8. **B12（坏片提示持久性）**：可考虑启动时按 `corrupt.*` 现状派生提示（不只当次隔离），或在欢迎页给 damaged 说明 / 导出入口；与 B38 的「`game` 空对象停欢迎页」一并裁决，避免玩家重启后无解释。
+9. **B13 / W1**：B13 把往生帖 / 第一程的「功法回一层」改成有保留的措辞（或引用 `gongfaKeep` 的最小值）；W1 保存并清理欢迎页的转场 timer，`WarpPortal` 自行收尾，避免极窄竞态。
+10. **不改**：B37（盖章异步）、B38（game 空对象停欢迎页）、B40（不可关顶层挡返回）、B41（迟到只读收尾）、UpdatePrompt 状态机、EventDialog 超时自动结算的 toast 回执、OfflineRewardDialog 的差额口径。
+
+## 八十九、Lead 修复回执与复验（D1–D5）
+
+Lead 收到本报告 D1–D5 后确认全部按真缺陷收，已在主工作区修复；B10–B13 按边界登记到
+`docs/verification/property-tests.md` 第六十一批，并同步更新 README / development 的 spec 计数
+（1162 → 1163，本作 1082 → 1083）与 `scripts/test-report.mjs` 分类（`audit10Residual`）。
+截至本报告写入，HEAD 仍为 `39475603`，这些改动在工作区未提交，均非本任务所写。
+
+| 缺陷 | Lead 改动（工作区行号） | 修复后行为 | 复验 |
+| --- | --- | --- | --- |
+| D1 | `ReincarnationDialog.vue:369,780` 回照 / 择生各加「暂不往生，留在本世」（`data-reincarnation-cancel`），`:935` `cancelRebirth()` 只清 `ui.reincarnation` 与本地草稿 | 手动兵解随时可退回本世且不落账；寿终路径 `deathDialog` 仍为真，清掉 view 后回第一程「辞世」屏；`cancelRebirth` 不调用 `confirmReincarnation` | `audit10Residual` 2 条（取消按钮数 / 函数存在 / `ui.reincarnation = null`）+ 修复后临时探针（清 view、`deathDialog && !view` 回辞世、未调 confirm） |
+| D2 | `core/reincarnation.ts:450-452` 在 `confirmReincarnation` 内、`setDeathDialog(false)` 后调用 `showOfflineSummary(null)`；`core/uiPort.ts:49` 签名放宽为 `OfflineSummary \| null` | 旧世离线回执随转世收卷；真实 `diedInAbsence` 离线寿终链转世后 `ui.offlineSummary === null`，不再在新世弹出旧世「入账」 | `audit10Residual` 2 条（假 summary 被清 + 源码含 `showOfflineSummary(null)`）+ 修复后临时探针（真 `settleOffline` 20h 寿终 → prepare → confirm：`ui.offlineSummary === null`、`age = 16`、旧 `summary.exp` 仍 > 0） |
+| D3 | `stores/game.ts:15-35` 新增 `validCreateProfile`，`:78` 在 `sanitize` 里闭合 `createProfile`（`roots` 元素须在 `ELEMENTS`、资质有限，`gradeName` 非空，`growthMult > 0`），坏形状整份置 `null` | 坏草稿被丢弃，`CreateView.vue:200` 随后重新掷；合法草稿原样保留 | `audit10Residual` 2 条（坏 `{gradeName:"玄灵根"}` 清空 + 合法 `rollLinggen` 保留）+ 修复后临时探针（真导入链 `importSaveText → bootStores → sanitizeOfflineInputs` 后 `createProfile === null`） |
+| D4 | `BreakthroughResultDialog.vue:112-117` 用 `<template v-if="view.success">` 包住 `fromLabel → toLabel`，失败分支只印 `<template v-else>{{ view.fromLabel }}</template>` | 失败只显示当前境，不再出现「炼气·四层 → 炼气·四层」；成功仍印前后境 | `audit10Residual` 1 条（成功分支含箭头与 `toLabel`，失败走 else）+ 源码复核 |
+| D5 | `ReincarnationDialog.vue:573` 占位符改为 `` `留白沿用「${player.name || '旧号'}」` `` | 清空输入框时占位符明确说明沿用旧号，与实际 `confirmReincarnation(null, null, "")` 的落名一致 | `audit10Residual` 1 条（不再含 `:placeholder="view.nameDraft"`、新占位符文案在）+ 修复后临时探针（旧名「旧号」、留白后仍「旧号」） |
+
+边界登记：B10（建号字数与码元口径 / 写死 8）、B11（`exportedAt` 两处口径，沿用既有疑点）、
+B12（`corruptedNotice` 为内存态、重启即失）、B13（「功法回一层」措辞）写入
+`docs/verification/property-tests.md` 第六十一批，未改产品。
+
+修复后实际跑过：
+
+```text
+vp test run src/core/audit10Residual.spec.ts + 相关既有 32 文件
+  Test Files  33 passed (33)；Tests  260 passed (260)；exit=0
+  其中 src/core/audit10Residual.spec.ts 单跑：7 passed
+修复后临时行为探针（已删除）：
+  Test Files  1 passed (1)；Tests  5 passed (5)；exit=0
+bun run type-check（vue-tsc -b）→ exit=0
+rumdl check docs/verification/copy-vs-settlement.md → Success: No issues found in 1 file；exit=0
+bunx --no-install rumdl check（仓库锁定 0.3.0）→ Success: No issues found in 44 files；exit=0
+全局 rumdl 0.4.2 check → exit=1；109 条 MD076 在 3 个既有文件（packages/engine/CHANGELOG.md、
+  docs/design.md、docs/development.md），本报告文件不在其中；未改这些既有文件
+bun scripts/docs-check.mjs → exit=0
+```
+
+**残余风险 / 取舍（供后续裁决，不计新缺陷）：**
+
+- **D2 的可见性取舍**：若两扇必须作答框同时挂起且往生卷在上，`confirmReincarnation` 直接
+  `showOfflineSummary(null)` 会让玩家**从未看到**旧世离线回执（包括「寿元在途中走尽」那句
+  说明），因为 `OfflineRewardDialog` 被压在下面、随状态清空直接消失。当前修复保证新世不再
+  看到旧世数字；若产品希望「先读回执再转世」，需要在 App / store 层显式排序两扇框，而不是
+  依赖异步包装载顺序。
+- **D1 的判据层**：`audit10Residual.spec` 对 D1 只做源码字符串与按钮数判据，没有真挂载点击；
+  修复后临时探针验证的是 `cancelRebirth` 的 store 效果与 `deathDialog && !view` 的返回屏逻辑。
+  建议补一条行为判据（如暴露纯 helper 或挂载组件）：手动路径取消后 `ui.reincarnation === null`
+  且玩家年龄 / 资源 / 灵根未变；死亡路径取消后回到辞世屏而非回到游戏。
+- **D1 的 `step` 状态**：`cancelRebirth()` 不清 `step`；再次 `prepareReincarnation()` 时
+  `watch(view)` 会把 `step` 重置为 `review`、草稿取新 view，当前无影响；若将来 `view` 由
+  其他路径复用，需要显式复位 `step`。
+- **D5 占位符来源**：占位符读 `player.name`（旧世名）而非 `view.review.name`；两者在
+  `confirm` 之前相同（`setName` 只在确认时调用），空名会回退字面量「旧号」；正常档名号
+  非空，不构成缺陷。
+- **D3 口径**：`validCreateProfile` 要求 `roots.length > 0`；`rollLinggen` 不会产出空根，
+  但若将来允许「零根」合法草稿会被丢弃重掷；目前无此数据路径。
+- **B10–B13** 仍未改产品，见 §八十四；B11 的 `exportedAt` 两处口径与 B12 的坏片提示持久性
+  仍待产品裁决。

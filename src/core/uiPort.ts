@@ -21,7 +21,7 @@ export interface UiViewModelSink {
   /** 生死对话开关(寿元耗尽时亮起,轮回后熄灭) */
   deathDialog(open: boolean): void;
   /** 本次离线结算的回执(归来时弹的那一屏) */
-  offlineSummary(summary: OfflineSummary): void;
+  offlineSummary(summary: OfflineSummary | null): void;
   /** 轮回视图:立起 / 收起 */
   reincarnation(view: ReincarnationView | null): void;
   /** core 读回当前轮回视图(确认轮回时要用) */
@@ -45,8 +45,8 @@ export function setDeathDialog(open: boolean): void {
   sink?.deathDialog(open);
 }
 
-/** 离线回执递过去 */
-export function showOfflineSummary(summary: OfflineSummary): void {
+/** 离线回执递过去（传 null 收起） */
+export function showOfflineSummary(summary: OfflineSummary | null): void {
   sink?.offlineSummary(summary);
 }
 

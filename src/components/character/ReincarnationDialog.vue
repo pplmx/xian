@@ -363,6 +363,14 @@
           <span>往生 · 择生</span>
           <small>进入第三程 · 尚未落子</small>
         </button>
+        <button
+          type="button"
+          class="btn-ghost reincarnation-actions__back"
+          data-reincarnation-cancel
+          @click="cancelRebirth"
+        >
+          暂不往生，留在本世
+        </button>
       </div>
     </template>
   </BaseModal>
@@ -562,7 +570,7 @@
             :maxlength="NAME_MAX"
             aria-label="新一世的道号"
             class="reincarnation-name__input text-[16px]"
-            :placeholder="view.nameDraft"
+            :placeholder="`留白沿用「${player.name || '旧号'}」`"
           />
           <button
             type="button"
@@ -766,6 +774,14 @@
         >
           再看一眼回照
         </button>
+        <button
+          type="button"
+          class="btn-ghost reincarnation-actions__back"
+          data-reincarnation-cancel
+          @click="cancelRebirth"
+        >
+          暂不往生，留在本世
+        </button>
       </div>
     </template>
   </BaseModal>
@@ -909,6 +925,20 @@ function gongfaName(id: string): string {
 
 function beginRebirth(): void {
   prepareReincarnation();
+}
+
+/**
+ * 三程里都留一条退回本世的路（D1）：只收起预览，不写轮回账。
+ * 寿终路径里 deathDialog 仍为真，清掉 view 后会回到第一程「辞世」；
+ * 手动往生则会直接回到游戏，先前两程的「尚未落账」承诺这才有入口。
+ */
+function cancelRebirth(): void {
+  ui.reincarnation = null;
+  chosen.value = null;
+  theme.value = null;
+  nameDraft.value = "";
+  heritageOpen.value = false;
+  heritageTap.value = null;
 }
 
 function reRollName(): void {

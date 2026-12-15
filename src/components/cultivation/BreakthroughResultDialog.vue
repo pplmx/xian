@@ -109,11 +109,12 @@
         {{ view.toRealmLore }}
       </p>
       <p class="mt-1 text-title text-ink-soft">
-        {{ view.fromLabel }}
-        <span class="mx-1 text-ink-faint">→</span>
-        <span :class="view.success ? 'text-cinnabar font-kai' : 'text-ink-faint'">{{
-          view.toLabel
-        }}</span>
+        <template v-if="view.success">
+          {{ view.fromLabel }}
+          <span class="mx-1 text-ink-faint">→</span>
+          <span class="text-cinnabar font-kai">{{ view.toLabel }}</span>
+        </template>
+        <template v-else>{{ view.fromLabel }}</template>
       </p>
       <div
         v-if="view.tribulationLog.length"
