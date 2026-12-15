@@ -22,23 +22,26 @@
 > 日课先换期与跨日旧题拒绝：F83 跨零点首笔 track 先翻日、昨日未完成不发赏、本次只计入今日
 > （3,652 个本地日界 × 8 条日课轮转；19 个 CounterKey 整本基准；两日课板网格；换期幂等与每期独立）
 > 与 F84 跨日旧题门、同日恰可应战一次、未择道途不扣不发，以及 F83/F84 父版本差分（DR-1~DR-11）。
+> 本地零点日钟：`nextLocalMidnightMs` 的严格下一零点 / 次日日号 / 25h 上界、
+> `createTodayClock` 的零点翻页 / 连续多日 / 停钟幂等 / 9s·10s 相位 / 翻页闭式，
+> 以及 B90 父版本 30s 轮询差分（LM-1~LM-10）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 44 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 45 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（245 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（255 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **245 条**：**235 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **255 条**：**245 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 245 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 255 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -49,6 +52,18 @@
   初始完成日 = 312 格，含两个无题日与未来旧题）；同日恰可应战一次（5 个可清场日 + 2 组
   连续两日对）；未择道途不扣不发（16 格 + 正对照）；同日失败可自费重试（2 日）；F83/F84
   父版本差分各 3 个最小反例。全部通过、**未发现新反例**；未证边界见第三十八组与 §8。
+  **第三十九组新增 10 条**（LM-1~LM-10，本地零点日钟）：把 a1c46216 的零点定时器
+  扩成显式命题与 10 年本地日历全枚举 —— 2026–2035 共 3,652 个本地日 × 5 个时刻
+  （18,260 点）验证 `nextLocalMidnightMs` 等于独立日历参考的下一零点、严格大于 `ms`、
+  结果前 1ms 仍属当日；日号映射覆盖 120 个月界 / 10 个年界 / 2 个闰日（2028-02-29、
+  2032-02-29）；逐小时 87,648 点验证结果在 `(ms, ms+25h]` 内；`createTodayClock` 在
+  3,652 日 × {正午, 23:59:50} 上零点前 1ms 不翻、零点整翻；23:59:50 起 9s 仍旧、
+  10s 后翻日；3,652 个起点连续 5 日逐日翻页（14,608 次翻页）；停钟冻结与重复 `stop`
+  幂等（7,304 格、25,564 次 stop）；B90 父版本 f7c197b5 的 30s 轮询差分（3,652 日 ×
+  2 相位：现版本零点翻页 / 1s clamp，父版本零点后最坏滞后 29.999s）；零点整不原地
+  重排；翻页时刻闭式 `T_flip = max(次日零点, start+1000ms)`（3,652 日 × 5 相位 =
+  18,260 格，最坏滞后 999ms，小于一个 tick）。全部通过、**未发现新反例**；
+  未证边界见第三十九组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -605,6 +620,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `offlineTimelineLaws.spec.ts` | 离线时间线（OT 组）：充盈两截、寿元截断、兴衰分段与合成、道韵复合时间线、复聚截断、历练修为两截、任期运气、早退分支 | 充盈 90 + 15 格；寿元 20 格；兴衰 960 格 + 18 个门槛边界；合成倍率 90 + 12 格；道韵 54 格 + 12,625 拍；复聚 3 组；历练 24 + 16 格；任期 189 格 + 4/3 件；充盈探测失败域 210 格 / 2,075 点 | 下限：≥90 / ≥15 / =20 / ≥900 / ≥12 / ≥90 / ≥12 / ≥50 / ≥12 / ≥150 / ≥100 / ≥1,000 |
 | `evictCacheLaws.spec.ts` | 腾位缓存失效键：智能收纳指纹的 8 字段笛卡尔积、逐字段变动与对象身份无关性 | 2 × 9 × 33 × 2^5 = 19,008 组合 × 1 次指纹读取；8 个字段各改一次（8 次）＋ 2 次「同字段换新对象」 | =19,008 / =8 / =2 |
 | `dailyClockLaws.spec.ts` | 今日天道无题日与跨零点翻页（DC 组）：123 日候选轨迹 × 双读、5 日冷缓存重算、60 点假时钟本地日、10 年本地日界、日钟跨月/年界与连续多日翻页 | 123 日（122 有题 / 1 无题；42 首位通过 / 80 掠过注记；56 同理由 / 24 混合；363 候选行 × 2 读）；5 冷缓存重算；3,652 日 × 5 时刻 = 18,260 点 + 60 采样；25 月/年界翻页 + 4 日序列 + 4 tick 断言 + 1 停钟 | 下限：=123 日 / ≥300 行 / ≥100 有题 / ≥30 首位 / ≥60 注记 / ≥10 同理由 / ≥10 混合 / =5 冷重算 / =3,652 日 / =60 采样 / =25 月界 |
+| `localMidnightClockLaws.spec.ts` | 本地零点日钟（LM 组）：`nextLocalMidnightMs` 的下一零点 / 次日日号 / 25h 上界；`createTodayClock` 的零点翻页、23:59:50 相位、连续 5 日、停钟幂等、B90 父版本 30s 轮询差分与翻页闭式 | 3,652 日 × 5 时刻 = 18,260 点；逐小时 87,648 点 + 3,652 日界两侧；月界 120 / 年界 10 / 闰日 2 / 闰日前夜 2；3,652 日 × 2 起钟 = 7,304；3,652 日 9s/10s；3,652 起点 × 5 日 = 14,608 次翻页；停钟 7,304 格 / 25,564 次 stop；B90 3,652 日 × 2 相位 = 7,304 对；零点整 3,652 日 × 2 次 = 7,304；闭式 3,652 日 × 5 相位 = 18,260 格（7,304 恰零点 / 10,956 clamp） | 下限：=3,652 日 / ≥18,000 点 / ≥87,000 小时点 / ≥3,600 日末点 / ≥120 月界 / ≥10 年界 / ≥7,000 起钟 / ≥3,600 逐日 / ≥14,000 翻页 / ≥25,000 stop / ≥7,300 差分对 / ≥7,300 应用 / ≥18,000 相位格 |
 
 ## 5. 证明
 
@@ -1876,11 +1892,20 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   `dailyCandidates` 导出的 `worldId` + 通过位点 + `verifyChallenge(draft)` 复核这一
   可观察面成立 —— 中间候选的 mutator/pact 未导出，不重造种子公式去反推；本地日界
   证明在运行地时区（Asia/Shanghai、无夏令时）完成，DST 跳变或 `ms` 为非有限值的
-  域外行为未证；假时钟日钟只证本地零点前后与 `intervalMs` 触发的翻页语义，不证
-  `useToday` 在 `enginePaused` 下的冻结（既有 `useNow` 判据管辖）；`VERDICT_CACHE`
+  域外行为未证；假时钟日钟（DC-9 的 25 个边界）只证本地零点的代表性翻页，零点定时器的
+  全 10 年枚举、9s/10s 相位、停钟幂等与 B90 父版本差分见第三十九组（LM 组）；`VERDICT_CACHE`
   只有界（64）与同值不变量，缓存淘汰策略本身不在命题内（冷缓存重算首 5 日作为
   观察样本）。本组未发现新反例；2027-06-26 是**数据决定的已登记无题日**（16 条候选
   全被裁判驳回），不是产品缺陷，修复 3824e53f 只改界面文案与日号响应性。
+- **第三十九组（本地零点日钟，LM 组）已结清**：10 条新不变量在定义域上通过，
+  见第三十九组；定义域与枚举规模另见 §4 的 `localMidnightClockLaws.spec.ts` 行。
+  未证边界明确划在六处：域外年份 / DST 时区 / 非有限时间戳；`createTodayClock(initialMs)`
+  要求起钟 `initialMs` 与系统时间一致；假时钟不模拟真实浏览器定时器节流与
+  `visibilitychange`；零点前最后一秒起钟的 1s clamp 使翻页最晚滞后 999ms（已由
+  LM-10 闭式钉住，不是反例）；零点后窗口只证到 `createTodayClock` 而非 DOM 集成；
+  旧版 `useToday` 经 `useNow` 的 `enginePaused` 冻结在零点定时器版已不再读取（仅登记
+  观察，不在本组命题内）。本组未发现新反例；B90 的 30s 轮询窗口已由 a1c46216 收紧，
+  父版本差分见 LM-8。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
@@ -4307,7 +4332,7 @@ spec 文件，`README.md` / `docs/development.md` 的 spec 规模数按 `docs-ch
 | DC-6 | `dailySkipNote(day)===null ⇔` 首位通过（候选仅 1 条）或全被驳回（`todayChallenge=null`）；有掠过时注记必为非空字符串 | `dailyChallenge.ts:138-142`（`passed = findIndex; if (passed <= 0) return null`） | 123 日全枚举：42 首位通过 + 1 全驳回 = 43 条 null；80 条非空 | 首/末位下标结构论证（0 与 -1 两支）+ 全枚举 | 已证 |
 | DC-7 | 非空 `dailySkipNote` 与候选轨迹逐段同源：`今日掠过 k 处：` 的 k = 候选数−1（1..15）；界名序列 = 前 k 行 `worldId` 映射的界名按序；括号仅当被跳过的驳回理由全同且内容为该理由；箭头唯一且落点 = 通过界 = `challenge.draft.worldId`；注记不含 `undefined` | `dailyChallenge.ts:138-152`、`:154-157`（`worldNameOf`）；`data/endgame.ts` 的界名表 | 80 条非空注记：56 条同理由（带括号）、24 条混合理由（不带括号）；按数据表重建期望字符串逐字比对 | 结构拆解（计数/界名序/理由括号/落点）+ 80 条全枚举 | 已证 |
 | DC-8 | 2027-06-26 是已登记无题日：`todayChallenge(20270626)=null`、`dailyCandidates` 恰 16 条全驳回、驳回理由 ∈ 裁判的两句固定文案、`dailySkipNote=null`；相邻日 20270625 / 20270627 有题；在 2027-05-01..2027-08-31 扫描窗口内它是**唯一**无题日 | `dailyChallenge.ts:100-108`、`:138-152`；`src/core/challenge.ts:137-142` 两句驳回文案；3824e53f；`src/core/dailyChallengeRollover.spec.ts:15-24`；`docs/development.md:23759`；`docs/verification/property-tests.md:7460` | 1 个无题日（16 行）+ 两个相邻有题日 + 123 日窗口唯一性；并直接重调三函数确认非快照假象 | 数据决定的全驳回边界（非缺陷）+ 窗口全枚举 | 已证（已登记边界，非反例） |
-| DC-9 | `createTodayClock(intervalMs, initialMs)` 在假系统时间跨越本地零点并推进一个 interval 后 `day` 由 D 变 D+1：覆盖 2026-01..2028-01 全部 25 个月/年界；同一只钟可连续翻多日（20271230→20271231→20280101→20280102）；tick 前 / 未满 interval 仍为旧日、满 interval 翻页；同日内重复 tick 稳定；`stop()` 后跨日不再更新（冻结） | `src/composables/useToday.ts:20-29`（`setInterval` 内 `now.value = Date.now()`、`day = computed(() => dayOfLocalMs(now.value))`、`stop = clearInterval`） | 25 个月/年界（每界取零点前 10s 与零点后 1s 两时刻、1,000ms interval）；1 组 4 日连续序列；999ms/1ms tick 边界；3,000ms 同日重复 tick；5,000ms 停钟后推进 | 假时钟（`vi.useFakeTimers` / `setSystemTime` / `advanceTimersByTime`）状态转移 + 25 界全枚举 | 已证 |
+| DC-9 | `createTodayClock(initialMs)`（零点定时器语义，a1c46216 起）在假系统时间跨本地零点后 `day` 由 D 变 D+1：覆盖 2026-01..2028-01 全部 25 个月/年界；同一只钟可连续翻多日（20271230→20271231→20280101→20280102）；触发前（9s）仍为旧日、触发后翻页；同日内重复 tick 稳定；`stop()` 后跨日不再更新（冻结） | `src/composables/useToday.ts:23-52`（零点一次性定时器、回调 `tick(); arm()` 重排、`stop` 清定时器）；`src/utils/time.ts:37-41`；a1c46216 | 25 个月/年界（零点前 10s 起钟、零点后 1s 推进 11s）；1 组 4 日连续序列（10s + 24h + 24h）；9s/10s tick 边界；3,000ms 同日重复 tick；5,000ms 停钟后推进 | 假时钟（`vi.useFakeTimers` / `setSystemTime` / `advanceTimersByTime`）状态转移 + 25 界全枚举 | 已证（全 10 年枚举与 B90 差分见 LM-1~LM-10） |
 | DC-10 | `dayOfLocalMs` 与 `todayLocalNum` / `todayNumber` 同一本地日历日口径：2026–2035 全部 3,652 个本地日的 `[mid−1, mid, mid+1, noon, nextMid−1]` 五点分别等于「前一日 / 本日 / 本日 / 本日 / 本日」，且跨零点严格递增；假系统时间下 10 年 × 6 个跨年月界采样点（60 点）三者逐点同值 | `src/utils/time.ts:27-35`（`todayLocalNum = dayOfLocalMs(Date.now())`、`dayOfLocalMs` 取本地 Y/M/D 拼合）；`src/core/dailyChallenge.ts:32-34`（`todayNumber = todayLocalNum()`） | 3,652 日 × 5 时刻 = 18,260 个日界点 + 60 个假时钟采样点（含 2025-12-31 跨年界、闰年 2028/2032） | 本地日历日界逐日全枚举（独立 `Date` 本地 getter 参考）+ 假时钟同值 | 已证 |
 | DC-11 | 跨零点默认日号换题：`todayChallenge()` / `dailyCandidates()` / `dailySkipNote()` 不带参时随本地日号切换 —— 假时钟步进 2027-06-24 23:59:50 → 06-25 00:00:01 → 06-25 23:59:59.999 → 06-26 00:00:01（无题）→ 06-27 00:00:01（恢复有题），默认读与显式 `todayChallenge(day)` 逐次相等；相邻两日默认读到的 `day` 字段确实不同 | `dailyChallenge.ts:32-34`、`:71`、`:100`、`:138`（默认参 `day = todayNumber()`）；`time.ts:27-35`；3824e53f 的 `today.value` 接线 | 5 个假时钟步进（含 1 个无题日前后共 4 个日号）+ 默认/显式双读对照；1 组相邻日 `day` 字段变化 | 默认参求值链（`todayNumber → todayLocalNum → dayOfLocalMs(Date.now())`）+ 假时钟全步进 | 已证 |
 
@@ -4344,12 +4369,12 @@ spec 文件，`README.md` / `docs/development.md` 的 spec 规模数按 `docs-ch
   16 份草案全部被裁判判为「近乎无解」或「形同虚设」，因此 `todayChallenge` 返回
   null；界面在 3824e53f 中改报「今日无题」并展示候选轨迹。本组把它作为**已登记边界**
   钉死：16 条上限、全驳回、理由集合、相邻日有题、窗口内唯一。未发现新的产品反例。
-- **DC-9 的日钟语义**：`createTodayClock` 把 `now` 初始化为 `initialMs`，`setInterval`
-  每 `intervalMs` 把 `now.value` 设为当时的 `Date.now()`；`day` 是 `dayOfLocalMs(now)`
-  的 computed。假时钟把系统时间从本地零点前推到零点后并触发一次 interval，等价于
-  「跨过本地零点后第一次 tick」；25 个边界全枚举确认 `day` 恰为次日日号。tick 边界
-  与停钟断言则钉住「翻页是 interval 驱动、最多延迟一个 interval（默认 30s）」和
-  「`stop()` 后 `now` 不再更新」这两条实现契约。
+- **DC-9 的日钟语义**：a1c46216 把 `createTodayClock` 改为零点一次性定时器：`now`
+  初始化为 `initialMs`，`arm()` 用 `nextLocalMidnightMs(now.value)` 排到下一本地零点，
+  触发后 `tick()` 把 `now.value` 设为 `Date.now()` 并重排；`day` 是 `dayOfLocalMs(now)`
+  的 computed。假时钟在零点前起钟、推进到零点后，25 个边界全枚举确认 `day` 恰为次日
+  日号；9s/10s 边界与停钟断言分别钉住「23:59:50 起 9s 仍旧、10s（零点）翻页」和
+  「`stop()` 后不再更新」。全 10 年日界、翻页闭式与 B90 父版本 30s 轮询差分见 LM 组。
 - **DC-10 的本地日口径**：`todayLocalNum()` 的实现就是 `dayOfLocalMs(Date.now())`
   （`time.ts:27-29`），`dayOfLocalMs` 用 `new Date(ms)` 的 `getFullYear/getMonth/getDate`
   拼 `YYYYMMDD`；因此同口径是定义上的恒等式。枚举部分把这条定义在 10 年本地日历的
@@ -4375,9 +4400,11 @@ spec 文件，`README.md` / `docs/development.md` 的 spec 规模数按 `docs-ch
 - **时区与夏令时**：本地日界全枚举在运行地时区（Asia/Shanghai、无夏令时）完成；
   有 DST 的时区里本地日界跳变是否满足同样的「mid−1 / mid」关系未证。`dayOfLocalMs`
   对非有限 `ms`（NaN/±Infinity）的域外输入未在命题内。
-- **日钟的 `useToday` 与暂停**：本组只证可独立起停的 `createTodayClock`；
-  `useToday` 的挂载/卸载与 `enginePaused` 冻结沿用 `useNow` 的既有判据，不在本组
-  重证；`createTodayClock` 也不模拟浏览器挂起 tab 导致定时器延迟的情况。
+- **日钟的 `useToday` 与暂停**：本组只证可独立起停的 `createTodayClock` 的代表性翻页；
+  `useToday` 的挂载/卸载与 `visibilitychange` 对齐不在本组命题内（后者在 node 环境
+  下无 `document`）；a1c46216 的零点定时器版 `useToday` 不再经 `useNow` 读取
+  `enginePaused`，本组不改产品、只在 LM 组未证边界登记该观察。`createTodayClock` 也
+  不模拟浏览器挂起 tab 导致定时器延迟的情况。
 - **2027-06-26 不是缺陷**：它是数据决定的已登记无题日；修复 3824e53f 改的是界面
   文案与响应式日号，未改候选上限 16 与裁判规则。本组未发现新反例。
 
@@ -4410,7 +4437,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 245 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 255 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -4418,9 +4445,9 @@ F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 | DQ-2 | 裁判映射：`verifyChallenge` 的 `best` 只取 1/8 的倍数；`best < 0.15 ⇔ best∈{0,1/8}` 驳回、`best > 0.97 ⇔ best=1` 驳回；0.35 可行阈值实际从 3/8 起算；难度 0.4/0.6/0.85 落点；赏格 45×(1.9−best) 四舍五入为 74/69/63/57/52/46（2/8..7/8），clamp [30,90] 当前不可达 | `src/core/challenge.ts:133-144` | 5,061 份真实候选草稿重放 raw 6 局；常驻回归 9 档 best（0..8/8）+ 可行阈值两侧共 10 条 fixture | raw 重放对照 + 真 `verifyChallenge` 返回值逐字段深等 | 已证 |
 | DQ-3 | F83 日课跨零点：本地零点后的第一笔 `track` 必须先把日课板翻到今日（`daily.date=todayStr()`、`base` 为上一日结束计数），再把本次增量计入今日；昨日未完成日课不发赏；同一本地日重复 `track`/`rolloverDailyIfNeeded` 幂等（base 与 done 不被重置） | `src/core/progress.ts:376-403`；`src/core/engine.ts:325-328`；`src/core/exploration.ts:206,455` | 2026-12-14 23:59（kills=14）→ 2026-12-15 00:00:05（+1）；真 Pinia + 假时钟 | 真状态转移 + 旧实现注入（去掉 `rolloverDailyIfNeeded()` 即红） | 否证（原命题；修复后条件已证） |
 | DQ-4 | 应战账：成功扣 15 发 `verdict.reward`、记 `dailyDoneDay`、只记 `first_daily`、不写 `marks/records`（isDaily 分支）；同日再应战返回 null 不扣不发；失败不记完成可自费重试；换日再战且 `first_daily` 只记一次；道源 <15 不扣不发提示尚差、=15 可应战；未择道途返回 null 不扣不发 | `src/core/dailyChallenge.ts:111-132`；`src/core/challenge.ts:148-231` | 固定 2027-06-25（赏 52）、2027-06-27（赏 57）；真仙 9 境必败 / 12 境起必捷；7 组真 Pinia 场景 | 真 store 账本断言（daoSource / dailyDoneDay / marks / records / milestones）+ toast 文本 | 已证 |
-| DQ-5 | F84 跨日旧题门：`undertakeDaily` 只受理 `daily.day === todayNumber()` 的题；本地零点后拿着昨日 `daily`（`useToday()` 30s 轮询窗口可达）必须返回 null、不扣道源、不发赏、不写完成日，并提示「今日天道已换题,旧题作废」；今日题仍可应 | `src/core/dailyChallenge.ts:113-121`；`src/composables/useToday.ts:20-35` | 假时钟 2027-06-27 + `todayChallenge(20270625)` 旧题 + `todayChallenge(20270627)` 今日题；真 Pinia | 真 store 调用 + 旧实现注入（去掉日号校验即红） | 否证（原命题；修复后条件已证） |
+| DQ-5 | F84 跨日旧题门：`undertakeDaily` 只受理 `daily.day === todayNumber()` 的题；本地零点后拿着昨日 `daily`（旧版 `useToday()` 30s 轮询窗口可达；零点定时器版仍受 DOM/定时器调度延迟域约束）必须返回 null、不扣道源、不发赏、不写完成日，并提示「今日天道已换题,旧题作废」；今日题仍可应 | `src/core/dailyChallenge.ts:113-121`；`src/composables/useToday.ts:23-52` | 假时钟 2027-06-27 + `todayChallenge(20270625)` 旧题 + `todayChallenge(20270627)` 今日题；真 Pinia | 真 store 调用 + 旧实现注入（去掉日号校验即红） | 否证（原命题；修复后条件已证） |
 | DQ-6 | 日号同源与天时边界：`todayStr()`（日课 period）/ `todayLocalNum()`（洞府巡游、今日天道日号）/ `todayNumber()` 在跨月、跨年本地零点同一刻翻到同一天；天时按游戏内 `totalPlaySec` 派生（DEC-120），墙钟跨零点不换天、游戏日推进后才换成预告的次日 | `src/utils/time.ts`；`src/core/weather.ts:300-315`；`src/core/engine.ts:264-266` | 2026-12-31 23:59:59 → 2027-01-01 00:00:00；2027-06-24 23:59:50 → 00:00:01 + totalPlaySec 跨游戏日 | 假时钟 + 现有 `weather.spec`/`weatherTribulationCycleFuzz` 同源读数 | 已证 |
-| DQ-7 | 已登记边界（不按缺陷修）：2027-06-26 与 2030-01-09 为无题日数据事实；核心拒旧题但 `useToday()` 30s 轮询仍使界面在零点后 ≤30s 显示昨日题；未择道途时 `undertakeDaily` 静默返回 null（界面无入口，不可达）；`dailyChallenge.ts:69` 注释仍写不存在的 `candidatesFor`（实际 `draftAt`） | `docs/verification/property-tests.md` 第四十九批 | 见上 | 探针 + 源码核对 | 边界 / 观察（B89–B91、O-1） |
+| DQ-7 | 已登记边界（不按缺陷修）：2027-06-26 与 2030-01-09 为无题日数据事实；核心拒旧题；B90 原 `useToday()` 30s 轮询窗口使界面在零点后 ≤30s 显示昨日题 —— a1c46216 已改为零点定时器（LM-8 差分），其余边界仍登记；未择道途时 `undertakeDaily` 静默返回 null（界面无入口，不可达）；`dailyChallenge.ts:69` 注释仍写不存在的 `candidatesFor`（实际 `draftAt`） | `docs/verification/property-tests.md` 第四十九批 / 第五十二批；`src/composables/useToday.ts:23-52` | 见上 | 探针 + 源码核对 | 边界 / 观察（B89–B91、O-1；B90 已由 a1c46216 收紧） |
 
 #### 未证边界与误报排除
 
@@ -4430,9 +4457,9 @@ F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
   verdict、skip note）会红，应更新探针读数而不是删断言。
 - **2027-06-26 不是缺陷**：它与 2030-01-09 都是日期种子 + 当前数据表决定的「16 道全驳回」，
   核心与界面已按通用分支处理（上一批的「今日无题」文案 + 本批确认 2030-01-09 也走同一条路）。
-- **30s 轮询延迟只登记**：`useToday()` 的 `intervalMs=30_000` 是上一批选定的节奏；
-  F84 在核心入口兜住了发赏/扣费/完成日，但 UI 仍可能在窗口内显示旧题并提示作废。
-  若将来要求零延迟，应改日钟周期或在视图点击处校验，不在本批扩大。
+- **B90 已由 a1c46216 收紧（原 30s 轮询延迟）**：第四十九批登记时 `useToday()` 的
+  `intervalMs=30_000` 使 UI 在零点后 ≤30s 仍显示旧题；第五十二批（a1c46216）改为
+  零点定时器，零点翻页 / 1s clamp 与父版本 30s 轮询差分由 LM-8 钉住；本组只保留历史登记。
 - **未择道途的静默**：`undertakeChallenge` 在 `!endgame.daoPath` 时早退无提示；
   今日天道入口只在有道途时渲染（`CelestialView` 的 `daily` 条件），产品路径不可达，
   故只登记 B91，不改核心口径。
@@ -4504,7 +4531,7 @@ becce1e5（`fix(daily): 跨零点 track 先换期；跨日旧题拒绝应战`）
 | DR-3 | 两套日课板（常规 / 满级 `d_break→d_soul`）× 每条任务 × 昨日计数 `c ∈ {0,target−1}` × `n ∈ [1,target+2]`：昨日未完成不发赏；今日进度 = `min(target,n)`；恰 `n ≥ target` 今日结算一次（资源变化 + 「日课已成」恰一条） | `src/data/quests.ts:293-332`、`src/stores/quests.ts:354-366`、`src/core/engineDailies.ts:73-108`、`src/core/progress.ts:355-374,386-403` | 149 格（75 结算 / 74 未结算；其中「昨日 c=target−1 且 n=1」9 格）；真 Pinia + 假时钟；成就/主线隔离 | 状态转移全枚举 + 资源/提示双证据 | 已证 |
 | DR-4 | 换期幂等与同日连续 `track`：重复 `rolloverDailyIfNeeded` 不改 `base`/`done`；同日连续 `track` 的 `base` 不漂移、进度不倒退、计数器不清零；每期恰一次结算，已结算后再按 5 次 `track` 零发赏、零重复提示 | `src/core/progress.ts:376-403`、`src/stores/quests.ts:256-259,354-366`、`packages/engine/src/tasks.ts:87-94,118-127,156-174` | 两板 × 8 任务 = 16 格；144 次 `track`、80 次显式换期、16 次结算；33 个已结算后再 `track` 步骤全部零发赏 | 真 Pinia 逐步前后差分 + 计数器/进度单调断言 | 已证 |
 | DR-5 | 换期后每期独立（跨年 / 次日无题日 / 跨多日）：昨日已完成清空 `done`、`base` 抬到昨日结束计数（= target）、今日首笔只计 1；`target=1` 次日首笔立即在新期再结算一次，`target>1` 需再攒满；每期至多一次，两期恰各一次 | `src/core/progress.ts:376-403`、`src/core/engineDailies.ts:73-90`、`packages/engine/src/tasks.ts:87-94` | 两板 × 8 任务 × 3 种跨期 = 48 格 / 96 个期次；真 Pinia + 假时钟 | 状态转移全枚举 + 两期账本/提示计数 | 已证 |
-| DR-6 | F84 跨日旧题门：`daily.day !== todayNumber()` 返回 null、不扣道源、不发赏、不改 `dailyDoneDay`、不记里程碑/道痕/纪录、资源不变、提示「今日天道已换题,旧题作废」，且该门先于「今日已了」门；含未来旧题（stale > today）与今日无题日 | `src/core/dailyChallenge.ts:111-132`、`src/composables/useToday.ts:20-35`、`src/stores/endgame.ts:602-615,647-650` | 10 个有题日 × 8 个今日（含 2027-06-26 / 2030-01-09 两个无题日，剔除同日 = 78 对）× 4 个初始 `dailyDoneDay`（null / stale / today / 2025-01-01）= 312 格；真 Pinia | 真 store 调用 + 账本/提示逐项断言 | 已证 |
+| DR-6 | F84 跨日旧题门：`daily.day !== todayNumber()` 返回 null、不扣道源、不发赏、不改 `dailyDoneDay`、不记里程碑/道痕/纪录、资源不变、提示「今日天道已换题,旧题作废」，且该门先于「今日已了」门；含未来旧题（stale > today）与今日无题日 | `src/core/dailyChallenge.ts:111-132`、`src/composables/useToday.ts:23-52`、`src/stores/endgame.ts:602-615,647-650` | 10 个有题日 × 8 个今日（含 2027-06-26 / 2030-01-09 两个无题日，剔除同日 = 78 对）× 4 个初始 `dailyDoneDay`（null / stale / today / 2025-01-01）= 312 格；真 Pinia | 真 store 调用 + 账本/提示逐项断言 | 已证 |
 | DR-7 | F84 未过度拦截：同日题首次应战成功扣 15 发 `verdict.reward`、记当日、只记 `first_daily`、不写 marks/records；第二次返回 null 不扣不发；换日后新题可再战一次，`first_daily` 只记一次 | `src/core/dailyChallenge.ts:111-132`、`src/core/challenge.ts:148-231`、`src/stores/endgame.ts:602-615,647-650` | 5 个可清场日（2027-06-25/27/28、2028-02-29、2035-12-31，真仙 15 境；赏额 52/57/63 多值）+ 2 组连续两日对（2027-06-24→25、2027-06-27→28）；真 Pinia | 真应战结算 + 同日二次/跨日二次账本与提示差分 | 已证 |
 | DR-8 | 未择道途时 `undertakeDaily` 返回 null、不扣道源、不发赏、不改完成日、不记里程碑/道痕/纪录、无提示；同条件只补 `chooseDao` 的正对照可清场并记当日 | `src/core/challenge.ts:148-160`（`!endgame.daoPath` 早退在 `spendDaoSource` 前）、`src/core/dailyChallenge.ts:111-132` | 4 个有题日 × 4 个道源档位（0 / 14 / 15 / 1000）= 16 格 + 1 个正对照；真 Pinia | 真 store 调用 + 无副作用账本断言 + 正对照排除空转 | 已证 |
 | DR-9 | 同日失败不记完成、可自费重试：真仙 9 境未竟时返回战果但不发赏、不记 `dailyDoneDay`/milestones/marks/records、只扣一次门票；升境后同日重试清算场并照赏、只记一次完成；成功后同日再战被拒 | `src/core/dailyChallenge.ts:122-131`、`src/core/challenge.ts:148-231` | 2 个固定日（2027-06-25 / 2027-06-27）；真仙 9 境（未竟）→ 15 境（清场）；真 Pinia | 真状态转移 + 三次调用账本核对 | 已证 |
@@ -4546,8 +4573,9 @@ becce1e5（`fix(daily): 跨零点 track 先换期；跨日旧题拒绝应战`）
   `daily.date !== todayStr()`：回拨到前一日同样会换期并清空 `claimed`，已结算任务在新 period
   下可重新计 claimed —— 这是时钟回拨这一域外输入的已知边界，不是本组「任意正向跨零点」命题
   的反例，本组只登记不改产品。
-- **F84 的 UI 窗口**：核心入口已拒绝旧题，但 `useToday()` 的 30s 轮询仍可能在零点后 ≤30s
-  显示昨日题（见第三十七组 DQ-7）；本组只证核心 `undertakeDaily`，不证视图刷新节奏。
+- **F84 的 UI 窗口**：核心入口已拒绝旧题；旧版 `useToday()` 的 30s 轮询曾在零点后 ≤30s
+  显示昨日题（DQ-7/B90），a1c46216 改为零点定时器后窗口收到最多一个 tick（LM-8）；
+  本组只证核心 `undertakeDaily`，不证视图刷新节奏与浏览器定时器延迟。
 - **未择道途的静默**：核心早退无提示；界面在该状态不渲染入口（见 DQ-7），本组只证账本不动。
 - **固定样本日的战斗结果**：DR-7 / DR-9 / DR-11 的「清场」取当前数据表下确定的固定日期
   （真仙 15 境），不声称任意日期 / 任意构筑都能清场；全日期可战性属 fuzz 任务范围。
@@ -4579,3 +4607,121 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 `package.json` / `vite.config.ts`；未提交 git。工作区里另有并行任务（task-88 的
 `src/core/property/daily*Residual.spec.ts` 等）与本组无关。新增 spec 会触发
 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。
+
+### 第三十九组（本地零点日钟：LM 组）
+
+a1c46216（`fix(daily): 日钟改零点定时器，B90 窗口从 30s 收到一个 tick`）把
+`useToday` / `createTodayClock` 从 30 秒轮询改为「下一次本地零点」一次性定时器：
+`nextLocalMidnightMs` 排到下一个本地零点，触发后刷新日号并重排；`visibilitychange`
+恢复可见时补一次对齐。`dailyClockLaws.spec.ts` 的 DC-9 只给代表性翻页样例，本组把
+零点日钟扩成**显式命题 + 2026–2035 本地日历全枚举**，并给出 B90 父版本
+（f7c197b5 的 30s 轮询）的可观察差分。产品源码与既有 spec 均未修改。
+
+```text
+  命题域一（纯函数）  nextLocalMidnightMs(ms) 的下一个本地零点、次日日号（跨月/年/闰日）、
+                      (ms, ms+25h] 上界，以及零点整不原地重排
+  命题域二（日钟）    createTodayClock（零点定时器）的零点前/零点整翻页、23:59:50 的 9s/10s
+                      相位、连续 5 日逐日、停钟冻结与重复 stop 幂等、翻页时刻闭式
+  命题域三（B90）     父版本 f7c197b5 的 30s 轮询 vs 零点定时器的等价判据差分
+```
+
+#### 不变量（LM）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| LM-1 | `nextLocalMidnightMs(ms)` 等于独立日历参考的下一本地零点，且严格大于 `ms`；`ms` 属当日、结果前 1 毫秒仍属当日、结果属本地次日。覆盖每日 [零点整, 零点后 1ms, 06:00, 12:34:56.789, 23:59:59.999] 五个时刻 | `src/utils/time.ts:37-41`（`new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime()`）；`src/core/formal/localMidnightClockLaws.spec.ts`（LM-1） | 2026-01-01..2035-12-31 共 3,652 个本地日 × 5 时刻 = 18,260 点（含 120 个月界 / 10 个年界 / 2 个闰日）；下限 ≥18,000 点 | 独立纯日历参考（闰年规则 + 月长表，不复用 Date 归一化）全枚举 + 逐点严格不等式与日号断言 | 已证 |
+| LM-2 | `dayOfLocalMs(nextLocalMidnightMs(ms))` = 本地日历次日：31 日→次月 1 日、30 日→次月 1 日、2 月末（28/29 日）→3 月 1 日、12-31→次年 01-01、2-28→2-29→3-01；**不是** YYYYMMDD 的十进制 `+1` | `src/utils/time.ts:31-41`（本地 Y/M/D 拼合 + `d+1` 构造）；LM-2 | 3,652 日逐日；月界 120（31 日结束 70 / 30 日结束 40 / 2 月末 10）；年界 10；闰日 2；闰日前夜 2；闰日→3 月 1 日 2；另 8 个显式跨日对照；下限 ≥3,600 日 / ≥120 月界 / ≥10 年界 | 独立日历参考 + 全 10 年逐日枚举；边界类别计数与显式日期表双证据 | 已证 |
+| LM-3 | 对任意本地时刻 `ms`，`nextLocalMidnightMs(ms)` 落在 `(ms, ms+25h]` 内：逐小时扫描最小间距 1h、最大 24h；日末 1ms 的间距为 1ms；Local 零点整到下一零点为 24h | `src/utils/time.ts:37-41`；LM-3 | 3,652 日 × 24 小时 = 87,648 点 + 3,652 个日界两侧（`target−1` / `target`）；运行地无夏令时（Jan/Jul/Oct UTC 偏移相等，Asia/Shanghai）；下限 ≥87,000 小时点 / ≥3,600 日末点 | 无 DST 本地日长 24h ⇒ 间距 ∈ (0,24h] ⊂ (0,25h]；全枚举核对并断言 min/max、日界 1ms 与 24h 计数 | 已证 |
+| LM-4 | `createTodayClock(start)` 在每日正午 12:00:00.000 与 23:59:50.000 起钟：零点前 1ms 仍为当日、零点整翻到次日；3,652 日全枚举（含月界/年界/闰日/闰日前夜） | `src/composables/useToday.ts:23-52`（`arm` 的 `target` 与 `delay`）；`src/utils/time.ts:37-41`；LM-4 | 3,652 日 × 2 档起钟 = 7,304 格；假时钟 `advanceTimersByTime(delay−1)` / `+1`；下限 ≥7,000 格 | `delay = max(1000, target−Date.now())`；两档起钟距零点均 ≥10s > 1s，故 `delay = target−start`，定时器恰在零点触发；假时钟状态转移全枚举 | 已证 |
+| LM-5 | 23:59:50 起钟：推进 9s 后 `day` 与假系统时间均仍属当日（23:59:59）；再推进 1s（至 00:00:00.000）翻到次日；覆盖 3,652 日本地日（月界 120 / 年界 10 / 闰日 2 / 闰日前夜 2） | `src/composables/useToday.ts:23-52`；`src/utils/time.ts:37-41`；`src/core/dailyChallengeRollover.spec.ts:38-51`（同语义回归）；LM-5 | 3,652 日 × 1 相位；每次 9,000ms 与 1,000ms 两段推进；下限 ≥3,600 格 | 距零点 10s > 1s clamp ⇒ 定时器在 10,000ms 后（零点整）触发；9s 未到 target、10s 恰 target；逐日全枚举 | 已证 |
+| LM-6 | 同一只 `createTodayClock` 从每个本地日 23:59:50 起连续 5 日逐日翻页：日号序列 = 5 个连续本地日历日（跨月/跨年/闰日正确）；每次翻页后按新 `now` 重排的下一定时器仍对准再下一零点 | `src/composables/useToday.ts:29-37`（回调 `tick(); arm()` 重排）、`:23-52`；`src/utils/time.ts:37-41`；LM-6 | 3,652 个起点 × 4 次翻页 = 14,608 次日号转移；每步按独立参考的日长推进假时钟；下限 ≥14,000 次翻页 | 回调先 `tick()` 把 `now` 设为 `Date.now()`（零点），再 `arm()` 基于新 `now` 重算下一零点；归纳每步日号 = 参考次日；每起点 5 日序列深等 | 已证 |
+| LM-7 | `stop()` 后跨零点/跨 25h 冻结（翻日前停在当日、翻日后停在新日）；重复 `stop()` 幂等（不抛、不改日号、不恢复定时器）；每格 7 次 stop（3+1+2+1） | `src/composables/useToday.ts:45-50`（`clearTimeout`、`timer=undefined`、移除 `visibilitychange`）；LM-7 | 3,652 日 × {翻日前停钟, 翻日后停钟} = 7,304 格；25,564 次 stop 调用；每格停钟后推进 25h；下限 ≥25,000 次 stop | `stop` 只清定时器并置空，不写 `now`；无后续 tick/arm 则 `day` 恒等；重复 stop 走同一幂等路径（清除 undefined 不抛、移除同一监听）；假时钟推进全枚举 | 已证 |
+| LM-8 | **B90 差分**：父版本 f7c197b5 的 30s 轮询在零点后仍显示昨日 —— 23:59:50 起钟：零点整/零点后 19.999s 仍为旧日、+30s tick 才翻日（滞后 20,000ms）；23:59:59.999 起钟：滞后 29,999ms（最坏）。现版本零点定时器：相位 A 零点即翻（滞后 0ms），相位 B 在 1s clamp 内翻（滞后 999ms）；最坏滞后 999ms < 一个 tick，父版本最坏 29,999ms | 父 `f7c197b5`（`a1c46216^`）`src/composables/useToday.ts:19-29`（`setInterval(..., 30_000)` 逐字转录）；现 `src/composables/useToday.ts:23-52`；`docs/verification/property-tests.md:7766-7785`（B90 收口）；LM-8 | 3,652 日 × 2 个起钟相位（23:59:50 / 23:59:59.999）= 7,304 对时钟差分；每对核对零点、零点后 19.999s / 29.998s、+30s tick；下限 ≥7,300 对 | 等价判据差分（父版本逐字转录，不执行父版源码）；同一起点同一假时钟下父版本违反「零点即翻 / ≤1 tick 窗口」、现版本满足，差分在 10 年 × 2 相位上非空 | 已证（父违反 / 现满足；B90 已由 a1c46216 收紧） |
+| LM-9 | 对每个本地零点整 `mid`，`nextLocalMidnightMs(mid)` 是次日零点（严格大于 `mid`，不原地重排）；连续两次应用 = 后日零点（日号 +2） | `src/utils/time.ts:37-41`（`d.getDate()+1`）；LM-9 | 2026–2035 全部 3,652 个本地零点整 × 2 次应用 = 7,304 次；下限 ≥7,300 次 | 零点整取本地 Y/M/D 后构造 `d+1` 日零点，故至少推进一日而非返回自身；独立参考两次 `nextCalendarDay`；严格递增断言 + 全枚举 | 已证 |
+| LM-10 | 翻页时刻闭式 `T_flip = max(nextMidnight, start+1000ms)`：`T_flip−1ms` 时 `day` 仍为起钟当日，`T_flip` 时翻到次日且假系统时间 = `T_flip`。提前 ≥1s 起钟（1h/1s）恰零点翻页；零点前 <1s 起钟（999/500/1ms）在 1s clamp 内翻页，最坏滞后 999ms；min delay 1000ms / max delay 3,600,000ms | `src/composables/useToday.ts:29-37`（`delay = Math.max(1000, target - Date.now())`）；LM-10 | 3,652 日 × 5 个提前量 {1h, 1s, 999ms, 500ms, 1ms} = 18,260 格（7,304 恰零点 / 10,956 clamp）；每格推进到 `T_flip−1ms` 与 `T_flip`；下限 ≥18,000 格 | 对 `arm()` 的 delay 取 max 分段证明：提前量 ≥1000ms ⇒ `T_flip = target`；<1000ms ⇒ `T_flip = start+1000ms = target+(1000−提前量) ∈ (target, target+999ms]`；假时钟逐格验证 | 已证（含 1s clamp 边界；见未证边界） |
+
+#### 证明
+
+- **LM-1 / LM-2 / LM-9 的日历推进**：`nextLocalMidnightMs(ms)` 取 `new Date(ms)` 的本地
+  `getFullYear/getMonth/getDate`，再构造 `new Date(y, m-1, d+1, 0, 0, 0, 0)`。JS `Date`
+  构造器按本地日历归一化 `d+1`：28/29/30/31 日、12 月与闰年均由构造器进位，故结果恒为
+  下一本地零点。`ms` 属当日零点至日末 1ms，下一零点严格大于 `ms`，且 `result−1ms` 是
+  当日最后一毫秒；`dayOfLocalMs` 由同一本地 getter 拼 `YYYYMMDD`，所以结果日号等于独立
+  纯日历参考的次日，而不是十进制 `+1`。LM-9 把它限定在零点整：`d+1` 至少推进一日，故
+  `nextLocalMidnightMs(mid) ≠ mid`（不原地重排，`arm()` 不会以 0/1ms 自循环），连续两次
+  应用对应 `nextCalendarDay` 两次。
+- **LM-3 的 25h 界**：无夏令时域内本地日长恒为 24h（测试显式断言 Jan/Jul/Oct UTC 偏移
+  相等；运行地 Asia/Shanghai）。任一 `ms` 到下一零点的距离 ∈ (0, 24h] ⊂ (0, 25h]；
+  逐小时扫描的极值 1h / 24h 与日末 1ms 的 1ms 是该区间两端。若在 DST 时区日长会变
+  23h/25h，普通跳变仍被 25h 上界覆盖，但本组只在无 DST 域内证明。
+- **LM-4~LM-7、LM-10 的定时器代数**：`createTodayClock(initialMs)` 以 `now=initialMs`
+  起钟；`arm()` 取 `target = nextLocalMidnightMs(now)`、`delay = Math.max(1000,
+  target - Date.now())`，回调先 `tick()`（`now = Date.now()`）再 `arm()` 重排。在定义域
+  （`initialMs` 与假系统时间 `start` 一致）下：
+  `T_flip = start + max(1000, target−start) = max(target, start+1000)`。
+  当 `target−start ≥ 1000ms`（正午、23:59:50、提前 1h/1s）时 `T_flip = target`，故
+  `T_flip−1ms` 仍是当日、`T_flip` 恰为次日零点；回调重排从新 `now` 计算下一零点，
+  所以连续多日每步都落在次日零点（LM-6）。当起点落在零点前最后一秒（提前 999/500/1ms）
+  时 `T_flip = start+1000ms = target + (1000 − 提前量) ∈ (target, target+999ms]`，
+  `T_flip−1ms` 仍停在旧日（包含真实零点后、tick 前的一段），到 `T_flip` 才翻日；这是
+  LM-10 的 clamp 分支与 B90「最多一个 tick（1s 下界）」的精确边界。`stop()` 只清定时器、
+  置 `timer=undefined` 并移除监听，不写 `now`；故停钟后任何假时间推进都不改日号，
+  重复 `stop()` 只是同一幂等清零路径（LM-7）。
+- **LM-8 的 B90 父版本差分**：父版本 f7c197b5 的 `createTodayClock(intervalMs=30_000,
+  initialMs)` 用 `setInterval(() => { now.value = Date.now() }, 30_000)`。对 23:59:50 起钟，
+  下一次 tick 固定在 `start+30s`（零点后 20s），所以零点整与零点后 19.999s 均仍为旧日；
+  对 23:59:59.999 起钟，tick 固定在 `start+30s`（零点后 29.999s），最坏滞后 29.999s。
+  现版本零点定时器在相位 A 滞后 0ms、相位 B 因 1s clamp 滞后 999ms（< 一个 tick）。
+  同一起点、同一假时钟下父版本违反、现版本满足，差分在 3,652 日 × 2 相位上非空；
+  B90 的 30s 窗口按 a1c46216 收紧，旧登记由本组复核。
+
+#### 未证边界与误报排除
+
+- **定义域限于 2026–2035 有效本地时间戳与无 DST 运行地**：本地日界与日长断言在
+  Asia/Shanghai（Jan/Jul/Oct UTC 偏移相等）完成；DST 跳变、跨时区、`ms` 非有限
+  （NaN/±Infinity）或失效日期不在命题内。另：JS `new Date(y, m-1, d+1, ...)` 对本地
+  年份 0..99 会按 1900+年解释，该域外年份不证（产品时间域远晚于 1900）。
+- **`createTodayClock(initialMs)` 的起钟前提**：本组只证 `initialMs === Date.now()`
+  （假时钟设同一时刻；真实入口 `useToday()` 用默认 `Date.now()`）。若调用方传入与
+  系统时间不一致的 `initialMs`，`arm` 的 `target` 取 `now.value` 而 `delay` 取
+  `target - Date.now()`，其行为不在本组命题内。
+- **定时器调度与 `visibilitychange`**：假时钟按精确 delay 触发；真实浏览器后台 tab
+  节流、定时器延迟与 `document` 可见性回调（node 环境下无 `document`）未在本组模拟；
+  B90 的「零点后窗口」只证到 `createTodayClock` 的定时器语义，不证真实浏览器调度延迟。
+  `useToday()` 的组件挂载/卸载接线由既有源码判据（`dailyChallengeRollover.spec.ts`）
+  和 UI 巡游覆盖。
+- **1s clamp 边界不是反例**：起点在零点前最后一秒（23:59:59.001..23:59:59.999）时，
+  `Math.max(1000, …)` 使翻页发生在 `target+1..target+999ms`，即真实零点后最多 999ms
+  仍有旧日（LM-10 精确钉住）；这符合「最多一个 tick（1s 下界）」，不是「零点后翻」的
+  反例；不要求零毫秒延迟。对题面相位 23:59:50 起钟，翻页恰在零点整（LM-5）。
+- **`useToday` 暂停语义的变化（观察）**：旧版 `useToday` 经 `useNow` 带 `enginePaused`
+  冻结；a1c46216 的零点定时器版直接走 `createTodayClock`，不再读 `enginePaused`。
+  本组只证 `createTodayClock` 的零点定时器契约，不把暂停冻结算作已证不变量；若产品
+  需要暂停期不翻日，应在产品侧补回并由后者另立判据。
+- **B90 登记文档更新**：`docs/verification/property-tests.md` 第五十二批已记录 B90 收口；
+  本页旧 DQ-7 / DR 未证边界中的 30s 轮询描述已标注为历史并指向 LM-8。本组未发现新反例。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/localMidnightClockLaws.spec.ts  10 tests 全绿 / exit=0（3.61s）
+bun run test -- src/core/formal                                  45 文件 / 354 tests 全绿 / exit=0（17.18s；real 20.59s）
+bun run type-check                                               exit=0（7.97s）
+bunx vp lint src/core/formal/localMidnightClockLaws.spec.ts       0 warning / 0 error
+bunx vp fmt --check src/core/formal/localMidnightClockLaws.spec.ts  All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md                  Success: No issues found in 1 file
+```
+
+范围证据：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/localMidnightClockLaws.spec.ts
+```
+
+本组只新增 `src/core/formal/localMidnightClockLaws.spec.ts` 并更新本页；未改产品源码、
+既有 spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并行任务
+（task-91 的 `src/core/property/dailyClockMidnightResidual.spec.ts` 等）与本组无关。
+新增 spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份
+文档（属 Lead 维护）。

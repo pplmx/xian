@@ -111,7 +111,7 @@ export function todayChallenge(day = todayNumber()): DailyChallenge | null {
 export function undertakeDaily(daily: DailyChallenge): ExpeditionResult | null {
   const endgame = useEndgameStore();
   /*
-   * 旧题只在它自己的那一天有效。`useToday()` 半分钟一拍，跨零点后界面可能
+   * 旧题只在它自己的那一天有效。`useToday()` 按本地零点定时器翻页，跨零点后最多一个 tick 界面可能
    * 还拿着昨日的 `daily`；若这里不校验，玩家能在零点后补领昨日赏，换到
    * 今日后还能再领一次（「过了今日就丢」失效）。核心兜住，不依赖界面刷新。
    */

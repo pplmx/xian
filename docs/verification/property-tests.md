@@ -123,38 +123,42 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 「第四十七批：腾位缓存与图鉴早退的等价性（EV / CE 组）」。
 第五十批把 fuzz30 已修的 F83/F84 从固定样例转成种子化属性（2 个 spec），见
 「第五十批：F83/F84 日课时序属性化」。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 88 个。
+第五十五批把 B90（日钟从 30 秒轮询改零点定时器）转成种子化属性（1 个 spec），见
+「第五十五批：零点日钟与午夜边界属性化（B90）」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 89 个。
 
 ## 结论
 
-- 本目录共 **88 个 spec + 1 个装置**；其中 **114 条历史问题在旧实现上会红**
+- 本目录共 **89 个 spec + 1 个装置**；其中 **115 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
   第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
   第三十八批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
   B77 与 B80–B83 的旧实现红点见下；第四十五批再补 6 条，
   B84/B85/B86 与 TL-6a/b/c 的红点见该批；第五十批再补 2 条（F83/F84），
-  旧实现红点见该批）。
+  旧实现红点见该批；第五十五批再补 1 条（B90），旧实现红点见该批）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
   （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数；
-  F84-②/③ 是修复后的守卫属性（未择道途 / 今日题不误伤），不计入历史 Bug 数。
-- **历史 Bug 登记表共 131 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+  F84-②/③ 是修复后的守卫属性（未择道途 / 今日题不误伤）；第五十五批的
+  MC-5/MC-6 是 stop 冻结守卫，同样不计入历史 Bug 数。
+- **历史 Bug 登记表共 132 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
   第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
   第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74），
   第三十八批 6 条（F77–F79 / B73–B75），第四十一批 5 条（B77 / B80–B83），
   第四十五批 6 条（B84 / B85 / B86 / TL-6a / TL-6b / TL-6c），第五十批 2 条
-  （F83 / F84）。
-  131 条里属性目录覆盖 118 条（114 条旧实现会红 + 4 条守卫），
+  （F83 / F84），第五十五批 1 条（B90）。
+  132 条里属性目录覆盖 119 条（115 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **73 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **74 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
   第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
   （`67d020df` / `c5084cec` / `306c6af0`），第三十三批 3 个
   （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`），
   第四十一批 2 个（`7e3ea169` / `e7959f58`），第四十五批 2 个
-  （`cf448c45` / `2214edfb`），第五十批 1 个（`becce1e5`）。
+  （`cf448c45` / `2214edfb`），第五十批 1 个（`becce1e5`），第五十五批 1 个
+  （`a1c46216`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -489,7 +493,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条，第四十五批扩到 129 条，第五十批扩到 131 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条，第四十五批扩到 129 条，第五十批扩到 131 条，第五十五批扩到 132 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -645,11 +649,11 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **88 个 spec**（18275 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **89 个 spec**（19093 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 88 个。
+> 另一套输入空间（见下一节），不并入这里的 89 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
@@ -682,6 +686,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/combatPursuitDeathGateResidual.spec.ts` | 第四十一批 | 194 |
 | `src/core/property/combatSkillDodgeEffectResidual.spec.ts` | 第三十八批 | 292 |
 | `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
+| `src/core/property/dailyClockMidnightResidual.spec.ts` | 第五十五批 | 818 |
 | `src/core/property/dailyTrackRolloverResidual.spec.ts` | 第五十批 | 590 |
 | `src/core/property/dailyUndertakeGuardResidual.spec.ts` | 第五十批 | 565 |
 | `src/core/property/determinism.spec.ts` | 首批 | 115 |
@@ -742,7 +747,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/tribulationTopTargetResidual.spec.ts` | 第四十一批 | 169 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **18275** |
+| **spec 合计** | | **19093** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -7793,3 +7798,128 @@ git status --short   本批：M docs/verification/property-tests.md
 （首屏卷轴约 29%）不再挡首屏，空闲后再点亮「今日天道未做」；`watch(today)`
 跨零点仍先换日课账并重排求值。`dailyChallengeRollover.spec` 补源码判据
 （`requestIdleCallback` 与 `watch(today`/`rolloverDailyIfNeeded`）。
+
+## 第五十五批：零点日钟与午夜边界属性化（B90）
+
+`a1c46216` 把 `useToday()` 从 30 秒轮询改成「下一次本地零点」一次性定时器：
+`createTodayClock` 用 `nextLocalMidnightMs` 排到零点，触发后刷新日号并重排到
+再下一个零点。B90 原先登记为「界面零点后 ≤30s 显示昨日题」的轮询粒度边界，
+本批把它连同新旧午夜边界写成**种子化属性**：随机本地日期 / 时刻、固定种子、
+shrink，断言统一写成 `expect(() => assertProperty(...)).not.toThrow()`。产品源码、
+旧 spec、`package.json` / `vite.config.ts` 均未改动；`dailyChallengeRollover.spec`
+与 `formal/dailyClockLaws.spec` 的定向样例继续留着，两边分工见下。
+
+### 属性清单与编号
+
+| 编号 | 登记 | 属性文件 | 覆盖的性质（旧实现红点） |
+| --- | --- | --- | --- |
+| MC-1 | #132 / B90 配套 | `src/core/property/dailyClockMidnightResidual.spec.ts` | 任意 2020–2040 本地日与 0..86,399,999ms 时刻：`nextLocalMidnightMs` = 下一个本地零点；日号按独立日历 +1 天；零点前 1ms 仍属前一日；同一本地日的日首 / 日末都映射到同一零点；零点整再调用推进到再下一日零点。**旧实现红**：父提交 `f7c197b5` 没有 `nextLocalMidnightMs` 导出，旧 30 秒轮询也没有零点算式可排（属性在缺导出时直接报「未导出」） |
+| MC-2 | #132 / B90 配套 | 同上 | 跨月 / 年 / 闰日 / 月末：随机月尾（1–11 月）、年末 12-31、闰日 2-29、2-28（平/闰年）× 随机时刻；断言下一个本地零点落在下一个日历日 00:00:00.000，独立核平年 2-28→3-1、闰年 2-28→2-29、闰日→3-1、月末→下月 1 日、年末→次年 1-1。**旧实现红**：父提交缺 `nextLocalMidnightMs`；红点在跨月 / 年 / 闰日的午夜边界算式 |
+| MC-3 | #132 / B90 | 同上 | 任意本地日 × `msBeforeMidnight` 0..86,399,999（刻意覆盖旧 30s 窗口、最后一秒、0 点整、一般时刻）：零点前最后 1ms 仍为旧日；零点后 1 秒内必须翻到新日；翻后与当日同口径；同日内继续走 60s 不漂移。**旧实现红（30s 轮询）**：旧 API `createTodayClock(30_000, startMs)` 在零点后 1 秒仍报旧日；种子 643523 原始反例 `{year:2021,month:4,day:8,msBeforeMidnight:22683545}`，最小反例 `{year:2020,month:1,day:1,msBeforeMidnight:0}` —— 起点在零点前 1ms，跨零点 1 秒后日号仍是 20200101（应 20200102）；直接探针见下 |
+| MC-4 | #132 / B90 | 同上 | `createTodayClock` 连续跨 1..5 个午夜（生成器偏向年末、闰日、普通月末窗口）：每次零点前 1ms 仍为前一日、零点后 1 秒内翻到下一日历日，逐日重排定时器都正确。**旧实现红（30s 轮询）**：种子 643524 原始反例 `{year:2037,month:3,day:30,msBeforeMidnight:5951,days:1}`，最小反例 `{year:2020,month:1,day:1,msBeforeMidnight:0,days:1}`，零点后 1 秒仍是 20200101（应 20200102） |
+| MC-5 | 守卫（stop 冻结） | 同上 | 随机日期 / 时刻 × 1..4 日：`stop()` 后待触发定时器数为 0，重复 `stop()` 幂等；停钟后推进跨过 `days` 个午夜，日号冻结在起点日；反核系统时间确实走到后续日期，且定时器未再出现。**旧实现亦绿**：旧 `clearInterval` 同样能停钟（本属性只守停钟语义，不要求停钟前翻页） |
+| MC-6 | 守卫（翻页后停钟） | 同上 | 先跨过一次零点（此时新实现已把定时器重排到下一零点）再 `stop()`：重排的定时器也被清掉，推进跨 `days` 个午夜日号冻结在翻页后的那一日。**停钟语义本身旧实现亦绿**；但本属性停在翻页之后，旧实现会先卡在零点后不翻页：种子 643526 原始反例 `{year:2040,month:5,day:2,msBeforeMidnight:26357224,days:1}`，最小反例 `{year:2020,month:1,day:1,msBeforeMidnight:0,days:1}` |
+
+### 输入空间与收缩
+
+```text
+日期      2020-01-01..2040-12-31 的随机合法本地日（含 2020/24/28/32/36/40 闰年）
+时刻      MC-1/MC-2 用 timeOfDayMs 0..86,399,999（含 0 点整与日末最后一毫秒）；
+          MC-3..MC-6 用 msBeforeMidnight 0..86,399,999（0 = 下一个零点前 1ms，
+          最大 = 当日 0 点整）
+分布      MC-2 月尾 / 年末 / 闰日 / 2-28 四类；MC-3 旧 30s 轮询窗口（≤30s）/
+          最后一秒 / 0 点整 / 一般时刻四类；MC-4 年末 / 闰日 / 普通月末窗口 ×
+          1..5 日；MC-5/MC-6 任意日期时刻 × 1..4 日
+收缩      shrinkNumbers 逐字段向小值走（年份到 2020、月到 1、日到 1、时刻到
+          0 点 / 零点前 1ms、天数到 1），候选必须先过各自定义域过滤（合法日历、
+          边界日域、时刻域、1..5 日），故最小反例仍参与判定；MC-3/MC-4/MC-6
+          的旧实现最小反例都缩到 `2020-01-01` 零点前 1ms
+防空转    MC-2 断言四类边界日都被随机输入走到；MC-3 断言四类时刻分布都被走到；
+          MC-4 断言跨月 / 跨年 / 闰日三类午夜都被走过
+```
+
+### 旧实现红点（30 秒轮询，父提交 `f7c197b5`）
+
+在 `f7c197b5`（`a1c46216` 的父提交）建 detached worktree，复制本 spec 并按旧实现
+自己的签名 `createTodayClock(30_000, startMs)` 调用；父提交没有 `nextLocalMidnightMs`
+导出，故只给旧 `time.ts` 补上 HEAD 的零点算式 shim 让 MC-1 / MC-2 可加载 ——
+**旧日钟实现与旧 30 秒轮询 API 未改**，`node_modules` 软链回主工作区；未改共享
+工作区的产品源码与旧 spec。结果：6 条属性 **3 failed / 3 passed**（exit=1）：
+
+```text
+MC-1  绿（补 shim 后）      MC-2  绿（补 shim 后）      MC-5  绿（stop 守卫）
+MC-3  红：种子 643523；原始反例 {year:2021,month:4,day:8,msBeforeMidnight:22683545}
+          最小反例 {year:2020,month:1,day:1,msBeforeMidnight:0}
+          跨过本地零点 1 秒后日号仍是 20200101，应为 20200102
+MC-4  红：种子 643524；原始反例 {year:2037,month:3,day:30,msBeforeMidnight:5951,days:1}
+          最小反例 {year:2020,month:1,day:1,msBeforeMidnight:0,days:1}
+          第 1 次跨过本地零点 1 秒后日号仍是 20200101，应为 20200102
+MC-6  红：种子 643526；原始反例 {year:2040,month:5,day:2,msBeforeMidnight:26357224,days:1}
+          最小反例 {year:2020,month:1,day:1,msBeforeMidnight:0,days:1}
+          跨过本地零点 1 秒后日号仍是 20200101，应为 20200102
+```
+
+旧 30 秒轮询的直接探针（同一 worktree，旧 API，2027-06-24 23:59:50 起）：
+
+```text
+start=20270624 | +10s(本地零点)=20270624 | +11s=20270624 | +20s=20270624 | +30s=20270625
+```
+
+即零点后仍要等下一个 30 秒 tick（00:00:20）才翻日；新实现零点即翻，零前 1 秒内起表
+则最迟在零点后 1 秒内翻。删除 worktree 后 `git worktree list` 只余主工作区与其他
+并行任务的 worktree。
+
+### 与 formal / 既有 spec / 视图判据的分工
+
+```text
+formal/dailyClockLaws DC-9     固定 25 个月 / 年界（零点前 10s 起）+ 连续 4 日 +
+                               tick / 停钟的边界样例
+dailyChallengeRollover.spec    23:59:50 起 9s / 10s 的固定样例与视图接线源码判据
+本批                           随机日期 × 随机时刻 × 固定种子 + shrink：任意时刻到次日零点、
+                               月末 / 年末 / 闰日 / 2-28 的日历推演、任意零点前偏移的翻页窗口
+                               （含旧 30s 窗口与最后一秒）、连续 1..5 个午夜、停钟与重排定时器
+```
+
+### 未覆盖项
+
+- **`useToday` / `visibilitychange` 恢复可见补对齐**：Node 测试环境无 `document`，
+  浏览器事件与组件挂载 / 卸载接线不在 `src/core/property/` 执行域；视图挂载与
+  `useToday()` 依赖由 `dailyChallengeRollover.spec` 的源码判据守。
+- **后台标签页定时器节流**：假时钟按调度时刻直接推进，不模拟浏览器把后台定时器
+  延后；「零点后最多一个 tick」以定时器按 delay 触发为前提（后台延迟是浏览器行为，
+  不是核心契约）。
+- **夏令时 / 非 Asia/Shanghai 时区**：本仓测试环境为 `Asia/Shanghai`（无夏令时），
+  `msBeforeMidnight` 以 24 小时日长建模；DST 时区 23 / 25 小时的本地日未覆盖。
+- **`nextLocalMidnightMs` 的非法输入**：NaN / ±Infinity / 越界年份不在生成器定义域；
+  当前产品调用点只传 `Date.now()`，该函数也没有非法输入守卫。
+- **旧实现的 `nextLocalMidnightMs` 缺失**：父提交没有该导出，MC-1 / MC-2 在父提交上
+  只能以「缺导出」判红；红点实证来自补 shim 后 MC-3 / MC-4 / MC-6 的 30 秒轮询。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/property                   Test Files 89 passed (89) / Tests 174 passed (174)
+                                                    （连续两次一致：5.63s、5.76s）
+bun run test -- <本批 1 spec>                       1 文件 / 6 tests 全绿（26ms）
+bun run type-check                                  exit=0
+bunx vp lint <本批 1 spec>                          0 warning / 0 error
+bunx vp fmt --check <本批 1 spec>                   All matched files use the correct format
+bunx rumdl check docs/verification/property-tests.md  Success: No issues found
+旧实现 worktree（f7c197b5，旧签名 30_000）           6 条：3 failed（MC-3/4/6）/ 3 passed（MC-1/2 shim 后 + MC-5）
+```
+
+本批只新增 1 个文件（`src/core/property/`）并更新本页；未改产品源码、旧 spec、
+`package.json` / `vite.config.ts`，未提交 git。范围核对：
+
+```text
+git status --short   本批：M docs/verification/property-tests.md
+                          ?? src/core/property/dailyClockMidnightResidual.spec.ts
+                     并行任务留下：M docs/verification/invariants.md
+                          ?? src/core/formal/localMidnightClockLaws.spec.ts（不属于本批）
+```
+
+文件统计表已按 `wc -l` 重算（新增本批 818 行；合计 18275 → 19093，spec 数 88 → 89；
+页首与结论的 88 / 131 / 118 / 114 / 73 同步为 89 / 132 / 119 / 115 / 74）。
+`bun scripts/docs-check.mjs` 当前 exit=1：仅 `README.md` / `docs/development.md`
+的规模数报旧值（全量 1155 → 1157、本作 1075 → 1077）—— 本批贡献 1 个 property
+spec、并行任务贡献 1 个 formal spec；按范围留给 Lead 统一收口。
