@@ -27,7 +27,7 @@ import { buildPlayerSnap } from "./playerSnap";
 import { detectBuild } from "./buildDetect";
 import { SWORD_PER_WIN, SLAUGHTER_PER_WIN } from "./daoDepth";
 import { recordMilestone, trackClearRecords } from "./identity";
-import { trialLineup } from "./trialForecast";
+import { seedOf, trialLineup } from "./trialForecast";
 import {
   celestialJudgement,
   mergeRules,
@@ -243,22 +243,6 @@ export function snapFromReplay(name: string, r: NonNullable<DaoMark["replay"]>):
 
 /** 道痕的环境规则(道途按当年 + 目标规则 + 变数 + 契约):忆战与重写共用 */
 /** 道痕当年的规则(道途 + 界/试炼 + 变数 + 契约 + 所择之门)—— 忆战/重写按此重打 */
-/**
- * 押道源的战斗(忆战/重写/试炼)的种子 —— 按「打的是哪一场」定死。
- *
- * 这些战斗卖的是「重打同一场」:注释里写着「同界同契同变数」,共享 rng 下
- * 全局随机流被任何别的动作推进,同一场连打两次战报都不一样,承诺落空。
- * 种子只从目标 id 与世号派生 —— 同一场永远同一串数,可复现;远征(探索)
- * 仍走共享 rng,那边「每次都不同」才是对的。
- */
-function seedOf(targetId: string, life: number): number {
-  let h = 0x5eed;
-  for (let i = 0; i < targetId.length; i += 1) {
-    h = Math.imul(h ^ targetId.charCodeAt(i), 2654435761);
-  }
-  return (h ^ Math.imul(life + 1, 0x9e3779b1)) >>> 0;
-}
-
 export function markRules(
   mark: DaoMark,
   world?: ReturnType<typeof celestialWorldDef>,
@@ -289,6 +273,31 @@ function markTarget(mark: DaoMark): {
   return { world, trial };
 }
 
+function targetFoes(
+  world: ReturnType<typeof celestialWorldDef>,
+  trial: ReturnType<typeof trialDef>,
+  ref: Parameters<typeof worldFoeSnap>[1],
+  judgement: Parameters<typeof worldFoeSnap>[3],
+): CombatantSnap[] {
+  const foes: CombatantSnap[] = [];
+  if (world) {
+    for (let i = 0; i < world.fights - 1; i += 1)
+      foes.push(worldFoeSnap(world.foes[i % world.foes.length]!, ref, 1, judgement));
+    foes.push(worldFoeSnap(world.guardian, ref, 1, judgement));
+  } else if (trial) {
+    for (let i = 0; i < trial.fights; i += 1)
+      foes.push(
+        worldFoeSnap(
+          TRIAL_FOES[i % TRIAL_FOES.length]!,
+          ref,
+          Math.pow(trial.escalation, i),
+          judgement,
+        ),
+      );
+  }
+  return foes;
+}
+
 /** 忆战:以道痕中冻结的当世构筑,重打当年的界或试炼(无奖励,不再留痕) */
 export function replayMark(mark: DaoMark): ExpeditionResult | null {
   if (!mark.replay) {
@@ -305,23 +314,7 @@ export function replayMark(mark: DaoMark): ExpeditionResult | null {
   const stats = { attack: r.attack, defense: r.defense, maxHp: r.maxHp };
   // 词条对称按当年的构筑深度,与三维同口径——忆战要还原的是当年那一局
   const judgement = celestialJudgement(snap.mods, MAX_MAJOR, (world ?? trial)!.anchorTier);
-  const foes = [];
-  if (world) {
-    for (let i = 0; i < world.fights - 1; i += 1)
-      foes.push(worldFoeSnap(world.foes[i % world.foes.length]!, stats, 1, judgement));
-    foes.push(worldFoeSnap(world.guardian, stats, 1, judgement));
-  } else if (trial) {
-    for (let i = 0; i < trial.fights; i += 1) {
-      foes.push(
-        worldFoeSnap(
-          TRIAL_FOES[i % TRIAL_FOES.length]!,
-          stats,
-          Math.pow(trial.escalation, i),
-          judgement,
-        ),
-      );
-    }
-  }
+  const foes = targetFoes(world, trial, stats, judgement);
   const target = (world ?? trial)!;
   const rules = markRules(mark, world, trial);
   // 忆战/重写都押了道源,卖的是「重打当年那一场」—— 用按痕定死的种子,
@@ -371,22 +364,7 @@ export function rewriteMark(mark: DaoMark): ExpeditionResult | null {
   // 不能在此因 `!trial` 提前返回 —— 那种写法会让界之痕付了 10 道源却空手而归,
   // 还让下面的 if(world) 分支永成死代码。
   const judgement = celestialJudgement(stats.mods, player.major, (world ?? trial)!.anchorTier);
-  const foes = [];
-  if (world) {
-    for (let i = 0; i < world.fights - 1; i += 1)
-      foes.push(worldFoeSnap(world.foes[i % world.foes.length]!, ref, 1, judgement));
-    foes.push(worldFoeSnap(world.guardian, ref, 1, judgement));
-  } else if (trial) {
-    for (let i = 0; i < trial.fights; i += 1)
-      foes.push(
-        worldFoeSnap(
-          TRIAL_FOES[i % TRIAL_FOES.length]!,
-          ref,
-          Math.pow(trial.escalation, i),
-          judgement,
-        ),
-      );
-  }
+  const foes = targetFoes(world, trial, ref, judgement);
   const target = (world ?? trial)!;
   // 环境按当年(道途取今世——重写是今日之你应当年之局)
   const rules = mergeRules(

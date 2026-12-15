@@ -29,6 +29,10 @@ import { veinModsOf, veinStateOf, veinTotalOf } from "@/core/engineVeins";
  */
 const VEIN_VALUE_CEIL = Math.floor(Number.MAX_SAFE_INTEGER / VEINS.length);
 
+function zeroVeinPoints(): Record<VeinId, number> {
+  return Object.fromEntries(VEINS.map((v) => [v.id, 0])) as Record<VeinId, number>;
+}
+
 export const useDongfuStore = defineStore(
   "dongfu",
   () => {
@@ -45,15 +49,7 @@ export const useDongfuStore = defineStore(
     const frac = ref({ herb: 0, ore: 0, wudao: 0 });
     /** Phase 30.3 灵脉:主脉方向 + 各脉已投点数 */
     const veinMain = ref<VeinId | null>(null);
-    const veinPoints = ref<Record<VeinId, number>>({
-      gather: 0,
-      craft: 0,
-      alchemy: 0,
-      insight: 0,
-      guard: 0,
-      xuanhuang: 0,
-      yize: 0,
-    });
+    const veinPoints = ref<Record<VeinId, number>>(zeroVeinPoints());
 
     const buildingMods = computed<StatMods>(() => {
       // 建筑效果的来源清单由库给出(只算真的建起来了的),合并仍是本作的属性汇总口径
@@ -202,15 +198,7 @@ export const useDongfuStore = defineStore(
       levels.value = nextLevels;
       frac.value = { herb: 0, ore: 0, wudao: 0 };
       veinMain.value = null;
-      veinPoints.value = {
-        gather: 0,
-        craft: 0,
-        alchemy: 0,
-        insight: 0,
-        guard: 0,
-        xuanhuang: 0,
-        yize: 0,
-      };
+      veinPoints.value = zeroVeinPoints();
     }
 
     /**

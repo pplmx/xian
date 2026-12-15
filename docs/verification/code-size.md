@@ -63,6 +63,13 @@
   它们上层的四块积木(镇压回执、宿敌账、战斗快照、掉落乘区)。改写只提**从前往后的
   精确前缀**,浮点结合序不变;深序列化双路差分(301 场景、13,239,773 字节 JSON)与
   `HEAD` 逐字节一致。三处本来更省的改写被源码文本判据挡回,逐条见下「第十二批」。
+- **第十三批(产品代码第四轮:8 个文件):净减 94 行** —— 复核日课层 / 离线时间线 /
+  UI helper 周边与上一批放弃项,把「同形返回体 / 同形来源数组 / 同形种子拷贝 / 同形默认值」
+  收成文件本地 helper:成就进度三分支、player 的 finalStats/celestialStats 来源尾段、
+  道侣三条结局记录、忆战/重写敌群与 `seedOf` 单源、洞府灵脉零点、称号/灵兽时刻修形、
+  UI 视图端口接线。8 个文件 4,213 → 4,119 行;临时深序列化探针(231,944 字节 JSON,
+  含成就/道侣/玩家属性与区域统计/洞府/图鉴时刻/UI 端口/忆战与试炼)双路 sha256 相同。
+  逐项见下「第十三批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1708,9 +1715,9 @@ done
 # 深序列化双路差分:临时探针(交付前删除),改写前后各跑一次并比字节
 # 探针内容 = settleOffline 场景矩阵 + 全部 pinia 状态 + 纯函数网格,
 # 保留键序/undefined/NaN/±Infinity/-0/Map/Set,装备 uid 屏蔽。
-SHRINK_PROBE_OUT=/tmp/probe-base.json bun run test -- src/core/zzShrinkProbe.spec.ts
+SHRINK_PROBE_OUT=/tmp/probe-base.json bun run test -- <临时 spec>
 # (在 HEAD 干净 worktree 里跑同一份探针;再在工作区跑一遍)
-SHRINK_PROBE_OUT=/tmp/probe-now.json bun run test -- src/core/zzShrinkProbe.spec.ts
+SHRINK_PROBE_OUT=/tmp/probe-now.json bun run test -- <临时 spec>
 sha256sum /tmp/probe-base.json /tmp/probe-now.json
 
 # 相关判据
@@ -1739,6 +1746,167 @@ bunx vp fmt --check src/core/offline.ts src/core/suppress.ts \
 bunx vp lint src/core/offline.ts src/core/suppress.ts \
   src/core/worldMemory.ts src/stores/apexCultivation.ts
 rumdl check docs/verification/code-size.md
+```
+
+## 第十三批:产品代码第四轮减量 —— 8 个文件净减 94 行
+
+2026-12-15 第十三轮(`git HEAD` = 1e28d7db)。对象回到产品侧:`src/core` 与 `src/stores`
+的 204 个非 spec 文件(45,556 行)。前两轮分别收了数据表工厂与离线时间线;本批复核
+日课层、离线时间线与 UI helper 周边的候选,按「同形返回体 / 同形来源数组 / 同形种子拷贝 /
+同形默认值」筛出 8 个低风险文件落地。未改测试、`package.json` 与 `vite.config.ts`,
+**不提交 git**。
+
+### 审计表
+
+| 候选 | 位置 | 实测 / 估算 | 结论 |
+| --- | --- | ---: | --- |
+| 三支进度返回体同形 | `core/achievementProgress.ts` 的 `conditionProgress` | −10(实测) | 采用:提取 `progressFields(current, target, label)`;字段顺序与算式逐字保留 |
+| 三条结局记录同形 | `core/daoluService.ts` 的 `fall` / `part` / `archiveBond` | −9(实测) | 采用:提取 `bondRecordOf(b, ending)`;`fall` 仍保留 `def` 供报喜文案 |
+| 敌群构造两份、种子两份 | `core/endgameService.ts` 的 `replayMark` / `rewriteMark` 与本地 `seedOf` | −22(实测) | 采用:`targetFoes` 本地 helper;删除本地 `seedOf`,改为从 `trialForecast` import(该文件已 import `trialLineup`,无新增依赖边) |
+| 种子头注称「两边各一份」 | `core/trialForecast.ts` 的 `seedOf` 头注 | −1(实测) | 采用:随单源化改注,6 行压到 5 行 |
+| 灵脉零值对象写两遍 | `stores/dongfu.ts` 的初始 ref 与 `resetForRebirth` | −12(实测) | 采用:`zeroVeinPoints()` 由 `VEINS` 派生;键序与 `VEINS` 插入序一致 |
+| 属性来源数组与来源名重复 | `stores/player.ts` 的 `finalStats` / `celestialStats` | −23(实测,含区域统计默认值) | 采用:`selfModSources()` / `selfSourceNames` / `talentSourceNames()` 收尾段;两个 computed 只留差异头段 |
+| 称号 / 灵兽时刻修形循环同形 | `stores/quests.ts` 的 `titleMoments` / `petMoments` | −9(实测) | 采用:`prunedMoments(ids, raw)`;仍按原 id 顺序遍历,不补造 |
+| 四个视图端口块箭头 | `stores/ui.ts` 的 `setUiViewModelSink` | −8(实测) | 采用:`void (assignment)` 表达式;首版单行块箭头被 oxfmt 折回(0 行),已改写法保留收益 |
+| 日课候选 16 次循环 | `core/dailyChallenge.ts` 的 `dailyCandidates` / `todayChallenge` | ≤0(估) | `dailyCandidates` 必须逐候选记 `rejected`,抽公共循环后行数不降;不动 |
+| 重复单行分支 | `core/engineDailies.ts` / `core/challenge.ts` / `core/progress.ts` 的板选择、pact 查找、`endHp80` 选项 | ≥0(估) | 抽 helper 后调用侧仍是一行或新增一行;不动 |
+| `Fighter` 初值两遍 + 采样循环两遍 | `core/combat.ts` | −8~−11(估) | 本批已 8 文件 / −94,避免扩面;留作下一批候选 |
+| 口径调用三遍 + 终局对象三遍 | `core/expedition.ts` 的 `celestialFoeCaliber`、契约快照修饰、`StepOutcome` | −7~−10(估) | 同上 |
+| 敌方加成汇总两份 | `core/battleAnalysis.ts` 的 `foeOriginLines` / `foeOriginRow` | −4(估) | 净收益低,不纳入 |
+| 最低掌握度扫描两份 | `core/loreService.ts` 的 `studyEta` / `studyStepOnce` | −3(估) | 净收益低,不纳入 |
+| `out()` 返回构造器 | `core/reforge.ts` | +2(第十一批实测) | 复核仍不赚,放弃 |
+| `"x" in raw` 字段助手 | `stores/market.ts` 的 `sanitize` | 0~−3(估) | 净收益为零或不稳,不动 |
+| `perWinMods` 三元四份 | `daoDepth` + `endgameService` / `challenge` / `trialForecast` / `expedition` | −11(估) | 需新增导出并多动 3 个文件;本批控制在 8 文件内,留待下批 |
+| 离线时间线三文件 | `core/offline.ts` / `suppress.ts` / `worldMemory.ts` | 复核结论不变 | 第十二批放弃项(`recordLoss`、17 站表驱动、首领倍率提取、通用 `splitWindow`、合并四处注释)仍成立,未重试 |
+| 注释 / 数据 / 测试 | 全仓 | — | 注释属「判据的来路」;测试在本轮范围之外;均未动 |
+
+### 逐文件(实测)
+
+| 文件 | 前 → 后 | Δ | 主要改写 |
+| --- | ---: | ---: | --- |
+| `core/achievementProgress.ts` | 154 → 144 | −10 | 三支进度返回体收 `progressFields`;类型标注改用推断,不留中间别名 |
+| `core/daoluService.ts` | 740 → 731 | −9 | 三条结局记录收 `bondRecordOf` |
+| `core/endgameService.ts` | 515 → 493 | −22 | 忆战 / 重写敌群收 `targetFoes`;删本地 `seedOf` 与重复头注,改 import `trialForecast.seedOf` |
+| `core/trialForecast.ts` | 183 → 182 | −1 | `seedOf` 头注改为单来源口径 |
+| `stores/dongfu.ts` | 260 → 248 | −12 | 灵脉零点收 `zeroVeinPoints()`(从 `VEINS` 派生) |
+| `stores/player.ts` | 1,741 → 1,718 | −23 | `finalStats` / `celestialStats` 共享来源尾段与来源名;区域统计默认块收 `regionStatsFor` |
+| `stores/quests.ts` | 428 → 419 | −9 | 称号 / 灵兽时刻修形收 `prunedMoments` |
+| `stores/ui.ts` | 192 → 184 | −8 | `setUiViewModelSink` 四个回调改 `void (assignment)` 表达式 |
+| **合计** | **4,213 → 4,119** | **−94** | `git diff --numstat`:146 insertions / 240 deletions |
+
+### 等价证据
+
+1. **深序列化双路差分(sha256 相同)**:临时探针（已删）在
+   `HEAD` 干净 worktree(`/tmp/xian-shrink-base`)与工作区各跑一次,保留键插入序、
+   `undefined`、`NaN` / `±Infinity`、`-0`、`Map` / `Set`,仅屏蔽墙钟字段
+   (`at` / `lastUpdateAt` / `metAt` 等)。两份 JSON 均 **231,944 字节**,
+   `sha256 = d2e9716fa55d64b62df69de275a46659a050e341fd3711f731ebf4eece3b4a29`,
+   `diff` 退出码 0。探针覆盖:
+
+   ```text
+   achievementProgress  4 组状态 × 全部 ACHIEVEMENTS + 6 条边界定义;rows / nearest(3, 0, -2)
+   daoluService         5 组关系 × fall / part / archiveBond(含 ghost id、四种结局)
+   player               全部来源名与顺序(16 / 17 行 breakdown)、finalStats / celestialStats /
+                        permanentMods / cultPerSec / qiRegenPerSec / lifespanMax;区域统计
+                        单场与批量(含 n=0 与新区域);坏 age / exp 修形
+   dongfu               初始态 / 坏档 sanitize / 转世重置三份完整 $state(含键序)
+   quests               2 组 titleMoments / petMoments 坏值与未知键修形
+   ui                   setUiViewModelSink 五个回调(breakthrough / deathDialog /
+                        offlineSummary / reincarnation / readReincarnation)
+   endgameService       24 组 seedOf;markRules(界/试炼);replayMark 四例;rewriteMark 两例;
+                        challengeTrial 一例;trialLineup 与 forecastTrial 全部试炼
+   ```
+
+2. **逐项等价点**:
+   - 成就进度的 `current / target / ratio / percent / gap / label` 字段顺序与六条算式逐字未改;
+     `label` 的两种三元分支原样搬为局部变量后再传 helper。
+   - player 的 `modSources` 顺序仍是「装备 → 功法 → 丹药与增益 → 洞府建筑 → 灵脉 →
+     称号 → 师承 → 灵兽 → 天时 → 在身之卦 → 命格 → 本世命题 → 天赋…」,天界侧仍是
+     「凡界装备 → 器魂 → 同上尾段」;`selfModSources` / `talentSourceNames` 是普通箭头函数,
+     在 `computed` 内调用时照旧收集同一批响应式依赖。区域统计默认值仅在缺失时调用
+     `Date.now()`,与原来 `?? { ... }` 的求值时机一致。
+   - `bondRecordOf` 的五个字段与键序、`daoluDef(b.daoluId)?.name ?? b.daoluId` 回退全同;
+     `part` / `archiveBond` 的 `setBond(null)` 仍在返回前执行。
+   - `targetFoes` 的两段循环(入场 + 守护者;试炼;`escalation^i`、索引取模)与入参顺序全同;
+     `seedOf` 现在是 `trialForecast` 的同一个函数(算法未改),`endgameService → trialForecast`
+     的导入边原本已因 `trialLineup` 存在,未新增模块依赖或环。
+   - `zeroVeinPoints()` 由 `VEINS` 派生,七把键的插入序为
+     `gather / craft / alchemy / insight / guard / xuanhuang / yize`,与手写对象一致
+     (探针 `dfInitial` / `dfReset` 逐键相同)。
+   - `prunedMoments` 按输入 id 顺序遍历、只收 `life >= 1` 且 `life / age` 取整,
+     不补造任何旧档没有的时刻;`collectedMoment` 的独立循环未动。
+   - `void (useUiStore().x = value)` 先求值赋值、再返回 `undefined`,与四行块箭头返回 `void`
+     等价;`...args` 转发与 `toast` 等其余接线未改。
+3. **导出面**:8 个文件未新增 / 删除导出;`deadExportAudit` / `exportReach` /
+   `layeringAudit` / `storeCountTruth` 全绿。
+4. **判据与类型**:
+   - `bun run test`(全量):**1,157 个 spec 文件 / 8,678 项全绿**,exit 0。
+   - 直接 import 本批模块的 spec(import 图反查):**260 个文件 / 2,704 项全绿**。
+   - `bun run test -- src/core/formal src/core/property src/core/fuzz`:**215 个文件 /
+     1,237 项全绿**。
+   - 13 个源码 / 元判据(`deadExportAudit` / `exportReach` / `layeringAudit` / `importCycles` /
+     `storeCountTruth` / `saveSanitizeCoverage` / `uiLayering` / `singleSourceAudit` /
+     `sourceScanTruth` / `storeResilience` / `reportTestDecl` / `tautologyGuard` /
+     `assertionLiveness`):**557 项全绿**。
+   - `bun run type-check`:**exit 0**。
+   - 8 个文件 `vp fmt --check` 通过、`vp lint` 0 warnings / 0 errors;
+     `rumdl check docs/verification/code-size.md` 通过。
+
+### 风险与边界
+
+- 全量测试第一次运行时 `mechanismVisibility.spec` 报红:它扫描 store 里 2~4 缩进的
+  `const x = computed/ref/reactive` 并要求每个字段进过 `.vue` 或登记 `INTERNAL_ONLY`。
+  本批新增的 `selfModSources` / `talentSourceNames` 改为普通箭头函数(不加 `computed`
+  包装、不新增 store 字段)后,判据自然满足;随后全量 1,157 文件全绿。未改该判据或登记表。
+- `finalStats` / `celestialStats` 每次重算会新建来源数组,与原来两个 computed 各建一次的
+  求值次数相同(都是依赖变更时重算);没有把中间结果外泄为可写状态。
+- `endgameService` 删除本地 `seedOf` 后,`replayMark` / `rewriteMark` / `challengeTrial`
+  共用 `trialForecast.seedOf`;`determinism.spec` 与 `trialForecast.spec` 的种子判据全绿,
+  探针里 24 组 `seedOf` 输出逐位相同。
+- 本批只改 8 个产品文件与本文件;未改测试、`package.json`、`vite.config.ts`、`src/data` 或
+  任何 `.vue`;临时探针及其在基线 worktree 的副本已删除。**未提交 git**。
+
+### 复现(第十三批)
+
+```bash
+cd /workspace/xian
+
+# 逐文件行数与净减
+for f in src/core/achievementProgress.ts src/core/daoluService.ts \
+         src/core/endgameService.ts src/core/trialForecast.ts \
+         src/stores/dongfu.ts src/stores/player.ts src/stores/quests.ts src/stores/ui.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+git diff --numstat -- src/core/achievementProgress.ts src/core/daoluService.ts \
+  src/core/endgameService.ts src/core/trialForecast.ts src/stores/dongfu.ts \
+  src/stores/player.ts src/stores/quests.ts src/stores/ui.ts
+
+# 全量 / 分组判据
+bun run test
+bun run test -- <260 个直接 import 本批模块的 spec>
+bun run test -- src/core/formal src/core/property src/core/fuzz
+bun run test -- src/core/assertionLiveness.spec.ts src/core/deadExportAudit.spec.ts \
+  src/core/exportReach.spec.ts src/core/importCycles.spec.ts src/core/layeringAudit.spec.ts \
+  src/core/reportTestDecl.spec.ts src/core/saveSanitizeCoverage.spec.ts \
+  src/core/singleSourceAudit.spec.ts src/core/sourceScanTruth.spec.ts \
+  src/core/storeCountTruth.spec.ts src/core/storeResilience.spec.ts \
+  src/core/tautologyGuard.spec.ts src/core/uiLayering.spec.ts
+
+# 类型 / 格式 / lint / 文档
+bun run type-check
+bunx vp fmt --check src/core/achievementProgress.ts src/core/daoluService.ts \
+  src/core/endgameService.ts src/core/trialForecast.ts src/stores/dongfu.ts \
+  src/stores/player.ts src/stores/quests.ts src/stores/ui.ts
+bunx vp lint src/core/achievementProgress.ts src/core/daoluService.ts \
+  src/core/endgameService.ts src/core/trialForecast.ts src/stores/dongfu.ts \
+  src/stores/player.ts src/stores/quests.ts src/stores/ui.ts
+rumdl check docs/verification/code-size.md
+
+# 深序列化双路差分(临时探针（已删）)
+# 在 HEAD 干净 worktree 与工作区各跑一次:
+SHRINK_PROBE_OUT=/tmp/shrink-base.json bun run test -- <临时 spec>
+SHRINK_PROBE_OUT=/tmp/shrink-now.json bun run test -- <临时 spec>
+sha256sum /tmp/shrink-base.json /tmp/shrink-now.json
 ```
 
 ## 复现

@@ -133,18 +133,10 @@ export const useUiStore = defineStore("ui", () => {
    * `ui.reincarnation` 照旧拦得住,落点也始终是当前 active 的那份 pinia。
    */
   setUiViewModelSink({
-    breakthrough: (view) => {
-      useUiStore().breakthrough = view;
-    },
-    deathDialog: (open) => {
-      useUiStore().deathDialog = open;
-    },
-    offlineSummary: (summary) => {
-      useUiStore().offlineSummary = summary;
-    },
-    reincarnation: (view) => {
-      useUiStore().reincarnation = view;
-    },
+    breakthrough: (view) => void (useUiStore().breakthrough = view),
+    deathDialog: (open) => void (useUiStore().deathDialog = open),
+    offlineSummary: (summary) => void (useUiStore().offlineSummary = summary),
+    reincarnation: (view) => void (useUiStore().reincarnation = view),
     readReincarnation: () => useUiStore().reincarnation,
   });
 

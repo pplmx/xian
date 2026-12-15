@@ -95,11 +95,10 @@ export function trialLineup(input: {
 }
 
 /**
- * 押道源的战斗的种子 —— 与 `core/endgameService` 的 `seedOf` **同一个算法**。
+ * 押道源的战斗(忆战/重写/试炼预览)的种子 —— 按「打的是哪一场」定死。
  *
- * 抽到这里是因为预览也要用它:两边各写一份、改了一边,预览就会开始说
- * 「止步第 4 战」而真打止步第 3 战 —— 那种分叉玩家会当成「预览在骗人」。
- * 判据 `trialPreview.spec` 逐位比对两边的结果来钉住这一点。
+ * 种子只从目标 id 与世号派生:同一场永远同一串数,可复现;远征(探索)仍走
+ * 共享 rng,那边「每次都不同」才是对的(判据见 trialForecast / determinism spec)。
  */
 export function seedOf(targetId: string, life: number): number {
   let h = 0x5eed;

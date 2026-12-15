@@ -46,6 +46,18 @@ function qualityName(rank: number): string {
   return QUALITIES.find((q) => q.rank === clampInt(rank, 0, QUALITIES.length - 1))?.name ?? "凡品";
 }
 
+function progressFields(current: number, target: number, label: string) {
+  const ratio = ratioOf(current, target);
+  return {
+    current,
+    target,
+    ratio,
+    percent: Math.round(ratio * 100),
+    gap: Math.max(0, target - current),
+    label,
+  };
+}
+
 function conditionProgress(
   cond: AchvCond,
   state: AchievementProgressState,
@@ -53,49 +65,27 @@ function conditionProgress(
   if (cond.type === "counter") {
     const target = Math.max(1, finiteInt(cond.value, 1));
     const current = Math.max(0, finiteInt(state.counters[cond.key], 0));
-    const ratio = ratioOf(current, target);
-    return {
-      current,
-      target,
-      ratio,
-      percent: Math.round(ratio * 100),
-      gap: Math.max(0, target - current),
-      label: `${current} / ${target}`,
-    };
+    return progressFields(current, target, `${current} / ${target}`);
   }
 
   if (cond.type === "realm") {
     const target = clampInt(cond.major, 0, REALMS.length - 1);
     const current = clampInt(state.major, 0, REALMS.length - 1);
-    const ratio = ratioOf(current, target);
-    return {
-      current,
-      target,
-      ratio,
-      percent: Math.round(ratio * 100),
-      gap: Math.max(0, target - current),
-      label:
-        current >= target
-          ? `已至 ${realmName(current)}`
-          : `${realmName(current)} → ${realmName(target)}`,
-    };
+    const label =
+      current >= target
+        ? `已至 ${realmName(current)}`
+        : `${realmName(current)} → ${realmName(target)}`;
+    return progressFields(current, target, label);
   }
 
   if (cond.type === "quality") {
     const target = clampInt(cond.rank, 0, QUALITIES.length - 1);
     const current = clampInt(state.maxQualityRank, 0, QUALITIES.length - 1);
-    const ratio = ratioOf(current, target);
-    return {
-      current,
-      target,
-      ratio,
-      percent: Math.round(ratio * 100),
-      gap: Math.max(0, target - current),
-      label:
-        current >= target
-          ? `已持 ${qualityName(current)}`
-          : `现持 ${qualityName(current)} → ${qualityName(target)}`,
-    };
+    const label =
+      current >= target
+        ? `已持 ${qualityName(current)}`
+        : `现持 ${qualityName(current)} → ${qualityName(target)}`;
+    return progressFields(current, target, label);
   }
 
   return {

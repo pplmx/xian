@@ -274,6 +274,17 @@ export function nextGateHint(): BondGateHint | null {
 
 // ============ 分离与结局 ============
 
+function bondRecordOf(b: BondState, ending: BondEnding): BondRecord {
+  const def = daoluDef(b.daoluId);
+  return {
+    daoluId: b.daoluId,
+    name: def?.name ?? b.daoluId,
+    stage: b.stage,
+    ending,
+    shared: b.shared,
+  };
+}
+
 /** 她陨落于这一世 */
 export function fall(): BondRecord | null {
   const player = usePlayerStore();
@@ -282,13 +293,7 @@ export function fall(): BondRecord | null {
   const def = daoluDef(b.daoluId);
   player.setBond({ ...b, fallen: true });
   notify(`${def?.name ?? "她"}没能走完这一世`, "warn");
-  return {
-    daoluId: b.daoluId,
-    name: def?.name ?? b.daoluId,
-    stage: b.stage,
-    ending: "perished",
-    shared: b.shared,
-  };
+  return bondRecordOf(b, "perished");
 }
 
 /** 主动分道 */
@@ -296,15 +301,8 @@ export function part(): BondRecord | null {
   const player = usePlayerStore();
   const b = player.bond;
   if (!b) return null;
-  const def = daoluDef(b.daoluId);
   player.setBond(null);
-  return {
-    daoluId: b.daoluId,
-    name: def?.name ?? b.daoluId,
-    stage: b.stage,
-    ending: "parted",
-    shared: b.shared,
-  };
+  return bondRecordOf(b, "parted");
 }
 
 /**
@@ -316,7 +314,6 @@ export function archiveBond(): BondRecord | null {
   const player = usePlayerStore();
   const b = player.bond;
   if (!b) return null;
-  const def = daoluDef(b.daoluId);
   const ending: BondEnding = b.fallen
     ? "perished"
     : b.departed
@@ -325,13 +322,7 @@ export function archiveBond(): BondRecord | null {
         ? "accompanied"
         : "missed";
   player.setBond(null);
-  return {
-    daoluId: b.daoluId,
-    name: def?.name ?? b.daoluId,
-    stage: b.stage,
-    ending,
-    shared: b.shared,
-  };
+  return bondRecordOf(b, ending);
 }
 
 // ============ 共同事件(Phase 33.9) ============

@@ -379,42 +379,45 @@ export const usePlayerStore = defineStore(
     /** 灵气积余上限(标称容量 × 积余倍数):卡境期间灵气可存到此处 */
     const qiBankCapValue = computed(() => qiCapValue.value * QI_BANK_MULT);
 
+    /** 凡界与天界共用的自身属性来源尾段(顺序即来源明细顺序) */
+    const selfModSources = (): StatMods[] => [
+      cultivation.gongfaMods,
+      cultivation.buffMods,
+      dongfu.buildingMods,
+      dongfu.veinMods,
+      titleMods.value,
+      mentorMods.value,
+      petMods.value,
+      weatherMods.value,
+      divinationMods.value,
+      fateModsValue.value,
+      themeModsValue.value,
+      ...talentMods.value,
+    ];
+    const selfSourceNames = [
+      "功法",
+      "丹药与增益",
+      "洞府建筑",
+      "灵脉",
+      "称号",
+      "师承",
+      "灵兽",
+      "天时",
+      "在身之卦",
+      "命格",
+      "本世命题",
+    ];
+    const talentSourceNames = (): string[] =>
+      reincarnation.value.talents.map((id) => `天赋·${talentDef(id)?.name ?? id}`);
+
     const finalStats = computed<FinalStats>(() =>
       computeFinalStats({
         major: major.value,
         sub: sub.value,
         linggenMult: linggen.value?.growthMult ?? 1,
-        modSources: [
-          inventory.equipMods,
-          cultivation.gongfaMods,
-          cultivation.buffMods,
-          dongfu.buildingMods,
-          dongfu.veinMods,
-          titleMods.value,
-          mentorMods.value,
-          petMods.value,
-          weatherMods.value,
-          divinationMods.value,
-          fateModsValue.value,
-          themeModsValue.value,
-          ...talentMods.value,
-        ],
+        modSources: [inventory.equipMods, ...selfModSources()],
         // 名字与上面一一对应 —— 面板的「来源明细」直接读它们,不再另起一套说法
-        sourceNames: [
-          "装备",
-          "功法",
-          "丹药与增益",
-          "洞府建筑",
-          "灵脉",
-          "称号",
-          "师承",
-          "灵兽",
-          "天时",
-          "在身之卦",
-          "命格",
-          "本世命题",
-          ...reincarnation.value.talents.map((id) => `天赋·${talentDef(id)?.name ?? id}`),
-        ],
+        sourceNames: ["装备", ...selfSourceNames, ...talentSourceNames()],
         /** 凡界的平铺三维:**装备给的攻防血就是从这里进来的**(见 core/statsCalc) */
         equipFlats: inventory.equipFlats,
         daoFruit: reincarnation.value.daoFruit,
@@ -451,8 +454,8 @@ export const usePlayerStore = defineStore(
      *
      * 功法、洞府、称号、师承、灵兽、天赋皆属修士自身之道,不受此约束
      */
-    const celestialStats = computed<FinalStats>(() => {
-      return computeFinalStats({
+    const celestialStats = computed<FinalStats>(() =>
+      computeFinalStats({
         major: major.value,
         sub: sub.value,
         linggenMult: linggen.value?.growthMult ?? 1,
@@ -470,41 +473,15 @@ export const usePlayerStore = defineStore(
            */
           inventory.equipMods,
           endgame.activeSouls.length > 0 ? endgame.soulMods : {},
-          cultivation.gongfaMods,
-          cultivation.buffMods,
-          dongfu.buildingMods,
-          dongfu.veinMods,
-          titleMods.value,
-          mentorMods.value,
-          petMods.value,
-          weatherMods.value,
-          divinationMods.value,
-          fateModsValue.value,
-          themeModsValue.value,
-          ...talentMods.value,
+          ...selfModSources(),
         ],
-        sourceNames: [
-          "凡界装备",
-          "器魂",
-          "功法",
-          "丹药与增益",
-          "洞府建筑",
-          "灵脉",
-          "称号",
-          "师承",
-          "灵兽",
-          "天时",
-          "在身之卦",
-          "命格",
-          "本世命题",
-          ...reincarnation.value.talents.map((id) => `天赋·${talentDef(id)?.name ?? id}`),
-        ],
+        sourceNames: ["凡界装备", "器魂", ...selfSourceNames, ...talentSourceNames()],
         /** 平铺三维也照常作数:它就是「基础属性」本身 */
         equipFlats: inventory.equipFlats,
         daoFruit: reincarnation.value.daoFruit,
         qiRich: qiRich.value,
-      });
-    });
+      }),
+    );
 
     /** 修为增速(每秒) */
     const cultPerSec = computed(
@@ -1429,19 +1406,25 @@ export const usePlayerStore = defineStore(
     }
 
     // Phase 30 区域镇压操作
+    function regionStatsFor(regionId: string): import("@/core/suppress").RegionStats {
+      return (
+        regionStats.value[regionId] ?? {
+          consecutiveWins: 0,
+          totalFights: 0,
+          avgRounds: 0,
+          avgDamageTakenPct: 0,
+          lastUpdateAt: Date.now(),
+        }
+      );
+    }
+
     function updateRegionStats(
       regionId: string,
       win: boolean,
       rounds: number,
       damageTakenPct: number,
     ): void {
-      const current = regionStats.value[regionId] ?? {
-        consecutiveWins: 0,
-        totalFights: 0,
-        avgRounds: 0,
-        avgDamageTakenPct: 0,
-        lastUpdateAt: Date.now(),
-      };
+      const current = regionStatsFor(regionId);
 
       const newStats = {
         consecutiveWins: win ? current.consecutiveWins + 1 : 0,
@@ -1466,13 +1449,7 @@ export const usePlayerStore = defineStore(
     ): void {
       const count = Math.floor(n);
       if (count <= 0) return;
-      const current = regionStats.value[regionId] ?? {
-        consecutiveWins: 0,
-        totalFights: 0,
-        avgRounds: 0,
-        avgDamageTakenPct: 0,
-        lastUpdateAt: Date.now(),
-      };
+      const current = regionStatsFor(regionId);
       const decay = 0.7 ** count;
       regionStats.value = {
         ...regionStats.value,
