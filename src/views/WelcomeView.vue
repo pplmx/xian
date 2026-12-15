@@ -205,6 +205,10 @@ function onFilePicked(e: Event): void {
     }
     finishSaveImport();
   };
+  // 读文件失败(权限/磁盘)不能没有回执：欢迎页的导入同样要当场说清
+  reader.onerror = () => {
+    ui.toast("这个文件读不出来,换一个再试", "warn");
+  };
   reader.readAsText(file);
   if (fileInput.value) fileInput.value.value = "";
 }

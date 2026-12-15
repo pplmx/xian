@@ -55,6 +55,14 @@ describe("D3 席位空出横幅不闩死", () => {
   });
 });
 
+describe("欢迎页导入 · 读文件失败必须有回执", () => {
+  it("WelcomeView 的 FileReader 挂了 onerror 并提示", () => {
+    const src = readSource("src/views/WelcomeView.vue");
+    expect(src).toContain("reader.onerror = () => {");
+    expect(src).toContain("这个文件读不出来,换一个再试");
+  });
+});
+
 describe("D4 清档半途失败恢复已删分片", () => {
   it("removeItem 对某片抛错时，clearAllSave 返回 false 且已删分片恢复", () => {
     const disk = new Map<string, string>([
