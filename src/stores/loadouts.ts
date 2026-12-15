@@ -3,7 +3,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import type { EquipSlot, Loadout } from "@/types";
 import { persistConfig } from "@/utils/storage";
-import { NAME_MAX } from "@/utils/nameLimit";
+import { clipName, NAME_MAX } from "@/utils/nameLimit";
 import { EQUIP_SLOT_NAMES } from "@/data/equipment";
 import { asArray, asStringArray } from "@/utils/saveShape";
 
@@ -46,7 +46,7 @@ export const useLoadoutsStore = defineStore(
           id: l.id,
           name:
             typeof l.name === "string" && l.name.trim()
-              ? l.name.trim().slice(0, NAME_MAX)
+              ? clipName(l.name.trim(), NAME_MAX)
               : "无名构筑",
           seal: typeof l.seal === "string" ? l.seal : "道",
           mainGongfa: typeof l.mainGongfa === "string" ? l.mainGongfa : null,

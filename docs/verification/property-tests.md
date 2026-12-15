@@ -8242,3 +8242,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   `forgetCorruptedNotice` 清掉；重置/导入随本作键域一起清理。
 - `audit10Residual.spec` 补 remember/recall/forget 往返与坏值回空、main/settings
   读写同源判据。
+
+## 第六十六批：B10/B11 残余收口
+
+- **B11 残余**：`data.player` 为非对象原始值（`5` / `"bad"`）时，`importRejectReason`
+  拒绝而 `inspectImportText` 原先仍给可点确认框；现在 `missingCritical` 计入
+  `player` 原始值，与校验同判。`audit10Residual` 补 `player=5 → missingCritical=true`。
+- **B10 残余**：构筑名/挑战名也在用 `:maxlength="NAME_MAX"` 与 UTF-16
+  `slice(0, NAME_MAX)`；`loadoutService`/`stores/loadouts` 改 `clipName`，
+  `BuildView`/`TrialPanel` 去掉 maxlength、`@input` 按码点裁剪。
+  `audit10Residual` 补源判据。

@@ -48,11 +48,11 @@ import { readSource, walkFiles, isSourceFile } from "@/test/readSource";
  * 语义上正确、形制上可疑的写法时，没有人看着。
  */
 const NAME_SITES = [
-  { file: "src/views/BuildView.vue", kind: "maxlength" },
-  { file: "src/views/CreateView.vue", kind: "maxlength" },
-  { file: "src/components/celestial/TrialPanel.vue", kind: "maxlength" },
-  { file: "src/components/character/ReincarnationDialog.vue", kind: "maxlength" },
-  { file: "src/core/loadoutService.ts", kind: "slice" },
+  { file: "src/views/BuildView.vue", kind: "clip" },
+  { file: "src/views/CreateView.vue", kind: "clip" },
+  { file: "src/components/celestial/TrialPanel.vue", kind: "clip" },
+  { file: "src/components/character/ReincarnationDialog.vue", kind: "clip" },
+  { file: "src/core/loadoutService.ts", kind: "clip" },
 ] as const;
 
 describe("起名的上限 · 一个常数", () => {
@@ -66,16 +66,12 @@ describe("起名的上限 · 一个常数", () => {
     expect(player, "它该是 NAME_MAX 的别名").toMatch(/export const PLAYER_NAME_MAX\s*=\s*NAME_MAX/);
   });
 
-  it("五处名字场景都读同一个常数", () => {
+  it("五处名字场景都走按码点的 clipName", () => {
     for (const site of NAME_SITES) {
       const src = readSource(site.file);
-      if (site.kind === "maxlength") {
-        expect(src, `${site.file} 的 maxlength 该读 NAME_MAX`).toContain("NAME_MAX");
-        expect(src, `${site.file} 不该再手写 maxlength="8"`).not.toMatch(/maxlength="8"/);
-      } else {
-        expect(src, `${site.file} 的裁剪该读 NAME_MAX`).toContain("NAME_MAX");
-        expect(src, `${site.file} 不该再手写 slice(0, 8)`).not.toMatch(/slice\(0,\s*8\)/);
-      }
+      expect(src, `${site.file} 未走 clipName`).toContain("clipName(");
+      expect(src, `${site.file} 不该再手写 maxlength="8"`).not.toMatch(/maxlength="8"/);
+      expect(src, `${site.file} 不该再手写 slice(0, 8)`).not.toMatch(/slice\(0,\s*8\)/);
     }
   });
 
@@ -106,7 +102,7 @@ describe("起名的上限 · 一个常数", () => {
       "这些文件的 maxlength 读了起名上限，却不在 NAME_SITES 里 —— 没人检查它是否真的读了常量",
     ).toEqual([]);
     // 防空转:路径写错时上面那个空集断言会永远通过
-    expect(scanned, "一个带 maxlength 的文件都没扫到 —— 判据空转").toBeGreaterThan(2);
+    expect(scanned, "带 maxlength 的文件少到判据空转").toBeGreaterThan(1);
   });
 
   it("还有没有别的地方手写这个 8 —— 一处都不许留", () => {

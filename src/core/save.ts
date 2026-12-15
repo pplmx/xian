@@ -207,12 +207,15 @@ export function inspectImportText(text: string): ImportInspect | null {
     );
     const skipped = [...new Set([...declaredSkipped, ...inferredMissing])];
     /*
-     * 与 `validateImportPayload` 同一道门:只有 `game` 缺失才禁止导入。
-     * `player` 缺栏/为 null 只是「角色这块会回默认」,仍可导入 —— 旧口径把两者
-     * 都判 critical,于是同一条规则在导入 API 与确认框里给出了相反结论
-     * (它自己导出的 game:null 备份,设置页拒收、欢迎页却收)。
+     * 与 `validateImportPayload` 同一道门:`game` 缺失/不可用禁止导入；
+     * `player` 缺栏或 null 只是「角色这块会回默认」,仍可导入。但 `player` 是
+     * 非对象原始值（5 / "bad"）时校验也会拒绝（"存档缺少关键数据(player)"），
+     * 确认框必须同样置为 critical，否则又会「点得下去、必然失败」（B11 残余）。
      */
-    const missingCritical = skipped.includes("game");
+    const playerRaw = data?.player;
+    const playerPrimitive =
+      playerRaw !== undefined && playerRaw !== null && typeof playerRaw !== "object";
+    const missingCritical = skipped.includes("game") || playerPrimitive;
     return {
       name: typeof player?.name === "string" && player.name ? player.name : "无名散修",
       realmLabel: realmLabel(major, sub),

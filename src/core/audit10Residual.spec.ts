@@ -118,6 +118,39 @@ describe("B12 坏片提示跨重启保留，直到玩家确认", () => {
   });
 });
 
+describe("B11 残余：player 非对象原始值必须置 critical", () => {
+  it("player=5 时校验拒绝，inspect 标 missingCritical=true", async () => {
+    const { inspectImportText, importRejectReason } = await import("./save");
+    const text = JSON.stringify({
+      game: "xuanshu",
+      version: 1,
+      exportedAt: 1,
+      data: { player: 5, game: { started: true } },
+    });
+    expect(importRejectReason(text), "校验应拒绝 player 原始值").not.toBeNull();
+    const info = inspectImportText(text);
+    expect(info, "inspect 应仍摊开底细").not.toBeNull();
+    expect(info!.missingCritical, "确认框没有标 critical，按钮仍可点").toBe(true);
+    expect(info!.skipped).toContain("player");
+  });
+});
+
+describe("B10 残余：构筑名/挑战名同样按码点", () => {
+  it("core/store 用 clipName，Build/Trial 不再用 UTF-16 maxlength", () => {
+    const service = readSource("src/core/loadoutService.ts");
+    expect(service).toContain("clipName(name.trim(), NAME_MAX)");
+    expect(service, "构筑名还按 UTF-16 slice").not.toContain("slice(0, NAME_MAX)");
+    const store = readSource("src/stores/loadouts.ts");
+    expect(store).toContain("clipName(l.name.trim(), NAME_MAX)");
+    const build = readSource("src/views/BuildView.vue");
+    expect(build).not.toContain(':maxlength="NAME_MAX"');
+    expect(build).toContain("saveName = clipName(saveName)");
+    const trial = readSource("src/components/celestial/TrialPanel.vue");
+    expect(trial).not.toContain(':maxlength="NAME_MAX"');
+    expect(trial).toContain("draft.name = clipName(draft.name)");
+  });
+});
+
 describe("D4/D5 突破结果与道号占位符", () => {
   it("突破失败只印当前境，不再印「同境 → 同境」；成功仍印前后境", () => {
     const src = readSource("src/components/cultivation/BreakthroughResultDialog.vue");
