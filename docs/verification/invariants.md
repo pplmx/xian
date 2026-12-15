@@ -27,26 +27,26 @@
 > 以及 B90 父版本 30s 轮询差分（LM-1~LM-10）。
 > 新增落盘字段：`quests.daily.doneTiers` 值域（floor + 封顶 20 + 非 done 丢弃）、
 > `reincarnation.insightSettled` 四态（旧档补一次 / 严格 true 已决 / 坏标记按已决并保留
-> 有效 raw、缺/坏归 0）、`player.heritageUses` 形状闭合与 `sanitizeOfflineInputs` 幂等
-> （NF-1~NF-7，fuzz31；
-> 判据住 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`，本组改了产品源码，不计入 255 条）。
+> 有效 raw、缺/坏归 0）、`player.heritageUses` 形状闭合与整链 `sanitizeOfflineInputs` 幂等
+> （NF-1~NF-10，F85/F86/B92 正式形式化，判据住 `src/core/formal/newSaveFieldsLaws.spec.ts`；
+> fuzz31 回归住 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 45 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 46 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（255 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（265 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **255 条**：**245 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **265 条**：**255 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 255 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 265 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -69,15 +69,17 @@
   重排；翻页时刻闭式 `T_flip = max(次日零点, start+1000ms)`（3,652 日 × 5 相位 =
   18,260 格，最坏滞后 999ms，小于一个 tick）。全部通过、**未发现新反例**；
   未证边界见第三十九组与 §8。
-  **第四十组新增 7 条**（NF-1~NF-7，新增落盘字段 fuzz31）：把 `quests.daily.doneTiers`
-  的小数 / 越界值夹回 `(0, 20]`（`playerTier()` 实际封顶 20）、`reincarnation.insightSettled`
-  的缺栏 / 严格 false / 严格 true / 非布尔坏值四态分别落到「补一次 / 已决 / 坏标记按已决
-  且保留有效 raw、缺/坏归 0」、
-  `player.heritageUses` 的形状闭合与 SF-8 域，以及整档 `sanitizeOfflineInputs()` 在
-  目标字段上的不动点；160 组固定种子真导入链 + 25 个 doneTiers 值域格 + 60 个坏标记格
-  以及 29 个 heritageUses 格 + 3 组旧实现真实回退注入。全部通过；F85（同期 `rolloverDaily`
-  清 `doneTiers`）与 F86（坏标记补 `count×14`）为本轮修掉的两条真缺陷，B92 为边界收紧；
-  另顺手收 O-1（`TrialPanel` 无题文案读 `attempts.length`）。详见第四十组与 §9。
+  **第四十组新增 10 条**（NF-1~NF-10，新增落盘字段 F85/F86/B92 正式形式化）：把 fuzz31
+  在 `quests.daily.doneTiers` / `reincarnation.insightSettled` / `player.heritageUses` 上
+  修掉的 F85 / F86 与收紧的 B92 扩成显式命题与有限域全枚举 —— F85 同期 `rolloverDaily`
+  240 格（良形 192 全保留 / 空 done 旧 tier 边界 48）、真换期 240 格（`done=[]`、
+  `doneTiers={}`、`base` = 当前 counters 快照）；B92 `doneTiers` 38 个值 × 4 个 done 集合，
+  再加 12 个顶层形状，共 164 格；F86 未决 408 格（缺 / false 只补一次）+ 已决 1,088 格
+  （true + 16 个非布尔坏标记，有效 raw 保留、坏 raw 归 0）；`heritageUses` 456 格闭合；
+  288 组真导入链 × 3 次修形验证 `sanitizeOfflineInputs()` 目标字段不动点；F85 / F86 / B92
+  父版本（ff0d9c20）差分扫描 48 / 399 / 88 格（父违反、现满足；F86 差分恰为坏标记 96 格）。
+  全部通过、**未发现新反例**；详见第四十组与 §9。fuzz31 另顺手收的 O-1（`TrialPanel`
+  无题文案读 `attempts.length`）仍留在 fuzz 回归账下，不计入形式化清单。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -635,6 +637,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `evictCacheLaws.spec.ts` | 腾位缓存失效键：智能收纳指纹的 8 字段笛卡尔积、逐字段变动与对象身份无关性 | 2 × 9 × 33 × 2^5 = 19,008 组合 × 1 次指纹读取；8 个字段各改一次（8 次）＋ 2 次「同字段换新对象」 | =19,008 / =8 / =2 |
 | `dailyClockLaws.spec.ts` | 今日天道无题日与跨零点翻页（DC 组）：123 日候选轨迹 × 双读、5 日冷缓存重算、60 点假时钟本地日、10 年本地日界、日钟跨月/年界与连续多日翻页 | 123 日（122 有题 / 1 无题；42 首位通过 / 80 掠过注记；56 同理由 / 24 混合；363 候选行 × 2 读）；5 冷缓存重算；3,652 日 × 5 时刻 = 18,260 点 + 60 采样；25 月/年界翻页 + 4 日序列 + 4 tick 断言 + 1 停钟 | 下限：=123 日 / ≥300 行 / ≥100 有题 / ≥30 首位 / ≥60 注记 / ≥10 同理由 / ≥10 混合 / =5 冷重算 / =3,652 日 / =60 采样 / =25 月界 |
 | `localMidnightClockLaws.spec.ts` | 本地零点日钟（LM 组）：`nextLocalMidnightMs` 的下一零点 / 次日日号 / 25h 上界；`createTodayClock` 的零点翻页、23:59:50 相位、连续 5 日、停钟幂等、B90 父版本 30s 轮询差分与翻页闭式 | 3,652 日 × 5 时刻 = 18,260 点；逐小时 87,648 点 + 3,652 日界两侧；月界 120 / 年界 10 / 闰日 2 / 闰日前夜 2；3,652 日 × 2 起钟 = 7,304；3,652 日 9s/10s；3,652 起点 × 5 日 = 14,608 次翻页；停钟 7,304 格 / 25,564 次 stop；B90 3,652 日 × 2 相位 = 7,304 对；零点整 3,652 日 × 2 次 = 7,304；闭式 3,652 日 × 5 相位 = 18,260 格（7,304 恰零点 / 10,956 clamp） | 下限：=3,652 日 / ≥18,000 点 / ≥87,000 小时点 / ≥3,600 日末点 / ≥120 月界 / ≥10 年界 / ≥7,000 起钟 / ≥3,600 逐日 / ≥14,000 翻页 / ≥25,000 stop / ≥7,300 差分对 / ≥7,300 应用 / ≥18,000 相位格 |
+| `newSaveFieldsLaws.spec.ts` | 新增落盘字段（NF 组，F85/F86/B92）：同期换期幂等与真换期基准、doneTiers 值域夹取、insightSettled 四态、heritageUses 闭合、整链 sanitize 不动点、三条父版本差分 | NF-1 240 格（良形 192 / 空 done 边界 48）；NF-2 240 格；NF-3 38×4 + 12 = 164 格；NF-4 408 格；NF-5 1,088 格；NF-6 456 格；NF-7 288 组真导入链 × 3 次修形；NF-8 48 格（同期 24 / 换期 24）；NF-9 399 格（父/现差异 96）；NF-10 88 格（父违反 25） | 下限：NF-1 ≥192 + 48；NF-2 ≥240；NF-3 ≥150 + 12；NF-4 ≥408；NF-5 ≥1,080；NF-6 ≥384 + 50 + 12 + 10；NF-7 ≥288；NF-8 ≥24 / ≥18 / ≥24；NF-9 ≥399 / ≥90；NF-10 ≥88 / =25 |
 
 ## 5. 证明
 
@@ -4451,7 +4454,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 255 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 265 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -4740,113 +4743,164 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 新增 spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份
 文档（属 Lead 维护）。
 
-### 第四十组（新增落盘字段：doneTiers / insightSettled / heritageUses：NF 组，fuzz31）
+### 第四十组（新增落盘字段：doneTiers / insightSettled / heritageUses：NF 组，F85/F86/B92 正式形式化）
 
-本组与第三十三、三十七组同一处理：**改了两处产品源码**（F85 与 B92 在
-`src/stores/quests.ts` 的 `rolloverDaily` / `doneTiers` 修形，F86 在
-`src/stores/player.ts` 的 `insightOnSave` 与调用点），判据住
-`src/core/fuzz/newSaveFieldsFuzz.spec.ts`，**不计入上面的 255 条形式化清单**。
+fuzz31 在新增的三处落盘字段上搜出并修复了 F85 / F86 两条真缺陷与 B92 一条边界收紧；
+上一版把 NF 组记在 fuzz 账下（判据住 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`，不计入清单）。
+本组把这些命题正式形式化：新增 `src/core/formal/newSaveFieldsLaws.spec.ts`，扩成显式有限定义域
+全枚举 + 父版本判据差分，**NF-1~NF-10 共 10 条正式计入清单（255 → 265）**。本组未改产品源码、
+既有 spec；fuzz31 的定向回归与 O-1 仍留在 fuzz 账下（见 `docs/verification/property-tests.md`
+第五十六批），不重复计入。
 
 ```text
-命题域一（doneTiers） 值域夹取（floor + (0,20]）、非 done / 坏形状丢弃、
-                     旧档缺栏补 {} 与 HomeView 回退、重复 done id 不重复结算
-命题域二（F85）       同期 rolloverDaily 幂等保留 doneTiers；真换期清空
-命题域三（F86）       insightSettled 四态（缺栏 / false / true / 非 boolean 坏值）
-                     对 insight 的一次性迁移（有效 raw 保留、缺/坏归 0）；真导入链重载不叠加
-命题域四（heritageUses）SF-8 值域、字符串数字兼容、二次修形幂等
-命题域五（整链）      sanitizeOfflineInputs 二次 / 三次修形目标快照不变 + 160 组随机
+命题域一（F85）        同期 rolloverDaily 是空操作（date/base/done/doneTiers 保留）；
+                       真换期才清 doneTiers 与 done，base = 当前 counters 的快照
+命题域二（B92）        doneTiers 修形域：floor、夹 (0,20]、非 done / 坏值丢弃、幂等
+命题域三（F86）        insightSettled 四态（缺 / 严格 false / 严格 true / 非布尔坏值）
+                       对 insight 的一次性迁移（有效 raw 保留、坏 raw 归 0）、二次修形幂等
+命题域四（heritageUses）形状闭合：字符串数字 / 对象 / 负数 / 未知 id / 原型键、上限与幂等
+命题域五（整链与差分） sanitizeOfflineInputs 目标字段二次 / 三次不动点；
+                       F85 / F86 / B92 父版本 ff0d9c20 判据逐字转录差分
 ```
 
 #### 不变量（NF）
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| NF-1 | F85：同一期 `rolloverDaily(period)` 是幂等空操作：`done` / `base` / `doneTiers` 全保留；期号变化或 `done` 被清空时 `doneTiers` 清空、`done=[]`；真结算记录 `doneTiers[id]=playerTier()`，升境后已成行仍按达成时层级折实。旧实现无条件 `doneTiers:{}` 使同一天已成的 tier 丢失、HomeView 回退当前层级 | `src/stores/quests.ts:357-383`、`packages/engine/src/tasks.ts:87-94`、`src/views/HomeView.vue:734-735` | 直接三字段幂等 2 组 + 真 Pinia 结算 / 升境 / 双向换期 1 组；旧实现注入 1 组（置换后 `doneTiers={}`） | 真 Pinia 状态转移 + 旧实现方法替换（`done` 仍 `["d_kill"]`、tier 丢） | 已证（旧实现红） |
-| NF-2 | F86：`insightSettled` 仅缺栏或严格 `false` 是未决旧档（`insight` 缺栏 / 0 且 `count>0` 补一次 `legacyInsightOf(count)`）；严格 `true` 与**其他存在但非 boolean 的坏值**（`1` / `0` / `"true"` / `"false"` / `"x"` / `{}` / `[]` / `null` / `NaN` / `{"toString":null}`）一律按已决处理：`insight` 用 raw 修形值（有限非负保留、缺栏 / 坏值归 0）、`settled=true`、不补账 | `src/stores/player.ts:139-148,1236`、`src/data/samsara.ts:227-242` | 坏标记 10 × insight 6（42 / 0 / -1 / `"42"` / null / 缺栏）= 60 格 × 2 次修形；旧档 / 已决 12 格；`count=1e308` 夹到 1000 的 14000 只补一次；真导入链 7 个坏标记（insight 0）+ 4 个坏标记 insight 42 + 缺栏旧档二次重载 | 真 Pinia 异常输入 + 真导入链 + 旧实现回退（旧 `=== true` 判据下坏标记 `1` 且 insight 0 补 42） | 已证（旧实现红） |
-| NF-3 | B92：`doneTiers` 修形后键 ⊆ `done`；值恒为整数且 ∈ `[1,20]`（`playerTier()` 实际最大 20，见 `core/progress.ts:81-84`）；`1.5→1`、`21→20`、`1e308→20`、`0.5 / 5e-324 / 负数 / NaN / ±Infinity / 字符串 / 对象 / 数组 / 布尔` 丢弃；非 done id 丢弃；顶层坏形状落 `{}`；二次修形不动点 | `src/stores/quests.ts:45,153-168`、`src/core/progress.ts:81-84` | 25 个值 ×（含 2 个 done 键 + 1 个非 done 键）；8 个顶层形状 × 2 次修形；1 组重复 done id | 真 store 修形 + 值域逐格断言 + 旧实现回退（旧修形保留 1.5 / 1e308） | 已证（旧实现红） |
-| NF-4 | HomeView 消费侧：已成行按 `doneTiers?.[id] ?? playerTier()` 折实且未做行仍用 `rewardText(t.reward)`；修形后任意 `doneTiers` 形状逐行渲染不抛、文案不含 `NaN`/`Infinity`/`undefined`；`rewardTextAtTier` 对数字域极端值（NaN、±Infinity、负数、1e308）不抛；旧档缺栏回退当前层级（既有展示边界） | `src/views/HomeView.vue:371-381,707-735`、`src/core/progress.ts:164-183` | 11 个 `doneTiers` 形状 × 2 个已成行；`rewardTextAtTier` 9 个数字极端值；源码绑定 + 旧档回退 1 组 | 源码片段绑定 + 与视图同式的消费式运行 + 纯函数不抛 | 已证（旧档回退为已登记边界） |
-| NF-5 | `heritageUses` 闭合与幂等：只留已知传承 id；字符串数字按 Number 语义兼容（`"2"` / `" 2 "` / `"2.9"` / `"0x10"` 接受，`"0.5"` / `"1e999"` / `"Infinity"` / `"-1"` / 空串拒绝）；`floor` 后 >0；`danxin` 上限 3、其余 1；对象 / 数组 / 布尔 / 非有限 / 未知 id 丢弃；own `__proto__` / `constructor` 不污染且不误留；二次修形逐字相等 | `src/stores/player.ts:812-837`、`src/core/heritageEffects.ts:52-54`、`src/data/heritage.ts:112-114` | 29 个形状 -> 值域表（含整片坏形与混合记录）逐个 × 2 次修形；Domains 断言逐键校验 | 真 Pinia 修形 + 值域后置条件 + 幂等 | 已证 |
-| NF-6 | 整链 `sanitizeOfflineInputs()` 在目标字段上是不动点：旧档缺栏（无 `doneTiers`、无 `insightSettled`）经真导入链后只补一次（`doneTiers={}`、`insight=legacyInsightOf(3)`），二次 / 三次修形快照相等；160 组固定种子交叉坏形状均 17 站零失败、状态无脏值、HomeView 消费不抛、二次 / 三次修形相等 | `src/core/offline.ts:967-1010`、`src/stores/quests.ts:119-169`、`src/stores/player.ts:1211-1240` | 旧档 2 条真导入链 × 3 次修形；160 组随机（种子 20261215）；防空转计数值四类均 >0 | 真 `importSaveText → bootStores → sanitizeOfflineInputs` + 目标字段 JSON 快照对比 | 已证 |
-| NF-7 | 旧实现差分（本组三条修复各自可判红）：F85 旧 `rolloverDaily` 同期清 `doneTiers`；F86 旧 `insightOnSave` 以 `=== true` 判已决使坏标记补 `count×14`；B92 旧修形只筛 `>0` 保留小数 / 越大数 | 父版 `src/stores/quests.ts:357-367`、`src/stores/player.ts:139-146,1231` 判据逐字转录 + 临时产品回退注入 | F85 2 条红 / F86 2 条红 / B92 3 条红；恢复后 18/18 绿 | 等价判据转录 + 产品源码临时回退（跑完恢复，sha256 与备份一致） | 父违反、现满足 |
+| NF-1 | F85 同期幂等：`rolloverDaily(period = daily.date, atMaxRealm)` 在同一期下是空操作。良形域（`doneTiers` 键 ⊆ `done`，即 sanitize 的后置条件）上 `date` / `base` / `done` / `doneTiers` 四字段逐字保留；`done` 非空时任何输入都保留 `doneTiers`；`done` 为空时旧 `doneTiers` 清空（良形域内本只能为 `{}`）；重复调用幂等 | `src/stores/quests.ts:156-168,368-384`、`packages/engine/src/tasks.ts:76-86`、`src/core/engineDailies.ts:59-79` | 6 个期号 × 4 个 base 模板 × 5 个日课状态 × 2 个日课板 = 240 格（良形 192 格全保留 / 空 done 旧 tier 边界 48 格）；每格 2 次调用；下限 ≥192 + 48 | 真 Pinia 状态转移 + 源码代数（同期库原样返回；`clearTiers` 在 `next.date !== prev.date` 或 `next.done.length === 0` 时为真）+ 逐格严格快照（canon 编码 NaN / ±Infinity / -0 / undefined） | 已证 |
+| NF-2 | F85 换期才清：`period !== daily.date` 时 `date = period`、`done = []`、`doneTiers = {}`、`base` 等于当前 counters 快照（有限数原样、非有限数记 0、键集与 counters 相同）；counters 本身不被改写；再调同一新期幂等 | `src/stores/quests.ts:368-384`、`packages/engine/src/tasks.ts:76-86`、`packages/engine/src/counters.ts:23-30` | 6 个跨期对 × 5 个 counters 形状 × 4 个日课状态 × 2 个日课板 = 240 格；每格 2 次调用；下限 ≥240 | 真 Pinia + 独立 `refSnapshot` 快照模型 + 逐格严格比较 + counters 前后快照 + base 非同一引用 | 已证 |
+| NF-3 | B92 `doneTiers` 修形域：修形后键 ⊆ `done`，值恒为 `[1,20]` 整数；有限数字按 `max(0,x)` → `floor` → 封顶 20，floor 后 ≤0 丢弃；非有限 / 字符串 / 布尔 / 对象 / 数组 / `null` / `undefined` / 转原始值炸弹丢弃；非 `done` id 丢弃；`done` 重复 id 不影响；顶层坏形状（含数组 / 标量 / 炸弹 / own 原型键对象）落 `{}`；二次修形逐字相等 | `src/stores/quests.ts:45,153-168`、`src/core/progress.ts:81-84`、`packages/engine/src/saveShape.ts:60-68` | 38 个值 × 4 个 done 集合 = 152 格 + 12 个顶层形状 = 164 格 × 2 次修形；下限 ≥150 + 12 | 真 store 修形 + 独立 `refDoneTier` / `refDoneTiers` 参考模型 + 值域后置条件 + 不动点；另做父版本差分 NF-10 | 已证 |
+| NF-4 | F86 未决态（标记缺栏或严格 `false`）：仅当 raw 为缺栏 / 0 且 `count > 0` 时补一次 `legacyInsightOf(count)`（count 先夹到 `[0,1000]` 整数）；有限正 raw 原样保留；负 / 非有限 / 非数字 / `null` 归 0 且不补账；首修后 `insightSettled === true`，二次 / 三次修形不再补（不叠加） | `src/stores/player.ts:139-152,1055-1057,1234-1238`、`src/data/samsara.ts:224-242` | 2 个未决标记（缺 / false）× 17 个 raw × 12 个 count = 408 格；每格 3 次修形；下限 ≥408 | 真 Pinia 异常输入 + 独立语义模型 `refInsight` + 补账 / 保留 / 归零三分支非空断言 + 幂等 | 已证 |
+| NF-5 | F86 已决态（严格 `true` 与存在但非 boolean 的坏值，如 `1` / `0` / `-1` / `NaN` / `±Infinity` / `"true"` / `"false"` / `"x"` / `""` / `" "` / `null` / `{}` / `[]` / 炸弹 / `[1]`）：一律按已决，不补账；有限非负 raw 原样保留（含小数、`1e308`），缺栏 / 负 / 非有限 / 非数字归 0；输出 `insightSettled === true`；二次修形逐字不动点 | `src/stores/player.ts:139-152,1055-1057,1234-1238`、`src/data/samsara.ts:224-242` | 17 个标记（`true` + 16 个坏值）× 16 个 raw × 4 个 count = 1,088 格 × 2 次修形；下限 ≥1,080 | 真 Pinia 异常输入 + 独立 `refInsight(settled=true)` + 坏标记不补账格数断言 + 幂等 | 已证 |
+| NF-6 | `heritageUses` 闭合：只留已知传承 id；字符串数字按 `Number` 语义兼容（含空白、`0x10` / `0b11` / 科学计数），`floor` 后 >0；`danxin` 上限 3、其余 1；对象 / 数组 / 布尔 / 非有限 / 负数 / 未知 id / own `__proto__` / `constructor` 丢弃且不污染原型；混合记录逐键落域；二次修形逐字相等 | `src/stores/player.ts:811-837`、`src/data/heritage.ts:35-114`、`src/core/heritageEffects.ts:52-54` | 8 个已知 id × 48 个值 = 384 格 + 5 个未知 id × 10 个值 = 50 格 + 12 个顶层形状 + 10 个混合记录 = 456 格 × 2 次修形；下限 ≥384 + 50 + 12 + 10 | 真 Pinia 修形 + 独立 `refHeritageUses` 参考模型 + 值域后置条件 + own 原型键 / 原型未污染断言 + 幂等 | 已证 |
+| NF-7 | 整链 `sanitizeOfflineInputs()` 在目标字段上是不动点：真导入链 `importSaveAndBoot → sanitizeOfflineInputs` 后目标字段（`daily` / `counters` / `reincarnation` 的 `count` / `insight` / `insightSettled` / `heritageUses`）二次 / 三次修形快照相等；旧档缺栏只补一次、坏标记不补、`doneTiers` 夹域、`heritageUses` 闭合；17 站零失败 | `src/core/offline.ts:967-1010`、`src/stores/quests.ts:123-169`、`src/stores/player.ts:1234-1243` | 6 个 doneTiers 形状 × 8 个宿慧状态 × 6 个 heritageUses 形状 = 288 组真导入链；每组 3 次修形快照；下限 ≥288 | 真 `importSaveText → bootStores → sanitizeOfflineInputs` + diag `sanitize.store` 零失败 + 目标快照严格相等 + 四类非空计数 | 已证 |
+| NF-8 | F85 父版本差分：ff0d9c20 的 `rolloverDaily` 无条件 `doneTiers: {}`，同一期下丢已成行层级；现实现同期保留。真换期两者一致（差分定位在同期分支） | 父 `ff0d9c20` 的 `src/stores/quests.ts:356-367` 判据逐字转录；现 `src/stores/quests.ts:368-384` | 48 格：同期 3 期 × 4 状态 × 2 板 = 24 格（父版 18 格丢 tier、现实现全保留）+ 换期 3 对 × 4 状态 × 2 板 = 24 格（两者一致）；下限 ≥24 / ≥18 / ≥24 | 等价判据差分（父版本逐字转录，不执行父版源码）；真 store 现实现对照 | 已证（父违反 / 现满足） |
+| NF-9 | F86 父版本差分：ff0d9c20 的 `insightSettled === true` 判据把非布尔坏标记当未决，在 raw 0 / 缺栏 + `count>0` 时补出 `count×14`；现实现按已决落 0。父/现差异恰落在坏标记 + raw 缺 / 0 + `count>0` 的 96 格；缺 / false / true 与有效 raw 上两者一致 | 父 `ff0d9c20` 的 `src/stores/player.ts:139-146,1231` 判据逐字转录；现 `src/stores/player.ts:139-152,1236` | 19 个标记（缺 / false / true + 16 坏值）× 7 个 raw × 3 个 count = 399 格；现实现合四态模型；父/现差异 96 格；下限 ≥399 / ≥90 | 等价判据差分 + 真 Pinia 现实现 + 独立四态模型逐格断言 | 已证（父违反 / 现满足） |
+| NF-10 | B92 父版本差分：ff0d9c20 的 `doneTiers` 修形只筛 `done` 与 `tier > 0`，0.5 / 1.5 / 20.9 / 21 / 1e308 等小数或越界值原样留下；现实现逐格 floor + `(0,20]` 夹取。其余坏值两者一致 | 父 `ff0d9c20` 的 `src/stores/quests.ts:148-156` 判据逐字转录；现 `src/stores/quests.ts:153-168` | 38 个值 × 2 个 done 集合 = 76 格 + 12 个顶层形状 = 88 格；父版违反 25 格（0.5 / 5e-324 / 1.5 / 1.9 / 2.9 / 19.9 / 20.9 / 21 / 21.5 / 100 / 1e308 / MAX_VALUE + 顶层 fractional_and_huge），现实现全落域；下限 ≥88 / =25 | 等价判据差分 + 真 store 现实现 + 独立 `refDoneTiers` 逐格比较 | 已证（父违反 / 现满足） |
 
 #### 证明要点
 
-- **F85 的换期代数**：`rolloverDailyBoard` 在 `state.period === period` 时返回原 state（`tasks.ts:87-94`），
-  `dailyStateOf` 映射后 `next.date === prev.date`、`next.done` 与 `prev.done` 相同；新实现的条件
-  `clearTiers = next.date !== prev.date || next.done.length === 0` 为 false，故 `doneTiers` 取旧表副本，
-  三字段逐字保留。换期时 `rollover` 返回 `{ period, base: snapshotOf(counters), claimed: [] }`，
-  `next.date !== prev.date` 为 true 且 `next.done.length === 0`，故置 `{}`；正常结算恒由
-  `recordDailyTiers` 写入整数 `playerTier()`，与旧表保持一致。
-- **F86 的迁移四态**：`insightOnSave(raw, count, marker)` 取 `settled = marker !== undefined && marker !== false`：
-  仅缺栏 / 严格 `false` 为未决旧档，其余（严格 `true` 与非 boolean 坏标记）都按已决走原修形式 ——
-  有效有限非零 `raw` 保留（`42 → 42`）、`raw` 为 0 或 `count=0` 时归 0、非数字 / 负数 / 非有限归 0；
-  未决档的 0/缺栏才补 `legacyInsightOf(min(1000, max(0, floor(count))))`。`insightSettled` 写回恒为 true，
-  故第二次修形时标记为严格 true，0 不再进补账支；旧档缺栏时持久化插件水合出 false（或保持 undefined），
-  仍进补账支恰好一次。坏标记下 `insight: 1e308` 是有限数（按有限非负保留），`"42"` / null / 缺栏才归 0。
-- **B92 的值域**：`asNumberRecord(d?.doneTiers, 0)` 先滤非 number / 非 finite 并夹到 ≥0；对每个
-  `done.includes(id)` 的键做 `Math.min(20, Math.floor(tier))`，`>0` 才保留。故正常整数 1..20 恒等，
-  小数 floor、越界（含 1e308 / MAX_VALUE）夹到 20，floor 为 0 与负值丢弃。真实最大 `playerTier()`
-  由 `Math.min(20, …)` 封顶 20（非 21），正常存档无值被误改。
-- **整链幂等**：`sanitizeOfflineInputs` 依次跑 17 站 `sanitize`；三处目标字段的修形都是幂等映射
-  （`doneTiers` 值域闭合、`insightSettled` 首修后恒 true、`heritageUses` 值域闭合），故
-  `sanitize² = sanitize` 在目标快照上逐字成立，160 组随机与定向旧档均验过。
-- **O-1 顺手收口**：`TrialPanel.vue:68` 的无题文案由写死「十六道候选」改为
-  `{{ attempts.length }} 道候选皆未成题`（数量来自 `CelestialView` 的
-  `dailyAttempts = dailyCandidates(today)`），候选上限变化不再漂移；本批 spec 新增 O-1 源判据，
-  `dailyChallengeRollover` 等 6 个现有 spec / 134 tests 复核全绿。
+- **F85 的换期代数**：`rolloverDailyBoard` 在 `state.period === period` 时原样返回旧 state
+  （`packages/engine/src/tasks.ts:76-86`）；`dailyStateOf → rolloverDailyBoard → dailyShapeOf`
+  映射后 `next.date === prev.date`、`next.done` 与 `prev.done` 元素相同、`next.base` 等于
+  `prev.base`。现实现取 `clearTiers = next.date !== prev.date || next.done.length === 0`：
+  同期且 `done` 非空时为 false，故 `doneTiers` 取 `prev.doneTiers` 的副本，与 `date` /
+  `base` / `done` 一起逐字保留；同期且 `done` 为空时为 true，旧 `doneTiers` 被清空。
+  良形域（sanitize 强制键 ⊆ `done`）里 `done=[]` 必有 `doneTiers={}`，所以良形同期即四字段
+  全保留；第二次同期调用仍走同一分支，故幂等。换期时 `rollover` 返回
+  `{ period, base: snapshotOf(counters), claimed: [] }`（`tasks.ts:83-85`），`next.date !== prev.date`
+  为 true 且 `next.done` 为空，故 `doneTiers={}`、`done=[]`；`snapshotOf` 对每个 own 键取
+  `Number.isFinite(value) ? value : 0`（`counters.ts:24-30`），与独立 `refSnapshot` 逐格一致，
+  且 counters 只读、base 是新对象。
+- **B92 的值域**：`asNumberRecord(d?.doneTiers, 0)` 先拒绝非对象/数组、只留 `typeof raw ===
+  "number" && Number.isFinite(raw)` 并取 `Math.max(0, raw)`（`packages/engine/src/saveShape.ts:60-68`）；
+  随后只处理 `done.includes(id)` 的键，做 `Math.min(20, Math.floor(tier))` 且 `> 0` 才写入
+  （`src/stores/quests.ts:157-162`）。故 1..20 整数恒等；小数 floor（`1.5→1`、`20.9→20`）；
+  越界（`21→20`、`1e308→20`、`MAX_VALUE→20`）；`0.5` / `5e-324` / 负数 floor 后为 0 丢弃；
+  非有限、字符串、布尔、对象、数组、`null`、`undefined`、转原始值炸弹都不进 `asNumberRecord`
+  而丢弃；非 `done` id 被 `continue` 丢弃。顶层非对象/数组/标量/炸弹经 `asRecord` 落 `{}`；
+  own `__proto__` / `constructor` 不在 `done` 时被丢弃。写入值是整数且 `[1,20]`，第二次修形
+  对已落域值恒等。`playerTier()` 为 `Math.min(20, …)`（`core/progress.ts:81-84`），上限 20 与
+  真实结算写入一致。
+- **F86 的四态**：`insightOnSave(raw, count, marker)` 定义
+  `settled = marker !== undefined && marker !== false`（`stores/player.ts:143-152`）。
+  ① 缺栏 / 严格 `false`：`settled=false`；只有 raw 为 `undefined` 或 `0` 且 `count>0` 时进
+  `legacyInsightOf(count)`；有限正 raw 由第一分支原样返回；负数由 `Math.max(0, raw)` 归 0、
+  非数字 / 非有限 / `null` 在第二分支条件外而返回 0。② 严格 `true`：`settled=true`；有限非负
+  raw 原样返回（含 0、1.5、`1e308`），其他归 0；raw 缺栏时不补账。③ 存在但非 boolean 的坏值：
+  `marker !== undefined && marker !== false` 为 true（`0`、`null`、字符串、对象、数组、`NaN`
+  等不等于 `undefined`/`false`，且不做原始值转换、不抛），与严格 `true` 走同一已决支。
+  ④ 写回 `insightSettled: true`（`stores/player.ts:1238`），故第二、三次修形时
+  `settled=true`：首修补出的非零值作为正 raw 保留；首修为 0 的旧档因 `settled=true` 不再补；
+  幂等。`count` 先经 `Number.isFinite` + `floor` + `Math.max(0)` + `Math.min(1000)`
+  （`stores/player.ts:1055-1057`），故 `1e308 → 1000 → 14000` 只发生一次。
+- **heritageUses 的闭合**：`sanitizeHeritageUses` 对 `typeof raw === "object" && raw !== null`
+  取 `Object.entries`，逐键 `heritageDef(id)`（Map 查找）过滤；值只接受真正 `number` 或
+  `trim() !== ""` 的字符串转 `Number`（`player.ts:811-837`）：对象/数组/布尔/空串/空白串得
+  `NaN`，不触发 `ToPrimitive` 强制转换；`asFiniteNumber(numeric, 0, 0)` 把非有限与负数折 0；
+  `Math.floor` 后 `>0` 才写，`craftGuaranteeCrafts([id]) || 1` 得 `danxin` 上限 3、其余 1。
+  字符串 `"2.9"→2`、`"0x10"→16→danxin 3`、`"1e999"→Infinity→0`、`"Infinity"→0`、`"-1"→0`；
+  未知 id 因 `heritageDef` 未命中被丢，`__proto__` / `constructor` 也不是已知 id；输出总是新
+  普通对象、只写已知 id，故原型不被污染且不误留 own 键。首修结果的值均为正整数且已按上限
+  钳制，二次修形对它逐键恒等。
+- **整链不动点**：`sanitizeOfflineInputs` 依次执行 17 站 `sanitize`；三处目标字段的修形均为
+  幂等映射（`doneTiers` 值域闭合、`insightSettled` 首修后恒 `true`、`heritageUses` 值域闭包），
+  故 `sanitize² = sanitize` 与 `sanitize³ = sanitize²` 在目标快照上逐字成立；288 组交叉真导入链
+  全部 17 站零失败（diag 无 `sanitize.store` 错误），旧档缺栏在全链上只补一次。
+- **父版本差分方法**：spec 不依赖运行时 `git`；ff0d9c20（`HEAD^`）的 `rolloverDaily`
+  （`quests.ts:356-367`）、`insightOnSave` 及 `=== true` 调用点（`player.ts:139-146,1231`）、
+  `doneTiers` 修形（`quests.ts:148-156`）逐字转录为本地 `parent*` 函数，同一输入分别喂给父版
+  与现实现真 store。F85 同期 24 格中父版 18 格丢 tier、现实现全保留，真换期 24 格两者一致；
+  F86 399 格中父/现差异恰为坏标记 + raw 缺/0 + `count>0` 的 96 格（父补 `count×14`，现落 0），
+  其余 303 格一致；B92 88 格中父版 25 格越出值域（含小数与 `1e308`），现实现全落域。
+- **O-1（fuzz31 顺手收，历史记录）**：`TrialPanel.vue:68` 的无题文案由写死「十六道候选」改为
+  `{{ attempts.length }} 道候选皆未成题`，候选上限变化不再漂移；属 fuzz 回归，不计入 NF 形式化清单。
 
 #### 未证边界与误报排除
 
 - **旧档缺 `doneTiers`**：修形补 `{}`，HomeView 回退 `playerTier()`；若玩家在升级前已完成日课且
   之后破境，旧档那一行仍可能偏高 —— 与 `copy-vs-settlement.md` 既有登记同一口径，只影响展示、
-  不影响已入账；本批不把回退改成最低档（需产品裁决），只把它钉成回退现状。
+  不影响已入账；本组不把回退改成最低档（需产品裁决），只把它钉成回退现状。
 - **重复 done id**：修形不裁剪重复项（与旧行为一致）；`dailyRowsOf` 每任务一行、`settleDailies`
   按 `claimed.includes` 过滤、`doneTiers` 是 Record 天然去重，故无重复结算 / 重复行，登记为
   边界而非缺陷。
-- **`rewardTextAtTier` 非 number 直调**：类型签名是 `number`；落盘路径经修形后只传有限整数
-  ∈[1,20]，HomeView 不传对象；直接 `rewardTextAtTier(reward, {"toString":null})` 会抛
-  ToPrimitive，属类型外调用，不在本组命题内。
+- **`done` id 域**：NF-3 / NF-10 的 `done` 用真实日课 id（`d_kill` / `d_up`）与 `ghost`；
+  `sanitize` 不按 `DAILY_TASKS` 裁剪 `done` 是既有行为。若人为把 `done` 塞入 `"__proto__"`
+  这类特殊字符串并给同名 tier，普通对象赋值不会把它落成 own 键（键集仍 ⊆ `done`，但该条不
+  保留）—— 不可由正常日课流程产生，属内存坏形，不在本组命题内。
+- **同期 `done=[]` 且旧 `doneTiers` 非空**：NF-1 的 `clearTiers` 第二项会清掉旧 tier；这是
+  sanitize 良形域（键 ⊆ `done`）之外的内存形状，正常读档 / 结算路径不可达（换期清 tier、
+  `recordDailyTiers` 只写已 `claimed` 的 id）。良形域下同期三字段全保留已全枚举；本组不把它
+  当作「同期幂等」反例。
+- **`insight` 上界**：修形只证有限非负；`1e308` 等极大有限 raw 在 NF-4 / NF-5 按原值保留
+  （产品未定义宿慧上限，与 BR-5 同口径），本组不发明上界。
+- **`insightSettled` 的 `undefined` 值**：字段存在但值为 `undefined`（仅内存可达；JSON 不表示
+  `undefined`）与缺栏走同一未决支；本组只列缺栏 / false / true / 非布尔存在值四态。
+- **`count` 夹取**：`MAX_REINCARNATION_COUNT = 1000` 与 floor 来自既有 count 修形
+  （`src/stores/player.ts:113,1055-1057`）；本组在 F86 命题里使用该口径（`1e308 → 1000 → 14000`），
+  不重证 count 在其他消费面的饱和行为。
+- **整链范围**：NF-7 只证目标字段（`daily` / `counters` / `reincarnation` 四字段）上的二次 /
+  三次不动点与 17 站零失败；其余分片的全函数性 / 幂等由 SA-1~SA-4 覆盖，本组不重复。
+- **`rewardTextAtTier` 非 number 直调**：类型签名是 `number`；落盘路径经修形后只传 `[1,20]`
+  整数；直接 `rewardTextAtTier(reward, {"toString":null})` 会抛 ToPrimitive，属类型外调用，
+  不在本组命题内。
+- **`heritageUses` 顶层数组的自定义属性**：JSON 存档不能表示（`JSON.stringify` 丢非索引键）；
+  本组顶层形状只取 JSON 可达的数组 / 标量 / 字符串 / 炸弹对象；`sanitizeHeritageUses` 对数组
+  按 `Object.entries` 遍历，未知数字键被 `heritageDef` 丢弃。
 - **历史标注**：Lead 口径曾写「playerTier 最大 21」，代码实为 `Math.min(20, …)`
-  （`src/core/progress.ts:83`；`mainAchievementCrossFuzz.spec.ts:14` 注释同），故上限取 20。
+  （`src/core/progress.ts:83`），故上限取 20。
 - **其他 `heritageUses` 语义**：只验修形域与幂等；和 `heritage` 拥有性、`craftGuaranteeCrafts`
-  消费上限的关系不在本组扩面（SF-8/SF-9 与 `useBrewing` 判据已覆盖）。
+  消费上限的关系不在本组扩面（SF-8 / SF-9 与 `useBrewing` 判据已覆盖）。
 
-#### 故障注入
+#### fuzz31 回归与故障注入（历史记录，不计入本清单）
 
-与 `property-tests.md` 第五十六批同一轮：临时把 `quests.ts` 的 `rolloverDaily` 改回无条件
-`doneTiers:{}`、`player.ts` 的 `insightOnSave` 改回布尔判据、`quests.ts` 的 doneTiers 修形改回
-只筛 `>0`，分别跑本批 spec：F85 2 failed、F86 2 failed、B92 3 failed（其余 16/16/15 passed）；
-恢复后 `sha256sum` 与备份一致，重跑 18/18 绿。spec 内另有 3 条常驻旧行为注入用例。
+fuzz31 的定向回归仍在 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`（18 tests：F85 同期换期 /
+真结算升境 / 旧实现注入；F86 坏标记 60 格 / 旧档已决 / 真导入链 / 故障注入；B92 25 值 +
+8 顶层形状 + 重复 done / 故障注入；HomeView 消费侧；heritageUses 29 组；整链 160 组固定种子
+fuzz；O-1 源判据）。同轮临时回退产品源码的故障注入记录：F85 2 failed、F86 2 failed、
+B92 3 failed；恢复后 sha256 与备份一致、18/18 绿。O-1 也留在此回归账下，不进入 NF 清单。
 
 #### 运行与范围
 
 ```text
-bun run test -- src/core/fuzz/newSaveFieldsFuzz.spec.ts   18 tests 全绿 / exit=0（约 1.4s）
-bun run test -- src/core/fuzz                             82 文件 / 727 tests 全绿 / exit=0（27.91s）
-bun run test -- <本批 + 日课 / 坏档相关 7 spec>             7 文件 / 75 tests 全绿 / exit=0（12.67s）
-bun run test -- <本批 + O-1 相关 6 spec>                  6 文件 / 134 tests 全绿 / exit=0（17.49s）
-bun run test -- <日课 / 玩家 / 修形 / 属性相关 10 spec>     10 文件 / 351 tests 全绿 / exit=0（8.46s）
-bun run test -- src/core/formal src/core/property         134 文件 / 528 tests 全绿 / exit=0（18.30s）
-bun run type-check                                       exit=0
-bunx vp lint <本批 4 个 TS/Vue 改动文件>                   0 warning / 0 error
-bunx vp fmt --check <本批 4 个 TS/Vue 改动文件>            All matched files use the correct format
-bunx rumdl check docs/verification/invariants.md           Success: No issues found in 1 file
+bun run test -- src/core/formal/newSaveFieldsLaws.spec.ts  10 tests 全绿 / exit=0（6.66s）
+bun run test -- src/core/formal                             46 文件 / 364 tests 全绿 / exit=0（15.30s）
+bun run type-check                                          exit=0
+bunx vp lint src/core/formal/newSaveFieldsLaws.spec.ts      Found 0 warnings and 0 errors / exit=0
+bunx vp fmt --check src/core/formal/newSaveFieldsLaws.spec.ts  All matched files use the correct format / exit=0
+bunx rumdl check docs/verification/invariants.md            Success: No issues found in 1 file / exit=0
 ```
 
 范围证据（未提交 git）：
 
 ```text
-$ git status --short
+$ git status --short -- src/core/formal docs/verification/invariants.md
  M docs/verification/invariants.md
- M docs/verification/property-tests.md
- M src/components/celestial/TrialPanel.vue
- M src/stores/player.ts
- M src/stores/quests.ts
-?? src/core/fuzz/newSaveFieldsFuzz.spec.ts
+?? src/core/formal/newSaveFieldsLaws.spec.ts
 ```
 
-本组改 3 个产品文件（`stores/quests.ts`：doneTiers 修形 + 同期换期幂等；`stores/player.ts`：
-`insightOnSave` 迁移四态；`components/celestial/TrialPanel.vue`：O-1 无题文案一处），新增 1 个
-fuzz spec 并更新两页登记；未改旧 spec、`package.json` /
-`vite.config.ts`，未提交 git。`README.md` / `docs/development.md` 的 spec 计数漂移（新增 1 个
-fuzz spec：全量 1157 → 1158、本作 1077 → 1078）按范围留给 Lead 收口。
+本组只新增 `src/core/formal/newSaveFieldsLaws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。fuzz31 的历史产品改动（`stores/quests.ts` 与
+`stores/player.ts`）已在 4c07b16a 入库，本组只做形式化与登记，不在本组 diff 内。新增 formal
+spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移（全量 1158 → 1159、本作
+1078 → 1079），按范围未改那两份文档（属 Lead 维护）。
