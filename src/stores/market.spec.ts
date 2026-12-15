@@ -243,3 +243,23 @@ describe("坊市 store", () => {
     );
   });
 });
+
+describe("寄卖格号 · B15 已修", () => {
+  it("坏档单笔 slot=1 修形重排为 0，下一次寄卖不再撞号", () => {
+    setActivePinia(createPinia());
+    const market = useMarketStore();
+    market.consign = [
+      {
+        slot: 1,
+        name: "甲",
+        tier: 0,
+        qualityRank: 0,
+        price: gn(10),
+        finishAt: Date.now() + 60_000,
+      },
+    ] as never;
+    market.sanitize();
+    expect(market.consign[0]!.slot).toBe(0);
+    expect(market.consign).toHaveLength(1);
+  });
+});

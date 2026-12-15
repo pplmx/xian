@@ -171,18 +171,9 @@ export const useMarketStore = defineStore(
           name: "name" in raw && typeof raw.name === "string" ? raw.name : "",
         });
       }
-      // 寄卖格号同样去重重排:同号两笔会让其中一件从不露面
-      const takenSlots = new Set<number>();
-      consign.value = posts.map((p) => {
-        if (!takenSlots.has(p.slot) && p.slot < MARKET_CONSIGN_SLOTS) {
-          takenSlots.add(p.slot);
-          return p;
-        }
-        let free = 0;
-        while (takenSlots.has(free)) free += 1;
-        takenSlots.add(free);
-        return { ...p, slot: Math.min(free, MARKET_CONSIGN_SLOTS - 1) };
-      });
+      // 寄卖格号按当前顺序重排 0..n-1：坏档单笔 slot=1 时下一笔寄卖会算到 1
+      // 与既有格同号，其中一件永不露面（B15）；仍保留全部到期单，collect 不吞钱
+      consign.value = posts.map((p, i) => ({ ...p, slot: i }));
     }
 
     /** 货架空、或已过刷新窗口则重上一架;此刻的架内货不动 */
@@ -237,9 +228,12 @@ export const useMarketStore = defineStore(
       const eq = inventory.bagItems.find((it) => it.uid === uid);
       if (!eq) return "missing";
       const name = equipmentTemplate(eq.templateId)?.name ?? "一件兵刃";
-      const slot = consign.value.reduce((max, p) => Math.max(max, p.slot + 1), 0);
+      // 取第一个空位而不是 max+1：坏档槽号不连续时 max+1 会撞号（B15）
+      const used = new Set(consign.value.map((p) => p.slot));
+      let slot = 0;
+      while (used.has(slot)) slot += 1;
       consign.value.push({
-        slot: Math.min(slot, MARKET_CONSIGN_SLOTS - 1),
+        slot,
         tier: eq.tier,
         qualityRank: qualityDef(eq.quality).rank,
         price: consignPrice(eq.tier, qualityDef(eq.quality).rank),

@@ -670,10 +670,8 @@ describe("不变量 MK-4:坏档修形的闭合、幂等与负价归零（F29 的
     for (const post of market.consign) {
       expect(Number.isInteger(post.slot), "寄卖格号应为整数").toBe(true);
       expect(post.slot).toBeGreaterThanOrEqual(0);
-      expect(post.slot).toBeLessThan(MARKET_CONSIGN_SLOTS);
-      if (market.consign.length <= MARKET_CONSIGN_SLOTS) {
-        expect(slots.has(post.slot), "两笔以内的寄卖格号应唯一").toBe(false);
-      }
+      expect(post.slot).toBeLessThan(Math.max(MARKET_CONSIGN_SLOTS, market.consign.length));
+      expect(slots.has(post.slot), "寄卖格号应唯一").toBe(false);
       slots.add(post.slot);
       expect(Number.isInteger(post.finishAt), "到期时刻应为整数").toBe(true);
       expect(post.finishAt).toBeGreaterThanOrEqual(0);

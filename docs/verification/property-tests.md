@@ -1987,7 +1987,7 @@ bunx vp fmt --check <8 个改动文件>                               All matche
 | F27 | 历世同行 | **真缺陷，已修复（坏档）** | `reincarnation.bonds` 同上：`bonds:[null]` 让历练的宿缘分支 `destinedCandidate` 的 `stageIndex(r.stage)` 抛错，BondDialog 的历世同行行也读 `.daoluId / .stage / .ending`；已按 daoluId + 已知阶段 + 已知结局过滤 |
 | F28 | 灵兽道历 | **真缺陷，已修复（坏档）** | 持久化 `quests.petMoments` 从无修形：写成 `null` 时名号页 `petMoments[def.id]` 抛错、修仙录「行年」的 `Object.entries(petMoments)` 抛错；已按 `petCompanions` + `life ≥ 1` 修成对象，不补造时刻 |
 | F29 | 坊市价格 | **真缺陷，已修复（坏档）** | `asPrice` 只修形状不修符号：货架 `price:{m:-100,e:0}` 保留负价，`buy` 里 `spendStone(负额)` 被引擎按加账处理（实测灵石 0 → 100）且货照给；寄卖负价到期后 `addStone(负额)` 倒扣。已在 `asPrice` 把负尾数归零，正价原样 |
-| B15 | 坊市寄卖 | 边界（坏档，未修） | 坏档单笔寄卖把 `slot=1` 写成非连续格号时，下一次寄卖会算到 slot 1 与既有格重号；只影响柜面行（UI 以 slot 为 key），`collectConsign` 仍逐笔入账、不吞钱。与既有「超格不吞钱」判据同一条边界 |
+| B15 | 坊市寄卖 | **已修** | `market.sanitize` 把寄卖格号按当前顺序重排 0..n-1（不再钳到 1 造成同号）；保留全部到期单，`collectConsign` 仍逐笔入账 |
 
 ### F26：历世归档的元素形状
 
@@ -2091,8 +2091,8 @@ idx:0, matId:"ore", count:3, price:{m:-100,e:0}, sold:false}]}`，
   也不进「最近收录」—— 是口径，不是漏记。本组已把「通顶读数仍对」一起断言。
 - **`collectedAt` 落在未来**（系统时钟回拨 / 坏档）会让「新得」一直为真，直到墙上
   时钟追上。只影响新得标记、不改收录数；属时钟类边界，未写成缺陷。
-- **B15 非连续寄卖格号**只影响柜面行（UI 以 `slot` 为 key），`collectConsign`
-  逐笔入账、不吞钱；与既有「超格不吞钱」边界同规，未写修复。
+- **B15 非连续寄卖格号**已修：`market.sanitize` 按当前顺序重排 0..n-1，
+  `collectConsign` 仍逐笔入账、不吞钱；`market.spec` 补「slot=1 → 0」回归。
 
 ### 故障注入验证（第七组）
 

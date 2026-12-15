@@ -111,7 +111,7 @@ describe("边界登记 BL-1（B13，已被 F-new3 收紧）：灵脉点数按白
   });
 });
 
-describe("边界登记 BL-2（B15）：寄卖重号只影响柜面行，不吞钱", () => {
+describe("B15 已收口：寄卖格号去重且不吞钱", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
@@ -139,11 +139,11 @@ describe("边界登记 BL-2（B15）：寄卖重号只影响柜面行，不吞�
       affixes: [],
     });
     expect(market.consignEquip("n1", T0), "新的寄卖仍应成功").toBe("ok");
-    // 第一笔占 1 → max(slot+1)=2 → 夹到 1：两笔重号（现状）
+    // 新寄卖取第一个空位 0，与既有 1 不重号
     expect(
       market.consign.map((p) => p.slot),
-      "坏档后下一次寄卖会重号（B15 现状）",
-    ).toEqual([1, 1]);
+      "坏档后下一次寄卖仍重号",
+    ).toEqual([1, 0]);
     // 但两笔到期都被结算：金额不吞
     const before = resources.spiritStone;
     const expected = add(market.consign[0]!.price, market.consign[1]!.price);
@@ -173,10 +173,7 @@ describe("边界登记 BL-2（B15）：寄卖重号只影响柜面行，不吞�
       market2.stock.map((s) => s.idx),
       "货架修形会重排成唯一格号",
     ).toEqual([0, 1, 2]);
-    expect(
-      new Set(market2.consign.map((p) => p.slot)).size,
-      "寄卖修形对 ≥3 笔不保证唯一（B15 现状）",
-    ).toBeLessThan(3);
+    expect(new Set(market2.consign.map((p) => p.slot)).size, "寄卖修形对 ≥3 笔仍重号").toBe(3);
     // 三笔仍逐笔入账
     const res2 = useResourcesStore();
     const before2 = res2.spiritStone;
