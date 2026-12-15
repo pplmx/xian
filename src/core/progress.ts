@@ -286,7 +286,11 @@ export function checkStateAchievements(): void {
     const quests = useQuestsStore();
     const moment = codexMomentOfPlayer(usePlayerStore());
     for (const a of ACHIEVEMENTS) {
-      if (a.reward?.titleId && quests.hasAchieved(a.id)) quests.ownTitle(a.reward.titleId, moment);
+      if (a.reward?.titleId && quests.hasAchieved(a.id)) {
+        const fresh = !quests.titlesOwned.includes(a.reward.titleId);
+        // 回填只补账、不编当前道历；已有的（有真实时刻）不动
+        quests.ownTitle(a.reward.titleId, fresh ? null : moment);
+      }
     }
   }
   // 主线任务同根:也只在这些触发点被推进;补扫一并推进,免得老档卡在早该完成的一步
@@ -420,8 +424,9 @@ export function trackRealm(): void {
   checkMainQuest();
 }
 
-export function collect(category: CollectionCategory, id: string): void {
-  useQuestsStore().collect(category, id, codexMomentOfPlayer(usePlayerStore()));
+export function collect(category: CollectionCategory, id: string, legacy = false): void {
+  // legacy：旧档回填（功法/丹方/称号补录）没有那一刻，不写当前道历（B-backfill）
+  useQuestsStore().collect(category, id, legacy ? null : codexMomentOfPlayer(usePlayerStore()));
 }
 
 /** 某条目是否已入图鉴 —— 给补账逻辑判断迁移是否已经完成 */

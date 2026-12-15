@@ -257,9 +257,9 @@ export function noteEnemyMany(enemyId: string, wins: number, losses: number): bo
  * 与知不知道药方是两本账。把它们在同一写入点落账,藏经阁翻书与奇缘授方
  * 才不会各自漏收录。
  */
-export function studyRecipe(id: string, amount: number): number {
+export function studyRecipe(id: string, amount: number, legacy = false): number {
   const mastery = useLoreStore().addRecipeMastery(id, amount);
-  if (mastery > 0) collect("pill", id);
+  if (mastery > 0) collect("pill", id, legacy);
   return mastery;
 }
 
@@ -456,10 +456,10 @@ export function seedLoreIfNeeded(): void {
   // 旧档可能已有丹药或掌握度,却是在「获得即收录」之前写的。补收必须放在
   // seeded 早退之前:真实的旧档早已播种过,不补这一遍就永远漏录。
   for (const [id, count] of Object.entries(useInventoryStore().pills)) {
-    if (count > 0 && pillDef(id)) collect("pill", id);
+    if (count > 0 && pillDef(id)) collect("pill", id, true);
   }
   for (const p of PILLS) {
-    if (p.recipe && lore.recipeMastery(p.id) > 0) studyRecipe(p.id, 0);
+    if (p.recipe && lore.recipeMastery(p.id) > 0) studyRecipe(p.id, 0, true);
   }
   if (lore.seeded) return;
   const dongfu = useDongfuStore();
@@ -484,7 +484,7 @@ export function seedLoreIfNeeded(): void {
     if (!p.recipe) continue;
     const legacyReachable =
       (p.alchemyLevel ?? 1) <= dongfu.alchemyLevel && p.minRealm <= player.major;
-    if (legacyReachable && lore.recipeMastery(p.id) <= 0) studyRecipe(p.id, LEGACY_MASTERY);
+    if (legacyReachable && lore.recipeMastery(p.id) <= 0) studyRecipe(p.id, LEGACY_MASTERY, true);
   }
   // 入门方子里的药必然见过,否则新号连第一炉都开不出来
   for (const id of STARTER_RECIPES) {

@@ -336,24 +336,32 @@ export const useQuestsStore = defineStore(
      * 道历要的只是「第几世 + 这一世几岁」两个数,调用方本来就握着自己,
      * 传进来即可;那一步不必绕回 store 去问。
      */
-    function ownTitle(id: string, moment: CodexMoment): boolean {
+    function ownTitle(id: string, moment: CodexMoment | null): boolean {
       if (titlesOwned.value.includes(id)) return false;
       titlesOwned.value = [...titlesOwned.value, id];
-      titleMoments.value = withEntry(titleMoments.value, id, moment);
+      // 老档回填没有那一刻：留空让年谱说「早年收录」，不编一个当前道历（B-backfill）
+      if (moment) titleMoments.value = withEntry(titleMoments.value, id, moment);
       return true;
     }
 
-    function collect(category: CollectionCategory, id: string, moment: CodexMoment): boolean {
+    function collect(
+      category: CollectionCategory,
+      id: string,
+      moment: CodexMoment | null,
+    ): boolean {
       const list = collections.value[category];
       if (list.includes(id)) return false;
       const key = `${category}:${id}`;
       collections.value = { ...collections.value, [category]: [...list, id] };
       collectedAt.value = { ...collectedAt.value, [key]: Date.now() };
       // 道历读数取自玩家自身:第几世与这一世活到几岁,都是已有事实,不另记一份钟
-      collectedMoment.value = withEntry(collectedMoment.value, key, moment);
-      // 灵兽册与名号页/行年读同一份结缘时刻：收录即入 petMoments，不再等首次唤伴（D2）
-      if (category === "pet" && !petMoments.value[id]) {
-        petMoments.value = withEntry(petMoments.value, id, moment);
+      // 旧档回填传 null：不补造时刻，图鉴/行年会照实写「早年收录」
+      if (moment) {
+        collectedMoment.value = withEntry(collectedMoment.value, key, moment);
+        // 灵兽册与名号页/行年读同一份结缘时刻：收录即入 petMoments，不再等首次唤伴（D2）
+        if (category === "pet" && !petMoments.value[id]) {
+          petMoments.value = withEntry(petMoments.value, id, moment);
+        }
       }
       return true;
     }

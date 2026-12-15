@@ -16,6 +16,8 @@ import { RandomService, mulberry32 } from "@/utils/random";
 import { PETS } from "@/data/pets";
 import { START_AGE } from "@/data/constants";
 import { chronicleLegacyCount } from "@/ui/lifeChronicle";
+import { useCultivationStore } from "@/stores/cultivation";
+import { syncLearnedGongfa } from "./gongfaService";
 
 const petId = PETS[0]!.id;
 
@@ -58,6 +60,19 @@ describe("D2 结缘时刻两本账对齐", () => {
     expect(player.setPet(petId)).toBeNull();
     expect(quests.petMoments[petId], "唤伴把结缘时刻改晚了").toEqual({ life: 1, age: 20 });
     expect(quests.collectedMoment[`pet:${petId}`]).toEqual({ life: 1, age: 20 });
+  });
+});
+
+describe("B-backfill 旧档补账不编当前道历", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("syncLearnedGongfa 补录功法，但不写 collectedMoment", () => {
+    seedPlayer();
+    const quests = useQuestsStore();
+    useCultivationStore().learn("m_taixuan");
+    expect(syncLearnedGongfa(), "旧功法未补录").toBe(1);
+    expect(quests.collections.gongfa).toContain("m_taixuan");
+    expect(quests.collectedMoment["gongfa:m_taixuan"], "旧档补录写进了当前道历").toBeUndefined();
   });
 });
 

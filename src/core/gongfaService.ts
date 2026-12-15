@@ -37,7 +37,7 @@ export function syncLearnedGongfa(): number {
   let repaired = 0;
   for (const id of Object.keys(cultivation.learned)) {
     if (!gongfaDef(id) || isCollected("gongfa", id)) continue;
-    collect("gongfa", id);
+    collect("gongfa", id, true);
     track("gongfaLearned");
     repaired += 1;
   }

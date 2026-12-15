@@ -8289,3 +8289,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   眉批只保留真正可执行的动作（际遇/历练/破境/洞府/法宝/装备/破境条件/终局）。
   `nextStep.spec`、`nextStepSamePageFallback.spec`、`nextStepSources.spec` 同步，
   同页回退用例改用洞府收账作为非本页建议。
+
+## 第七十批：旧档补账不编当前道历（B-backfill）
+
+- `collect` / `ownTitle` 的时刻参数改为可空：`null` 表示「旧档补录、没有那一刻」，
+  不写 `collectedMoment` / `titleMoments`，年谱与图鉴照实显示「早年收录」。
+- `progress.collect` 增加 `legacy` 参数；`syncLearnedGongfa`、`seedLoreIfNeeded` 的
+  旧丹/旧方补录、`checkStateAchievements` 的称号回填都传 legacy/null；新获得仍记当前道历。
+- `audit11Residual.spec` 补「旧功法补录但不写 collectedMoment」回归。
