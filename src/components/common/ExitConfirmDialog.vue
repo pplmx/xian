@@ -25,7 +25,7 @@ import { useRoute, useRouter } from "vue-router";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { useGameStore } from "@/stores/game";
-import { closeTopModal } from "@/ui/modalStack";
+import { closeTopModal, hasOpenModal } from "@/ui/modalStack";
 import BaseModal from "./BaseModal.vue";
 
 const open = ref(false);
@@ -61,6 +61,9 @@ function onBackButton(): void {
    * 不看路由:非根页时全局弹窗同样留在屏幕上,先关它再谈回根页。
    */
   if (closeTopModal()) return;
+  // 顶层不可关（离线归来 / 突破结果 / 际遇等必须作答的框）：这一下返回被它挡住，
+  // 不能再叠出「暂别修行」或把人退回根页（B40）
+  if (hasOpenModal()) return;
   // 不在根页就先退回根页。各页本是并列的标签页,逐条回溯历史得按上七八次才退得出去
   if (route.name !== rootName()) {
     void router.push({ name: rootName() });

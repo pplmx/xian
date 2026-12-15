@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { closeTopModal, hasOpenModal, pushModal, removeModal, type ModalEntry } from "./modalStack";
+import { readSource } from "@/test/readSource";
 
 const pushed: ModalEntry[] = [];
 
@@ -69,5 +70,18 @@ describe("弹窗栈 · 只关最上面那一层", () => {
     removeModal(a);
     expect(closeTopModal(), "栈已空,没人可关").toBe(false);
     expect(a.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("B40 安卓返回键：不可关的顶层挡住返回", () => {
+  it("ExitConfirmDialog 在 closeTopModal 返回 false 后先看 hasOpenModal 再谈回根页", () => {
+    const view = readSource("src/components/common/ExitConfirmDialog.vue");
+    expect(view).toContain("hasOpenModal");
+    const closeAt = view.indexOf("if (closeTopModal()) return;");
+    expect(closeAt, "找不到 closeTopModal 分支").toBeGreaterThan(0);
+    const guardAt = view.indexOf("if (hasOpenModal()) return;", closeAt);
+    const rootAt = view.indexOf("if (route.name !== rootName())", closeAt);
+    expect(guardAt, "不可关顶层没有挡住返回").toBeGreaterThan(closeAt);
+    expect(guardAt, "hasOpenModal 守卫应在回根页之前").toBeLessThan(rootAt);
   });
 });
