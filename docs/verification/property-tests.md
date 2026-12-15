@@ -125,6 +125,9 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 「第五十批：F83/F84 日课时序属性化」。
 第五十五批把 B90（日钟从 30 秒轮询改零点定时器）转成种子化属性（1 个 spec），见
 「第五十五批：零点日钟与午夜边界属性化（B90）」。
+第五十六批对最近新增的落盘字段（`quests.daily.doneTiers` /
+`reincarnation.insightSettled` / `player.heritageUses`）做坏形状与边界搜猎（1 个 fuzz
+spec），搜出并修复 F85 / F86 / B92，见「第五十六批：新增落盘字段反例搜猎（fuzz31）」。
 反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 89 个。
 
 ## 结论
@@ -7923,3 +7926,217 @@ git status --short   本批：M docs/verification/property-tests.md
 `bun scripts/docs-check.mjs` 当前 exit=1：仅 `README.md` / `docs/development.md`
 的规模数报旧值（全量 1155 → 1157、本作 1075 → 1077）—— 本批贡献 1 个 property
 spec、并行任务贡献 1 个 formal spec；按范围留给 Lead 统一收口。
+
+## 第五十六批：新增落盘字段反例搜猎（fuzz31：F85 / F86 / B92）
+
+`src/core/fuzz/newSaveFieldsFuzz.spec.ts`（18 条）对最近新增的三处落盘字段及其消费侧做
+坏形状 / 边界搜猎：`quests.daily.doneTiers`、`reincarnation.insightSettled` 与
+`player.heritageUses`。全部走真 Pinia、真
+`importSaveText → bootStores → sanitizeOfflineInputs` 链（17 站修形）与 HomeView 已成行
+同式（`rewardTextAtTier(t.reward, doneTiers?.[t.id] ?? playerTier())`）。本批搜出并
+修复 **2 条真缺陷 + 1 条边界收紧**：F85（同期 `rolloverDaily` 清空 `doneTiers`）、
+F86（非布尔坏 `insightSettled` 触发旧档补账）、B92（`doneTiers` 小数 / 越界值原样入档）；
+另确认 2 条既有边界（旧档回退当前层级、重复 done id），并顺手收掉 O-1（TrialPanel 无题
+文案改读 `attempts.length`）。产品源码改了 `src/stores/quests.ts`、`src/stores/player.ts`
+的最小三处与 `src/components/celestial/TrialPanel.vue` 一处文案，未提交 git。
+
+### 输入空间
+
+```text
+doneTiers       顶层：缺栏 / {} / null / 数组 / 字符串 / 数字 / 布尔 / own 原型键对象 /
+                转原始值炸弹 {"toString":null}
+                值：0 / -0 / 0.5 / 1.5 / 20.9 / 21 / 21.5 / 5e-324 / -1 / -1e9 / NaN /
+                    ±Infinity / 1e308 / MAX_VALUE / "5" / "x" / null / true / [] / [5] /
+                    {} / {"toString":null}
+                键：done id / 非 done id / 未知 id / constructor / __proto__
+done            正常 / 重复 id / 未知 id / 非数组 / 缺栏
+insightSettled  缺栏 / false / true / 0 / 1 / "true" / "false" / "x" / {} / [] / null /
+                NaN / {"toString":null}
+insight         缺栏 / 0 / 正数 7·42 / -1 / "42" / null / 对象 / 非有限（坏标记下 42 保留、缺/坏归 0）
+count           0 / 3 / 7 / 100 / 1000 / 1e308 / -1 / "3"
+heritageUses    整片 null / 数组 / 字符串 / 数字；danxin / yuanying / shouzhuo ×
+                字符串数字（"2" / " 2 " / "2.9" / "0.5" / "1e999" / "Infinity" /
+                "-1" / "0x10" / "" / " "）、负数、小数、1e308、NaN、±Infinity、
+                对象 / 数组 / 布尔 / 未知 id / own 原型键
+HomeView        源码绑定（已成叠读 dailyDoneReward、未做叠读 rewardText）+ 修形后逐行
+                渲染 + rewardTextAtTier 对数字域坏值不抛
+```
+
+种子化整链部分：固定种子 `20261215`、160 组，三处字段交叉随机坏形状，每组走真导入链、
+校 17 站零失败、目标字段值域闭合、HomeView 消费不抛、`sanitizeOfflineInputs()` 连跑
+两次 / 三次目标快照相等；另断言坏标记 / 旧档 / 字符串数字 / 坏 doneTiers 四类输入都被
+实际走到（防空转）。
+
+### 发现列表与最小复现
+
+#### F85 · 同一期 `rolloverDaily` 清空 `doneTiers` 而保留 `done`（已修）
+
+**位置**：`src/stores/quests.ts:368-383`（旧实现无条件 `doneTiers: {}`）。
+
+**最小复现**（真 Pinia，非坏档）：
+
+```text
+quests.daily = { date: "2026-12-15", base: { kills: 3 }, done: ["d_kill"], doneTiers: { d_kill: 1 } }
+quests.rolloverDaily("2026-12-15", false)
+旧实现：done 仍是 ["d_kill"]、doneTiers 变 {}；新实现：三者原样保留
+```
+
+另一条真流程最小复现：炼气期（tier 1）完成 `d_kill` → `track("kills", 1)` 记
+`doneTiers.d_kill = 1`（实发灵石 24）→ `player.major = 5` → 同一期调用
+`quests.rolloverDaily(todayStr(), false)` → 旧实现 `doneTiers` 变 `{}`，HomeView 回退
+`playerTier() = 11`，已成行文案从「灵石 24」漂成「灵石 1.471万」；新实现仍是 24，
+真正换期（`2026-12-16`）才清空。
+
+**可达性与影响**：`progress.ts` 的 `rolloverDailyIfNeeded()` 有 `daily.date !== today`
+守卫，现网 UI 路径不触发；但 `rolloverDaily` 是公开 store 方法，注释写明「换期幂等由库
+保证」（`packages/engine/src/tasks.ts:87-94` 同期原样返回），任何同期调用 / 测试夹具
+都会使已成行失去达成时层级、随当前境界重新定价（重新打开 f7c197b5 修掉的展示漂移）。
+
+**修复**：只在新期号与旧期号不同、或本轮 `done` 已空时清空 `doneTiers`；同期调用保留
+旧 tier 表。回归在 `newSaveFieldsFuzz.spec.ts` 的 F85 两条（直接幂等 + 真结算升境）。
+
+#### F86 · 非布尔坏 `insightSettled` 被当成未决旧档，凭空补 `count × 14`（已修）
+
+**位置**：`src/stores/player.ts:143-146,1236`（旧判据 `r?.insightSettled === true`）。
+
+**最小复现**（真导入链，17 站零失败）：
+
+```text
+{ game: { started: true },
+  player: { major: 3, reincarnation: { count: 3, insight: 0, insightSettled: 1 } } }
+旧实现：insight = 42（= count × 14），settled = true；新实现：insight = 0、settled = true
+坏标记 "true" / {} / [] / null / 0 / "x" / {"toString":null} 同样旧实现补 42
+```
+
+`insight` 缺栏 + 坏标记旧实现也补 42；新实现把坏标记视为已决：有效 raw `insight`
+（如 42）保留为 42、不补账；`insight` 为 0 / 缺栏 / 负数 / 字符串 / null 时归 0。
+对照：标记缺栏或严格 `false` 时 `insight` 0 / 缺栏仍补一次
+`legacyInsightOf(3) = 42`（真旧档，`count=3`），真 `false` 未被误当坏值；严格 `true`
+已决不补；`count = 1e308` 夹到 1000 后旧档最多补 14000 且二次加载不叠加。
+
+**可达性与影响**：需坏档 / 手改 / 导入（正常新档只写 boolean）；坏标记把
+`count × 14` 永久写进宿慧存量，影响转世阶段门槛与资质地板，最高 14000 点。现有 BR-5
+只枚举 `insightSettled ∈ {false, true}` 的布尔域，未覆盖坏形状标记。
+
+**修复**：`insightOnSave` 只把「缺栏 / 严格 `false`」当未决旧档（`insight` 0 / 缺栏补
+一次）；严格 `true` 与**其他任何存在但非 boolean 的坏标记**一律按已决处理：`insight`
+用 raw 修形值（有限非负保留、缺栏 / 坏值归 0）、`settled = true`、不补账。回归覆盖
+10 个坏标记 × 6 种 insight（42 / 0 / -1 / `"42"` / null / 缺栏）= 60 格、旧档 / 已决
+12 格、真导入链 7 个坏标记 + 4 个坏标记 `insight=42` 保留 + 旧档重载只补一次。
+
+#### B92 · `doneTiers` 小数 / 越界值原样入档（已收紧）
+
+**位置**：`src/stores/quests.ts:156-168`（旧实现只筛 `done.includes(id) && tier > 0`）。
+
+**最小复现**：
+
+```text
+done = ["d_kill", "d_up"]，doneTiers = { d_kill: 1.5, d_up: 1e308 }
+旧修形：{ d_kill: 1.5, d_up: 1e308 }，rewardTextAtTier 显示
+        「灵石 33.1」/「灵石 2.40e2.7875360095282894e+307」
+新修形：{ d_kill: 1, d_up: 20 }（floor + 夹进 (0, 20]），文案为有限正整数折实
+```
+
+**口径说明**：`playerTier()` 实际是 `Math.min(20, major×2+1+(sub≥5?1:0))`
+（`src/core/progress.ts:81-84`），最大 **20**（`mainAchievementCrossFuzz.spec.ts:14`
+注释亦写「封顶 20」），不是 21；故 `MAX_DAILY_DONE_TIER = 20`
+（`src/stores/quests.ts:45`）。`0.5` / `5e-324` floor 后为 0 丢弃；非有限 / 字符串 /
+对象 / 数组 / 布尔 / 非 done id 全部丢弃；正常整数 1..20 原样保留。
+
+**消费侧**：HomeView 源码仍绑定
+`quests.daily.doneTiers?.[t.id] ?? playerTier()`，已成叠调 `dailyDoneReward(t)`、未做叠
+仍调 `rewardText(t.reward)`。修形后任意 `doneTiers` 形状（含缺栏 / null / 数组 / 炸弹 /
+NaN / 越界）逐行调用 `rewardTextAtTier` 都不抛、文案不含 `NaN`/`Infinity`/`undefined`；
+`rewardTextAtTier` 对数字域极端值（NaN、±Infinity、负数、1e308）同样不抛。
+
+#### O-1 · TrialPanel 无题文案改读 `attempts.length`（顺手收口）
+
+**位置**：`src/components/celestial/TrialPanel.vue:68`（原写死「十六道候选」）；数量来自
+`CelestialView.vue:541-544` 的 `dailyAttempts = dailyCandidates(today)`。
+
+**最小复现 / 改动**：
+
+```text
+旧文案：今日无题 —— 十六道候选皆未成题,天道今日不设题,明日再会。
+新文案：今日无题 —— {{ attempts.length }} 道候选皆未成题,天道今日不设题,明日再会。
+```
+
+当前无题日 `attempts.length` 为 16；以后候选上限（`dailyChallenge.ts` 的 16 次循环）
+若调整，文案随实际轨迹长度走，不再与常量各写一份。**现有测试**：
+`dailyChallengeRollover` / `ui/celestialDesk` / `core/dataTextAudit` /
+`fuzz/dailyChallengeScanFuzz` / `formal/dailyClockLaws` / `fuzz/dailyUndertakeFuzz`
+6 文件 / 134 tests 复核全绿；本批 spec 新增 O-1 源判据（不含「十六道候选」、含
+`{{ attempts.length }} 道候选皆未成题`、保留「今日无题」与 `v-for="a in attempts"`）。
+
+### 边界与误报排除（不另算新缺陷）
+
+- **旧档缺 `doneTiers` 回退当前层级**：修形补 `{}`，HomeView 回退 `playerTier()`；
+  与 `copy-vs-settlement.md` 已登记的旧档边界一致（只影响展示，不影响已入账，不编造
+  更高实发）。本批用 `行 done=true + doneTiers={} + player.major=5` 钉住该回退，不写成
+  新缺陷。
+- **重复 done id**：`done = ["d_kill","d_kill"]` 在修形后仍保留重复元素，但
+  `claimed` 用 `includes` 判定：`dailyRowsOf` 每个任务只出一行，`settleDailies`
+  返回 `settled=[]`，`doneTiers` 是 `Record` 天然按 id 去重。无重复结算 / 重复行。
+- **`doneTiers` own 原型键**：`__proto__` 键在 `asNumberRecord` 的赋值上被原型 setter
+  吸收、`constructor` 仅在 done 列表包含时保留；两者都只留在普通对象里，不污染
+  `Object.prototype`，也不被 HomeView 读到。
+- **`rewardTextAtTier` 非 number 直调**：签名是 `tier: number`，若绕过类型/修形直接
+  传 `{"toString":null}` 会抛 ToPrimitive；落盘路径经 sanitize 后只会有有限整数
+  1..20 传入，HomeView 不可达，本批不扩函数签名。
+- **`heritageUses` 既有口径**：本批复跑 SF-8/SF-9 域（字符串数字按 Number 语义兼容、
+  floor、按传承上限钳、未知 id / 对象 / 数组 / 布尔 / 非有限丢弃、二次修形幂等）
+  与整链幂等；未发现新缺陷，相关修复仍归 F71 / SF-8。
+- **误报排除**：`doneTiers` 顶层 `undefined` 是 JS 缺栏而非 JSON 值（信封里会被
+  `JSON.stringify` 省略），与 null 结论同为 `{}`；`done` 中未知 id 本身早已由引擎的
+  `claimed` 成员检查吸收，本批不将其算作新边界。
+
+### 故障注入（旧实现真实装回，跑完已恢复）
+
+三处产品修复各做一次临时回退，仅跑本批 spec；恢复后重跑全绿，恢复后
+`sha256sum` 与备份一致：
+
+| 注入 | 本批 spec 当场报出 |
+| --- | --- |
+| `stores/quests.ts` 的 `rolloverDaily` 改回无条件 `doneTiers: {}` | 2 failed / 16 passed：F85「同一期 rolloverDaily 必须幂等」与「同期换期后 tier 丢了: expected undefined to be 1」 |
+| `stores/player.ts` 的 `insightOnSave` 改回 `(raw, count, settled)` 且调用传 `r?.insightSettled === true` | 2 failed / 16 passed：F86「坏标记 1 + insight 0 不应补账且应保留有效 raw: expected 42 to be +0」与真导入链「坏标记 1 不得补 count×14: expected 42 to be +0」 |
+| `stores/quests.ts` 的 doneTiers 修形改回只筛 `tier > 0` | 3 failed / 15 passed：B92「越界 21 ... expected 21 to be less than or equal to 20」、整链幂等「expected { d_kill: 1.5 } to deeply equal { d_kill: 1 }」、随机 fuzz「d_up 的 tier 不是整数 (1.5)」 |
+
+另外 spec 内还有三条**旧行为注入用例**（F85 旧 `rolloverDaily` 清空、F86 旧标记判定
+补 42、B92 旧修形保留 1.5/1e308）常驻运行，作为回归判别力的可执行记录。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/fuzz/newSaveFieldsFuzz.spec.ts   1 文件 / 18 tests 全绿（约 1.4s）
+bun run test -- src/core/fuzz                             82 文件 / 727 tests 全绿（27.91s）
+bun run test -- <本批 + 日课/坏档相关 7 spec>              7 文件 / 75 tests 全绿（12.67s）
+bun run test -- <本批 + O-1 相关 6 spec>                  6 文件 / 134 tests 全绿（17.49s）
+bun run test -- <日课/玩家/修形/属性相关 10 spec>          10 文件 / 351 tests 全绿（8.46s）
+bun run test -- src/core/formal src/core/property         134 文件 / 528 tests 全绿（18.30s）
+bun run type-check                                       exit=0
+bunx vp lint src/stores/quests.ts src/stores/player.ts src/components/celestial/TrialPanel.vue src/core/fuzz/newSaveFieldsFuzz.spec.ts
+                                                         0 warning / 0 error
+bunx vp fmt --check <同上 4 文件>                          All matched files use the correct format
+bunx rumdl check docs/verification/property-tests.md docs/verification/invariants.md
+                                                          Success: No issues found
+```
+
+范围证据（未提交 git；产品改动仅 F85 / F86 / B92 三处最小修形与 O-1 文案一处，其余为
+spec 与两页登记）：
+
+```text
+$ git status --short
+ M docs/verification/invariants.md
+ M docs/verification/property-tests.md
+ M src/components/celestial/TrialPanel.vue
+ M src/stores/player.ts
+ M src/stores/quests.ts
+?? src/core/fuzz/newSaveFieldsFuzz.spec.ts
+```
+
+本批只改 3 个产品文件（`quests.ts` 的 doneTiers 修形与 `rolloverDaily`、`player.ts`
+的 `insightOnSave` 与调用点、`TrialPanel.vue` 的 O-1 文案一处）、新增 1 个 fuzz spec
+并更新两页登记；未改旧 spec、
+`package.json` / `vite.config.ts`，未提交 git。`README.md` / `docs/development.md` 的
+spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作 1077 → 1078；
+`docs-check` 当前 exit=1 仅报这两处）按范围留给 Lead 收口。

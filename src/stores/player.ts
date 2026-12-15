@@ -135,8 +135,13 @@ const LINGGEN_GROWTH_MAX = 4.5;
  * 故迁移信号落成一个持久化标记 `reincarnation.insightSettled`：第一次修形无论
  * 补没补账都把它置 true，此后读档只认「已决」——坏值（含被修成 0 的坏值）不再被
  * 二次补账；未决档里的 0 / 缺栏则仍按旧口径补一次，老玩家不掉档。
+ *
+ * 标记本身：缺失 / 严格 `false` 是未决旧档，严格 `true` 是已决；其余「存在但非
+ * boolean」的坏值一律按已决处理 —— 不补 `count × 14`，`insight` 仍按 raw 的
+ * 修形值（有限非负保留，缺栏 / 坏值归 0）。
  */
-function insightOnSave(raw: unknown, count: number, settled: boolean): number {
+function insightOnSave(raw: unknown, count: number, marker: unknown): number {
+  const settled = marker !== undefined && marker !== false;
   const numeric = typeof raw === "number" && Number.isFinite(raw);
   if (numeric && (raw !== 0 || settled || count === 0)) return Math.max(0, raw);
   /*
@@ -1228,7 +1233,7 @@ export const usePlayerStore = defineStore(
               (id): id is string => typeof id === "string" && !!heritageDef(id),
             )
           : [],
-        insight: insightOnSave(r?.insight, count, r?.insightSettled === true),
+        insight: insightOnSave(r?.insight, count, r?.insightSettled),
         // 第一次修形落定迁移信号：补过 / 判断过之后，二次读档不再补（B55）
         insightSettled: true,
         lives: sanitizeLives(r?.lives),

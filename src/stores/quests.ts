@@ -36,6 +36,14 @@ function uniqueKnown(ids: string[], exists: (id: string) => boolean): string[] {
   return out;
 }
 
+/**
+ * 日课已达成层级的合法上界 —— 与 `core/progress.ts` 的 `playerTier()` 封顶一致。
+ *
+ * `playerTier()` 是 `Math.min(20, major×2+1+(sub≥5 ? 1 : 0))`，真实落盘值恒在
+ * `[1, 20]`。坏档可能写入小数或 1e308；不夹会让已成行文案出现指数套指数的读数。
+ */
+const MAX_DAILY_DONE_TIER = 20;
+
 function prunedMoments(ids: readonly string[], rawMoments: unknown): Record<string, CodexMoment> {
   const raw = asRecord(rawMoments);
   const next: Record<string, CodexMoment> = {};
@@ -146,13 +154,17 @@ export const useQuestsStore = defineStore(
       }>(daily.value);
       const done = asStringArray(d?.done);
       const rawTiers = asNumberRecord(d?.doneTiers, 0);
+      const doneTiers: Record<string, number> = {};
+      for (const [id, tier] of Object.entries(rawTiers)) {
+        if (!done.includes(id)) continue;
+        const clamped = Math.min(MAX_DAILY_DONE_TIER, Math.floor(tier));
+        if (clamped > 0) doneTiers[id] = clamped;
+      }
       daily.value = {
         date: typeof d?.date === "string" ? d.date : "",
         base: asNumberRecord(d?.base, 0),
         done,
-        doneTiers: Object.fromEntries(
-          Object.entries(rawTiers).filter(([id, tier]) => done.includes(id) && tier > 0),
-        ),
+        doneTiers,
       };
       titlesOwned.value = uniqueKnown(asStringArray(titlesOwned.value), (id) => !!titleDef(id));
       /*
@@ -358,12 +370,17 @@ export const useQuestsStore = defineStore(
        * `atMaxRealm` 由调用方给,本 store 不读 player —— 与 `moment` 同一条纪律
        * (见上面那段注释):store 只算账,状态由外面递进来。
        */
-      daily.value = {
-        ...dailyShapeOf(
-          rolloverDailyBoard(dailyStateOf(daily.value), counters.value, period, atMaxRealm),
-        ),
-        doneTiers: {},
-      };
+      const prev = daily.value;
+      const next = dailyShapeOf(
+        rolloverDailyBoard(dailyStateOf(prev), counters.value, period, atMaxRealm),
+      );
+      /*
+       * 同一期是幂等空操作(库原样返回上一期账),此时 `done` 仍在原位 —— 不能
+       * 把 `doneTiers` 清掉,否则已成行失去达成时层级,退回当前境界重定价。
+       * 只有期号真的变化,或本轮把 `done` 清空时,才一并清空旧层级记录。
+       */
+      const clearTiers = next.date !== prev.date || next.done.length === 0;
+      daily.value = { ...next, doneTiers: clearTiers ? {} : { ...prev.doneTiers } };
     }
 
     /** 整份写回每日账(结算结果一次落账) */

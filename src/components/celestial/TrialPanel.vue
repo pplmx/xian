@@ -65,7 +65,7 @@
       <section v-else>
         <template v-if="endgame.daoPath">
           <p class="celestial-trial-empty" data-celestial-daily-empty data-celestial-daily-none>
-            今日无题 —— 十六道候选皆未成题,天道今日不设题,明日再会。
+            今日无题 —— {{ attempts.length }} 道候选皆未成题,天道今日不设题,明日再会。
           </p>
           <ul
             v-if="attempts.length"
