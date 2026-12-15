@@ -76,7 +76,7 @@ export const useQuestsStore = defineStore(
     /** 各成就达成那一刻的掉落层级(灵石实发=该 tier 折实;成就页据此重排不掉价) */
     const achievedTiers = ref<Record<string, number>>({});
     const mainIdx = ref(0);
-    const daily = ref<StoredDaily & { doneTiers?: Record<string, number> }>({
+    const daily = ref<StoredDaily & { doneTiers?: Record<string, number>; apex?: boolean }>({
       date: "",
       base: {},
       done: [],
@@ -151,6 +151,7 @@ export const useQuestsStore = defineStore(
         base?: unknown;
         done?: unknown;
         doneTiers?: unknown;
+        apex?: unknown;
       }>(daily.value);
       const done = asStringArray(d?.done);
       const rawTiers = asNumberRecord(d?.doneTiers, 0);
@@ -165,6 +166,7 @@ export const useQuestsStore = defineStore(
         base: asNumberRecord(d?.base, 0),
         done,
         doneTiers,
+        ...(typeof d?.apex === "boolean" ? { apex: d.apex } : {}),
       };
       titlesOwned.value = uniqueKnown(asStringArray(titlesOwned.value), (id) => !!titleDef(id));
       /*
@@ -380,12 +382,27 @@ export const useQuestsStore = defineStore(
        * 只有期号真的变化,或本轮把 `done` 清空时,才一并清空旧层级记录。
        */
       const clearTiers = next.date !== prev.date || next.done.length === 0;
-      daily.value = { ...next, doneTiers: clearTiers ? {} : { ...prev.doneTiers } };
+      const samePeriod = next.date === prev.date;
+      daily.value = {
+        ...next,
+        doneTiers: clearTiers ? {} : { ...prev.doneTiers },
+        // 同一期换期是幂等空操作，板块也保持今日开盘时那一块；
+        // 跨日才按当下是否满级选常规/满级板（B18：换板当天不再多领一条）
+        ...(samePeriod
+          ? prev.apex !== undefined
+            ? { apex: prev.apex }
+            : {}
+          : { apex: atMaxRealm }),
+      };
     }
 
     /** 整份写回每日账(结算结果一次落账) */
     function setDailyState(state: StoredDaily): void {
-      daily.value = { ...state, doneTiers: { ...daily.value.doneTiers } };
+      daily.value = {
+        ...state,
+        doneTiers: { ...daily.value.doneTiers },
+        apex: daily.value.apex,
+      };
     }
 
     /** 记录每笔日课达成时的掉落层级 —— 已成行按那一刻的赏格折实,不随当前境界漂移 */

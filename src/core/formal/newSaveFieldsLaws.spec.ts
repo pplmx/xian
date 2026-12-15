@@ -1346,9 +1346,11 @@ describe("不变量 NF-8:F85 父版本差分（同期换期清空 doneTiers → 
             atMaxRealm,
           );
           quests.rolloverDaily(newPeriod, atMaxRealm);
-          expect(canonJson(quests.daily), `${state.label}: 换期后父/现应一致`).toEqual(
+          const { apex, ...currentCore } = quests.daily;
+          expect(canonJson(currentCore), `${state.label}: 换期后父/现应一致`).toEqual(
             canonJson(parent),
           );
+          expect(apex, `${state.label}: 换期后应记录当日板块`).toBe(atMaxRealm);
           rolloverAgree += 1;
           rolloverCells += 1;
         }

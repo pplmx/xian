@@ -357,10 +357,11 @@ function checkDaily(): void {
   // 一次结算"达成且本期没领过"的(顺序即 DAILY_TASKS 顺序),先记账再发赏 ——
   // 发赏若又牵动 track,重新进来也认得出"已经领过"了
   // 满级玩家那一档要换板(「每日破境」对他们是做不到的),故带上当前状态
+  // 当日板块由换期那一刻定住：当天先领常规板再突破到满级，不切到满级板再领 d_soul
   const settled = settleDailies(
     dailyStateOf(quests.daily),
     quests.counters,
-    usePlayerStore().atMaxRealm,
+    quests.daily.apex ?? usePlayerStore().atMaxRealm,
   );
   if (settled.settled.length === 0) return;
   const tier = playerTier();

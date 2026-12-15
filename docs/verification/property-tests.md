@@ -8140,3 +8140,15 @@ $ git status --short
 `package.json` / `vite.config.ts`，未提交 git。`README.md` / `docs/development.md` 的
 spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作 1077 → 1078；
 `docs-check` 当前 exit=1 仅报这两处）按范围留给 Lead 收口。
+
+## 第五十七批：日课板块按当日开盘定住（B18）
+
+`dailyBoardSwitch.spec.ts`（4 条）收口 B18：
+
+- `quests.daily.apex` 在**换期那一刻**按 `atMaxRealm` 记下当日板块；同日再调用
+  `rolloverDaily`（幂等空操作）不切换板块，`checkDaily` 与首页 `dailyRowsOf`
+  都读 `daily.apex ?? player.atMaxRealm`。
+- 当天先领常规板再突破到满级，不再切到满级板额外领取 `d_soul`；新的一天
+  才按当下满级状态选板，满级板正常结算 `d_soul`。
+- 旧档无 `apex` 时退回当前 `atMaxRealm`（首次换期后落盘）；`setDailyState`
+  保留 `apex`；`doneTiers` 的同期保留逻辑不变。
