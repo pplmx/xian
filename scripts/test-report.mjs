@@ -728,6 +728,7 @@ const CATEGORIES = [
       "dailyRewardTier",
       "dailyBoardSwitch",
       "lifecycleAuditResidual",
+      "clearSaveRollbackResidual",
       "dailyChallengeRollover",
       // 终局五天:对某流派无挑战的现状快照
       "celestialTrivialSnapshot",
