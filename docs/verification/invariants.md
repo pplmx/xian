@@ -19,23 +19,36 @@
 > 回执面（SY-11 / SY-12，只登记）。
 > 今日天道无题日与跨零点翻页：123 日候选轨迹（16 上限 / 全驳回 / 同界同 draft /
 > 掠过注记同源 / 2027-06-26 登记边界）与 10 年本地日界、假时钟日钟翻页（DC-1~DC-11）。
+> 日课先换期与跨日旧题拒绝：F83 跨零点首笔 track 先翻日、昨日未完成不发赏、本次只计入今日
+> （3,652 个本地日界 × 8 条日课轮转；19 个 CounterKey 整本基准；两日课板网格；换期幂等与每期独立）
+> 与 F84 跨日旧题门、同日恰可应战一次、未择道途不扣不发，以及 F83/F84 父版本差分（DR-1~DR-11）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 43 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 44 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（234 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（245 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **234 条**：**224 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **245 条**：**235 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 234 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 245 条**。
+  **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
+  把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
+  （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
+  `track` 先换期；19 个 CounterKey × 12 个边界日（228 格、4,332 个 base 键、1,824
+  行日课）的整本基准快照；两个日课板 × 昨日计数 × n 网格（149 格：75 结算 / 74 未结算）；
+  换期幂等（16 格、144 次 track、80 次显式换期、16 次结算、已结算后 33 步零重复发赏）；
+  每期独立（48 格 / 96 期次，跨年 / 次日无题日 / 跨多日）；F84 旧题门（78 对日期 × 4 个
+  初始完成日 = 312 格，含两个无题日与未来旧题）；同日恰可应战一次（5 个可清场日 + 2 组
+  连续两日对）；未择道途不扣不发（16 格 + 正对照）；同日失败可自费重试（2 日）；F83/F84
+  父版本差分各 3 个最小反例。全部通过、**未发现新反例**；未证边界见第三十八组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -4397,7 +4410,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 223 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 245 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -4465,3 +4478,104 @@ $ git status --short
 fuzz spec 并更新两页登记；未改 `challenge.ts` 最终内容（仅故障注入时临时改过并恢复），
 未改 `package.json` / `vite.config.ts`，未提交 git。`README.md` / `docs/development.md`
 的 spec 计数漂移留给 Lead 收口。
+
+### 第三十八组（日课先换期与跨日旧题拒绝：DR 组）
+
+becce1e5（`fix(daily): 跨零点 track 先换期；跨日旧题拒绝应战`）修了 F83 / F84 两处日界可达
+问题；`dailyRolloverFuzz` / `dailyUndertakeFuzz` 只给代表性样例。本组把它们扩成**显式命题 +
+有限域全枚举**：读 `src/core/progress.ts:376-403` 的 `track`（先 `rolloverDailyIfNeeded`
+再 `inc` 再 `checkDaily`）与 `src/core/dailyChallenge.ts:111-132` 的 `undertakeDaily`
+（先 `daily.day !== todayNumber()` 再 `dailyDoneDay` 门再应战）。产品源码与既有 spec 均未修改。
+
+```text
+  命题域一（F83）  track / rolloverDailyIfNeeded / quests 日课板：跨本地日界首笔动作、
+                  整本基准快照、两套日课板、换期幂等与每期独立
+  命题域二（F84）  undertakeDaily / undertakeChallenge / endgame 账本：旧题拒绝、
+                  同日一次、失败重试、未择道途
+  命题域三（差分） 父版本 3824e53f 的 track / undertakeDaily 判据转录，最小反例对照
+```
+
+#### 不变量（DR）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| DR-1 | 任意本地日跨零点首笔 `track` 先换期再记数再结算：`daily.date` = 今日、`base` 深等昨日结束计数（不含本次 +1）、本次只计入今日进度；昨日未完成（`target−1`，再 +1）不发赏 —— `target>1` 时 `done=[]`、资源不变、无「日课已成」提示；`target=1` 时同一任务在今日板恰结算一次 | `src/core/progress.ts:376-403`（`track` 首行 `rolloverDailyIfNeeded`、`checkDaily`）、`src/core/engineDailies.ts:73-90`（rollover / settle）、`src/stores/quests.ts:354-363`、`src/data/quests.ts:313-332` | 2026-01-01..2035-12-31 共 3,652 个本地日界（前一日 23:59:59.999 → 今日 00:00:00.000；含闰日 2028-02-29 / 2032-02-29、无题日 2027-06-26 / 2030-01-09、跨月跨年）× 8 条日课轮转（每条 456/457 格）；`target>1` 2,282 格 / `target=1` 1,370 格；真 Pinia + 假时钟 | 全枚举状态转移；成就/主线预置为已达成以隔离奖励通道；日期串用独立 `Y-M-D` 参考 | 已证 |
+| DR-2 | 任意 `CounterKey` 作为跨零点首笔：`base` 深等于昨日整本 19 键计数器；今日进度只由本次增量 `n` 决定（匹配键 `min(target,n)`，其余键 0）；`done = n ≥ target`；非日课键零推进 | `src/core/progress.ts:386-403`、`src/core/engineDailies.ts:97-108`、`src/types/index.ts:775-794`、`packages/engine/src/counters.ts:25-40` | 19 个 `CounterKey` × 12 个边界日 = 228 格；base 键 4,332（每格 19）；日课行 1,824 行 | 全枚举 + `snapshotOf` / `deltaSince` 代数 | 已证 |
+| DR-3 | 两套日课板（常规 / 满级 `d_break→d_soul`）× 每条任务 × 昨日计数 `c ∈ {0,target−1}` × `n ∈ [1,target+2]`：昨日未完成不发赏；今日进度 = `min(target,n)`；恰 `n ≥ target` 今日结算一次（资源变化 + 「日课已成」恰一条） | `src/data/quests.ts:293-332`、`src/stores/quests.ts:354-366`、`src/core/engineDailies.ts:73-108`、`src/core/progress.ts:355-374,386-403` | 149 格（75 结算 / 74 未结算；其中「昨日 c=target−1 且 n=1」9 格）；真 Pinia + 假时钟；成就/主线隔离 | 状态转移全枚举 + 资源/提示双证据 | 已证 |
+| DR-4 | 换期幂等与同日连续 `track`：重复 `rolloverDailyIfNeeded` 不改 `base`/`done`；同日连续 `track` 的 `base` 不漂移、进度不倒退、计数器不清零；每期恰一次结算，已结算后再按 5 次 `track` 零发赏、零重复提示 | `src/core/progress.ts:376-403`、`src/stores/quests.ts:256-259,354-366`、`packages/engine/src/tasks.ts:87-94,118-127,156-174` | 两板 × 8 任务 = 16 格；144 次 `track`、80 次显式换期、16 次结算；33 个已结算后再 `track` 步骤全部零发赏 | 真 Pinia 逐步前后差分 + 计数器/进度单调断言 | 已证 |
+| DR-5 | 换期后每期独立（跨年 / 次日无题日 / 跨多日）：昨日已完成清空 `done`、`base` 抬到昨日结束计数（= target）、今日首笔只计 1；`target=1` 次日首笔立即在新期再结算一次，`target>1` 需再攒满；每期至多一次，两期恰各一次 | `src/core/progress.ts:376-403`、`src/core/engineDailies.ts:73-90`、`packages/engine/src/tasks.ts:87-94` | 两板 × 8 任务 × 3 种跨期 = 48 格 / 96 个期次；真 Pinia + 假时钟 | 状态转移全枚举 + 两期账本/提示计数 | 已证 |
+| DR-6 | F84 跨日旧题门：`daily.day !== todayNumber()` 返回 null、不扣道源、不发赏、不改 `dailyDoneDay`、不记里程碑/道痕/纪录、资源不变、提示「今日天道已换题,旧题作废」，且该门先于「今日已了」门；含未来旧题（stale > today）与今日无题日 | `src/core/dailyChallenge.ts:111-132`、`src/composables/useToday.ts:20-35`、`src/stores/endgame.ts:602-615,647-650` | 10 个有题日 × 8 个今日（含 2027-06-26 / 2030-01-09 两个无题日，剔除同日 = 78 对）× 4 个初始 `dailyDoneDay`（null / stale / today / 2025-01-01）= 312 格；真 Pinia | 真 store 调用 + 账本/提示逐项断言 | 已证 |
+| DR-7 | F84 未过度拦截：同日题首次应战成功扣 15 发 `verdict.reward`、记当日、只记 `first_daily`、不写 marks/records；第二次返回 null 不扣不发；换日后新题可再战一次，`first_daily` 只记一次 | `src/core/dailyChallenge.ts:111-132`、`src/core/challenge.ts:148-231`、`src/stores/endgame.ts:602-615,647-650` | 5 个可清场日（2027-06-25/27/28、2028-02-29、2035-12-31，真仙 15 境；赏额 52/57/63 多值）+ 2 组连续两日对（2027-06-24→25、2027-06-27→28）；真 Pinia | 真应战结算 + 同日二次/跨日二次账本与提示差分 | 已证 |
+| DR-8 | 未择道途时 `undertakeDaily` 返回 null、不扣道源、不发赏、不改完成日、不记里程碑/道痕/纪录、无提示；同条件只补 `chooseDao` 的正对照可清场并记当日 | `src/core/challenge.ts:148-160`（`!endgame.daoPath` 早退在 `spendDaoSource` 前）、`src/core/dailyChallenge.ts:111-132` | 4 个有题日 × 4 个道源档位（0 / 14 / 15 / 1000）= 16 格 + 1 个正对照；真 Pinia | 真 store 调用 + 无副作用账本断言 + 正对照排除空转 | 已证 |
+| DR-9 | 同日失败不记完成、可自费重试：真仙 9 境未竟时返回战果但不发赏、不记 `dailyDoneDay`/milestones/marks/records、只扣一次门票；升境后同日重试清算场并照赏、只记一次完成；成功后同日再战被拒 | `src/core/dailyChallenge.ts:122-131`、`src/core/challenge.ts:148-231` | 2 个固定日（2027-06-25 / 2027-06-27）；真仙 9 境（未竟）→ 15 境（清场）；真 Pinia | 真状态转移 + 三次调用账本核对 | 已证 |
+| DR-10 | F83 父版本差分：父版本 3824e53f 的 `track` 不先换期 ⇒ 跨零点首笔把昨日板补完、日期停昨日、发昨日赏；随后周期换期把基准记成含本次增量，今日进度被抹 0。现实现日期今日、`base` 停昨日、昨日不发赏、今日进度 1，且同日再换期不吞进度 | 父 `3824e53f` `src/core/progress.ts:355-373,386-393`；现 `src/core/progress.ts:376-403` | 3 个最小反例（d_kill 14→15、d_up 2→3、d_pill 0→1）；同一夹具父子各跑一遍 | 等价判据转录 + 真 Pinia 对照 | 父违反、现满足 |
+| DR-11 | F84 父版本差分：父版本 3824e53f 的 `undertakeDaily` 无日号门 ⇒ 旧题被受理、扣 15、发赏、把 `dailyDoneDay` 写成旧日并记 `first_daily`；现实现拒绝旧题且账本不动，今日题（若有）仍可应战；今日无题日也不受影响 | 父 `3824e53f` `src/core/dailyChallenge.ts:111-121`；现 `src/core/dailyChallenge.ts:111-132` | 3 个最小反例（2027-06-25→27、2027-06-27→25、2027-06-25→2027-06-26 无题日）；父子各跑一遍 | 等价判据转录 + 真 Pinia 对照 | 父违反、现满足 |
+
+#### 证明
+
+- **F83（DR-1~DR-5、DR-10）的换期代数**：`track` 的函数体是
+  `rolloverDailyIfNeeded(); quests.inc(key, n); checkAchievements(); checkMainQuest(); checkDaily();`
+  （`src/core/progress.ts:386-403`）。`rolloverDailyIfNeeded()` 只在
+  `daily.date !== todayStr()` 时调 `quests.rolloverDaily`（`progress.ts:376-382`）；库的
+  `rollover` 在 `state.period === period` 时原样返回，否则
+  `{ period, base: snapshotOf(counters), claimed: [] }`（`packages/engine/src/tasks.ts:87-94`）。
+  故对任意正向跨本地日界：首笔 `track` 先把 period 切到今日，并在 `inc` **之前**把整本
+  计数器快照记为 base（`base[key] =` 昨日结束计数 `c`）；`inc` 之后
+  `deltaSince(base, counters, key) = c + n − c = n`，其余键增量为 0，
+  `progress = min(target, n)`，`done ⇔ n ≥ target`；换期清空 `claimed`，故今日至多结算一次。
+  `inc` 只做 `counters = { ...counters, [key]: 旧值 + n }`，计数器永不清零；同日重复
+  `rolloverDailyIfNeeded` 走 `state.period === period` 分支不改 base/done；`settle` 只挑
+  `done && !claimed`，已入 `claimed` 的任务不会二次发赏（`tasks.ts:156-174`）。
+- **F84（DR-6~DR-9、DR-11）的门序**：`undertakeDaily` 先判
+  `daily.day !== todayNumber()` 返回 null（`dailyChallenge.ts:118-121`），再判
+  `dailyDoneDay === daily.day`（`:122-125`），最后才调 `undertakeChallenge`（`:126`）；扣费/发赏
+  只在 `undertakeChallenge` 内（`challenge.ts:154-170`），其中 `!endgame.daoPath` 在
+  `spendDaoSource` 之前早退（`:154-159`）。因此旧题 / 同日已了 / 未择道途三条路径都到不了
+  `spendDaoSource` / `addDaoSource` / `markDailyDone` / `recordMilestone`。同日首次清场后
+  `markDailyDone(daily.day)` 使第二次命中 `dailyDoneDay` 门；换日后 `daily.day` 变化，旧完成日
+  不再等于新题日号，故新题可再战一次，而 `first_daily` 由 `recordMilestone` 的「首次才记」
+  保证只记一次（`src/core/identity.ts:70-74`）。
+- **父版本差分（DR-10 / DR-11）**：`parentTrack` / `parentUndertakeDaily` 逐字转录父提交
+  3824e53f 的决定性代码（行号见上表）；同一份夹具分别跑父与现值，父版本违反而现版本满足，
+  故差分不为空。DR-10 的父版本还复现了「随后周期换期把今日进度抹 0」的原始后果。
+
+#### 未证边界与误报排除
+
+- **定义域只覆盖正向本地日界**：3,652 个日界是 2026–2035 年在 Asia/Shanghai（无夏令时）下的
+  本地日历日；不覆盖其他时区 / 夏令时跳变，也不覆盖系统时钟回拨。`rollover` 的判据是
+  `daily.date !== todayStr()`：回拨到前一日同样会换期并清空 `claimed`，已结算任务在新 period
+  下可重新计 claimed —— 这是时钟回拨这一域外输入的已知边界，不是本组「任意正向跨零点」命题
+  的反例，本组只登记不改产品。
+- **F84 的 UI 窗口**：核心入口已拒绝旧题，但 `useToday()` 的 30s 轮询仍可能在零点后 ≤30s
+  显示昨日题（见第三十七组 DQ-7）；本组只证核心 `undertakeDaily`，不证视图刷新节奏。
+- **未择道途的静默**：核心早退无提示；界面在该状态不渲染入口（见 DQ-7），本组只证账本不动。
+- **固定样本日的战斗结果**：DR-7 / DR-9 / DR-11 的「清场」取当前数据表下确定的固定日期
+  （真仙 15 境），不声称任意日期 / 任意构筑都能清场；全日期可战性属 fuzz 任务范围。
+- **DR-2 的日课板**：常规板；满级板在 DR-3 / DR-4 / DR-5 全枚举（`rollover` 的 base 快照与
+  板选择无关）。
+- **奖励通道隔离**：场景预置全部成就已达成、主线下标在链尾，故日课结算成为唯一资源入口；
+  这证明的是日课发赏，不重证成就 / 主线发赏的既有不变量。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/dailyRolloverLaws.spec.ts   11 tests 全绿 / exit=0（单跑 9.78s；全套内 13.62s）
+bun run test -- src/core/formal                          44 文件 / 344 tests 全绿 / exit=0（17.77s；复跑 20.68s，real 22.01s）
+bun run type-check                                       exit=0（空载 2.23s；复跑 11.97s）
+bunx vp lint src/core/formal/dailyRolloverLaws.spec.ts   0 warning / 0 error
+bunx vp fmt --check src/core/formal/dailyRolloverLaws.spec.ts  All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md         Success: No issues found in 1 file
+```
+
+范围证据：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/dailyRolloverLaws.spec.ts
+```
+
+本组只新增 `src/core/formal/dailyRolloverLaws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`；未提交 git。工作区里另有并行任务（task-88 的
+`src/core/property/daily*Residual.spec.ts` 等）与本组无关。新增 spec 会触发
+`README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。

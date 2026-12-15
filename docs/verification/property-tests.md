@@ -121,35 +121,40 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 与未缓存 / 旧逻辑逐次等价，并登记「写入口纪律被直接破坏」时的 stale 反例与
 最小复现（2 个 property spec + 1 个 formal spec），见
 「第四十七批：腾位缓存与图鉴早退的等价性（EV / CE 组）」。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 86 个。
+第五十批把 fuzz30 已修的 F83/F84 从固定样例转成种子化属性（2 个 spec），见
+「第五十批：F83/F84 日课时序属性化」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 88 个。
 
 ## 结论
 
-- 本目录共 **86 个 spec + 1 个装置**；其中 **112 条历史问题在旧实现上会红**
+- 本目录共 **88 个 spec + 1 个装置**；其中 **114 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
   第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
   第三十八批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
   B77 与 B80–B83 的旧实现红点见下；第四十五批再补 6 条，
-  B84/B85/B86 与 TL-6a/b/c 的红点见该批）。
+  B84/B85/B86 与 TL-6a/b/c 的红点见该批；第五十批再补 2 条（F83/F84），
+  旧实现红点见该批）。
   另有 **4 条历史问题只能以守卫形式覆盖**
   （悬赏贡器点选交付、道果出口余额、转世灵根所见即所得、顿悟冷却单位），
   以及第三批的纯读数守卫（面壁读数、试炼预览与真打同源）。各文件里的防空转前提
-  （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数。
-- **历史 Bug 登记表共 129 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
+  （池子随境界单调、坏值夹取、空表读数、空转下限）不单独计入 Bug 数；
+  F84-②/③ 是修复后的守卫属性（未择道途 / 今日题不误伤），不计入历史 Bug 数。
+- **历史 Bug 登记表共 131 条**：前两批 37 条（见本页两张映射表），第三批新筛 30 条
   （见下「第三批登记表」），第十三批 13 条（F17–F21 / F23–F30），
   第十八批 8 条（F31 / F33 / F34 / F37–F41），第二十五批 6 条（F50–F55），
   第二十九批 6 条（F56–F62，不含死字段 F60），第三十三批 12 条（F63–F74），
   第三十八批 6 条（F77–F79 / B73–B75），第四十一批 5 条（B77 / B80–B83），
-  第四十五批 6 条（B84 / B85 / B86 / TL-6a / TL-6b / TL-6c）。
-  129 条里属性目录覆盖 116 条（112 条旧实现会红 + 4 条守卫），
+  第四十五批 6 条（B84 / B85 / B86 / TL-6a / TL-6b / TL-6c），第五十批 2 条
+  （F83 / F84）。
+  131 条里属性目录覆盖 118 条（114 条旧实现会红 + 4 条守卫），
   未属性覆盖 13 条（已有其他判据 7、可转未做 0、不可转 6）。
-- 累计覆盖 **72 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
+- 累计覆盖 **73 个提交**：首批 18 个，第二轮 15 个，第三批 12 个，第四批 5 个，
   第十三批 5 个，第十八批 4 个（`4f9ec1f8` / `fd7fbde4` / `31220cc1` / `6695fcf6`），
   第二十五批 2 个（`bd6d4150` / `489c1624`），第二十九批 3 个
   （`67d020df` / `c5084cec` / `306c6af0`），第三十三批 3 个
   （`152de767` / `3abb9565` / `a7362ad1`），第三十八批 1 个（`80c71bdd`），
   第四十一批 2 个（`7e3ea169` / `e7959f58`），第四十五批 2 个
-  （`cf448c45` / `2214edfb`）。
+  （`cf448c45` / `2214edfb`），第五十批 1 个（`becce1e5`）。
   第三批补上了
   **面壁破执两档、试炼首通、际遇/掉落丹药境界差、悬赏灵草价锚、贡器点选、
   离线过期 buff、此世功业达成、坏档道号、转世预览、道果原子花费、顿悟冷却区间、
@@ -484,7 +489,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `mergeQualityPeak` 改成只读 current | 拾得第 5 档后读数从 6 回落到 5 |
 | 胜局 finding 塞回 `styleHints: ["cangfeng"]` | 「cangfeng」不是真实流派 |
 
-## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条，第四十五批扩到 129 条）
+## 第三批：历史 Bug 登记表（30 条新筛；本批后 67 条，第十三批扩到 80 条，第十八批扩到 88 条，第二十五批扩到 94 条，第二十九批扩到 100 条，第三十三批扩到 112 条，第三十八批扩到 118 条，第四十一批扩到 123 条，第四十五批扩到 129 条，第五十批扩到 131 条）
 
 前两批的 37 条已在上两张映射表里逐条登记，本表不再重复细节。第三批从
 `docs/development.md` 的轮次结论与 `git log` 的 fix/修复类提交里**再筛 30 条**
@@ -496,11 +501,12 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
                  + 6（第二十五批 F50–F55）+ 6（第二十九批 F56–F62）
                  + 12（第三十三批 F63–F74）+ 6（第三十八批 F77–F79 / B73–B75）
                  + 5（第四十一批 B77 / B80–B83）
-                 + 6（第四十五批 B84–B86 / TL-6a~6c）= 129
-属性目录覆盖    116 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
+                 + 6（第四十五批 B84–B86 / TL-6a~6c）
+                 + 2（第五十批 F83 / F84）= 131
+属性目录覆盖    118 = 37（旧实现会红） + 8（本批旧实现会红） + 4（守卫） + 5（第四批收口）
                    + 13（第十三批） + 8（第十八批） + 6（第二十五批） + 6（第二十九批）
                    + 12（第三十三批） + 6（第三十八批） + 5（第四十一批）
-                   + 6（第四十五批）
+                   + 6（第四十五批） + 2（第五十批 F83 / F84）
 未属性覆盖      13 = 7（已有非属性判据） + 0（可转未做） + 6（不可转）
 ```
 
@@ -639,11 +645,11 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **86 个 spec**（17070 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **88 个 spec**（18275 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 86 个。
+> 另一套输入空间（见下一节），不并入这里的 88 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
@@ -669,13 +675,15 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/buffFiniteEndsAtResidual.spec.ts` | 第二十九批 | 264 |
 | `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 204 |
 | `src/core/property/challengeFeeOrder.spec.ts` | 第二轮 | 68 |
-| `src/core/property/codexEarlyReturnEquivalence.spec.ts` | 第四十七批 | 269 |
+| `src/core/property/codexEarlyReturnEquivalence.spec.ts` | 第四十七批 | 273 |
 | `src/core/property/combatComboRules.spec.ts` | 第二轮 | 174 |
 | `src/core/property/combatDeathTerminalResidual.spec.ts` | 第二十九批 | 266 |
 | `src/core/property/combatDodgeAndSpeed.spec.ts` | 第二轮 | 166 |
 | `src/core/property/combatPursuitDeathGateResidual.spec.ts` | 第四十一批 | 194 |
 | `src/core/property/combatSkillDodgeEffectResidual.spec.ts` | 第三十八批 | 292 |
 | `src/core/property/cultivationResidual.spec.ts` | 第三批 | 203 |
+| `src/core/property/dailyTrackRolloverResidual.spec.ts` | 第五十批 | 590 |
+| `src/core/property/dailyUndertakeGuardResidual.spec.ts` | 第五十批 | 565 |
 | `src/core/property/determinism.spec.ts` | 首批 | 115 |
 | `src/core/property/divinationAtomic.spec.ts` | 第四批 | 135 |
 | `src/core/property/dongfuBatchResidual.spec.ts` | 第十三批 | 157 |
@@ -687,7 +695,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/equipSetPromiseHonestyResidual.spec.ts` | 第三十八批 | 284 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
-| `src/core/property/evictScanCacheEquivalence.spec.ts` | 第四十七批 | 584 |
+| `src/core/property/evictScanCacheEquivalence.spec.ts` | 第四十七批 | 630 |
 | `src/core/property/forgeUpgradeEndReasonResidual.spec.ts` | 第四十一批 | 278 |
 | `src/core/property/gongfaSeatCategoryResidual.spec.ts` | 第二十九批 | 225 |
 | `src/core/property/imeEscapeResidual.spec.ts` | 第二十五批 | 167 |
@@ -734,7 +742,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/tribulationTopTargetResidual.spec.ts` | 第四十一批 | 169 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **17070** |
+| **spec 合计** | | **18275** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -7614,3 +7622,132 @@ npx vp fmt --check <本批改动文件>              All matched files use the c
 并行 task-84/86 的文件与本批不重叠（task-86 的
 `formal/dailyClockLaws.spec.ts` 与 invariants 第三十六组已在盘上，本批只追加
 第三十七组）。临时 `/tmp` 探针不入库。
+
+## 第五十批：F83/F84 日课时序属性化
+
+这一批不搜新反例，把第四十九批（fuzz30）已修的 F83/F84 从固定样例转成**种子化属性**：
+随机本地日期/时刻、日课计数器与跨零点增量、玩家境界/道途/道源余额，固定种子 + shrink，
+断言统一写成 `expect(() => assertProperty(...)).not.toThrow()`。产品源码、旧 spec、
+`package.json`、`vite.config.ts` 均未改动；fuzz 侧的定向回归（`dailyRolloverFuzz` /
+`dailyUndertakeFuzz` / `dailyChallengeScanFuzz`）仍留在 `src/core/fuzz/`，两边分工见下。
+
+### 属性清单与编号
+
+| 编号 | 登记 | 属性文件 | 覆盖的性质（旧实现红点） |
+| --- | --- | --- | --- |
+| F83-① | #130 / F83 | `src/core/property/dailyTrackRolloverResidual.spec.ts` | 任意合法本地日 × 昨日随机时刻 × 跨零点 0..29 秒 × 5 条多步日课 × 昨日未完成计数与增量：跨零点第一笔 `track` 必须先翻今日日课板，`base` 停在昨日结束计数，今日进度只含本次增量，昨日未完成不发赏也不提示。**旧实现红**：最小反例 `{year:2026,month:1,day:1,setupSec:0,afterSec:0,taskIndex:1,prev:1,inc:1}` —— 昨日「每日炼丹」1/2 被今天这一笔补完并发出 wudao 6 |
+| F83-② | #130 / F83 | 同上 | 新增 8 条日课全量（单步 + 多步都走到）× 跨零点首笔 × 1..3 次重复 `rolloverDailyIfNeeded` × 同日继续 track × 完成后继续 track：日期/基准/进度不被重复换期吞掉，日课赏恰发一份、不重复发，单步分支完成今日后也不重发。**旧实现红**：跨零点第一笔后 `daily.date` 仍停在昨日（最小反例 `{year:2026,month:1,day:1,setupSec:0,afterSec:0,taskIndex:3,prev:0,inc1:1,inc2:1,extra:1,heartbeats:1}`）；原始反例 seed 539523 报 `2034-11-17` 应 `2034-11-18` |
+| F84-① | #131 / F84 | `src/core/property/dailyUndertakeGuardResidual.spec.ts` | 任意当前日/旧题日（提前 1..14+ 本地日）/随机时刻/境界 9..20/DAO_PATHS 随机道途/门票 + 0..500 道源：跨日旧题返回 `null`，道源不扣不发，`dailyDoneDay` / `milestones` / `records` / 道痕数 / `worldClears` 全不动，并提示「今日天道已换题,旧题作废」。**旧实现红**：旧题仍被受理并返回战果；最小反例 `{year:2026,month:2,day:1,timeSec:0,staleOffsetDays:1,major:9,sourceExtra:0,pathIndex:0}`，原始反例 seed 544644 老实现从道源 136 扣到 121 |
+| F84-② | 守卫（B91） | 同上 | 未择道途时对当前日题调用 `undertakeDaily`：返回 `null`，道源、完成日、里程碑、纪录、道痕全不动，不误报「道源不足」也不发功成提示。**旧实现亦绿**：旧 `undertakeChallenge` 的 `!endgame.daoPath` 早于扣费；本属性守住这条分支，防止换日校验或后续改动把无道途路径变成扣费/发赏 |
+| F84-③ | 守卫（F84 不误伤） | 同上 | 今日题随机境界/道途/道源余额，且强制同时走到「功成」与「未竟」两分支：战果非空、`rewardDaoSource` 与 `verdict.reward` 同源、道源 = 门票前余额 − 15 + 实发；功成记 `dailyDoneDay` 与唯一 `first_daily`、同日再战返回 `null` 且不再扣发，未竟不记完成日/里程碑；两种分支都不写自写挑战的 `records` 与道痕。**旧实现亦绿**：本属性守的是 F84 新增门不要误伤今日题 |
+
+### 输入空间与收缩
+
+```text
+日期      2026-01-01..2035-12-31 的随机合法本地日（含跨月/跨年/闰日）；今日题跳过
+          2027-06-26 与 2030-01-09 两个无题日，旧题日若撞无题日再顺延提前
+时刻      昨日 setupSec 0..86399；跨零点 afterSec 0..29（30 秒周期换期窗口内）；
+          F84 当前日 timeSec 0..86399（任意时刻均须拒绝旧题）
+日课      F83-① 取 5 条 target ≥ 2 的 DAILY_TASKS，昨日计数 1..target−1、本次增量
+          1..target−1 且两者之和 ≥ target（旧实现必会当场补完昨日）；F83-② 取 8 条全量
+玩家      F84 境界 真仙(9)..混沌道祖(20)；道途从 DAO_PATHS 随机一条（F84-② 固定无道途）
+道源      门票 15 + 0..500（旧实现必够扣费，红点在账目而不是余额不足）
+收缩      shrinkNumbers 逐字段向小值走（2026 年、1 月、1 日、0 秒、首条日课、最小计数、
+          最小道源/境界/旧题偏移），候选必须仍在各自定义域内（合法日历、有题日、
+          DAILY_TASKS 计数域、境界 ≥ 真仙、余额 ≥ 门票），故最小反例就是真正参与判定的输入
+防空转    F83-② 断言单步/多步日课两分支都被随机输入走到；F84-③ 断言功成/未竟两分支都
+          被走到（各一组固定种子下的计数断言，不是靠抽样碰巧绿）
+```
+
+### 旧实现红点（修复前独立 worktree 读数）
+
+在 `3824e53f`（`becce1e5` 的父版本）建 detached worktree，复制本批 2 个 spec 并软链回
+主工作区 `node_modules`，只跑这两个文件；**未改共享工作区的产品源码**，验证后删除
+worktree。结果：2 文件 / 3 failed / 2 passed —— F83-①、F83-②、F84-① 红，F84-②、F84-③
+两条守卫绿：
+
+```text
+F83-①  种子 540547（mulberry32）第 1 次输入
+        原始反例 {year:2026,month:11,day:22,setupSec:71036,afterSec:10,taskIndex:1,prev:1,inc:1}
+        最小反例 {year:2026,month:1,day:1,setupSec:0,afterSec:0,taskIndex:1,prev:1,inc:1}
+        失败读数：昨日未完成的日课「每日炼丹」被跨零点第一笔 track 补完并发了赏
+                  （昨日 1/2，本次增量 1；toast=1，wudao 0 → 6）
+
+F83-②  种子 539523（mulberry32）第 1 次输入
+        原始反例 {year:2034,month:11,day:17,setupSec:363,afterSec:9,taskIndex:7,prev:0,
+                  inc1:1,inc2:2,extra:3,heartbeats:3}
+        最小反例 {year:2026,month:1,day:1,setupSec:0,afterSec:0,taskIndex:3,prev:0,
+                  inc1:1,inc2:1,extra:1,heartbeats:1}
+        失败读数：跨零点第一笔 track 后日课板仍在 2034-11-17（应 2034-11-18）——
+                  重复换期会把今日进度按旧账重整
+
+F84-①  种子 544644（mulberry32）第 1 次输入
+        原始反例 {year:2033,month:4,day:5,timeSec:8170,staleOffsetDays:6,major:18,
+                  sourceExtra:121,pathIndex:1}
+        最小反例 {year:2026,month:2,day:1,timeSec:0,staleOffsetDays:1,major:9,
+                  sourceExtra:0,pathIndex:0}
+        失败读数：跨日旧题（题目日 20330330，当前日 20330405）仍被受理并返回战果
+                  （cleared=false，rewardDaoSource=0，道源 136 → 121，dailyDoneDay=null）
+```
+
+### 与 fuzz / 既有判据的分工
+
+```text
+fuzz30 dailyRolloverFuzz       固定样例 2026-12-14→15 与同日幂等；本批 F83-①/② 换随机日期、
+                               8 条日课计数与跨零点增量，并用 shrink 缩到最小反例
+fuzz30 dailyUndertakeFuzz      固定 2027-06-25 / 06-27 的完整应战账；本批 F84-① 换随机
+                               当前日/旧题日/境界/道途/余额，F84-③ 补随机今日题的功成/未竟两分支
+fuzz30 dailyChallengeScanFuzz  2026–2035 全量 3,652 日扫描（无题日/候选/裁决映射）；本批不
+                               重跑全扫，只从有题日抽旧题/今日题并核应战账
+formal dailyClockLaws          形式化日钟与无题日定律；本批只走 `track` / `undertakeDaily`
+                               的公开行为，不复述定律枚举
+B91 未择道途静默分支            F84-② 把「无道途不扣不发」守成属性；界面是否展开入口仍属
+                               视图判据
+```
+
+### 未覆盖项
+
+- **满级替代日课板**：F83 属性只使用 `DAILY_TASKS`（未满级日课板），
+  `player.atMaxRealm` 时把 `d_break` 换成 `d_soul` 的换期板不在本批输入域内；
+  `APEX_DAILY_SUBSTITUTE` 的既有判据仍单独守它。
+- **界面 30 秒轮询窗口（B90）**：F84-① 只证明核心在跨日旧题上返回 `null`，
+  `useToday()` 仍可能在零点后 ≤30 秒内把旧题显示在界面上；显示延迟是 B90 登记边界，
+  不在核心属性内，也不把「界面不刷新」写成核心缺陷。
+- **无题日作为今日题**：F84-②/③ 需要真实的 `DailyChallenge` 对象，故生成器避开
+  2027-06-26 与 2030-01-09；这两天的无题分支由第四十八、四十九批与
+  `dailyChallengeScanFuzz` / `dailyClockLaws` 覆盖。
+- **视图与周期心跳接线**：`engine.ts` 的 30 秒周期换期、`HomeView`/`CelestialView` 的
+  `dailyPending` 与按钮 `:disabled` 不在 `src/core/property/` 的执行域；本批属性直接
+  调 `track` / `rolloverDailyIfNeeded` / `undertakeDaily`，视图接线由既有视图/fuzz 判据守。
+- **F84 旧题路径的奖励与成功应战**：旧实现红点里的最小反例走到「返回战果、扣 15 道源」，
+  旧实现的成功应战奖励路径同属 F84 缺陷，但核心修复已由 F84-① 的返回/账目断言挡住；
+  本批不再为旧实现的每个胜负分支另写属性。
+
+### 运行与范围
+
+```text
+bun run test -- src/core/property                  Test Files 88 passed (88) / Tests 168 passed (168)
+                                                   （连续两次：10.16s、9.08s，两次结果一致）
+bun run test -- <本批 2 spec>                       2 文件 / 5 tests 全绿（6.42s）
+bun run type-check                                 exit=0
+bunx vp lint <本批 2 spec>                         0 warning / 0 error
+bunx vp fmt --check <本批 2 spec>                  All matched files use the correct format
+bunx rumdl check docs/verification/property-tests.md  Success: No issues found
+旧实现 worktree（3824e53f）                          2 文件：3 failed（F83-①②）/ 2 passed（F84-②③）
+```
+
+本批只新增 2 个文件（均在 `src/core/property/`）并更新本页；未改产品源码、旧 spec、
+`package.json` / `vite.config.ts`，未提交 git。范围核对：
+
+```text
+git status --short   本批：M docs/verification/property-tests.md
+                          ?? src/core/property/dailyTrackRolloverResidual.spec.ts
+                          ?? src/core/property/dailyUndertakeGuardResidual.spec.ts
+                     并行任务留下的 ?? src/core/formal/dailyRolloverLaws.spec.ts 等不属于本批
+```
+
+顺带修正文件统计表两行过期行数（`codexEarlyReturnEquivalence` 269 → 273、
+`evictScanCacheEquivalence` 584 → 630）并把合计按 `wc -l` 重算（17070 → 18275，含本批
+590 / 565 两行）；`docs-check` 的全局 spec 总数会因本批新增 2 个文件（及并行任务
+的 1 个 formal spec）漂移：当前报全量 1151 → 1154、本作 1071 → 1074，
+`README.md` / `docs/development.md` 按范围留给 Lead 统一收口。
