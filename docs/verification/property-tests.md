@@ -7776,3 +7776,12 @@ git status --short   本批：M docs/verification/property-tests.md
 - `formal/dailyClockLaws.spec` 的月界/年界/连续翻页/tick/stop 断言全部改为
   零点定时器语义；`dailyChallengeRollover` 与 `dailyClockLaws` 均通过。
 - B90 从「30 秒显示延迟」收紧为「零点后最多一个 tick」。
+
+## 第五十三批：悬赏空板与称号佩戴态边界收口
+
+- `bountyDeskFields` 增加可选 `ordersTotal`：0 张订单时不再报「本榜 已交完」，
+  改报「悬赏 空着 · 待换榜 / 悬赏板空着 · 换榜后再看」；四单全交仍走「已交完」。
+  `MarketView` 传 `bounty.orders.length`；marketDesk.spec 增空板回归。
+- `titleEntryState` 与 `petEntryState` 同底线：`!owned` 先于 `worn`，
+  坏档 `{owned:false,worn:true}` 报「未获得」而非「佩戴中」；titlesDesk.spec 补守卫。
+- 此前登记的 B18/B20/B89/B90/B91 均保持登记；本批只收这两条 UI 边界。

@@ -45,10 +45,22 @@ function count(value: number): number {
 
 export function bountyDeskFields(
   overview: Pick<MarketOverview, "claimableBounties" | "openBounties" | "autoClaimableBounties">,
+  ordersTotal?: number,
 ): BountyDeskFields {
   const claimable = count(overview.claimableBounties);
   const open = count(overview.openBounties);
   const auto = count(overview.autoClaimableBounties);
+  if (ordersTotal !== undefined && count(ordersTotal) <= 0) {
+    return {
+      label: "悬赏",
+      value: "空着",
+      suffix: " · 待换榜",
+      tallyValue: claimable,
+      total: "",
+      tallyUnit: "单可交",
+      detail: "悬赏板空着 · 换榜后再看",
+    };
+  }
   if (open <= 0) {
     return {
       label: "本榜",

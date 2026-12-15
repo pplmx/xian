@@ -72,9 +72,10 @@ export function petEmptyCopy(owned: number): string {
 
 /** 名号行的「佩 / 藏 / 未」只看当前佩戴与拥有状态。 */
 export function titleEntryState(row: { owned: boolean; worn: boolean }): NameBeastEntryState {
+  // 与 petEntryState 同一条底线：没到手的称号不认佩戴标记（坏档 worn=true 也不发明「佩戴中」）
+  if (!row.owned) return { state: "locked", mark: "未", label: "未获得" };
   if (row.worn) return { state: "active", mark: "佩", label: "佩戴中" };
-  if (row.owned) return { state: "owned", mark: "藏", label: "已收藏" };
-  return { state: "locked", mark: "未", label: "未获得" };
+  return { state: "owned", mark: "藏", label: "已收藏" };
 }
 
 /**

@@ -46,6 +46,11 @@ describe("名兽案 · 双契总览直接接卷首,当前、可追与全谱各�
       mark: "未",
       label: "未获得",
     });
+    expect(titleEntryState({ owned: false, worn: true })).toEqual({
+      state: "locked",
+      mark: "未",
+      label: "未获得",
+    });
     expect(titleEntryState({ owned: true, worn: false })).toEqual({
       state: "owned",
       mark: "藏",

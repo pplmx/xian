@@ -125,7 +125,7 @@ const marketPulse = computed(() =>
  * 数字真值（`tallyValue` / `total`）同源，`data-*` 落点也读它：
  * 真浏览器门要拿它与摊面实际件数对账（见 layout-check 的 [390-market]）。
  */
-const bountyDesk = computed(() => bountyDeskFields(marketPulse.value));
+const bountyDesk = computed(() => bountyDeskFields(marketPulse.value, bounty.orders.length));
 
 // 在长货架底部换册时，内容区会继承旧的 scrollTop；新册较短时便落在半截。
 watch(marketTab, () => {

@@ -109,7 +109,9 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
     expect(markers, "总账运行时落点只能有一个").toHaveLength(1);
     expect(view, "汇总仍走 core/marketOverview 唯一一份").toContain("marketOverview(");
     expect(view, "总账货架总数读同一份汇总").toContain("marketPulse.value.goodsTotal");
-    expect(view, "总账悬赏读数走同一份零态口径").toContain("bountyDeskFields(marketPulse.value)");
+    expect(view, "总账悬赏读数走同一份零态口径").toContain(
+      "bountyDeskFields(marketPulse.value, bounty.orders.length)",
+    );
     expect(view, "总账悬赏总数仍从同一份汇总取").toContain("total: bountyDesk.value.total");
     expect(view, "总账寄卖总数读机制常量").toContain("total: MARKET_CONSIGN_SLOTS");
     expect(view, "三册册口由同一份行数据生成").toContain(':tabs="marketLedgerRows"');
@@ -422,7 +424,7 @@ describe("坊市悬赏 · 四单全交后不印「0/0 单」", () => {
     );
 
   it("四单全交：章首换口，不出现「0 / 0 单」", () => {
-    const fields = bountyDeskFields(overviewOf([0, 1, 2, 3]));
+    const fields = bountyDeskFields(overviewOf([0, 1, 2, 3]), 4);
     expect(fields.label).toBe("本榜");
     expect(fields.value).toBe("已交完");
     expect(fields.suffix).toContain("换榜后可再接");
@@ -431,6 +433,14 @@ describe("坊市悬赏 · 四单全交后不印「0/0 单」", () => {
     expect(fields.total, "账格 total 传空串，LedgerTally 隐藏分母").toBe("");
     expect(fields.tallyUnit).toBe("单可交");
     expect(fields.detail).toContain("已交完");
+  });
+
+  it("悬赏板一张订单都没有：不报「已交完」，改报空板", () => {
+    const fields = bountyDeskFields(overviewOf([]), 0);
+    expect(fields.label).toBe("悬赏");
+    expect(fields.value).toBe("空着");
+    expect(fields.detail).toContain("悬赏板空着");
+    expect(`${fields.value}${fields.suffix}`, "空板不许报已交完").not.toContain("已交完");
   });
 
   it("还有未交单：章首仍是「可交 N / M 单」，账格带分母", () => {
