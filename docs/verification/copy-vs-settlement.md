@@ -2920,3 +2920,608 @@ bun run type-check（整仓）                      exit 0（并行任务删掉�
 - 真浏览器门（`layout-check` 的 `[390-market]`）本轮未跑：它拿
   `data-market-chapter-value/total` 与摊面件数对账，本轮保持这两个落点为数字、
   且正常态文案逐字未变，预期不红；由 Lead 收尾时一并跑。
+
+# 第八轮：今日天道 / 日课 / 换期与新增 UI helper 同源审计（基线 HEAD `5b51e4de`）
+
+## 六十二、结论摘要（第八轮 · 日界与新增 helper）
+
+本轮只读审计：专查今日天道的无题日 / 旧题拒绝 / 跨零点后的按钮、提示、朱点与总账，
+日课的跨零点首笔 `track`、自动领取与全清提示，以及第七轮新增的
+`ui/{marketBounty,soulLedger,titlesDesk}` 与 `composables/useToday` 的边界。
+审计基线是 `5b51e4de`；产品源码未改，本文件是本任务唯一的仓库改动；不提交 git。
+审计期间另一条并行任务按报备修掉了这两条真缺陷（改动非本任务所写，复核与读数见
+§69.4）；§六十五与 §六十八的源码行号 / 探针读数均指基线 `5b51e4de`。
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead，未在本任务改产品） | 2 | ① 日课「已成」行的灵石赏格随当前境界层数漂移；② 今日天道「已成 + 道源不足」时按钮只报「尚差」、遮蔽「今日已了」 |
+| 边界（只登记 / 复核） | 4 | ① 跨零点后首页日课卡在心跳换期前仍报昨日全清；② `bountyDeskFields` 把 0 张订单说成「已交完」；③ `titleEntryState` 不守拥有权（与 `petEntryState` 不对称）；④ 既有 B90 的 `useToday()` 30 秒窗口复核仍成立 |
+| 误报排除 / 已守复核 | 7 类 | 无题日口径、跨日旧题拒绝、日课跨零点首笔 `track`、悬赏「已交完」正常零态、器魂零可凝、首页 / 天界 / 星图的三态一致性、`useToday` 暂停冻结语义 |
+
+两条真缺陷的共同形状是**文案读的是「此刻」而结算发生在「那一刻」**：
+
+```text
+真缺陷 1  已入账金额 = 完成时 playerTier() 折实（progress.ts:111）
+          已成行文案 = 当前 playerTier() 折实（HomeView.vue:380 + progress.ts:181）
+          → 达成后再破境 / 转世，已成行的「得 灵石 X」不再是实发额
+真缺陷 2  disabled = 今日已成 ∨ 道源短（TrialPanel.vue:38）
+          按钮文案 = 先判道源短、再判今日已成（TrialPanel.vue:41-42）
+          → 今日已完成且道源不足时只看到「尚差 15 道源」
+```
+
+## 六十三、口径与覆盖
+
+本轮从**玩家看到的那句话**逐条回到判定 / 结算处，覆盖四块：
+
+```text
+今日天道  TrialPanel 章首 fact / 应战按钮 / 无题空态 + 候选轨迹
+          CelestialView 总账试炼格 / 页签朱点 / 先手 / useToday 日号
+          HomeView 门径「今日天道未做」/ dailyPending
+日课      HomeView 未做叠 / 已成叠 / 进度环 / 全清印 / 今日已毕
+          core/progress:checkDaily / track / rolloverDailyIfNeeded
+换期      todayStr / todayNumber / dayOfLocalMs 同一本地日；
+          marketBounty 的「换榜后可再接」；日课换期与周期心跳
+新 helper marketBounty / soulLedger / titlesDesk / useToday 的零态与坏输入
+```
+
+真值来源只用 core 的公开函数与真 Pinia：`dailyRowsOf` / `dailyStateOf` /
+`dailyCandidates` / `dailySkipNote` / `todayChallenge` / `undertakeDaily` /
+`marketOverview` / `soulOverview` / `titleEntryState` / `petEntryState`。
+界面判定一律回到 `.vue` 源码行，不以截图代替。
+
+先查了前几轮档案：`dailyChallengeRollover.spec.ts`（无题日与日钟）、
+`dailySettleOrder.spec.ts`（先结算再换期）、`dailyRolloverFuzz` 与
+`formal/dailyRolloverLaws`（F83/F84、DR-1~DR-11）、`dailyClockLaws`（DC 组）、
+`invariants.md` 第三十六至三十八组与 `property-tests.md` 第四十八至五十批。
+已登记边界（B89 无题日、B90 30 秒显示延迟、B18 满级换板多一条、B20 重铸计
+`upgrades`、B91 无道途静默）没有重报为新缺陷。
+
+## 六十四、审计表
+
+行号均按基线 `5b51e4de`（`git show HEAD:<file>`）核对；当前未提交并行改动另见 §69.4。
+
+| # | 界面 / 读数 | 源码位置 | 判定 / 结算侧 | 结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 今日天道章首 fact：今日已成 / 今日待战 / 今日无题 / 待择道途 | `TrialPanel.vue:16-21` | `daily` 由 `unlocked && daoPath` 生成；未选道途与无题日分开 | 一致 |
+| 2 | 今日天道 `:disabled` | `TrialPanel.vue:38` | `endgame.dailyDoneDay === daily.day \|\| challengeDaoShort > 0`，与 `undertakeDaily` 的两道门同源 | 一致 |
+| 3 | 今日天道按钮文案 | `TrialPanel.vue:41-42` | 基线先判 `challengeDaoShort > 0`、后判 `dailyDoneDay === daily.day`；`undertakeDaily` 对已成日抛「今日天道已了,明日再会」 | **真缺陷 65.2** |
+| 4 | 今日天道无题空态与候选轨迹 | `TrialPanel.vue:63-84`；`CelestialView.vue:542-544` | `todayChallenge` 返回 null 且已择道途 → 16 条 `dailyCandidates` 全驳回；`dailySkipNote` 为 null | 一致（R6） |
+| 5 | 今日天道章首 / 卡片「赏 N」 | `TrialPanel.vue:33` | 数值取 `daily.verdict.reward`，与 `undertakeChallenge` 发赏同源；仅省略「道源」单位 | 观察（见 67.7） |
+| 6 | 天界总账试炼格：今日可应 / 今日已成 / 今日无题 / 择道后开题 | `CelestialView.vue:589-593`、`:626` | `celestialOverview.dailyState` 只有 ready/done/unavailable；`unavailable` 再按 `daoPath` 分无题 / 未择道 | 一致 |
+| 7 | 天界页签朱点（试炼册） | `CelestialView.vue:741-748` | `!!daily && dailyDoneDay !== daily.day`；无题 / 未择道不亮 | 一致 |
+| 8 | 天界先手（今日天门） | `CelestialView.vue:642-704` | ready 报界名 / 赏 / 可行 / 掠过注记；done 报再炼去向；无题日不伪装成已做或可应 | 一致（不误报） |
+| 9 | 首页门径「今日天道未做」 | `HomeView.vue:513-516`、`:436` | `major >= WORLD_BREAK_MAJOR && daoPath && !!d && dailyDoneDay !== d.day`；无题日返回 false | 一致 |
+| 10 | 今日天道跨零点后 ≤30s 的旧题按钮 / 提示 / 朱点 / 总账 | `useToday.ts:32-35`；`TrialPanel.vue` / `CelestialView.vue` | 核心 `undertakeDaily` 先校验 `daily.day === todayNumber()`，返回 null、不扣不发并 toast「今日天道已换题,旧题作废」 | 既有边界 B90 复核 |
+| 11 | 今日天道应战按钮（跨日旧题窗口内） | `TrialPanel.vue:38-43`、`:915-918` | 旧题未完成时按钮仍可点 → 被核心拒绝；旧题已完成时按钮置灰；均为显示延迟，无资源变化 | 既有边界 B90（R7） |
+| 12 | 日课「未做」叠赏格 `得 ...` | `HomeView.vue:307` | 预览取当前 `playerTier()`，完成时 `grantReward` 也用当时 `playerTier()`（`progress.ts:111`） | 一致（预览） |
+| 13 | 日课「已成」叠赏格 `得 ...` | `HomeView.vue:380` | `rewardText(t.reward)` 用**此刻**层级（`progress.ts:181-183`），不是完成那一刻的实发额 | **真缺陷 65.1** |
+| 14 | 日课「今日已毕 / 日课已结」印 | `HomeView.vue:262-280`、`:392-395`、`:692-693` | `dailyAllDone = dailyRows.length > 0 && dailyRows.every(r => r.done)`；`done` 来自本期 `claimed` | 一致（当日内） |
+| 15 | 日课进度环 / `N/8` / 两叠行号 | `HomeView.vue:255`、`:270-276`、`:294-390`、`:706-714` | 全读 `dailyRowsOf(dailyStateOf(quests.daily), quests.counters, player.atMaxRealm)`；`ordinal` 用原始序 | 一致 |
+| 16 | 日课自动领取 / 无「待领」态 | `progress.ts:355-374`、`:370` | `checkDaily` 先 `settleDailies` 再落账、`grantReward(def.reward, true)` 并发「日课已成」toast；`track` 每次都检查 | 一致（R7/既有 DR） |
+| 17 | 日课跨零点首笔 `track` | `progress.ts:386-403`、`:398` | `rolloverDailyIfNeeded()` 在 `inc` 之前；基准停昨日结束计数，本次只计今日，昨日未完成不发赏 | 一致（DR-1~DR-5 / R8） |
+| 18 | 首页日课卡在换期前（跨零点 ≤30s） | `HomeView.vue:687-714`（无 `today` 依赖）；`engine.ts:325-329` | `dailyRowsOf` 只读 `quests.daily`；周期换期每 30s 一次，`track` 时立即换期；换期前仍按昨日账算 | **边界 66.1** |
+| 19 | 满级换板（`d_break`→`d_soul`）当天 | `engineDailies.ts:42-57`、`stores/quests.ts:354-362` | 换板按调用时 `atMaxRealm` 选板，状态 `period`/`base` 沿用；当天换板可能多领一条 | 既有边界 B18（未改判） |
+| 20 | 坊市悬赏章首 / 账格 / 市桥图零态 | `ui/marketBounty.ts:46-76`；`MarketView.vue:942-947`、`:200-208`；`MarketArcade.vue:83` | 有单全交：`openBounties = 0` → 「本榜 已交完 · 换榜后可再接」、`total = ""`、市桥图「赏 已尽」；数字真值同为 0 | 一致（有单全交；空订单见 66.2） |
+| 21 | 坊市悬赏仍有未交单 | `ui/marketBounty.ts:62-75`、`MarketView.vue:200-208` | 章首仍「可交 N / M 单」；`detail` 有可一键交时报单数；与 `marketOverview` 同源 | 一致 |
+| 22 | 器魂「两处门径」章首 fact 与账格 total | `ui/soulLedger.ts:31-47`；`SoulsView.vue:187`、`:789` | 可凝为 0 → 「散 N 缕 · 暂无可凝」，账格 `total = ""` 由 `LedgerTally` 隐藏 `/0`；可凝 >0 时 `N/M` 与 `soulOverview` 同源 | 一致（已守） |
+| 23 | 名号 / 灵兽空态与双契总览 | `ui/titlesDesk.ts:41-70`；`TitlesView.vue:94`、`:345` | 0 持有指真实入口；>0 未佩 / 未伴才指谱；`nameBeastMeter` 夹取并 `complete` 只在总数 >0 且全收时为真 | 一致（已守） |
+| 24 | 名号行三态 / 灵兽行四态 | `ui/titlesDesk.ts:74-110`；`TitlesView.vue:649-655`、`:741-748` | 灵兽先判 `owned` 再判 `active`；名号先判 `worn` 再判 `owned`；正常档由 `player.sanitize()` 清未拥有 `titleId` | **边界 66.3**（helper 不对称） |
+| 25 | 响应式日号 `useToday` / 可起停日钟 | `composables/useToday.ts:20-35` | `useNow(30s)` 走 `useGameClock`，挂载起表、卸载收表、`enginePaused` 冻结；`createTodayClock` 供测试与非常规挂载点 | 一致（窗口见 B90；暂停冻结见 67.6） |
+
+## 六十五、真缺陷（新发现，已先报告 Lead，未擅自改产品）
+
+> 以下两条均为基线 `5b51e4de` 的读数；并行修复与复核见 §69.4。
+
+### 65.1 日课「已成」行灵石赏格随当前境界漂移
+
+**界面。** 首页日课分两叠，已完成的行收进 `data-home-done-stack-body`：
+
+```text
+HomeView.vue:369-380  v-for="t in dailyDoneRows"
+  line 380            <span>得 {{ rewardText(t.reward) }}</span>
+```
+
+**结算。** 日课在 `track()` 内由 `checkDaily()` 自动结算：
+
+```text
+progress.ts:111   stoneByTier(playerTier(), bundle.stoneTier)   ← 发赏时的层级
+progress.ts:181   rewardText(bundle) → rewardTextAtTier(bundle, playerTier()) ← 此刻的层级
+```
+
+日课 8 条里只有 `d_kill`（「每日斩妖」）带 `stoneTier: 20`（`data/quests.ts:323`）。
+玩家在低境界完成它，之后只要**当天破境或转世**，`playerTier()` 就变了，而
+`HomeView.vue:380` 重算文案时不读「完成那一刻」的层级 —— 已成行显示的是按新层级
+折出来的数字，不是账上实际到账的数。
+
+**同仓已有正确对照。** 成就页早就为同一问题记了达成时层级：
+
+```text
+progress.ts:216                useQuestsStore().recordAchievedTier(def.id, playerTier())
+CollectionView.vue:674         rewardTextAtTier(row.def.reward, quests.achievedTiers[row.def.id] ?? 1)
+```
+
+注释写明「各成就达成那一刻的掉落层级(灵石实发=该 tier 折实;成就页据此重排不掉价)」。
+日课侧没有这一半，故同一个 `rewardText` 在成就页是实发额，在日课已成行却会变成
+「当前层级重定价」。
+
+**可达性。** 正常游玩即可：每日先斩 15 妖（`d_kill` 结算），再破境 / 转世；
+`HomeView.vue:248` 的日课卡持续显示到本日结束，点开「已成 N 笔」就能看到这一行。
+不依赖坏档，也没有资源损失 —— 是纯展示读数与实发不同源。
+
+**实测（R1）。** 真 Pinia、假时钟 2027-06-25、`player.major = 0 / sub = 0`（tier 1），
+`track("kills", 15)` 后实发 `灵石 24`，完成时成行文案也是「灵石 24」；把
+`player.major` 置 5（tier 11）后，`rewardText(d_kill.reward)` 变为「灵石 1.471万」，
+而资源账上仍是 24。
+
+**建议。** 在日课结算时记下达成层级（与既有 `achievedTiers` 同形，如
+`daily.doneTiers`），已成行按该层级折实；未做行继续用当前层级预览即可。
+注意换期时要清空这份记录，旧档没有该栏时退回当前层级或最低档（方向要偏少，
+不编造更多实发）。
+
+### 65.2 今日天道「已成 + 道源不足」时按钮只报「尚差 15 道源」
+
+**界面（基线 `5b51e4de`）。** `TrialPanel.vue:38-43`：
+
+```text
+:disabled="endgame.dailyDoneDay === daily.day || challengeDaoShort > 0"
+<template v-if="challengeDaoShort > 0">尚差 {{ challengeDaoShort }} 道源</template>
+<template v-else-if="endgame.dailyDoneDay === daily.day">今日已成,明日再会</template>
+<template v-else>应 战(道源 {{ CHALLENGE_ENTRY_COST }})</template>
+```
+
+`disabled` 的两个门都对，但文案先把「尚差道源」摆出来。玩家今天已经应战过、
+随后把道源花在远征 / 试炼 / 熔炉等处，回到试炼册时看到的是：
+
+```text
+壹 今日天道              今日已成
+今日界 · 凶险 · 可行 2/6 · 赏 57
+[尚差 15 道源]（置灰）
+```
+
+**结算侧。** `undertakeDaily` 先查日号，再查 `endgame.dailyDoneDay === daily.day`：
+`dailyChallenge.ts:122-125` 抛的是「今日天道已了,明日再会」。即使补足 15 道源，
+今天也不能再应战，真正挡住动作的是「今日已了」而不是缺 15 道源。
+
+**同面板的句式。** 同文件另外三个入口都把**不可行原因**排在差额前：
+
+```text
+TrialPanel.vue:117  !endgame.daoPath → 先择道途（不管道源够不够）
+TrialPanel.vue:283  !endgame.daoPath → 先择道途
+TrialPanel.vue:534  !endgame.daoPath → 先择道途
+```
+
+而天天道这一处把「今日已了」放到了短差之后，和同面板的入口规则相反。
+第五轮表 #10 当时只核了 `disabled` 门与两种文案各自成立，没有核两者同时为真时的
+优先级；本轮把它改判为低危文案真缺陷（无资源损失，页首 fact 仍显示「今日已成」；
+但玩家会以为补道源就能再战）。
+
+**实测（R2）。** 真 Pinia：假时钟 2027-06-25、`dailyDoneDay = 20270625`、
+`daoSource = 0`、`daily = todayChallenge(20270625)`；按钮条件算得
+`done = true / short = 15 / disabled = true`，文案为「尚差 15 道源」；调用
+`undertakeDaily(daily)` 返回 `null`，toast 是「今日天道已了,明日再会」，
+道源仍 0。
+
+**建议。** 文案顺序与 `disabled` 的不可行原因一致：先判
+`endgame.dailyDoneDay === daily.day` → 「今日已成,明日再会」，再判
+`challengeDaoShort > 0` → 「尚差 N 道源」。
+
+## 六十六、边界（只登记，未改）
+
+### 66.1 跨零点后首页日课卡在换期前仍报昨日全清
+
+`HomeView.vue:687-714` 的 `dailyRows` 只依赖 `quests.daily` / `quests.counters` /
+`player.atMaxRealm`，**不依赖 `today`**。在线时周期换期每 30 秒一拍
+（`engine.ts:325-329`），`track` 时先换期（`progress.ts:398`），故正常在线窗口
+最多 30 秒；但只读页（`App.vue:391-394`）不启引擎心跳，空跨零点时不会有换期。
+
+**实测（R5）。** 假时钟 2026-12-14 23:59，日课板写为全 8 条 `done`；跳到
+2026-12-15 00:00:05 且尚未换期时，`dailyRowsOf` 仍 8/8 done、`dailyAllDone`
+仍为 true（页面仍显示「今日已毕」「日课已结」）；调用 `rolloverDailyIfNeeded()`
+后日期变 2026-12-15、done 归 0、8 条全部重开。
+
+与 B90 同族：核心已拒绝旧日动作、本次首笔 `track` 已先换期，只是纯显示延迟。
+若 Lead 想消灭在线窗口，可让日课卡也依赖 `useToday()`；只读页建议维持快照语义，
+但在文档里说明其日课卡不随跨日刷新。
+
+### 66.2 `bountyDeskFields` 把「0 张订单」说成「已交完」
+
+第七轮新增的 `ui/marketBounty.ts` 只用 `openBounties <= 0` 作为零态条件：
+
+```text
+marketBounty.ts:50-60  open === 0 → label 本榜 / value 已交完 /
+                       suffix 「· 换榜后可再接」/ detail 「本期已交完 · 换榜后可再接」
+```
+
+但 `openBounties` 是未交单数，**0 张订单时也是 0**；`MarketView.vue:1011` 的正文空态
+在同一条件下写的却是「悬赏板空着 —— 商号还没挂单，下个时辰自会换新。」
+同时 `MarketArcade.vue:83` 的 caption 会把 0 写成「赏 已尽」（把它们都当成已交完）。
+
+**实测（R3）。** 纯函数 `marketOverview([{ sold: false }], [], HOLDINGS, 0)` 返回
+`openBounties: 0`；`bountyDeskFields` 给出 `label: "本榜" / value: "已交完" /
+detail: "本期已交完 · 换榜后可再接"`，与空板的「悬赏板空着」直接冲突。
+
+**可达性。** 正常在线 `MarketView` 在挂载时调用 `bounty.sync()` 换新，故
+大多数时候只是首帧前后的瞬时；但只读页跳过 `sync()`，如果存档的订单表为空
+（新档尚未开过市、或坏档 `sanitize` 把订单清空），它会长期显示「本榜 已交完」
+配「悬赏板空着」。属于边界，不按真缺陷修；若要收口，`bountyDeskFields` 需要
+知道订单总数（「有 4 张且全交完」才说已交完，0 张说「未开榜」）。
+
+### 66.3 `titleEntryState` 不守拥有权，与 `petEntryState` 不对称
+
+`ui/titlesDesk.ts:74-80` 的名号三态：
+
+```text
+if (row.worn) return "佩戴中";   ← 不看 owned
+if (row.owned) return "已收藏";
+return "未获得";
+```
+
+而 `ui/titlesDesk.ts:90-99` 的灵兽四态明确先守卫拥有权（注释写「没结的缘不认相伴
+标记 —— 旧档里留着标记也不发明一段相遇」）：
+
+```text
+if (!row.owned) return "未结缘";
+if (row.active) return "相伴中";
+...
+```
+
+**实测（R4）。** 纯函数 `titleEntryState({ owned: false, worn: true })` 返回
+`{ state: "active", mark: "佩", label: "佩戴中" }`，而
+`petEntryState({ owned: false, active: true })` 返回 `{ state: "locked", mark: "未",
+label: "未结缘" }`。真 Pinia 中 `player.setTitle(TITLES[0].id)` 也是无守卫写入
+（`stores/player.ts:612-614`），`TitlesView.vue:649` 的 `worn` 只比 id、未与
+`owned` 取交集。
+
+**为什么只是边界。** 正常读档由 `player.sanitize()`（`stores/player.ts:1296-1301`）
+把未拥有的 `titleId` 清掉；`TitlesView` 的佩戴按钮只给 `row.owned` 的行渲染；
+`player.setTitle` 目前只有该按钮一处调用。故正常路径不可达，只有越权直写 / 坏档
+在 sanitize 之前才会出现「佩戴中 + 未获得」；F31（`property-tests.md:2378`）
+修的是 store 的 sanitize，不是这个 helper 的防御。建议若顺手改，让名号态与灵兽态
+同一顺序（先 `owned`）。
+
+### 66.4 既有边界 B90 复核仍成立
+
+`useToday.ts:32-35` 走 `useNow(30s)`，跨零点后 ≤30s 内界面仍可能拿着昨日
+`daily`（显示昨日题、朱点、总账、按钮可点性都不刷新）；核心已由 F84 在
+`undertakeDaily` 入场拒绝旧题（本次 R7 复核），不扣道源、不发赏、不写完成日。
+这是 `property-tests.md` 的 B90 与本文件第五轮已登记边界，本轮不重报。
+
+## 六十七、误报排除 / 已守复核
+
+### 67.1 无题日 2027-06-26：四块界面口径都同源
+
+假时钟 2027-06-26、已择道途、昨日已成（`dailyDoneDay = 20270625`）：
+
+```text
+todayNumber()            20270626
+todayChallenge(day)      null
+dailyCandidates(day)     16 条，全 rejected 非空；末条 index 15
+dailySkipNote(day)       null（不报「掠过 N 处」）
+celestialOverview        dailyState = "unavailable"（不是 done）
+Home dailyPending        !!d && dailyDoneDay !== d.day → false（不亮「今日天道未做」）
+TrialPanel 章首          daily null && daoPath → 「今日无题」，不误报「待择道途」
+试炼总账 detail          dailyStateText → 「今日无题」
+页签朱点                只有 !!daily && dailyDoneDay !== day → 无题日不亮
+```
+
+实测 R6 输出：`dailyState: "unavailable"`、`attempts: 16`、末条
+`{ index: 15, worldId: "wuxiang", rejected: "此局形同虚设,不配称为挑战" }`。
+2030-01-09 的无题日边界由 `dailyRolloverLaws` / `dailyChallengeRollover.spec` 与
+第四十九批全量扫描守着，不是缺陷。
+
+### 67.2 跨日旧题拒绝：核心门序正确
+
+假时钟 2027-06-27，玩家持 2027-06-25 的旧题、`daoSource = 100`：调用
+`undertakeDaily(stale)` → `null`，道源仍 100，`dailyDoneDay` 仍 `null`，
+toast「今日天道已换题,旧题作废」（R7）。门在 `dailyChallenge.ts:118`，在
+check done、扣费、发赏之前；`dailyUndertakeFuzz` / DR-6 / DR-11 全绿。
+
+### 67.3 日课跨零点首笔 `track`：先换期再记数
+
+本轮未新增产品改动，直接复跑既有的 `dailyRolloverFuzz`（2026-12-14 23:59
+差一只 → 12-15 00:00:05 首笔击杀）与 `formal/dailyRolloverLaws`（DR-1~DR-11）：
+昨日差 1 不被今天补完、不发昨日赏、`base` 停在昨日结束计数、本次只计今日。
+`dailySettleOrder.spec` 的「先结算再落账、换期只在日期变了时做」仍绿。
+
+### 67.4 悬赏「已交完」零态：有单全交时正确
+
+`marketOverview` 给四张订单全 `claimed: true` → `openBounties = 0`、
+`claimableBounties = 0`；`bountyDeskFields` 输出：
+
+```text
+label 本榜 / value 已交完 / suffix " · 换榜后可再接" /
+tallyValue 0 / total "" / tallyUnit 单可交 / detail "本期已交完 · 换榜后可再接"
+```
+
+章首 `data-market-book-value=0`、`data-market-book-total=""`，账格 `total=""` 由
+`LedgerTally` 隐藏分母，市桥图「赏 已尽」。这是第七轮 §56 的修复目标，仍成立；
+「0 张订单」是另一种输入，单列为边界 66.2。
+
+### 67.5 器魂零可凝 / 名兽空态：仍守
+
+`soulGatewayFact(0, { refinableCount: 0 })` → 「散 0 缕 · 暂无可凝」，
+`soulRefineTallyTotal(0)` → `""`；`soulTallyFields.spec` 7 条全绿（含上锁件使
+`refinableCount = 0` 的真 core 用例）。`titleEmptyCopy(0)` / `petEmptyCopy(0)`
+分别指成就 / 历练际遇；`nameBeastMeter` 的夹取、`complete` 三态守卫仍成立
+（`titlesDesk.spec` 14 条全绿）。
+
+### 67.6 `useToday` 的暂停冻结与无道途 / 无题日分支：不是缺口
+
+`useToday` 经 `useNow` 走 `useGameClock`，`enginePaused` 时冻结（`useNow` /
+`useGameClock` 的注释与 `useGameClock.spec`）；重置 / 导入确认期间不切题是设计。
+`createTodayClock` 可独立起停、默认 30s、供测试与非常规挂载点，不等同于组件日钟；
+当前无非测试消费点，不按缺陷。未择道途时 `undertakeDaily` 静默返回 null 是既有
+B91，界面不展开今日天道入口（`daily` 本身为 null），不可达。
+
+### 67.7 观察：`TrialPanel` 的「赏 N」单位省略
+
+`TrialPanel.vue:33` 的今日天道 meta 写「… · 赏 {{ daily.verdict.reward }}」，而
+`CelestialView.vue:667` 的先手写「赏 N 道源」、`TrialPanel.vue:522` 的挑战书写
+「赏 道源 N」。数值都是同一个 `verdict.reward`，没有结算分叉；只是同一页上
+同一种货币有两种写法。只记录，不按缺陷修（“赏 45”在「道源」牌价语境里可读）。
+
+## 六十八、可执行最小复现
+
+以下探针在基线 `5b51e4de` 的干净工作区运行（临时探针，跑完已删），
+使用真 Pinia、假时钟与 core / ui 公开纯函数。命令：
+
+```bash
+cd /workspace/xian
+# 将下方各段写入临时 spec 后：
+bunx vp test run <临时 spec>
+```
+
+### R1（真缺陷 65.1）：已成日课赏格随当前 tier 漂移
+
+```ts
+vi.useFakeTimers();
+vi.setSystemTime(new Date(2027, 5, 25, 9, 0, 0));
+resetPinia();
+useUiStore();
+const player = usePlayerStore();
+const quests = useQuestsStore();
+const resources = useResourcesStore();
+quests.setAchieved(ACHIEVEMENTS.map((a) => a.id));
+quests.setMainIndex(MAIN_QUESTS.length);   // 隔离成就 / 主线奖励通道
+player.major = 0; player.sub = 0;
+const before = toNum(resources.spiritStone);
+track("kills", 15);
+const actuallyGranted = toNum(resources.spiritStone) - before; // 24
+const kill = dailyRowsOf(dailyStateOf(quests.daily), quests.counters, player.atMaxRealm)
+  .find((r) => r.id === "d_kill")!;
+expect(kill.done).toBe(true);
+expect(rewardText(kill.reward)).toBe(`灵石 ${formatGN(actuallyGranted)}`); // 灵石 24
+player.major = 5;                           // 破境后 tier 11
+expect(rewardText(kill.reward)).toBe("灵石 1.471万"); // 实际仍为 24
+```
+
+实测结果：
+
+```text
+P1 at completion   { actuallyGranted: 24, shownOnComplete: "灵石 24" }
+P1 after breakthrough { shownAfterBreakthrough: "灵石 1.471万" }
+```
+
+### R2（真缺陷 65.2）：今日已成 + 短差时按钮只报尚差
+
+```ts
+vi.setSystemTime(new Date(2027, 5, 25, 12, 0, 0));
+const player = usePlayerStore();
+const endgame = useEndgameStore();
+player.major = 9; player.sub = 0;
+endgame.daoPath = "sword"; endgame.daoSource = 0;
+endgame.dailyDoneDay = 20270625;
+const daily = todayChallenge(20270625)!;
+const done = endgame.dailyDoneDay === daily.day;       // true
+const short = Math.max(0, CHALLENGE_ENTRY_COST - endgame.daoSource); // 15
+const label = short > 0 ? `尚差 ${short} 道源` : done ? "今日已成,明日再会" : "应 战";
+expect(label).toBe("尚差 15 道源");
+expect(undertakeDaily(daily)).toBeNull();
+expect(useUiStore().toasts.at(-1)!.text).toContain("今日天道已了,明日再会");
+```
+
+实测输出：
+
+```text
+P2 trial button { done: true, short: 15, disabled: true, label: "尚差 15 道源" }
+P2 real rejection toast 今日天道已了,明日再会
+```
+
+### R3（边界 66.2）：0 张订单被说成已交完
+
+```ts
+const HOLDINGS = { herbs: 0, ore: 0, pills: {}, bagTiers: [] };
+const pulse = marketOverview([{ sold: false }], [], HOLDINGS, 0);
+const fields = bountyDeskFields(pulse);
+expect(pulse.openBounties).toBe(0);
+expect(fields).toMatchObject({
+  label: "本榜", value: "已交完", suffix: " · 换榜后可再接",
+  tallyValue: 0, total: "", tallyUnit: "单可交",
+  detail: "本期已交完 · 换榜后可再接",
+});
+expect(readSource("src/views/MarketView.vue")).toContain("悬赏板空着");
+```
+
+实测：`label` 为「本榜」、`value` 为「已交完」、`detail` 为「本期已交完 · 换榜后可再接」；
+而正文空态读「悬赏板空着 —— 商号还没挂单，下个时辰自会换新。」
+
+### R4（边界 66.3）：名号态不守 owned
+
+```ts
+expect(titleEntryState({ owned: false, worn: true }))
+  .toEqual({ state: "active", mark: "佩", label: "佩戴中" });
+expect(petEntryState({ owned: false, active: true }))
+  .toEqual({ state: "locked", mark: "未", label: "未结缘" });
+const player = usePlayerStore();
+player.setTitle(TITLES[0]!.id);          // 真 Pinia：setTitle 无拥有守卫
+expect(useQuestsStore().titlesOwned).not.toContain(TITLES[0]!.id);
+```
+
+实测：名号 `{ state: "active", mark: "佩", label: "佩戴中" }`；灵兽
+`{ state: "locked", mark: "未", label: "未结缘" }`。正常读档的 `player.sanitize()`
+会清掉越权 `titleId`，故只登记。
+
+### R5（边界 66.1）：跨零点未换期时首页仍报日课全清
+
+```ts
+vi.setSystemTime(new Date(2026, 11, 14, 23, 59, 0));
+const quests = useQuestsStore();
+const counters = Object.fromEntries(DAILY_TASKS.map((t) => [t.counterKey, t.target]));
+quests.$patch({
+  counters,
+  daily: { date: todayStr(), base: {}, done: DAILY_TASKS.map((t) => t.id) },
+});
+vi.setSystemTime(new Date(2026, 11, 15, 0, 0, 5));
+// 未调 track、未轮到 30s 周期换期
+dailyRowsOf(dailyStateOf(quests.daily), quests.counters, false).every((r) => r.done);
+// true；quests.daily.date 仍是 "2026-12-14"；Home 会显示「今日已毕」
+rolloverDailyIfNeeded();
+// date → "2026-12-15"，done 清空，0/8
+```
+
+实测输出：
+
+```text
+P5 stale daily card { yesterday: "2026-12-14", today: "2026-12-15", midDone: true, dateStill: "2026-12-14" }
+P5 after rollover   { date: "2026-12-15", done: 0, total: 8 }
+```
+
+### R6（误报复核）：无题日口径同源
+
+```ts
+vi.setSystemTime(new Date(2027, 5, 26, 12, 0, 0));
+player.major = 9; endgame.daoPath = "sword"; endgame.dailyDoneDay = 20270625;
+expect(todayNumber()).toBe(20270626);
+expect(todayChallenge(20270626)).toBeNull();
+expect(dailyCandidates(20270626)).toHaveLength(16);
+expect(dailyCandidates(20270626).every((a) => a.rejected !== null)).toBe(true);
+expect(dailySkipNote(20270626)).toBeNull();
+// celestialOverview({ ..., daily: null, dailyDoneDay: 20270625 }).dailyState === "unavailable"
+// Home dailyPending = !!d && dailyDoneDay !== d.day === false
+```
+
+实测：
+
+```text
+P6 no-topic day { dailyState: "unavailable", attempts: 16,
+  lastAttempt: { index: 15, worldId: "wuxiang", rejected: "此局形同虚设,不配称为挑战" } }
+```
+
+### R7（误报复核）：跨日旧题被核心拒绝
+
+```ts
+vi.setSystemTime(new Date(2027, 5, 27, 12, 0, 0));
+player.major = 9; endgame.daoPath = "sword"; endgame.daoSource = 100;
+endgame.dailyDoneDay = null;
+const stale = todayChallenge(20270625)!;
+expect(undertakeDaily(stale)).toBeNull();
+expect(endgame.daoSource).toBe(100);
+expect(endgame.dailyDoneDay).toBeNull();
+expect(ui.toasts.at(-1)!.text).toContain("今日天道已换题,旧题作废");
+```
+
+实测：
+
+```text
+P7 stale topic { result: null, toast: "今日天道已换题,旧题作废", daoSource: 100, doneDay: null }
+```
+
+### R8（误报复核 · 既有判据）：日课跨零点首笔 `track`
+
+既有 `dailyRolloverFuzz.spec.ts` / `formal/dailyRolloverLaws.spec.ts` 的 DR-1~DR-5
+覆盖 3,652 个本地日界与 19 个 CounterKey、两套日课板；本轮复跑全绿，未重复写探针。
+
+## 六十九、运行结果与范围证据
+
+### 69.1 本轮实际跑过的
+
+```text
+基线临时探针 src/core/tmpAudit8.spec.ts（P1~P7，真 Pinia / 纯函数）
+  7 passed（退出码 0）；跑完已删除
+相关既有 spec 批（22 文件，基线 / 并行修复前）
+  dailyChallengeRollover / dailyCandidateTrace / formal:dailyClockLaws /
+  formal:dailyRolloverLaws / property:dailyTrackRolloverResidual /
+  property:dailyUndertakeGuardResidual / fuzz:dailyRolloverFuzz /
+  fuzz:dailyUndertakeFuzz / fuzz:dailyChallengeScanFuzz / dailySettleOrder /
+  engineDailyParity / apexCultivation / celestialOverview / endgameHomeReach /
+  rewardReachability / homeDesk / celestialDesk / dailySettle / titlesDesk /
+  marketDesk / soulTallyFields / soulDesk
+  22 passed / 204 passed（15.90s，退出码 0）
+并行修复后复跑（23 文件，含改动方的 src/core/dailyRewardTier.spec.ts）
+  src/core/dailyRewardTier.spec.ts 3 passed（35ms）
+  23 passed / 207 passed（17.83s，退出码 0）
+并行修复验证探针 src/core/tmpAudit8b.spec.ts（3 条，跑完已删除）
+  3 passed；已成行按完成时 tier 折实（formatGN 为「灵石 1.471万」），未做行预览是当前 tier 的「灵石 24」
+bun run type-check（vue-tsc -b）
+  exit 0（并行修复前后各跑一次；最终状态同 exit 0）
+```
+
+### 69.2 没跑的
+
+全量 `vp test`、真浏览器门（`layout-check` / `ui-smoke`）、git 提交与推送
+不在本轮范围；本轮未改产品，故未做旧实现注入（R1/R2 在基线上已由探针直接给出）。
+
+### 69.3 范围证据
+
+- 本任务只追加 `docs/verification/copy-vs-settlement.md`；临时探针与临时产物已清理；未提交 git。
+- 读过的源码面：`src/views/{HomeView,CelestialView,MarketView,TitlesView,SoulsView}.vue`、
+  `src/components/celestial/{TrialPanel,CelestialGateMap}.vue`、
+  `src/components/market/MarketArcade.vue`、`src/ui/{marketBounty,soulLedger,titlesDesk}`、
+  `src/composables/{useToday,useNow,useGameClock,useDaoEntry}.ts`、
+  `src/core/{dailyChallenge,progress,engineDailies,celestialOverview,challenge}.ts`、
+  `src/stores/{quests,endgame,bounty,player}.ts`、`src/utils/time.ts`、`src/App.vue`。
+- 既有结论复核：本文件第五轮表 #10、第六轮 §48.4、第七轮 §54~§56；
+  `docs/verification/invariants.md` 第三十六至三十八组；
+  `docs/verification/property-tests.md` 第四十八至五十批（B18/B20/B89/B90/B91）。
+
+### 69.4 并行改动复核（截至本报告写入时）
+
+审计开始时工作区干净、HEAD = `5b51e4de`；R1~R7 的探针读数取自此干净基线。
+随后工作区出现**非本任务产生**的未提交改动（`src/components/celestial/TrialPanel.vue`、
+`src/core/progress.ts`、`src/stores/quests.ts`、`src/views/HomeView.vue`，以及未跟踪的
+`src/core/dailyRewardTier.spec.ts`），是在响应上面的报备。按只读审计口径，
+本任务没有修改这些文件。
+
+初版改动一度把 `dailyDoneReward` 接到未做叠（这就是并行改动中的改错位置）：
+
+```text
+HomeView.vue:307   v-for="t in dailyPendingRows"（未做叠）→ 被改成 dailyDoneReward(t)
+HomeView.vue:380   v-for="t in dailyDoneRows"（已成叠）   → 仍是 rewardText(t.reward)
+```
+
+当时新 spec 的两条源判据都抓不住这个改错位置：HomeView 那条只查包含
+`dailyDoneReward`（未做行已满足）；TrialPanel 那条
+`indexOf("endgame.dailyDoneDay === daily.day") < indexOf("challengeDaoShort > 0")`
+在修复前也成立（章首 fact 第 16 行先出现 done 判断）。已向 Lead 报备后，改动方已
+修正并收紧判据：
+
+```text
+HomeView.vue:307   rewardText(t.reward)       ← 未做行继续按当前层级预览
+HomeView.vue:380   dailyDoneReward(t)         ← 已成行按 doneTiers 折实
+TrialPanel.vue:41  v-if="endgame.dailyDoneDay === daily.day"（先于 short）
+progress.ts        checkDaily 记 doneTiers；rollover 清空；旧档 sanitize 保留合法记录
+dailyRewardTier.spec.ts  按 v-for 片段定位未做 / 已成两叠，不再全文首次 indexOf
+```
+
+截至本报告写入时复核：当前工作区 `dailyRewardTier.spec.ts` 3 passed、相关 23 文件
+207 passed、type-check exit 0；`HomeView.vue` 两处落点与上表一致。
+
+仍留一个旧档边界（不是新缺陷）：旧档缺 `doneTiers` 时，`dailyDoneReward` 回退
+`playerTier()`（当前层级），与成就页的 `achievedTiers[id] ?? 1`（偏少方向）不同；
+若一份升级前的旧档当天已完成日课、且玩家在升级前已继续破境，读入后那一行仍可能
+偏高。只影响老档展示；建议（未改）回退到最低档 1 或按未知处理。
+
+## 七十、判据建议与遗留
+
+1. **日课已成行实发额**：先 RED 再加「完成时记 tier、跨破境后已成行文案不变」；
+   UI 判据要按**已成叠**（`data-done-stack-body` 内）或直接挂到 `dailyDoneReward`
+   的调用点，不要只查文件里出现过函数名。换期清空记录、旧档回退方向偏低也要断言。
+2. **今日天道按钮优先级**：判据应按按钮块内两个 `template` 的先后 / 条件断言
+   （先 `dailyDoneDay === daily.day` 再 `challengeDaoShort > 0`），不要用全文件
+   首次 `indexOf`——章首 fact 也在前面出现同一个条件。
+3. **边界（等 Lead 裁决，不擅自扩修）**：
+   - 66.1 首页日课卡可考虑依赖 `useToday()`（在线窗口与 B90 同灭）；只读页是否保快照需产品裁决。
+   - 66.2 `bountyDeskFields` 若要区分空订单，应把订单张数并入它的输入（不要在视图再拼一套）。
+   - 66.3 `titleEntryState` 可向 `petEntryState` 对齐先守 `owned`（F31 的 helper 侧防线）。
+4. **不改**：无题日数据事实（2027-06-26 / 2030-01-09）、`useToday` 暂停冻结、
+   `TrialPanel` 的「赏 N」单位省略、B18/B20/B91 既有边界。

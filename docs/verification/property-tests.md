@@ -7751,3 +7751,14 @@ git status --short   本批：M docs/verification/property-tests.md
 590 / 565 两行）；`docs-check` 的全局 spec 总数会因本批新增 2 个文件（及并行任务
 的 1 个 formal spec）漂移：当前报全量 1151 → 1154、本作 1071 → 1074，
 `README.md` / `docs/development.md` 按范围留给 Lead 统一收口。
+
+## 第五十一批：日课已达层级与「已成」按钮优先级
+
+`dailyRewardTier.spec.ts`（3 条）覆盖第八轮审计的两条日课/天道 UI 缺陷：
+
+- 日课 `d_kill` 达成时记录 `daily.doneTiers[id] = playerTier()`；首页「已成」叠读
+  `rewardTextAtTier(t.reward, doneTiers[id])`，不再用当前境界重算。炼气期实发
+  灵石 24，升到化神后仍显示 24，不随境界漂移。换期清空 `doneTiers`。
+- 今日天道按钮先判 `dailyDoneDay === daily.day`，再判 `challengeDaoShort`：
+  「今日已成 + 道源不足」显示「今日已成,明日再会」，不再误报「尚差 15 道源」。
+- 旧档没有 `doneTiers` 时退回当前层级（仅显示，不影响已入账）。

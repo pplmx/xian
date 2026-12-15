@@ -377,7 +377,7 @@
             }}</span>
             <span class="home-daily__body">
               <span class="home-daily__copy line-through">{{ keepNumberUnit(t.desc) }}</span>
-              <span class="home-daily__reward tabular">得 {{ rewardText(t.reward) }}</span>
+              <span class="home-daily__reward tabular">得 {{ dailyDoneReward(t) }}</span>
             </span>
             <span class="home-daily__count tabular is-done">{{ t.progress }}/{{ t.target }}</span>
             <span class="home-daily__track" aria-hidden="true">
@@ -475,7 +475,7 @@ import { breakthroughInfo } from "@/core/breakthrough";
 import { qiEta } from "@/core/qiEta";
 import { useResourcesStore } from "@/stores/resources";
 import { formatDuration } from "@/utils/format";
-import { rewardText } from "@/core/progress";
+import { playerTier, rewardText, rewardTextAtTier } from "@/core/progress";
 import { modsText } from "@/data/statNames";
 import { isRetreating } from "@/core/earlyGameService";
 import { dailyRowsOf, dailyStateOf } from "@/core/engineDailies";
@@ -707,6 +707,9 @@ const dailyOrderedRows = computed(() =>
 );
 const dailyPendingRows = computed(() => dailyOrderedRows.value.filter((row) => !row.done));
 const dailyDoneRows = computed(() => dailyOrderedRows.value.filter((row) => row.done));
+/** 已成行的赏格按达成时记录的层级折实；旧档缺记录时才退回当前层级 */
+const dailyDoneReward = (t: { id: string; reward: Parameters<typeof rewardTextAtTier>[0] }) =>
+  rewardTextAtTier(t.reward, quests.daily.doneTiers?.[t.id] ?? playerTier());
 /** 「已达成」那一叠的开合 —— 与藏珍、洞府、道躯同一套:默认合着 */
 const dailyDoneOpen = ref(false);
 const dailyRatio = computed(() =>

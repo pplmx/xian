@@ -38,8 +38,8 @@
             :disabled="endgame.dailyDoneDay === daily.day || challengeDaoShort > 0"
             @click="goDaily"
           >
-            <template v-if="challengeDaoShort > 0">尚差 {{ challengeDaoShort }} 道源</template>
-            <template v-else-if="endgame.dailyDoneDay === daily.day">今日已成,明日再会</template>
+            <template v-if="endgame.dailyDoneDay === daily.day">今日已成,明日再会</template>
+            <template v-else-if="challengeDaoShort > 0">尚差 {{ challengeDaoShort }} 道源</template>
             <template v-else>应 战(道源 {{ CHALLENGE_ENTRY_COST }})</template>
           </button>
         </div>

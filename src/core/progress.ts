@@ -363,7 +363,12 @@ function checkDaily(): void {
     usePlayerStore().atMaxRealm,
   );
   if (settled.settled.length === 0) return;
+  const tier = playerTier();
   quests.setDailyState(dailyShapeOf(settled.state));
+  quests.recordDailyTiers(
+    settled.settled.map((row) => row.task.id),
+    tier,
+  );
   for (const row of settled.settled) {
     const def = dailyTaskDef(row.task.id);
     if (!def) continue;

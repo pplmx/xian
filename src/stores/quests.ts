@@ -55,10 +55,11 @@ export const useQuestsStore = defineStore(
     /** 各成就达成那一刻的掉落层级(灵石实发=该 tier 折实;成就页据此重排不掉价) */
     const achievedTiers = ref<Record<string, number>>({});
     const mainIdx = ref(0);
-    const daily = ref<{ date: string; base: Partial<Record<CounterKey, number>>; done: string[] }>({
+    const daily = ref<StoredDaily & { doneTiers?: Record<string, number> }>({
       date: "",
       base: {},
       done: [],
+      doneTiers: {},
     });
     const titlesOwned = ref<string[]>([]);
     const collections = ref<Record<CollectionCategory, string[]>>({
@@ -124,11 +125,21 @@ export const useQuestsStore = defineStore(
       // 钳回最后一条,读档后周期 checkMainQuest(条件恒真)又重发终章赏 —— 每次读档重复入账。
       const maxIdx = Math.max(0, MAIN_QUESTS.length);
       mainIdx.value = Math.min(Math.floor(asFiniteNumber(mainIdx.value, 0, 0)), maxIdx);
-      const d = asObjectOrNull<{ date?: unknown; base?: unknown; done?: unknown }>(daily.value);
+      const d = asObjectOrNull<{
+        date?: unknown;
+        base?: unknown;
+        done?: unknown;
+        doneTiers?: unknown;
+      }>(daily.value);
+      const done = asStringArray(d?.done);
+      const rawTiers = asNumberRecord(d?.doneTiers, 0);
       daily.value = {
         date: typeof d?.date === "string" ? d.date : "",
         base: asNumberRecord(d?.base, 0),
-        done: asStringArray(d?.done),
+        done,
+        doneTiers: Object.fromEntries(
+          Object.entries(rawTiers).filter(([id, tier]) => done.includes(id) && tier > 0),
+        ),
       };
       titlesOwned.value = uniqueKnown(asStringArray(titlesOwned.value), (id) => !!titleDef(id));
       /*
@@ -356,14 +367,24 @@ export const useQuestsStore = defineStore(
        * `atMaxRealm` 由调用方给,本 store 不读 player —— 与 `moment` 同一条纪律
        * (见上面那段注释):store 只算账,状态由外面递进来。
        */
-      daily.value = dailyShapeOf(
-        rolloverDailyBoard(dailyStateOf(daily.value), counters.value, period, atMaxRealm),
-      );
+      daily.value = {
+        ...dailyShapeOf(
+          rolloverDailyBoard(dailyStateOf(daily.value), counters.value, period, atMaxRealm),
+        ),
+        doneTiers: {},
+      };
     }
 
     /** 整份写回每日账(结算结果一次落账) */
     function setDailyState(state: StoredDaily): void {
-      daily.value = state;
+      daily.value = { ...state, doneTiers: { ...daily.value.doneTiers } };
+    }
+
+    /** 记录每笔日课达成时的掉落层级 —— 已成行按那一刻的赏格折实,不随当前境界漂移 */
+    function recordDailyTiers(ids: string[], tier: number): void {
+      const next = { ...daily.value.doneTiers };
+      for (const id of ids) next[id] = tier;
+      daily.value = { ...daily.value, doneTiers: next };
     }
 
     return {
@@ -399,6 +420,7 @@ export const useQuestsStore = defineStore(
       petMoments,
       rolloverDaily,
       setDailyState,
+      recordDailyTiers,
       sanitize,
     };
   },
