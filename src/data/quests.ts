@@ -87,7 +87,7 @@ export const MAIN_QUESTS: QuestDef[] = [
   q(
     "q_upgrade20",
     "千锤百炼",
-    "累计强化装备 20 次",
+    "累计强化或重铸装备 20 次",
     { type: "counter", key: "upgrades", value: 20 },
     { dust: 40 },
   ),
@@ -321,7 +321,7 @@ export const DAILY_TASKS: DailyTaskDef[] = [
   daily("d_pill", "每日服药", "今日服用 1 枚丹药", "pillsUsed", 1, { herb: 8 }),
   daily("d_explore", "每日历练", "今日完成 1 次历练", "explores", 1, { wudao: 4 }),
   daily("d_craft", "每日炼丹", "今日炼成 2 枚丹药", "pillsCrafted", 2, { wudao: 6 }),
-  daily("d_up", "每日炼制", "今日强化装备 3 次", "upgrades", 3, { dust: 12 }),
+  daily("d_up", "每日炼制", "今日强化或重铸装备 3 次", "upgrades", 3, { dust: 12 }),
   daily("d_break", "每日破境", "今日破境成功 2 次", "breakthroughs", 2, { wudao: 6 }),
   daily("d_boss", "每日斩将", "今日斩落王级妖邪 1 尊", "bossKills", 1, { wudao: 8 }),
   daily("d_equip", "每日鉴器", "今日获得 2 件装备", "equipsGained", 2, { wudao: 8 }),

@@ -307,7 +307,7 @@ describe("词条池 · 重铸候选与引擎同口径", () => {
   });
 });
 
-describe("边界（已登记，不改产品）：重铸计入 upgrades，而文案写「强化装备」", () => {
+describe("B20 已收口：重铸计入 upgrades，文案写「强化或重铸装备」", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     useLoreStore();
@@ -318,14 +318,12 @@ describe("边界（已登记，不改产品）：重铸计入 upgrades，而文�
   });
 
   /*
-   * B20：这不是数值错误，是**同一枚计数器的两种说法**。
-   * `core/reforge.ts` 成功重铸时 `track("upgrades")`；`data/counterText.ts` 把
-   * upgrades 叫「淬炼装备」，而成就要 `a_up30` / 主线 `q_upgrade20` / 日课 `d_up`
-   * 三处都写成「强化装备」。于是只重铸、从不强化的人也能推进这三处。
-   * 本用例钉住的是「现状接线」：若哪天把 track 从重铸里拿走，它变红，
-   * 提醒回来同步 B20 与那三处文案 —— 修复方向由 Lead 决定（改文案或改计数）。
+   * B20 收口：`core/reforge.ts` 成功重铸时 `track("upgrades")` 本来就是
+   * 产品口径；`a_up30` / `q_upgrade20` / `d_up` 三处文案已从「强化装备」
+   * 改为「强化或重铸装备」，与计数口径同源。
+   * 本用例仍钉住接线：若哪天把 track 从重铸里拿走，它变红。
    */
-  it("一次成功重铸让 upgrades +1，并使「累计强化 30 次」的成就进度前进", () => {
+  it("一次成功重铸让 upgrades +1，并使「累计强化或重铸 30 次」的成就进度前进", () => {
     const inventory = useInventoryStore();
     inventory.items = [
       {

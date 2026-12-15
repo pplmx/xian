@@ -124,8 +124,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     { stoneTier: 120 },
   ),
   ac("a_q8", "神物自晦", "获得一件神品装备", { type: "quality", rank: 8 }, { stoneTier: 200 }),
-  ac("a_up30", "小有心得", "累计强化 30 次", counter("upgrades", 30), { dust: 30 }),
-  ac("a_up100", "百炼成钢", "累计强化 100 次", counter("upgrades", 100), {
+  ac("a_up30", "小有心得", "累计强化或重铸 30 次", counter("upgrades", 30), { dust: 30 }),
+  ac("a_up100", "百炼成钢", "累计强化或重铸 100 次", counter("upgrades", 100), {
     titleId: "ti_baolian",
     dust: 80,
   }),
