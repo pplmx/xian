@@ -14,6 +14,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
 import { qualityDef } from "@/data/qualities";
+import { pillDef } from "@/data/pills";
 import { BOUNTY_REFRESH_SECONDS, type BountyKind, type BountySlot } from "@/data/bounty";
 import { equipBountyReward, generateBounty } from "@/core/bountyService";
 import { asArray, asFiniteNumber, asNonNegInt, asPrice } from "@/utils/saveShape";
@@ -85,6 +86,12 @@ export const useBountyStore = defineStore(
       const clean: BountySlot[] = [];
       for (const raw of asArray<unknown>(orders.value)) {
         if (!raw || typeof raw !== "object" || !("kind" in raw) || !isKind(raw.kind)) continue;
+        // 坏档丹单引用不存在的丹方：整张丢弃（与坊市货架同一口径），否则界面印
+        // 永久置灰的「需 N nope，缺 N」且永远交不了（B17）
+        if (raw.kind === "pill") {
+          const kindId = "kindId" in raw && typeof raw.kindId === "string" ? raw.kindId : "";
+          if (!pillDef(kindId)) continue;
+        }
         clean.push({
           // 占位:shape 过滤完统一重排 —— 坏档两张同号会让第二张永远交不了
           idx: clean.length,

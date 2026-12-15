@@ -2170,7 +2170,7 @@ F14/F15 覆盖，称号 / 成就另有 `titleLadder`、`titleProgress`、`titleR
 | --- | --- | --- | --- |
 | F30 | 灵根 / 五行 | **真缺陷，已修复（坏档）** | `player.sanitize()` 对 `linggen.roots[*].element` 只判 string，不判是不是 `ElementId`；`bogus` 修形后原样留下，人物页的 `ELEMENTS[root.element]` 与渡劫预览的 `ELEMENT_AFFINITY[el]` 取到 undefined 当场抛错 |
 | B16 | 悬赏 / 贡器 | **已修（视图整批同一版）** | `claimAllAuto` 先记 `board = bounty.orders`，逐单前板变即 break；回执改读 `claimWithReceipt` 实际入账，不再沿用旧单 reward |
-| B17 | 悬赏 / 贡器 | 边界（未修） | 坏档 pill 单的 `kindId` 认不得时 `sanitize()` 仍保留：「需 3 nope，缺 3」一直挂到换版；对照坊市货架修形会丢弃认不得的 `pillId` |
+| B17 | 悬赏 / 贡器 | **已修** | `bounty.sanitize` 对 `kind==="pill"` 且 `pillDef(kindId)` 不存在的整张丢弃（与坊市货架同口径），单号重排 |
 | B18 | 主线 / 日课 | 边界（未修） | 满级换板当天，先以非满级领完常规 8 条、再突破到 20 境圆满，满级新增的 `d_soul` 仍可结算 —— 那一天实际领到 9 条 |
 
 ### F30：坏档五行 id 不是 `ElementId`
@@ -2229,7 +2229,7 @@ claim(1) → "ok"      （before === orders.value，换版保护不再触发）
 触发。后果是替玩家交掉新板上没看过的货（灵草 / 玄铁 / 丹药类型可能已换）、总账提示
 沿用旧单的赏格。不白拿资源（多数情况下仍是同一门类、同一境界价），属竞态边界。
 
-### B17：坏单的 pill 位
+### B17：坏单的 pill 位（已修）
 
 **最小输入。** 导入 `data.bounty = {bountyAt: now, orders:[{idx:0, kind:"pill",
 kindId:"nope", target:3, tier:0, reward:{m:1,e:2}, extra:0, claimed:false}]}`，
@@ -2246,6 +2246,10 @@ kindId:"nope", target:3, tier:0, reward:{m:1,e:2}, extra:0, claimed:false}]}`，
 `stores/market.ts` 的货架修形会整格丢弃认不得的 `pillId`，所以这是一处口径差，
 但影响仅限「坏档 + 未换版」的显示文本。若将来把「内容删除后的前向兼容」当正式要求，
 修法是把 `kind==="pill" && !pillDef(kindId)` 的纸整张丢掉（与坊市货架同一句）。
+
+**修复（B17）。** `stores/bounty.ts` 的 sanitize 对 `kind === "pill"` 且 `pillDef(kindId)`
+不存在的整张丢弃（与坊市货架同口径），其余单号重排；`bounty.spec` 补「nope 单丢弃、
+合法丹单保留、idx 重排」回归。坏档不会再把界面锁在永久置灰的「缺 3 nope」。
 
 ### B18：满级换板当天多领一条日课
 

@@ -230,6 +230,38 @@ describe("悬赏板 store", () => {
     expect(b.orders.includes(oldOrder), "旧单一纸不留").toBe(false);
   });
 
+  it("坏档丹单引用不存在的丹方：整张丢弃，不留永久置灰单", () => {
+    const b = useBountyStore();
+    b.orders = [
+      {
+        idx: 0,
+        kind: "pill",
+        kindId: "nope",
+        target: 3,
+        tier: 0,
+        reward: gn(100),
+        extra: 0,
+        claimed: false,
+      },
+      {
+        idx: 1,
+        kind: "pill",
+        kindId: "p_jvqidan",
+        target: 1,
+        tier: 0,
+        reward: gn(100),
+        extra: 0,
+        claimed: false,
+      },
+    ] as BountySlot[];
+    b.sanitize();
+    expect(
+      b.orders.map((o) => o.kindId),
+      "不存在的丹方单仍在板上",
+    ).toEqual(["p_jvqidan"]);
+    expect(b.orders[0]!.idx, "单号应重排").toBe(0);
+  });
+
   it("贡器点选跨过换版窗口:同样不成交、不扣兵刃", () => {
     seedPlayerAndFunds();
     const b = useBountyStore();

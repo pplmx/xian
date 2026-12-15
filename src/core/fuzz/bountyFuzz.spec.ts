@@ -46,7 +46,6 @@ import { useResourcesStore } from "@/stores/resources";
 import { useInventoryStore } from "@/stores/inventory";
 import { bountyRemainingSec, equipBountyReward, generateBounty } from "@/core/bountyService";
 import { salePills } from "@/core/marketService";
-import { bountyStatus } from "@/core/marketOverview";
 import { stoneByTier } from "@/core/formulas";
 import { qualityDef } from "@/data/qualities";
 import { pillDef } from "@/data/pills";
@@ -246,7 +245,7 @@ describe("悬赏 · 修形（合法板恒等、坏板落定义域、幂等）", 
       {
         idx: 7,
         kind: "pill",
-        kindId: "",
+        kindId: "p_juling",
         target: 3,
         tier: 0,
         reward: gn(0),
@@ -354,7 +353,7 @@ describe("悬赏 · 交货原子性与账目", () => {
   });
 });
 
-describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
+describe("悬赏 · 换版边界（B16 视图已修 / B17 修形已修）", () => {
   it("窗口内不再换版；正好到点换一版；换版后倒计时回满", () => {
     bounty.sync(NOW);
     const first = bounty.orders;
@@ -401,7 +400,7 @@ describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
    * 它不能成交（`pills["nope"]` 永远不存在），会在换版前一直显示原始 id。
    * 对照 `stores/market.ts` 的货架修形：认不得的 `pillId` 整格丢弃。
    */
-  it("坏单 pill 位：kindId 认不得也保留，标签退回原始 id（B17 现状）", () => {
+  it("坏单 pill 位：kindId 认不得整张丢弃（B17 已修）", () => {
     bounty.orders = [
       {
         idx: 0,
@@ -416,17 +415,7 @@ describe("悬赏 · 换版边界（B16 / B17，已登记未修）", () => {
     ];
     bounty.bountyAt = Date.now();
     bounty.sanitize();
-    expect(bounty.orders[0]?.kindId, "修形没有校正 kindId（现状，登记为边界）").toBe("nope");
-    const status = bountyStatus(bounty.orders[0]!, {
-      herbs: 0,
-      ore: 0,
-      pills: {},
-      bagTiers: [],
-    });
-    expect(status.ready, "认不得的丹单不可能被交掉").toBe(false);
-    expect(status.shortText, "短差里露出的应是原始 id（界面拿 pillDef 兜底）").toContain("nope");
-    expect(status.shortText).toContain("需 3");
-    expect(bounty.claim(0), "认不得的丹单不该成交").toBe("insufficient");
+    expect(bounty.orders, "不存在的丹方单仍留在板上").toEqual([]);
   });
 
   it("只读页不换版：sync 不动板，空板也不会被填出来", () => {
