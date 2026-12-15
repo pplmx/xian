@@ -7785,3 +7785,11 @@ git status --short   本批：M docs/verification/property-tests.md
 - `titleEntryState` 与 `petEntryState` 同底线：`!owned` 先于 `worn`，
   坏档 `{owned:false,worn:true}` 报「未获得」而非「佩戴中」；titlesDesk.spec 补守卫。
 - 此前登记的 B18/B20/B89/B90/B91 均保持登记；本批只收这两条 UI 边界。
+
+## 第五十四批：首页今日天道待办空闲求值
+
+`HomeView` 的 `dailyPending` 由「渲染时 computed」改为「挂载/跨日时在
+`requestIdleCallback` 里求值」：`todayChallenge(today.value)` 的 162.7ms
+（首屏卷轴约 29%）不再挡首屏，空闲后再点亮「今日天道未做」；`watch(today)`
+跨零点仍先换日课账并重排求值。`dailyChallengeRollover.spec` 补源码判据
+（`requestIdleCallback` 与 `watch(today`/`rolloverDailyIfNeeded`）。

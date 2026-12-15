@@ -76,6 +76,8 @@ describe("今日天道 · 界面不再把无题说成未择道途", () => {
     expect(celestial).toContain("today.value");
     expect(home).toContain("useToday()");
     expect(home).toContain("todayChallenge(today.value)");
-    expect(home).toContain("watch(today, () => rolloverDailyIfNeeded()");
+    expect(home).toContain("watch(");
+    expect(home).toContain("rolloverDailyIfNeeded()");
+    expect(home, "今日天道待办应空闲时求值，不挡首屏").toContain("requestIdleCallback");
   });
 });

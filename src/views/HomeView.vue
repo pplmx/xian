@@ -510,13 +510,34 @@ const cultivation = useCultivationStore();
 const endgame = useEndgameStore();
 const today = useToday();
 /** 天界的今日天道还没做(每日挑战,过了今日就丢)—— 首页那一行要报出来 */
-const dailyPending = computed(() => {
+const dailyPending = ref(false);
+/** 天界提示的真实读数：只在空闲时求值，不挡首页首屏 */
+const dailyPendingNow = computed(() => {
   if (player.major < WORLD_BREAK_MAJOR || !endgame.daoPath) return false;
   const d = todayChallenge(today.value);
   return !!d && endgame.dailyDoneDay !== d.day;
 });
+const scheduleDailyPending = (): void => {
+  const run = (): void => {
+    dailyPending.value = dailyPendingNow.value;
+  };
+  const idle = (
+    window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
+    }
+  ).requestIdleCallback;
+  if (typeof idle === "function") idle(run, { timeout: 600 });
+  else setTimeout(run, 0);
+};
 /** 跨零点时先把日课账换到今日，首页的日课卡不显示昨日；换期本身幂等 */
-watch(today, () => rolloverDailyIfNeeded(), { immediate: true });
+watch(
+  today,
+  () => {
+    rolloverDailyIfNeeded();
+    scheduleDailyPending();
+  },
+  { immediate: true },
+);
 const quests = useQuestsStore();
 const resources = useResourcesStore();
 const now = useNow();
