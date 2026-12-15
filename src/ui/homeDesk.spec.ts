@@ -138,7 +138,7 @@ describe("首页指挥台 · 先给今日一步，再摊长期账", () => {
     const home = homeTemplate();
 
     expect(home).toContain("{{ mainQuest.name }}");
-    expect(home).toContain("{{ rewardText(mainQuest.reward) }}");
+    expect(home).toContain("{{ rewardTextAtTier(mainQuest.reward, mainRewardTier) }}");
     expect(home).toContain("mainProgress.text");
     expect(home).toContain("formatPercent(mainProgress.ratio, 0)");
     expect(home).toContain("离线 {{ offlineHrs }} 时");

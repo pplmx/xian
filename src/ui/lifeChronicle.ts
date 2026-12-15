@@ -86,6 +86,15 @@ export interface ChronicleInput {
   lives: readonly LifeRecord[];
   /** 此刻是第几世 */
   lifeNow: number;
+  /**
+   * 仍在册的所得清单：旧档有图鉴/名号/灵兽却没有道历时刻时，上面的表里根本没有
+   * 这一键；只数表里的坏值会把「早已收录但无时刻」的账漏成 0（D4）。
+   */
+  owned?: {
+    collections?: Readonly<Record<string, readonly string[]>>;
+    titles?: readonly string[];
+    pets?: readonly string[];
+  };
 }
 
 /** 图鉴七类的名字与它在年谱里的说法 —— 与 collection 页的分册同名 */
@@ -245,7 +254,21 @@ export function buildLifeChronicle(input: ChronicleInput): ChronicleEntry[] {
 export function chronicleLegacyCount(input: ChronicleInput): number {
   const count = (table: ChronicleInput["titleMoments"]): number =>
     Object.values(table).filter((raw) => readMoment(raw) === null).length;
-  return count(input.collectionMoments) + count(input.titleMoments) + count(input.petMoments);
+  let missing = 0;
+  if (input.owned?.collections) {
+    for (const [cat, ids] of Object.entries(input.owned.collections)) {
+      for (const id of ids) if (!(`${cat}:${id}` in input.collectionMoments)) missing += 1;
+    }
+  }
+  for (const id of input.owned?.titles ?? []) {
+    if (!(id in input.titleMoments)) missing += 1;
+  }
+  for (const id of input.owned?.pets ?? []) {
+    if (!(id in input.petMoments)) missing += 1;
+  }
+  return (
+    count(input.collectionMoments) + count(input.titleMoments) + count(input.petMoments) + missing
+  );
 }
 
 export interface ChronicleGroup {

@@ -4850,3 +4850,807 @@ bun scripts/docs-check.mjs → exit=0
   但若将来允许「零根」合法草稿会被丢弃重掷；目前无此数据路径。
 - **B10–B13** 仍未改产品，见 §八十四；B11 的 `exportedAt` 两处口径与 B12 的坏片提示持久性
   仍待产品裁决。
+
+# 第十一轮：任务 / 成就 / 收藏 / 历世与奖励领取同源审计（基线 HEAD `ad195fb0`）
+
+本轮只读审计：专查任务 / 成就 / 收藏 / 历世四条账与「奖励领取」——
+成就 / 主线 / 日课的预览赏格 vs 实际入账、已领 / 未领 / 可领状态、跨世保留；
+收藏 / 图鉴的新得标记、收录计数、已收录但无时刻 / 时刻归属；
+历世 / 履历的记录与实际发生的事件 / 数值；任务进度条、可领按钮、
+额度、重复领取与满级换板周边。
+
+审计期间未改产品源码；唯一仓库改动是追加本文件；临时探针跑完已删；
+未提交 git。审计基线为干净工作区 HEAD `ad195fb0`；行号均按该基线核对。
+写入本报告时工作区另有并行任务的未提交改动（见 §九十七），非本任务所写，
+本报告的基线与探针读数不受其影响。
+
+先查档案：本文件第一 / 二 / 三 / 四 / 六 / 七 / 八 / 九 / 十轮；
+`docs/verification/property-tests.md` 的 F14–F19、F26–F28、B18、B20、B47、B82
+及第四 / 七 / 八 / 九 / 十九组反例搜猎；`docs/verification/invariants.md` 的
+I25-1、FB-5 / FB-6、FX-21；`docs/design.md` 的「品质读数只增不减」「日课自动领赏」
+「行年」「历世履历」「灵兽的道历」「称号的道历」「收成之处的逐世道历」
+「铃 / 名 / 兽三处道历」；`docs/development.md` 的「日课自动领赏」「奖励承诺兑现」
+「月课板块按当日开盘定住」「转世三程的弹窗链」等。已登记项不重报。
+
+## 九十、结论摘要（第十一轮）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（已报 Lead，未改产品） | 6 | D1 灵兽跨世未清零（只清槽位，`collections.pet` / `petCompanions` / `petMoments` 仍在，新世可立刻唤回旧兽）；D2 灵兽「结缘时刻」两本账（灵兽册读 `collectedMoment`、名号页 / 行年读 `petMoments`，且 `petMoments` 只在首次 `setPet` 才写，已收录可显示「早年收录」）；D3 转世所得天赋的道历记在旧世（`collect("talent")` 早于 `player.rebirth`）；D4 旧档无时刻条目永不进入 `chronicleLegacyCount`，行年那一句「另有 N 笔早年的账未记道历」实际永远为 0；D5 主线过关赏格预览用当前 tier，realm 类主线实发按新境 tier，附注却说「达成时按新境界折灵石」；D6 转世回照是 prepare 时快照，弹窗期间引擎继续推进，确认时按旧快照归档并少发命题宿慧 |
+| 新登记边界 / 待裁决 | 5 | D7 品质成就进度文案写「现持」而实际读历世峰值（分解后仍显示现持天品）；D8 `nextStep` 仍会给出「有赏未领」并指向收藏页，而全部奖励自动入账、收藏页无领取动作；B-apex 旧档缺 `daily.apex` 时当日先领 `d_soul`、转世后再领 `d_break`；B-linggen 历世灵根对照 / 世数节奏在旧档缺早期记录时把最早可测点写成「第一世 / 首世」；B-backfill 旧档补收（功法 / 丹方 / 称号）走 `collect` / `ownTitle` 写当前道历，与「旧档不补造时刻」口径相左 |
+| 误报排除 / 已守复核 | 9 类 | 主线进度与发赏同源；日课自动领赏与无待领状态、换期与 track 顺序；成就解锁时 tier 记录与旧档档位回退（含 B47 已知边界）；成就达成前不现赏格（设计）；收藏收录计数与人物页同源；新得标记 `collectedAt > lastCollectionViewAt`；`quests.sanitize` 去重与旧档假新防护；历世足迹 / 节奏 / 灵根对照的坏值口径；行迹录 `eventMemories.times` 与 `recordEvent` 同源 |
+
+六条真缺陷的共同形状是**同一件事记了两处 / 一处根本没记，或快照与结算时点错位**：
+
+```text
+D1  界面把「灵兽」列为归尘（外物随皮囊散去），代码只清 player.petId，
+    拥有凭据却住在 quests.collections.pet —— 栖身两店，转世只清了一家
+D2  「何时与它结缘」：灵兽册取 collect 的 collectedMoment，
+    名号页与行年取 setPet 才写的 petMoments
+D3  「择生」给的是下一世的先天之姿，collect("talent") 却发生在 player.rebirth 之前
+D4  旧档「有这条记录、没有那一刻」被 sanitize 洗成「没有这个键」，
+    chronicleLegacyCount 只数表里的 null / 坏值，永远数不到
+D5  rewardText 只认当前 playerTier，主线 realm 类的完成动作本身会改变 tier
+D6  回照视图在 prepare 冻结，引擎却不因这个弹窗暂停
+```
+
+## 九十一、口径与覆盖
+
+```text
+任务        HomeView 长期道途 / 今日日课（进度、赏格、已成叠、满级板、主线已尽）
+            core/progress checkMainQuest / checkDaily / track / trackRealm
+            core/engineChain advanceMainChain / mainQuestAt
+            core/questProgress currentMainQuestProgress / questProgressOf
+            core/engineDailies settleDailies / dailyRowsOf / rolloverDailyBoard
+            stores/quests daily / doneTiers / apex / counters / mainIdx
+成就        CollectionView 功名榜（三组、方向榜、最近三策、分页、达成叠）
+            AchievementEntry / TitlesView 名号与成就进度 / titleProgressRows
+            core/achievementProgress / core/achievementHint / core/engineUnlocks
+            core/progress checkAchievements / checkQualityAchievement /
+            checkCustomAchievement / checkStateAchievements / announceAchievement
+            stores/quests achieved / achievedTiers / peakQualityRank
+收藏        CollectionView 藏珍阁（新得、九柜计数、通顶、最近收录、检索、分批）
+            ui/codex 九册装配（含旧七类与派生 material / branch）
+            core/collectionProgress / stores/quests collectedAt / collectedMoment /
+            lastCollectionViewAt / isEntryNew / hasCollectionNew / markCollectionSeen
+            CharacterView 藏珍与成就卡 / CollectionCabinet
+            ui/codexMoment / ui/collectionDesk / ui/codexSearch / ui/qualityPeakStores
+历世        LegacyView 历世履历 / 历世足迹 / 历世灵根 / 世数节奏 / 行年 / 行迹录
+            player.reincarnation.lives / recordLife / sanitizeLives
+            core/reincarnation prepareReincarnation / confirmReincarnation / reviewLastLife
+            ui/lifeChronicle / lifeFootprint / lifePace / lifeLinggen / lifeLinggenSpread /
+            lifeTrialArchive / lifeDate / core/lifeEpitaph
+灵兽         player.rebirth / setPet / petOwnedState / sanitize
+            quests.collections.pet / petCompanions / petMoments / recordPetCompanion
+            TitlesView 灵兽谱 / ui/codex petCodex / core/eventEngine pet 发放
+奖励领取    所有 RewardBundle 出口（grantReward）与自动入账点
+            ui/nextStep / ui/useNextStep「有赏未领」（唯一残留的未领文案）
+            MarketView「一键领取」与 bounty store（B16 已修，本轮不做新判定）
+```
+
+覆盖的源码面：`src/views/{HomeView,CollectionView,CharacterView,LegacyView,TitlesView}.vue`、
+`src/components/collection/AchievementEntry.vue`、`src/components/common/{CollectionCabinet,FolioPageHeader,ProgressBar}.vue`、
+`src/stores/{quests,player,resources,inventory,lore,cultivation,adventure,game,ui}.ts`、
+`src/core/{progress,questProgress,engineChain,engineDailies,engineUnlocks,achievementProgress,collectionProgress,lifeEpitaph,reincarnation,samsaraService,eventEngine,engine,save}.ts`、
+`src/ui/{nextStep,useNextStep,codex,codexMoment,collectionDesk,lifeChronicle,lifeFootprint,lifePace,lifeLinggen,lifeLinggenSpread,lifeDate,lifeTrialArchive,titleProgress,reincarnationDesk,qualityPeakStores}.ts`、
+`src/data/{quests,achievements,titles,qualities,lifeThemes}.ts`、`packages/engine/src/{tasks,goals}.ts`。
+
+## 九十二、审计表
+
+`判定` 列：真缺陷 / 边界 / 已守 / 误报排除 / 观察。行号按基线 HEAD `ad195fb0`。
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 结算对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 主线进度条与「已成」 | `HomeView.vue:209-230`、`core/questProgress.ts:77-107`、`core/progress.ts:189-194` | `done` 来自 `goalProgress`（与 `evalCond` 同一库判据）；文字 `已 X/Y` / `已至` 与 `ratio` 同源 | 已守（`questProgress.spec` 对 32 条主线逐条对账；完成态 `已成(need/need)`） |
+| 2 | 主线过关赏格预览 | `HomeView.vue:231-240`、`core/progress.ts:110-124,160-178` | 预览 `rewardText(mainQuest.reward)` 取当前 `playerTier`；`grantReward` 在 `trackRealm` 之后取新 tier；附注 `HomeView.vue:236-238` 却称「达成时按新境界折灵石」 | **真缺陷 D5** |
+| 3 | 主线自动领赏与链推进 | `core/progress.ts:306-348`、`core/engineChain.ts`、`stores/quests.ts:151-152,299-312` | 逐节发赏 `grantReward(..., true)`；下标一次落账；`sanitize` 保留完成态 `length` | 已守（`engineChain` / `engineChainParity` / `mainChainApex` / `mainQuestCounterFuzz`；到顶玩家一次推到 `length`） |
+| 4 | 主线完成提示只报任务名 | `core/progress.ts:331-333` | 不发金额，但赏格在首页始终摊开，且通知与发赏同一次 | 误报排除（第六轮 §48.4 已判；不是少报） |
+| 5 | 日课进度 / 已成叠赏格 | `HomeView.vue:294-391,728-735`、`core/engineDailies.ts:97-106`、`core/progress.ts:350-374` | 未做行取当前 tier；已成行取 `doneTiers[t.id]`（旧档回退当前 tier）；进度来自本期的 `base` 增量 | 已守（`dailyRewardTier.spec`；旧档回退是第八轮已登记边界，不重报） |
+| 6 | 满级换板 `apex` | `stores/quests.ts:367-388`、`core/progress.ts:356-360`、`HomeView.vue:710-713` | 换期那一刻按 `atMaxRealm` 定住 `daily.apex`；`checkDaily` 与首页都读 `daily.apex ?? atMaxRealm` | B18 已修（`dailyBoardSwitch.spec` 4 条）；旧档缺 `apex` 是 **边界 B-apex** |
+| 7 | 重复领取：日课 / 主线 / 成就 | `core/progress.ts:218-231,306-374`、`packages/engine/src/tasks.ts:118-134` | 日课 `claimed` 先落账再发赏；主线先逐节发赏、再落 `mainIdx`；成就先 `setAchieved` 再报喜发赏；`grantReward` 不回调 `track` | 已守（`dailySettleOrder` / `engineChainParity` / `mainAchievementCrossFuzz`；无重入路径） |
+| 8 | 成就达成赏格与档位 | `core/progress.ts:200-231`、`CollectionView.vue:662-676`、`stores/quests.ts:140-149` | 达成时 `recordAchievedTier(def.id, playerTier())` 与 `grantReward` 同一 tier；旧档无档位回退 1（偏低） | 已守（`mainAchievementCrossFuzz`；第 238 轮 §`?? 1` 已判安全；B47 坏档档位不夹是已知边界） |
+| 9 | 成就进度条 / 最近三策 / 方向组 | `core/achievementProgress.ts:52-120`、`CollectionView.vue:662-722` | 进度从计数器 / 当前大境 / `peakQualityFromStores` 派生；`done` 仍只读 `quests.achieved` | 已守（`achievementProgress.spec`；唯 D7 文案错位） |
+| 10 | 品质成就进度条 | `CollectionView.vue:649-656`、`ui/qualityPeakStores.ts:30-57`、`core/achievementProgress.ts:82-90` | 代码读历世峰值 `peakQualityRank`；文案写「现持 X → Y」；注：`CollectionView.vue:649` 注释仍说「只读当前持有」 | **边界 D7**（低危文案） |
+| 11 | 成就达成前是否显示赏格 | `CollectionView.vue:672-675`、`AchievementEntry.vue:31-34` | 仅 `row.done && row.def.reward` 才拼 `rewardText`；未达成只摊条件 / 进度 | 误报排除：设计为「达成才现赏」，不是漏预览（页面脚注 `CollectionView.vue:296-298` 明说） |
+| 12 | 成就 / 称号 / 图鉴跨世保留 | `core/samsaraAudit.ts:230-234`、`core/reincarnation.ts:285-460`（无 quests 重置）、`stores/player.ts:912-970` | `quests` 的 achieved / achievedTiers / titlesOwned / collections（除灵兽语义）/ counters / mainIdx 均跨世保留 | 已守（图鉴 / 成就 / 称号 / 成就档位保留；灵兽一项见 D1） |
+| 13 | 灵兽跨世归零 | `core/samsaraAudit.ts:192-195`、`docs/design.md:841,14799`、`stores/player.ts:944`、`stores/player.ts:605-643`、`core/reincarnation.ts:314,422` | 文案：灵兽是外物、随皮囊散去、谱上每只都是这一世结的缘；实现只 `petId = null`，`collections.pet` 仍保留并被 `setPet` 当作拥有凭据 | **真缺陷 D1** |
+| 14 | 收藏「新得」标记 | `stores/quests.ts:236-267`、`CollectionView.vue:632-643,868-899,1013-1022`、`CharacterView.vue:655` | `isEntryNew` / `hasCollectionNew` 同用 `collectedAt > lastCollectionViewAt`；离开藏珍阁（且看过收藏页签）推进界；无时间戳一律不新 | 已守（`quests.spec` 5 条；清账窗口见 §九十四 W1） |
+| 15 | 收藏收录计数与人物页同源 | `ui/codex.ts:795-840`、`core/collectionProgress.ts:131-147`、`CharacterView.vue:1010`、`CollectionView.vue:894-951` | 两页都从同一 `collectionCodex()` 的 `stage >= 1` 汇总 known / total / new；九册 key 与 `collectionDesk` 同源 | 已守（`collectionProgress.spec`、`collectionCodexFuzz`；未见计数分叉） |
+| 16 | 图鉴收录时刻的写入点 | `core/progress.ts:417-419`、`stores/quests.ts:336-345`、`ui/codex.ts:537-610,773-781` | 装备 / 功法 / 丹药 / 法宝 / 事件 / 天赋在 `collect` 记 `collectedMoment`；旧档缺读数时 `codexMomentText` 照实说「早年收录」 | 大体已守；天赋时刻见 D3，旧档补收见 B-backfill |
+| 17 | 灵兽「结缘 / 收录时刻」 | `ui/codex.ts:699-705,718-727`、`TitlesView.vue:769-774`、`stores/player.ts:643`、`stores/quests.ts:355-359`、`ui/lifeChronicle.ts:190-199` | 灵兽册页脚取 `collectedAt / collectedMoment`；名号页灵兽谱与行年取 `petMoments`；后者只在首次 `setPet` 才写 | **真缺陷 D2** |
+| 18 | 行年旧档「另有 N 笔未记道历」 | `ui/lifeChronicle.ts:243-249`、`stores/quests.ts:180-223`、`LegacyView.vue:775-781,1552-1558` | 页面只在 `chronicleLegacy > 0` 时才印；`chronicleLegacyCount` 只数 moment 表里的 null / 坏值，而 `sanitize` 对旧档缺键根本不建键 | **真缺陷 D4** |
+| 19 | 行年排序 / 分卷 / 分页 | `ui/lifeChronicle.ts:174-292`、`LegacyView.vue:1538-1610` | 先按世再按岁，同岁按稳定键；卷次从新到旧；每卷先铺 8 行；卷首只数此刻这一世 | 已守（`lifeChronicle.spec` 20 条；`chronicleHeadline` 口径一致） |
+| 20 | 历世履历字段 / 回照 / 本世一笔 | `core/reincarnation.ts:83-102,320-348`、`LegacyView.vue:1375-1415`、`core/lifeEpitaph.ts`、`ui/lifeLinggen.ts`、`ui/lifeTrialArchive.ts` | 境界 / 终寿 / 命题 / 结局 / 宿慧 / 契 / 灵根 / 归档时刻都只从 `LifeRecord` 取；回照从同一记录字段派生 | 字段同源已守；回照快照过期是 **真缺陷 D6** |
+| 21 | 历世足迹 / 世数节奏 / 灵根对照 | `ui/lifeFootprint.ts:163-279`、`ui/lifePace.ts:77-139`、`ui/lifeLinggenSpread.ts:85-125`、`LegacyView.vue:490-655` | 足迹只报事实不评分；均寿 / 走向过滤读不出的值；灵根只取记过 linggen 的世 | 已守（`lifeFootprint.spec` / `lifePace.spec` / `lifeLinggenSpread.spec`）；旧档首末标签见 B-linggen |
+| 22 | 行迹录 / 奇缘录 / 征战录 / 极境纪录 | `LegacyView.vue:874-1100,1474-1499,1715-1767`、`core/eventEngine.ts:135-150`、`core/worldMemory.ts:292-303` | 行迹录读 `eventMemories.times/lastAt`；奇缘读 `eventChains`；宿敌读 `nemeses`；纪录读 `endgame.records`；无视图另算 | 抽查未见新分叉（`times >= 2` 过滤与 `recordEvent` 同源；`best_custom` 只在非 daily 挑战记录） |
+| 23 | 卷首眉批「未领的赏」 | `ui/nextStep.ts:117-119,124-125`、`ui/useNextStep.ts:123-126`、`ui/nextStepSources.spec.ts`、`docs/design.md:5785` | 眉批若 `rewardReady` 输出「有赏未领」并指向 `collection`；本作奖励全部自动入账、收藏页没有任何领取按钮；design 明写「没有待领状态」 | **边界 D8**（机制残留 / 待裁决） |
+| 24 | 可领按钮 / 领取动作 | `CollectionView.vue`、`HomeView.vue`、`LegacyView.vue` 无 claim；`MarketView.vue:406-482` 悬赏「一键领取」 | 任务 / 成就 / 收藏 / 历世无领取按钮，自动入账；唯一可领动作在坊市悬赏（B16 已修） | 已守 / 设计确认；不重报 B16 |
+| 25 | 旧档补收写当前时刻 | `core/gongfaService.ts:35-44`、`core/loreService.ts:454-465,255-263`、`core/progress.ts:268-285` | 旧档缺收录键时 `collect` / `studyRecipe` / `syncLearnedGongfa` 补收集，`collect` 写入当前 `codexMomentOfPlayer`；称号回填 `ownTitle` 也写当前时刻 | **边界 B-backfill** |
+
+## 九十三、真缺陷（D1–D6）
+
+### 93.1 D1 灵兽跨世未清零：只清槽位，拥有凭据仍在 `collections.pet`
+
+**界面 / 设计承诺。** `ReincarnationDialog` 的「去留全账」来自
+`core/samsaraAudit.ts:192-195`：灵兽 `mode: "reset"`，`detail` 写
+「rebirth() 调 setPet(null) —— 灵兽是相伴的外物,下一世要与新的灵兽相识」；
+`docs/design.md:14799` 写「转世清掉洞府、灵脉、灵兽、弟子,只留随魂」；
+`docs/design.md:841` 与 `stores/quests.ts:352`、`TitlesView.vue:470` 进一步写
+「转世会把灵兽清零，故谱上每一只都是这一世结的缘」。
+
+**实现。** `stores/player.ts:944` 在 `rebirth()` 只做 `petId.value = null`；
+`petOwnedState`（`stores/player.ts:605-621`）与 `setPet`（`:627-643`）都以
+`quests.collections.pet` 为拥有凭据。`confirmReincarnation`（`core/reincarnation.ts:285-460`）
+从头到尾没有清 `quests` 的这一栏；全仓对 `collections.pet` 的写只有
+`quests.collect`（`stores/quests.ts:336-345`）与 `sanitize` 的过滤（`:193-206`），
+`petCompanions` / `petMoments` 也留在 `quests` store 里。
+
+**实测（R1）。** 先用 `collect("pet", "pet_qingyu", ...)` + `setPet` 入谱，再走真
+`prepareReincarnation()` → `confirmReincarnation(null, null, "新号")`：
+
+```text
+confirm 后：petId = null
+collections.pet = ["pet_qingyu"]
+petCompanions = ["pet_qingyu"]
+petMoments = { pet_qingyu: { life: 2, age: 40 } }
+再调 player.setPet("pet_qingyu") → 返回 null（放行），petId = "pet_qingyu"
+```
+
+**影响。** 新世一睁眼就能把旧世全部灵兽逐只唤回（属性词条 / 性格全在），
+`TitlesView.vue:729-730` 的 `ownedPetCount` 仍把旧兽算已拥有，`ui/codex.ts:712-727`
+的 `petCodex` 仍显示「已结缘 / 曾相伴」；`eventEngine.ts:420-447` 的随机灵兽池以
+`collections.pet` 判 `owned`，旧兽越多池越窄，集齐后每只灵兽事件都只剩「灵草 +10」。
+`samsaraAudit.spec.ts` 只从 `player.$state` 倒推（`petId` 映射到 `pet` 行），
+`player.rebirth.spec.ts:80-96` 也只断言 `p.petId` 为空，故这个缺口未被判据守住。
+
+**建议（未改产品）。** 先定权：若以「灵兽随皮囊散去」为准，应在 `rebirth` /
+`confirmReincarnation` 清 `collections.pet`、`petCompanions`、`petMoments`（及
+`collectedAt` / `collectedMoment` 的 `pet:*` 键），并补一条「真 confirm 后旧兽不能
+`setPet`」的判据；若想让图鉴「曾结缘」跨世保留，则必须把「图鉴收录」与「本世
+拥有」拆成两份状态，`eventEngine` / `setPet` / `TitlesView` 改读本世拥有。
+注意 `petOwnedState` 对「收录表缺栏」的极老档是放行的，清成显式空数组而非删栏。
+
+**与并行改动的关系。** 写入本报告时工作区已有并行任务对相关文件的未提交改动
+（非本任务所写，见 §九十七）；本节的缺陷判定与 R1 读数按基线 HEAD `ad195fb0` 记录。
+
+### 93.2 D2 灵兽「结缘时刻」两本账：灵兽册取 `collectedMoment`，名号页 / 行年取 `petMoments`
+
+**同一件事的两个读者。**
+
+```text
+灵兽册       ui/codex.ts:718-727      describePet(..., quests.collectedAt[`pet:${id}`],
+                                                   quests.collectedMoment[`pet:${id}`])
+名号页灵兽谱  TitlesView.vue:769-774    codexMomentText(quests.petMoments[def.id])
+行年         ui/lifeChronicle.ts:190-199 Object.entries(input.petMoments)
+```
+
+`collectedMoment["pet:id"]` 在 `progress.collect` → `quests.collect`（`stores/quests.ts:336-345`）
+时写入，时机是**获得 / 收录**；`petMoments[id]` 在 `player.setPet`（`stores/player.ts:643`）
+→ `quests.recordPetCompanion`（`stores/quests.ts:355-359`）才写入，时机是**首次唤作伴**。
+`eventEngine.ts:446-447` 的发放路径是「先 `collect("pet")`；只有 `!player.petId` 时
+才 `setPet(id)`」：已有伙伴时新得的兽不会立即写 `petMoments`。
+
+**实测（R2）。** 真 Pinia、`player.age = 20` 时 `collect("pet", "pet_qingyu")`，
+`player.age = 50` 时首次 `setPet("pet_qingyu")`：
+
+```text
+收录后 灵兽册页脚：第 1 世 · 20 岁
+收录后 名号页灵兽谱：早年收录      ← 已拥有却没有 petMoments
+唤伴后 名号页灵兽谱：第 1 世 · 50 岁
+唤伴后 灵兽册页脚：  第 1 世 · 20 岁
+```
+
+**影响。** 同一只灵兽在两页显示两个「何时得来」；行年把「二十岁得兽」记成「五十岁
+结缘」；若玩家已有伙伴，新得灵兽在名号页永远显示「早年收录」直到换伴。且
+`stores/quests.ts:190` 的 `sanitize` 把 `petMoments` 的保留范围绑到 `petCompanions`
+而不是 `collections.pet`，与「收录即结缘」的口径不一致。
+
+**建议。** 以「获得的时刻」为唯一口径：在 `collect` 的 `pet` 分支写入 `petMoments`
+（或让名号页 / 行年直接读 `collectedMoment`），`recordPetCompanion` 只维护
+`petCompanions`，不再覆盖已有时刻；`sanitize` 的保留范围改为 `collections.pet`（若
+仍保留 `petCompanions` 旧档则并集）；补一条「同一只兽的灵兽册页脚 === 名号页
+`data-pet-moment`」的判据。`ui/petMoment.spec.ts` 目前只查源码里出现 `petMoments`
+与参数名，没有量写入时机或两页相等。
+
+### 93.3 D3 转世所得天赋的道历记在旧世
+
+**时序。** `confirmReincarnation` 在 `core/reincarnation.ts:309-314`（基线）先
+`for (const id of gained) { player.addTalent(id); collect("talent", id); }`；
+`player.recordLife(...)` 在 `:321-348` 才归档旧世；`player.rebirth(view.nextLinggen)`
+在 `:422` 才把 `reincarnation.count` 加一、年龄归 `START_AGE`。`collect` 内的
+`codexMomentOfPlayer` 读的是**此刻**的 `reincarnation.count + 1` 与 `age`，
+于是天赋的道历是旧世的终寿与旧世世序。
+
+**实测（R3）。** 基线 `seedLife()` 造出「第 2 世 · 40 岁」，`prepareReincarnation()`
+取 `view.talentChoices[0]` 并 `confirmReincarnation(chosen, null, "新号")`：
+
+```text
+chosen = t_jianxin
+collectedMoment["talent:t_jianxin"] = { life: 2, age: 40 }
+confirm 后 player.reincarnation.count + 1 = 3（新世），player.age = 16
+```
+
+**影响。** `ui/codex.ts:831-838` 的「天赋鉴」与 `ui/lifeChronicle.ts` 的「行年」
+都会把这枚天赋放在旧世卷、按旧世终寿读日；同一刻 `track("reincarnations")`
+（`core/reincarnation.ts:449`）解锁的称号却在 `rebirth` 之后记在新世——
+同一次确认里两笔跨世所得落在两个世卷。天赋是「下一程才择」的来世所得
+（`ReincarnationDialog` 第三程文案），归到旧世与界面语义也相反。
+
+**建议。** 把 `collect("talent", id)` 移到 `player.rebirth(...)` 之后（`addTalent`
+仍可留在前面或一并移动），使日记得新世 / `START_AGE`；补判据：真 confirm 后
+新得天赋的 `collectedMoment.life === player.reincarnation.count + 1`、且行年
+把它放入新世卷。
+
+### 93.4 D4 旧档「有记录、无时刻」永远不进 `chronicleLegacyCount`
+
+**机制。** `core/lifeChronicle.ts:243-249` 的 `chronicleLegacyCount` 只遍历输入里的
+三张 moment 表，对每个值调用 `readMoment`，把 `null` / 坏值计为「未记道历」：
+
+```ts
+export function chronicleLegacyCount(input: ChronicleInput): number {
+  const count = (table: ChronicleInput["titleMoments"]): number =>
+    Object.values(table).filter((raw) => readMoment(raw) === null).length;
+  return count(input.collectionMoments) + count(input.titleMoments) + count(input.petMoments);
+}
+```
+
+但 `quests.sanitize()`（`stores/quests.ts:180-223`）对旧档是「只清坏值 / 不补造」：
+`prunedMoments` 只遍历已有键，`collectedMoment` 循环也只保留已有键；
+旧档里 `collections` / `titlesOwned` / `petCompanions` 有 id、而 moment 表里
+**根本没有这个键**时，sanitize 后三张表都是 `{}`。`LegacyView.vue:1552-1558`
+只把这三张表传给 `chronicleLegacyCount`，没有传拥有清单。
+
+**实测（R4）。** 真 Pinia 模拟旧档：`collections.gongfa = ["m_taixuan"]`、
+`titlesOwned = ["ti_churu"]`、`collections.pet = ["pet_qingyu"]`、
+`petCompanions = ["pet_qingyu"]`，三张 moment 表为空；`quests.sanitize()` 后：
+
+```text
+chronicleLegacyCount(input) = 0
+buildLifeChronicle(input)   = []
+各册实际仍拥有：gongfa 1 条 / title 1 顶 / pet 1 只
+codexMomentText(对应 moment) = 早年收录（三处）
+```
+
+**影响。** `LegacyView.vue:775-781` 的「另有 {{ chronicleLegacy }} 笔早年的账未记
+道历，只能留在原来那几册里。」永远不会出现；若玩家只有旧档条目，
+`LegacyView.vue` 还会显示「年谱尚白。图鉴、名号与灵兽各自入册之日，这里自会起笔。」
+—— 与实有几十条旧档收藏相反。正是 `lifeChronicle.ts:25-33` 与
+`docs/design.md:2911` 明确承诺要避免的「空着不说会让人以为谱子漏了」。
+
+**判据盲点。** `ui/lifeChronicle.spec.ts:176-183` 直接把 `null` / `undefined` 塞进
+`collectionMoments` / `titleMoments` 验证 `chronicleLegacyCount === 2`；
+`legacyArchiveFuzz` 虽走真 sanitize 后调用本函数，却只断言不抛错。产品实际形状
+（缺键，而非键值为 null）从未被量过。
+
+**建议。** 让计数拿到「拥有清单」：`ChronicleInput` 增 `collections` /
+`titlesOwned` / `petCompanions`（或由 store 输出一份 `legacy` 计数），
+对每个拥有的 id 检查对应 moment 缺失 / 坏值，分别计入；`buildLifeChronicle`
+仍不补造事件行。补一条真 sanitize / 导入旧档的判据：拥有 3 条、moment 空，
+`chronicleLegacyCount === 3`，页面出现「另有 3 笔」且不出现「年谱尚白」。
+
+### 93.5 D5 主线「过关赏格」预览用当前 tier，实发按完成后的 tier
+
+**界面。** `HomeView.vue:231-240`：
+
+```vue
+<p class="home-quest__reward-value tabular">{{ rewardText(mainQuest.reward) }}</p>
+<p class="home-quest__reward-note">
+  {{ mainQuest.cond.type === "realm"
+     ? "达成时按新境界折灵石 · 自动领赏"
+     : "达成后自动领赏" }}
+</p>
+```
+
+`rewardText`（`core/progress.ts:176-178`）取当前 `playerTier()`（`:82-85`：
+`min(20, major×2 + 1 + (sub>=5 ? 1 : 0))`）。而主线 realm 的完成本身会改变
+`major`：突破成功先 `player.advanceRealm()`（`core/breakthrough.ts:388`），
+再 `track("breakthroughs")` → `trackRealm()`（`:408-409`）→ `checkMainQuest`
+（`core/progress.ts:306-348`）→ `grantReward`（`:110-124`）按**新境**的
+`playerTier()` 折灵石。附注自己说按新境界折，但上方数字是旧 tier 折出来的。
+
+**受影响范围。** `MAIN_QUESTS` 32 条中，20 条 `cond.type === "realm"`
+（`major 1..20`）全部受影响：完成时大境 +1，`playerTier()` 至少 +1（×1.9）；
+另 `q_lianqi9`（`data/quests.ts:39-44`，`custom: realm_0_9`）从炼气早期到
+`sub 9` 会从 tier 1 变为 tier 2，同样 ×1.9（且它连「按新境界」的附注都没有）。
+`q_start`（`realm_0_2`）从 `sub 0` 到 `sub 2` 不跨 `sub>=5`，不受影响。
+
+**实测（R5）。** 真 Pinia：`player.major=0 / sub=9`，`mainIdx` 指向 `q_zhuji`
+（`data/quests.ts:45-50`，`realm: major 1`，`reward: { stoneTier: 60, wudao: 10 }`）：
+
+```text
+预览 playerTier() = 2 → rewardText(...) = "灵石 137 · 悟道点×10"（数值 136.8）
+advanceRealm() → 1/0，trackRealm() 实发灵石 = 259.92（tier 3）
+实际 / 预览 = 1.9
+```
+
+（`mainAchievementCrossFuzz.spec.ts` 的「连推多节时早期主线也按当前档折实」是
+旧档一次性补发，按补发时 tier 折实的设计；本条说的是**正常完成前预览**，
+不应改动旧档补发口径。）
+
+**建议。** 给主线赏格预览一个「完成时最低 tier」：`realm` 条件取
+`cond.major`、`sub 0`；`custom realm_<m>_<s>` 取 `m/s` 对应 tier；其余条件仍
+用当前 tier。统一走一个 core helper + `rewardTextAtTier`，让附注与数字同源；
+同时更新 `ui/homeDesk.spec.ts:141`（现钉死 `rewardText(mainQuest.reward)`）并补
+「每条主线预览 = 在其最低完成状态下 `grantReward` 的实发档位」判据。
+
+### 93.6 D6 转世回照快照过期：弹窗期间引擎继续推进，归档与宿慧按旧快照落账
+
+**快照点。** `core/reincarnation.ts:83-102` 的 `reviewLastLife()` 算
+`age: yearsShown(player.age)`、`themeResult: vowResult()`、`themeCur/themeNeed`、
+`insightGained: lifeInsight(player.major) + themeInsight`；`prepareReincarnation`
+（`:156-249`）把 `review` 放进 `ReincarnationView`。`confirmReincarnation`
+（`:285-460`）直接 `const r = view.review;` 写 `player.recordLife({...})`
+（`:320-348`），`player.addInsight(r.insightGained)`（`:349`）、
+`stageForCarry` 与 `view.insightAfter` 也都沿用快照（`:306`）。
+
+**引擎并未暂停。** 全仓只有 `SettingsView.vue:805`（重置 / 导入确认）与
+`WelcomeView.vue:209` 调 `engine.pause()`；`ReincarnationDialog` 的
+`closable=false` 三程不暂停引擎。在线 `engine.advance()` 仍每拍执行
+`player.addAge(...)`（`core/engine.ts:320`）、`tickExploration`、`studyTick`：
+手动兵解时玩家可以留在弹窗里，年龄继续增长；若正在历练 / 藏经阁有书，
+击杀计数或丹方掌握度还会继续推进，使命题从 `unfinished` 变成 `done`。
+
+**实测（R6）。** 真 Pinia：`seedLife()` 后设命题 `lt_lishi`（`explores >= 60`，
+达成宿慧 24），`prepareReincarnation()` 时 `review` 是
+`{ age: 40, themeResult: "unfinished" }`；弹窗期间令 `player.age += 100` 并
+`track("explores", 60)`（等价于后台探索 / 学习推进）。确认前
+`vowResult() === "done"`、玩家实际 `age === 140`；确认后：
+
+```text
+LifeRecord = { index: 2, age: 40, themeId: "lt_lishi",
+               themeResult: "unfinished", insight: 8 }
+实际应记：  age 140（或确认那一刻的年岁）、themeResult "done"、
+           insight = lifeInsight(3) + 24 = 32
+```
+
+**影响。** 玩家在同一屏「回照」上看到的是旧年岁 / 旧命题结局，确认时若已达成
+命题却少拿 24 宿慧，履历与行迹也把它记成「未竟」；年龄少记 100 载。若产品认为
+「回照即所见即所得」的冻结快照是规则，那至少必须暂停引擎（否则快照与确认时
+实际状态会分叉）。
+
+**建议（择一，未改产品）。** 其一：`ReincarnationDialog` 打开（`view` 存在）
+期间 `engine.pause()`，关 / 取消 / 确认后 `engine.resume()`（与重置确认同一套
+`shiftWallClocks` 语义，注意 D1 取消路径）；其二：确认时重算 `age` / `themeResult`
+/ `insightGained`，只保留 `name` / `nextLinggen` 等「可见即所得」快照。
+补判据：真 `prepareReincarnation` 后推进引擎 / 计数，再 `confirm`，断言
+`LifeRecord.themeResult` 与 `player.reincarnation.insight` 对得上确认前一刻的
+`vowResult()` 与 `age`。
+
+## 九十四、新登记边界与观察
+
+### 94.1 D7 品质成就进度文案「现持」读的是历世峰值（低危文案）
+
+`CollectionView.vue:649-656` 先注释「品质型成就的进度只看当前持有最高品质；它是
+『现持』口径，不是历史最高记录」，下一段却调用 `peakQualityFromStores()`
+（`ui/qualityPeakStores.ts:56-58`，取落盘峰值与当前背包含大值）；`core/achievementProgress.ts:82-90`
+对未达成品质行的文案仍是 `现持 ${qualityName(current)} → ${qualityName(target)}`。
+`docs/design.md:3079-3110` 已明确峰值才是「曾得过」的正确口径。
+
+**实测（R7）。** `quests.peakQualityRank = 6`、背包空：
+`currentQualityRank() === 0`、`peakQualityFromStores() === 6`，`a_q7` 行 label 为
+`现持 天品 → 仙品`。玩家分解掉唯一的天品后仍看到「现持天品」。
+
+**建议。** 文案改为「曾持 / 曾得」并修正 `CollectionView.vue:649` 注释；同步
+`core/achievementProgress.spec.ts:48`（现钉「现持 天品 → 仙品」）。
+
+### 94.2 D8 `nextStep` 仍留「有赏未领」并指向收藏页（机制残留，待裁决）
+
+`ui/nextStep.ts:117-119` 在 `rewardReady` 时产出
+`{ id: "reward", text: "有赏未领", route: "collection" }`；`ui/useNextStep.ts:125`
+把它接到 `currentMainQuestProgress()?.done === true`。但本作的奖励是自动入账的：
+`grantReward` 在 `checkMainQuest`（`core/progress.ts:331-333`）、`checkDaily`
+（`:368-373`）、`announceAchievement`（`:218-231`）里当场发放；`docs/design.md:5785`
+明写日课「没有『待领』状态」；`CollectionView` / `HomeView` / `LegacyView` 没有
+任何领取按钮。
+
+**实测（R8）。** 真 Pinia：`player.major=0 / sub=2`、`quests.mainIdx=0`
+（`q_start` 条件 `realm_0_2` 已成立、尚未跑 `checkMainQuest`）：
+`currentNextStepInput().rewardReady === true`，`nextStepsOf` 首条为
+`{ id: "reward", text: "有赏未领", route: "collection" }`。正常钟摆下
+`track` / `trackRealm` / 启动补扫会立即推进主线，因此该状态主要存在于
+读档修形后尚未补扫的短暂窗口、只读快照或导入重载的 800ms 窗口；它仍是一个
+「文案承诺了不存在的领取动作」的残留。`ui/nextStepSources.spec.ts:13,39-60`
+还把 `rewardReady` 钉在 `currentMainQuestProgress` 上。
+
+**建议。** 删去 `rewardReady` / `reward` 分支（或改成一个真正存在的状态，例如
+「新得未看」并指向藏珍阁），同步改 `ui/nextStep.spec.ts` / `nextStepSamePageFallback.spec.ts`
+中关于「有赏未领」的优先级用例。
+
+### 94.3 B-apex 旧档缺 `daily.apex` 时当日可多领一条日课
+
+`stores/quests.ts:173` 只在存档 `apex` 是布尔时保留；旧档（B18 修复前）字段缺失。
+`rolloverDailyIfNeeded` 在日期相同（`date === today`）时不会重建日账，因此
+`quests.daily.apex` 保持 `undefined`；`checkDaily`（`core/progress.ts:356-360`）
+与首页（`HomeView.vue:710-713`）都回退到 `player.atMaxRealm`。于是旧档在**当天**
+满级时先按满级板领 `d_soul`，当天转世（`atMaxRealm` 变 false）后同一日期又按
+常规板领 `d_break`。
+
+**实测（R9）。** 真 Pinia：`player.major=20 / sub=9`、`daily = {date: today,
+base:{soulsRefined:0,breakthroughs:0}, done:[]}`（无 `apex`）；`track("soulsRefined",1)`
+→ `done=["d_soul"]`、悟道 +6；再把 `major/sub` 改回 0/0 并 `track("breakthroughs",2)`
+→ `done=["d_soul","d_break"]`、悟道累计 12。`dailyBoardSwitch.spec.ts` 4 条
+都显式给了 `apex`，未覆盖「旧档缺栏」这一格。
+
+**建议。** 读档或首次结算时给 `daily.apex` 落定一个 `atMaxRealm` 初值（或在
+`rolloverDailyIfNeeded` 对 `apex === undefined` 的同期状态补写一次），
+按「本日开盘时点」的可得信息取当前值；补一条旧档缺 `apex` 的回归用例。
+
+### 94.4 B-linggen 旧档缺早期灵根 / 节奏记录时，首末标签写成「第一世 / 首世」
+
+`ui/lifeLinggenSpread.ts:92-110` 只收「记过 `linggen`」的世，`first` 是最早可测点；
+`LegacyView.vue:506-510` 却把 `linggenSpread.first` 硬写成
+`第一世 {{ ...average }}`。旧档早几世没有 `linggen` 栏时，`first.index` 可能是
+第 5 世而页面仍说「第一世」。`ui/lifePace.ts:109-126` 的 `trendText` 同理：
+相邻可测跨度的第一段是第 2 世（甚至更晚），文案仍写「末世比首世快了 / 慢了」。
+
+**建议。** 用 `{{ linggenSpread.first?.index }}` / `最早已记的第 N 世` 代替硬写
+「第一世」；`lifePace` 的 `首世` 改为「最早可测的一世」或 `第 N 世`。属旧档
+文案精度问题，不影响数值。
+
+### 94.5 B-backfill 旧档补收经 `collect` / `ownTitle` 写当前道历
+
+`core/gongfaService.ts:35-44` 的 `syncLearnedGongfa` 与 `core/loreService.ts:454-465`
+的 `seedLoreIfNeeded` 会在旧档缺收录键时补调 `collect("gongfa")` /
+`collect("pill")` / `studyRecipe`；`core/progress.ts:279-285` 的称号回填也会对
+「成就已达成但称号未持有」的旧档调 `ownTitle(titleId, currentMoment)`。
+`collect` / `ownTitle` 都会写入 `codexMomentOfPlayer`（当前世、当前岁），
+于是旧档里实际早已拥有、只是当年没记时刻的条目，补收后变成「现在收录」而不是
+`codexMomentText` 的「早年收录」。
+
+**说明。** 旧档本来就没有那一刻，补收是修复「无收录键」的必要动作；但写入
+当前时刻与 `stores/quests.ts` 注释「旧档没有这一栏照实说早年收录，不补造」
+存在口径张力。若保留补收，建议给这些补收条目传 `undefined` / 不写 moment 或
+在页面上标注「补录」；至少不要用当前世冒充满岁。属旧档迁移边界，待产品裁决。
+
+### 94.6 观察 W1：藏珍新得清账是「离开页面」而非「逐条看过」
+
+`CollectionView.vue:632-643` 用 `sawCollectionTab` 记住本次访问是否开过收藏页签；
+`onUnmounted` 时若开过就 `markCollectionSeen()` 把 `lastCollectionViewAt` 推到
+离开时刻。于是：开过藏珍阁、切回功名榜期间由后台探索收获的新条目，或收藏页
+分页里尚未续开到的「新」，都会在离开页面时一并清账——下次不再挂「新」。
+这与注释「新得只这一遍见」是同一条设计的宽松边界，不是数字分叉；
+若要更严格，需按条目视则；本轮只登记不改。
+
+## 九十五、误报排除 / 已守复核
+
+1. **主线进度与发赏同源。** `core/questProgress.ts:77-107` 的 `done` 来自库的
+   `goalProgress`，`core/progress.ts:189-194` 的 `evalCond` 也在同一 `goalEnv` 上
+   求值；`core/questProgress.spec.ts:79-109` 对 32 条主线逐条对账 `view.done === evalCond`。
+   进度 `/` 与已成文案口径一致。**不是缺陷。**
+2. **日课自动领赏、无待领、换期与 track 顺序。** `core/progress.ts:352-374` 先
+   `settleDailies` 再 `setDailyState`，`track` 先 `rolloverDailyIfNeeded` 再
+   `inc` / `checkDaily`；`dailySettleOrder.spec` / `dailyBoardSwitch.spec` /
+   `achievementDailyFuzz` 守顺序、幂等与满级板；`engineDailies.ts` 的
+   `TaskBoardState.claimed` 一期一次。**不是缺陷**（旧档 `doneTiers` 回退当前 tier
+   是第八轮已登记边界，不重报）。
+3. **满级换板周边（除旧档缺 apex）。** `quests.daily.apex` 在换期那一刻定住
+   当日板块（`stores/quests.ts:367-388`），同日突破不额外领 `d_soul`，新日才按
+   `atMaxRealm` 选板；`dailyBoardSwitch.spec` 4 条与 `dailyRoutes` 的 `soulsRefined`
+   指向 `/souls` 同源。**已修守**；旧档缺字段的 B-apex 已另列。
+4. **成就解锁档位与旧档回退。** `announceAchievement`（`core/progress.ts:218-231`）
+   先 `recordAchievedTier(id, playerTier())` 再 `grantReward`；成就页
+   `CollectionView.vue:672-675` 读 `achievedTiers`，旧档 `?? 1` 是偏低方向的安全
+   回退（第 238 轮 / `docs/design.md:8136-8150` 已记）；`mainAchievementCrossFuzz`
+   守解锁档位、重复扫描不重发。B47（坏档档位不夹）已在 `property-tests` 登记，
+   **不重报**。
+5. **成就达成前不显示赏格。** `CollectionView.vue:672-675` + `AchievementEntry.vue:31-34`
+   只在 `row.done && row.def.reward` 时拼赏格；页面脚注说明「已达成收成一叠，点开
+   回看赏格」。这是「达成才现赏」的设计，**不是缺少预览的缺陷**。
+6. **收藏收录计数 / 新得判据 / 旧档假新。** 人物页与藏珍页都从
+   `collectionCodex()` 的 `stage >= 1` 汇总（`core/collectionProgress.ts:131-147`；
+   `CharacterView.vue:1010`、`CollectionView.vue:894-899`），柜面与卷首共用
+   `collectionProgressOverview`；`quests.spec.ts` 5 条守 `collectedAt` 去重、seed
+   界与旧档不假新；`collectionCodexFuzz` 跑坏档形状。**已守**（W1 清账窗口另记）。
+7. **旧档无时刻「早年收录」。** `codexMomentText(undefined)` / `TitlesView` 的
+   `codexMomentText(quests.titleMoments[id])` 在旧档会照实输出「早年收录」，
+   `collectedTimeText` 不再读墙钟；这是有意不补造。D4 是**聚合计数**的另一半，
+   不是单条显示错误。
+8. **历世足迹 / 节奏 / 灵根对照的坏值口径。** `ui/lifeFootprint.ts:163-279` 对
+   读不出的 major / age / insight 不参与统计；`lifePace` 过滤非正 / 倒挂的时间戳；
+   `lifeLinggenSpread` 只取可读 linggen 的世；`lifeFootprint.spec.ts` /
+   `lifePace.spec.ts` / `lifeLinggenSpread.spec.ts` 全绿。**已守**（标签旧档错位见
+   B-linggen）。
+9. **行迹录 / 奇缘录 / 征战录 / 极境纪录。** `LegacyView.vue:1474-1530` 的行迹录
+   直接读 `adventure.eventMemories` 的 `times / lastAt`（`core/worldMemory.ts:292-303`
+   的 `recordEvent` 每结算一次 +1，`eventEngine.ts:659` 每次结算调用）；宿敌
+   `lossCount >= 3` 与 `NEMESIS_THRESHOLD` 同口径；奇缘读 `chainProgressRows`；
+   极境纪录读 `endgame.records`。抽查未见视图另算数值。**不是缺陷**（本轮未逐项
+   重证 `best_custom` 定价与 `updateRecord` 全路径，属上轮已守范围）。
+
+## 九十六、可执行最小复现
+
+以下 9 条在基线 HEAD `ad195fb0` 的干净工作区以真 Pinia / 纯函数临时探针运行
+（9 passed），探针文件已删除；命令模板：
+
+```bash
+cd /workspace/xian
+vp test run <临时 spec>
+```
+
+> **与并行修复的关系**：R1–R9 是基线 HEAD `ad195fb0` 上的复现；写入时工作区已有
+> 并行任务对 D1–D6 相关代码的未提交改动（§97.2）。若在这些改动之后原样跑本段
+> 断言，D1–D6 的 R1–R6 会得到相反结果（旧兽不可唤回、两页时刻一致、天赋落新世、
+> 行年补记旧档笔数等）；R7–R9 边界未必已被修。
+
+公共夹具：`vi.mock("./mortalWorldService", ... rerollMortalWorld: () => null)`
+只为跳过换世界重试，不改被测逻辑；`seedLife()` 取 `core/reincarnationConfirm.spec.ts`
+同款（`game.markStarted()`、`major=3 / sub=2 / age=40 / count=1 / daoFruit=10 /
+insight=50`、资源、历练 session）。R1–R6 需在 `useUiStore()` 后调
+`prepareReincarnation()` / `confirmReincarnation()`；R7–R9 只需库 / store。
+
+### R1（D1）：跨世灵兽仍在 `collections.pet` 并被 `setPet` 放行
+
+```ts
+seedLife();
+const player = usePlayerStore();
+const quests = useQuestsStore();
+const petId = "pet_qingyu";
+quests.collect("pet", petId, { life: 2, age: 30 });
+expect(player.setPet(petId)).toBeNull();
+prepareReincarnation();
+confirmReincarnation(null, null, "新号");
+// 实测：petId = null；collections.pet / petCompanions / petMoments 全在
+expect(quests.collections.pet).toContain(petId);
+expect(quests.petCompanions).toContain(petId);
+expect(player.setPet(petId), "旧世灵兽仍可在新世唤回").toBeNull();
+expect(player.petId).toBe(petId);
+```
+
+### R2（D2）：灵兽册与名号页的时刻来自两处
+
+```ts
+const player = usePlayerStore();
+const quests = useQuestsStore();
+player.age = 20;
+collect("pet", "pet_qingyu");
+const codex = codexMomentText(quests.collectedMoment["pet:pet_qingyu"]);
+const titleBefore = codexMomentText(quests.petMoments["pet_qingyu"]);
+player.age = 50;
+player.setPet("pet_qingyu");
+const titleAfter = codexMomentText(quests.petMoments["pet_qingyu"]);
+// 实测：codex="第 1 世 · 20 岁"；titleBefore="早年收录"；
+//       titleAfter="第 1 世 · 50 岁"；codex 仍="第 1 世 · 20 岁"
+```
+
+### R3（D3）：转世天赋道历落在旧世
+
+```ts
+seedLife();
+const player = usePlayerStore();
+const quests = useQuestsStore();
+const view = prepareReincarnation();
+const chosen = view.talentChoices[0]!;
+confirmReincarnation(chosen, null, "新号");
+// 实测：chosen="t_jianxin"；moment={ life: 2, age: 40 }；
+//       player.reincarnation.count + 1 === 3；player.age === 16
+expect(quests.collectedMoment[`talent:${chosen}`]).toEqual({ life: 2, age: 40 });
+```
+
+### R4（D4）：旧档条目无时刻时 `chronicleLegacyCount` 为 0
+
+```ts
+const quests = useQuestsStore();
+quests.$patch({
+  titlesOwned: ["ti_churu"],
+  petCompanions: ["pet_qingyu"],
+  collections: { equip: [], gongfa: ["m_taixuan"], pill: [], artifact: [],
+                 pet: ["pet_qingyu"], event: [], talent: [] },
+} as never);
+quests.sanitize();
+const input = {
+  collectionMoments: quests.collectedMoment,
+  titleMoments: quests.titleMoments,
+  petMoments: quests.petMoments,
+  lives: [],
+  lifeNow: 1,
+};
+// 实测：legacy = 0；rows = []；三册却分别有 1 条并显示「早年收录」
+expect(chronicleLegacyCount(input)).toBe(0);
+expect(buildLifeChronicle(input)).toEqual([]);
+```
+
+### R5（D5）：主线预览 tier 与实发 tier 不等
+
+```ts
+const player = usePlayerStore();
+const quests = useQuestsStore();
+const resources = useResourcesStore();
+quests.achieved = ACHIEVEMENTS.map((a) => a.id);
+player.major = 0;
+player.sub = 9;
+const idx = MAIN_QUESTS.findIndex((q) => q.id === "q_zhuji");
+const def = MAIN_QUESTS[idx]!;
+quests.mainIdx = idx;
+const previewTier = playerTier();            // 2
+const previewText = rewardText(def.reward);  // "灵石 137 · 悟道点×10"
+player.advanceRealm();                       // 0/9 → 1/0
+resources.spiritStone = gnZero();
+trackRealm();
+// 实测：settleTier=3；paid=259.92；paid/preview=1.9
+expect(previewTier).toBe(2);
+expect(playerTier()).toBe(3);
+expect(toNum(resources.spiritStone)).toBeCloseTo(toNum(stoneByTier(3, def.reward.stoneTier!)), 6);
+```
+
+### R6（D6）：回照快照过期导致结局 / 寿数 / 宿慧少记
+
+```ts
+seedLife();
+const player = usePlayerStore();
+const quests = useQuestsStore();
+quests.achieved = ACHIEVEMENTS.map((a) => a.id);
+quests.mainIdx = MAIN_QUESTS.length;
+player.setVow({ themeId: "lt_lishi", at: 0, base: { explores: 0 },
+                baseBranches: 0, baseAvenged: 0, broken: false });
+const view = prepareReincarnation();   // review = age 40 / unfinished
+player.age += 100;
+track("explores", 60);                 // 弹窗期间后台推进 → vow 达成
+confirmReincarnation(null, null, "新号");
+const rec = player.reincarnation.lives.at(-1)!;
+// 实测：rec.age=40（确认时 140）、rec.themeResult="unfinished"（vowResult 已 done）、
+//       rec.insight=8（应含 lt_lishi 宿慧 24 → 32）
+expect(rec.themeResult).toBe("unfinished");
+expect(rec.age).toBe(40);
+```
+
+### R7（D7）：品质进度文案「现持」与当前持有无关
+
+```ts
+const quests = useQuestsStore();
+quests.peakQualityRank = 6;
+const rows = achievementProgressRows(ACHIEVEMENTS, {
+  achieved: [], counters: {}, major: 0, maxQualityRank: peakQualityFromStores(),
+});
+// 实测：currentQualityRank()=0、peakQualityFromStores()=6、
+//       a_q7.label = "现持 天品 → 仙品"
+expect(currentQualityRank()).toBe(0);
+expect(rows.find((r) => r.def.id === "a_q7")!.label).toBe("现持 天品 → 仙品");
+```
+
+### R8（D8）：「有赏未领」由已满足的主线条件触发，指向无领取动作的收藏页
+
+```ts
+const player = usePlayerStore();
+const quests = useQuestsStore();
+player.major = 0;
+player.sub = 2;
+quests.mainIdx = 0;
+quests.achieved = [];
+const input = currentNextStepInput();
+const reward = nextStepsOf(input).find((s) => s.id === "reward");
+// 实测：rewardReady=true；reward={ id:"reward", text:"有赏未领", route:"collection" }
+expect(input.rewardReady).toBe(true);
+expect(reward?.route).toBe("collection");
+```
+
+### R9（B-apex）：旧档缺 `daily.apex` 同日领两条
+
+```ts
+const player = usePlayerStore();
+const quests = useQuestsStore();
+const resources = useResourcesStore();
+quests.achieved = ACHIEVEMENTS.map((a) => a.id);
+quests.mainIdx = MAIN_QUESTS.length;
+player.major = 20; player.sub = 9;
+quests.counters = {};
+quests.daily = { date: todayStr(), base: { soulsRefined: 0, breakthroughs: 0 }, done: [] };
+resources.wudao = 0;
+track("soulsRefined", 1);         // done=["d_soul"], wudao=6
+player.major = 0; player.sub = 0;
+track("breakthroughs", 2);        // done=["d_soul","d_break"], wudao=12
+expect(quests.daily.done).toEqual(["d_soul", "d_break"]);
+```
+
+## 九十七、运行结果与范围证据
+
+### 97.1 本轮实际跑过的
+
+```text
+基线（HEAD ad195fb0，干净工作区）临时探针 src/core/audit11Probe.spec.ts（9 tests）：
+  Test Files  1 passed (1)；Tests  9 passed (9)；Duration 4.64s；exit=0
+  探针文件已删除（不留在仓库）
+基线相关既有 spec 批（46 文件）：stores/quests、stores/player.rebirth、
+  core/{questProgress,achievementProgress,achievementHint,achievementStartupSelfHeal,
+  collectionProgress,engineChain,engineChainParity,mainChainApex,dailyRewardTier,
+  dailyBoardSwitch,dailySettleOrder,rewardReachability,rewardRefIntegrity,
+  rewardTierMonotonic,samsaraAudit,reincarnationConfirm,rebirthArchiveOrder,
+  lifeEpitaph,lifeTrialService}、
+  core/fuzz/{collectionCodexFuzz,legacyArchiveFuzz,mainAchievementCrossFuzz,
+  mainQuestCounterFuzz,achievementDailyFuzz}、
+  core/property/{legacyShapeResidual,achievementQualityPeak}、
+  ui/{lifeChronicle,lifeFootprint,lifePace,lifeLinggen,lifeLinggenSpread,lifeDate,
+  lifeTrialArchive,codexMoment,petMoment,titleMoment,codex,codexScale,codexSearch,
+  collectionDesk,homeDesk,nextStep,nextStepSources,nextStepSamePageFallback}
+  Test Files  46 passed (46)；Tests  419 passed (419)；Duration 6.04s；exit=0
+基线类型检查：bun run type-check（vue-tsc -b）→ exit=0
+报告文档：bunx --no-install rumdl check docs/verification/copy-vs-settlement.md →
+  Success: No issues found in 1 file；exit=0
+  bun scripts/docs-check.mjs → 文档自检通过；exit=0
+  （首次 docs-check 报过一处 inline 反引号路径指向已删除的探针文件，改措辞后复跑通过）
+```
+
+### 97.2 工作区 / 并行改动
+
+审计开始与探针运行时工作区干净（HEAD `ad195fb0`）。在向 Lead 先报 D1–D6 后，
+写入本报告时工作区出现另一并行任务的未提交改动（非本任务所写，未触碰；
+截至本段写入时可见列表如下，之后可能继续增加）：
+
+```text
+M README.md / docs/development.md / docs/verification/property-tests.md /
+  scripts/test-report.mjs（并行任务的文档与计数维护）
+M src/components/character/ReincarnationDialog.vue
+M src/core/reincarnation.ts
+M src/stores/player.ts
+M src/stores/quests.ts
+M src/ui/homeDesk.spec.ts
+M src/ui/lifeChronicle.ts
+M src/views/HomeView.vue
+M src/views/LegacyView.vue
+?? src/core/audit11Residual.spec.ts（并行任务新增）
+```
+
+这些改动与 §九十三的 D1–D6 修复方向一致；本报告只记录其存在，未作为本任务验证
+结果。因并行改动改变了若干文件的当前行号，本报告所有 `file:line` 均按基线 HEAD
+`ad195fb0` 引用。并行改动下再次运行 `bun run type-check` 的结果以 Lead 收口时为准；
+本任务未对它们做回归。
+
+### 97.3 没跑的
+
+- 全量 `vp test`、`vp check` 全仓门禁（按任务要求只跑相关 46 个 spec、`type-check`、
+  `rumdl` 与 `docs-check`）。
+- 真浏览器门：`layout-check` / `ui-smoke` / `offline-check`。因此 D1 的
+  「新世可唤回旧兽」按真 Pinia 状态判定（页面只读 `collections.pet` 同一来源）；
+  D2 的「名号页 vs 灵兽册」按两侧读取表达式与真 store 状态判定，未挂载 DOM 真点；
+  D6 的「弹窗期间引擎仍推进」按 `engine.pause()` 调用点 + 真 store 状态判定，
+  未在真浏览器里挂起弹窗等待。
+- 真机安卓返回键、APK、PWA 离线实测；未做产品故障注入（未改产品源码）；
+  未提交 git。
+
+### 97.4 范围证据
+
+- 工作区在基线 `ad195fb0` 干净；本任务唯一仓库改动是本文件
+  （`docs/verification/copy-vs-settlement.md`）；未改产品源码；未新增/保留 spec；
+  临时探针文件已删除（未入库）；未提交 git。
+- 写入时工作区另有上文 §97.2 的并行改动，均非本任务所写。
+- 已复核的既有结论：本文件第一 / 二 / 三 / 四 / 六 / 七 / 八 / 九 / 十轮相关条目；
+  `docs/verification/property-tests.md` 的 F14–F19、F26–F28、B18、B20、B47、B82；
+  `docs/verification/invariants.md` 的 I25-1、FB-5 / FB-6、FX-21；
+  `docs/design.md:841,1044,2911,3079-3110,3637,5785,8136-8150,14799`；
+  `docs/development.md:10048-10129,29961-30040`。
+
+## 九十八、判据建议与遗留
+
+1. **D1（灵兽跨世清零）**：先定权「灵兽归零 vs 图鉴 full」。若归零，转世清
+   `quests.collections.pet / petCompanions / petMoments` 及 `pet:*` 道历，并补
+   真 confirm 后 `setPet(旧兽)` 拒绝、`collections.pet === []` 的判据；若保留图鉴，
+   拆开「图鉴收录」与「本世拥有」，改 `eventEngine` / `setPet` / `TitlesView` 的
+   拥有判定。`samsaraAudit.spec.ts` 需从 quests 侧再倒推一份「灵兽拥有」字段，
+   否则 `player.$state` 的 `petId` 映射会继续漏掉真正的拥有凭据。
+2. **D2（灵兽时刻单一来源）**：`collect("pet")` 时记 `petMoments`，名号页 / 行年 /
+   灵兽册统一读同一份（或名号页改读 `collectedMoment`）；`sanitize` 按
+   `collections.pet` 保留 `petMoments`；补「灵兽册页脚 === 名号页 data-pet-moment」
+   行为判据，替换 `petMoment.spec` 只查源码字符串的两条。
+3. **D3（天赋道历）**：把天赋 `collect` 移到 `player.rebirth` 之后；判据断言
+   新得天赋 `collectedMoment.life === player.reincarnation.count + 1` 且行年落在新世卷。
+4. **D4（行年旧档计数）**：`ChronicleInput` 增加拥有清单（或由 view 传递），
+   `chronicleLegacyCount` 按「拥有而未记 / 坏时刻」计数；补经真 `sanitize` /
+   导入旧档的判据（现测试只喂 `null` 值）。页面两条路径互斥：「年谱尚白」只在
+   拥有也为空时出现。
+5. **D5（主线赏格预览）**：在 `core` 提供「该主线完成时的最低 tier」并让预览走
+   `rewardTextAtTier`；更新 `ui/homeDesk.spec.ts` 对 `rewardText(mainQuest.reward)`
+   的钉死断言；补「32 条主线在最低完成状态下预览数值 === `grantReward` 实发」
+   判据。保留旧档一次性补发按当前 tier 的既有 fuzz 口径。
+6. **D6（回照快照 / 引擎暂停）**：优先暂停引擎（避免半屏数据与玩家实际状态分叉），
+   或确认时重算 `age / themeResult / insightGained`；注意 `ReincarnationDialog` 的
+   D1 取消路径与 `engine.resume()` / `shiftWallClocks` 配套；补真 `prepare → 推进 →
+   confirm` 的 `LifeRecord` 字段判据。
+7. **D7 / D8**：D7 改「现持」为「曾得 / 曾持」并修正两处注释与 `achievementProgress.spec`；
+   D8 删除或替换 `rewardReady`，同步 `nextStep` 三份 spec 的「有赏未领」用例。
+8. **B-apex**：给旧档 `daily.apex` 补落定（`sanitize` 或首次同期 `rolloverDaily`），
+   补旧档缺字段的双领回归；`dailyBoardSwitch.spec` 增加无 `apex` 输入。
+9. **B-linggen / B-backfill / W1**：首末标签用实际 `index`；补收条目不要用当前时刻冒充满岁；
+   新得清账窗口若要严格按「逐条可见」需产品裁决。以上均为低危边界，建议先登记
+   再决定是否收口。
+10. **不改**：B47 坏档档位不夹（已知边界）、旧档 `doneTiers` 回退当前 tier（第八轮边界）、
+    B18 已修的换板语义、B16 悬赏一键领取（第六轮）、`mainAchievementCrossFuzz` 的
+    旧档按当前 tier 补发口径、成就达成前不显赏格。

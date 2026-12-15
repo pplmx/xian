@@ -788,7 +788,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { NAME_MAX, clipName } from "@/utils/nameLimit";
 import { multText } from "@/ui/multText";
 import { linggenCompare } from "@/ui/linggenCompare";
@@ -956,6 +956,32 @@ function confirm(): void {
   engine.resetDeathFlag();
   void router.push("/");
 }
+
+/**
+ * 往生弹窗打开期间挂起引擎（D6）：回照是 prepare 那一刻的快照，若弹窗期间年龄
+ * 与事件继续走，确认时记下的履历/宿慧会与快照对不上。只恢复自己挂起的那一次，
+ * 不干扰设置页等其它暂停方。
+ */
+let pausedByDialog = false;
+let dialogDisposed = false;
+function syncDialogPause(): void {
+  if (dialogDisposed) return;
+  if (view.value || ui.deathDialog) {
+    engine.pause();
+    pausedByDialog = true;
+  } else if (pausedByDialog) {
+    pausedByDialog = false;
+    engine.resume();
+  }
+}
+watch([view, () => ui.deathDialog], syncDialogPause, { immediate: true });
+onUnmounted(() => {
+  dialogDisposed = true;
+  if (pausedByDialog) {
+    pausedByDialog = false;
+    engine.resume();
+  }
+});
 
 watch(view, (next) => {
   if (!next) return;

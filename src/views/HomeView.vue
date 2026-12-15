@@ -230,7 +230,9 @@
           </div>
           <div class="home-quest__reward">
             <p class="home-card__eyebrow">过关赏格</p>
-            <p class="home-quest__reward-value tabular">{{ rewardText(mainQuest.reward) }}</p>
+            <p class="home-quest__reward-value tabular">
+              {{ rewardTextAtTier(mainQuest.reward, mainRewardTier) }}
+            </p>
             <p class="home-quest__reward-note">
               {{
                 mainQuest.cond.type === "realm"
@@ -706,6 +708,21 @@ const tomorrowBrief = computed(() => {
 const mainQuest = computed(() => mainQuestAt(quests.mainIdx));
 /** 主线的进度读数(与发赏判定同源) */
 const mainProgress = computed(() => currentMainQuestProgress());
+/**
+ * 主线赏格的折实层级：境界类目标在突破**之后**按新境入账，预览不能仍用当前层
+ * （D5：q_zhuji 预览 137，实发 259.92）。其余目标仍按当前层。
+ */
+const mainRewardTier = computed(() => {
+  const q = mainQuest.value;
+  if (!q) return playerTier();
+  const cond = q.cond;
+  if (cond.type === "realm") return Math.min(20, cond.major * 2 + 1);
+  if (cond.type === "custom") {
+    const m = /^realm_(\d+)_(\d+)$/.exec(cond.key);
+    if (m) return Math.min(20, Number(m[1]) * 2 + 1 + (Number(m[2]) >= 5 ? 1 : 0));
+  }
+  return playerTier();
+});
 
 const dailyRows = computed(() =>
   // 与发赏判定同源:进度 = 今日增量,`done` = 本期已经结算过

@@ -221,6 +221,16 @@ export const useQuestsStore = defineStore(
         nextMoment[key] = { life: Math.floor(life), age: Math.floor(age) };
       }
       collectedMoment.value = nextMoment;
+      // 灵兽两本账对齐（D2）：收录时刻与结缘时刻互相补齐，旧档不再「已收录无时刻」
+      for (const id of collections.value.pet) {
+        const key = `pet:${id}`;
+        const fromCodex = collectedMoment.value[key];
+        const fromPet = petMoments.value[id];
+        if (fromCodex && !fromPet) petMoments.value = { ...petMoments.value, [id]: fromCodex };
+        if (fromPet && !fromCodex) {
+          collectedMoment.value = { ...collectedMoment.value, [key]: fromPet };
+        }
+      }
       // 「新得」的界:坏值洗回 0;为 0 即老档尚无此字段 —— 播种把界抬到此刻,
       // 已收录的一律不算新得,免得老玩家一开图鉴整页假新。播种后恒 > 0,天然只此一遍
       lastCollectionViewAt.value = Math.floor(asFiniteNumber(lastCollectionViewAt.value, 0, 0));
@@ -341,6 +351,10 @@ export const useQuestsStore = defineStore(
       collectedAt.value = { ...collectedAt.value, [key]: Date.now() };
       // 道历读数取自玩家自身:第几世与这一世活到几岁,都是已有事实,不另记一份钟
       collectedMoment.value = withEntry(collectedMoment.value, key, moment);
+      // 灵兽册与名号页/行年读同一份结缘时刻：收录即入 petMoments，不再等首次唤伴（D2）
+      if (category === "pet" && !petMoments.value[id]) {
+        petMoments.value = withEntry(petMoments.value, id, moment);
+      }
       return true;
     }
 
@@ -355,7 +369,23 @@ export const useQuestsStore = defineStore(
     function recordPetCompanion(id: string, moment: CodexMoment): void {
       if (!id || petCompanions.value.includes(id)) return;
       petCompanions.value = [...petCompanions.value, id];
-      petMoments.value = withEntry(petMoments.value, id, moment);
+      // 收录时已记过结缘时刻就保留那一刻；只有旧档缺时刻才用首次唤伴补
+      if (!petMoments.value[id]) petMoments.value = withEntry(petMoments.value, id, moment);
+    }
+
+    /**
+     * 转世：灵兽随皮囊散去（D1）—— 收录凭据、相伴名录、结缘时刻与图鉴道历一起清。
+     * 下一世要与新的灵兽重新相识，旧兽不能再靠 collections.pet 被唤回。
+     */
+    function resetPetsForRebirth(): void {
+      collections.value = { ...collections.value, pet: [] };
+      petCompanions.value = [];
+      petMoments.value = {};
+      const next: Record<string, { life: number; age: number }> = {};
+      for (const [key, moment] of Object.entries(collectedMoment.value)) {
+        if (!key.startsWith("pet:")) next[key] = moment;
+      }
+      collectedMoment.value = next;
     }
 
     /**
@@ -432,6 +462,7 @@ export const useQuestsStore = defineStore(
       ownTitle,
       collect,
       recordPetCompanion,
+      resetPetsForRebirth,
       petCompanions,
       petMoments,
       rolloverDaily,

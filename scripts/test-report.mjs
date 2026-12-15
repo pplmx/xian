@@ -730,6 +730,7 @@ const CATEGORIES = [
       "lifecycleAuditResidual",
       "clearSaveRollbackResidual",
       "audit10Residual",
+      "audit11Residual",
       "dailyChallengeRollover",
       // 终局五天:对某流派无挑战的现状快照
       "celestialTrivialSnapshot",

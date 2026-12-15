@@ -1556,6 +1556,11 @@ const chronicleLegacy = computed(() =>
     petMoments: quests.petMoments,
     lives: player.reincarnation.lives,
     lifeNow: currentLife.value,
+    owned: {
+      collections: quests.collections,
+      titles: quests.titlesOwned,
+      pets: quests.petCompanions,
+    },
   }),
 );
 const chronicleKindRows = computed(() => {

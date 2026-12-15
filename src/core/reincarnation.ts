@@ -309,10 +309,7 @@ export function confirmReincarnation(
   player.addDaoFruit(view.daoFruitGained);
   const gained = [...view.extraTalents];
   if (chosenTalentId && view.talentChoices.includes(chosenTalentId)) gained.push(chosenTalentId);
-  for (const id of gained) {
-    player.addTalent(id);
-    collect("talent", id);
-  }
+  for (const id of gained) player.addTalent(id);
   // ISS-302:一世至多一悟 —— 本世到达的最高未锻造传承,在此一次性落账(随神魂不灭)
   if (view.heritageGained) player.addHeritage(view.heritageGained);
 
@@ -420,6 +417,8 @@ export function confirmReincarnation(
    * 删掉它:违例就让它响亮地崩,而不是静默换一枚。
    */
   player.rebirth(view.nextLinggen);
+  // 天赋的道历记在**新世**：collect 读 codexMomentOfPlayer，必须先 rebirth 再收（D3）
+  for (const id of gained) collect("talent", id);
   // 辅修位是洞府建筑(外物),洞府随转世重置 —— 新世只带得下 dongfu.subGongfaSlots 席
   // (藏经阁 0 级 = 1 席)。此前 subGongfa 未动,旧世 >1 门的辅修词条会带着越界词条开新世,
   // 与「辅修席满」判据(cultivation.gongfaMods 不看 slot 上限)对不上。按新世席数裁剪。

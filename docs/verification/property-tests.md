@@ -8252,3 +8252,22 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   `slice(0, NAME_MAX)`；`loadoutService`/`stores/loadouts` 改 `clipName`，
   `BuildView`/`TrialPanel` 去掉 maxlength、`@input` 按码点裁剪。
   `audit10Residual` 补源判据。
+
+## 第六十七批：任务/成就/收藏/历世审计（第十一轮 D1~D6）
+
+`audit11Residual.spec.ts`（7 条）收口第十一轮审计：
+
+- **D1 灵兽跨世清零**：`player.rebirth` 调 `quests.resetPetsForRebirth()`，清
+  `collections.pet` / `petCompanions` / `petMoments` / `collectedMoment` 的 `pet:*`；
+  旧兽不能再被 `setPet` 唤回。
+- **D2 结缘时刻同源**：`collect("pet")` 即写 `petMoments`；`recordPetCompanion`
+  不覆盖更早已有时刻；旧档 sanitize 在收录时刻与结缘时刻之间双向补齐。
+- **D3 转世天赋道历**：`collect("talent")` 移到 `player.rebirth` 之后，记在新世/起始岁。
+- **D4 旧档无时刻计数**：`chronicleLegacyCount` 接受 owned 清单，缺时刻的
+  图鉴/名号/灵兽条目也计入；`LegacyView` 传三份 owned。
+- **D5 主线赏格预览**：`mainRewardTier` 对 `realm` 与 `realm_X_Y` 目标按达成后
+  境界折实，`rewardTextAtTier` 与实发同源。
+- **D6 往生暂停**：`ReincarnationDialog` 在 view/deathDialog 打开期间 `engine.pause`，
+  仅恢复自己挂起的那一次，快照与确认落账不再被弹窗期间的时间推进打穿。
+- D7（品质成就「现持」读历世峰值）、D8（nextStep 指向无领取动作的收藏）与
+  B-apex/B-linggen 按边界登记，未改产品。

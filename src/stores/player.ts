@@ -942,6 +942,7 @@ export const usePlayerStore = defineStore(
       breakthroughPrep.value = null;
       // 外物随皮囊散去:灵兽、洞府建筑、灵脉投资都是「我拥有多少」,不是「我是谁」
       petId.value = null;
+      useQuestsStore().resetPetsForRebirth();
       dongfu.resetForRebirth();
       // 镇压权益同样随皮囊散去(妖气复聚):旧世压下的远境(多为高阶)若跨世,
       // 新世炼气仍在按旧阶位派发高阶装备/灵石,数值当场爆炸(玩家实报
