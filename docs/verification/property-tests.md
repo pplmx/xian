@@ -8327,3 +8327,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B7 音量 NaN**：`safeAudioVolume` 对非数字/NaN/Infinity 落 0，超界夹 `[0, 1]`；
   `configureAudio` 改走它，NaN 不再穿过 `Math.min/max` 让音量链失效。
 - `audit12Residual.spec` 补 `safeAudioVolume` 六档与「清档保留设备偏好键」回归。
+
+## 第七十四批：第十二轮边界收口（B3/B5）
+
+- **B3 设置写入口径**：设置页注脚由「改动即时写入本机设置」改为「改动会自动保存到
+  本机设置」——实际走 `SAVE_FLUSH_MS=5000` 节流与 pagehide/visibility 冲盘，不冒称即时。
+- **B5 玄枢图当前项**：搜索结果 `RouterLink` 显式绑 `:aria-current="isCurrentResult(result) ? 'page' : undefined"`，
+  与 `data-atlas-result-current` / 「在」标记同源，不再由 RouterLink 自带的同路由判定分叉。
+- `audit12Residual.spec` 补两条源判据。

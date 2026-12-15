@@ -270,6 +270,7 @@
             }"
             :data-atlas-result-active="index === activeResultIndex ? '' : undefined"
             :data-atlas-result-current="isCurrentResult(result) ? '' : undefined"
+            :aria-current="isCurrentResult(result) ? 'page' : undefined"
             @mouseenter="activeResultIndex = index"
             @click="emit('close')"
           >

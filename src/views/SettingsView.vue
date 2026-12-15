@@ -263,7 +263,7 @@
               历练撞见际遇不再弹窗，按默认好愿当场结清，奖励照拿；历练页会提醒开着，可就地关。
             </p>
           </div>
-          <p class="settings-register__note">改动即时写入本机设置，不另立一套修行结算。</p>
+          <p class="settings-register__note">改动会自动保存到本机设置，不另立一套修行结算。</p>
         </div>
       </section>
 

@@ -112,3 +112,16 @@ describe("第十二轮边界收口：B1 设备偏好键 / B7 音量 NaN", () => 
     }
   });
 });
+
+describe("第十二轮边界收口：B3 设置写入口径 / B5 玄枢图当前项", () => {
+  it("设置页不再说「即时写入」，改说自动保存", () => {
+    const settings = readSource("src/views/SettingsView.vue");
+    expect(settings).not.toContain("改动即时写入本机设置");
+    expect(settings).toContain("改动会自动保存到本机设置");
+  });
+
+  it("玄枢图搜索结果的 aria-current 与 data 标记同源", () => {
+    const atlas = readSource("src/components/common/NavigationAtlas.vue");
+    expect(atlas).toContain(":aria-current=\"isCurrentResult(result) ? 'page' : undefined\"");
+  });
+});
