@@ -394,8 +394,12 @@ export const useEndgameStore = defineStore(
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
         const r = raw as Partial<TrialRecord>;
         if (!Number.isFinite(r.clears)) continue;
+        const clears = asNonNegInt(r.clears, 0);
+        // clears=0 是坏档形状：章头「已破」按记录存在计，会多报一门（B11）；
+        // recordTrial 只会写出 clears>=1，故直接丢弃整条记录
+        if (clears <= 0) continue;
         fixedTrialRecords[id] = {
-          clears: asNonNegInt(r.clears, 0),
+          clears,
           bestRounds: asNonNegInt(r.bestRounds, 0),
         };
       }

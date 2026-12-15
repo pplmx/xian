@@ -190,3 +190,20 @@ describe("终局 store · 旧存档不许被编出新字段", () => {
     expect(row!.atkRamp!.factor).toBeCloseTo(1.12, 6);
   });
 });
+
+describe("终局试炼记录 · B11 已修", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("clears=0 的坏记录整条丢弃，章头不再多报一门", () => {
+    const eg = useEndgameStore();
+    eg.$patch({
+      trialRecords: {
+        qisha: { clears: 0, bestRounds: 5 },
+        pojun: { clears: 2, bestRounds: 7 },
+      } as never,
+    });
+    eg.sanitize();
+    expect(eg.trialRecords.qisha, "clears=0 的坏记录仍在").toBeUndefined();
+    expect(eg.trialRecords.pojun).toEqual({ clears: 2, bestRounds: 7 });
+  });
+});
