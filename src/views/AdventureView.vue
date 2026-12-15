@@ -1621,8 +1621,14 @@ function tripFoeSnaps(
 
 const modeRows = computed(() => {
   const region = modeTarget.value;
+  const regionEv = region ? player.currentRegionEvent(region.id) : null;
   const eventChance = region
-    ? exploreEventChance(region.id, player.finalStats.mods, game.totalPlaySec)
+    ? exploreEventChance(
+        region.id,
+        player.finalStats.mods,
+        game.totalPlaySec,
+        regionEv ? (regionEventDef(regionEv.eventId, player.major)?.eventMult ?? 1) : 1,
+      )
     : 0;
   /*
    * 「这一档我打不打得过」—— 整趟产出那些数的前提。

@@ -8,6 +8,10 @@ import { readSource } from "@/test/readSource";
 import { exploreModeRow } from "@/ui/exploreModeText";
 import { exploreTripPlan } from "./explorationPlan";
 import { tripViabilityText } from "./tripViability";
+import { createPinia, setActivePinia } from "pinia";
+import { usePlayerStore } from "@/stores/player";
+import { REGIONS } from "@/data/regions";
+import { exploreEventChance } from "./exploration";
 
 const plan = () => exploreTripPlan({ mode: "normal", petId: null, mods: {}, eventChance: 0 });
 
@@ -143,5 +147,27 @@ describe("B3 超长战报的播放完成与计数", () => {
     expect(panel).toContain("Math.min(playedCount, battleLogTotal)");
     expect(panel).toContain("playedCount.value = entries.length");
     expect(panel).toContain("playedCount.value = idx");
+  });
+});
+
+describe("B1 古墓 eventMult 真正进入际遇率", () => {
+  it("激活古墓（eventMult 1.5）时段际遇率 ×1.5，且在线/离线/出行窗都传它", () => {
+    setActivePinia(createPinia());
+    const region = REGIONS[0]!;
+    const player = usePlayerStore();
+    const base = exploreEventChance(region.id, {}, 0);
+    player.regionEvent = {
+      regionId: region.id,
+      eventId: "gumu",
+      endsAt: Number.MAX_SAFE_INTEGER,
+    };
+    expect(player.currentRegionEvent(region.id)?.eventId, "前提：古墓处于激活态").toBe("gumu");
+    expect(exploreEventChance(region.id, {}, 0, 1.5)).toBeCloseTo(base * 1.5, 9);
+    const exploration = readSource("src/core/exploration.ts");
+    expect(exploration).toContain("regionEventDef(activeEv.eventId, player.major)?.eventMult");
+    const offline = readSource("src/core/offline.ts");
+    expect(offline).toContain("regionEventDef(regEvent.eventId)?.eventMult");
+    const view = readSource("src/views/AdventureView.vue");
+    expect(view).toContain("regionEventDef(regionEv.eventId, player.major)?.eventMult");
   });
 });

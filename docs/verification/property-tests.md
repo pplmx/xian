@@ -8373,3 +8373,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   （total 为完整日志长度）；计数读 `Math.min(playedCount, battleLogTotal)`；
   instant/reset 同步置为 entries.length / 0。
 - `audit13Residual.spec` 补源判据。
+
+## 第七十七批：古墓 eventMult 接线（B1）
+
+- `RegionEventDef.eventMult`（古墓开启 1.5）此前只声明、零消费。`exploreEventChance`
+  增加可选第四参 `eventMult`（默认 1）；在线战斗、离线结算、出行窗三处都从
+  `player.currentRegionEvent` 取到 `regionEventDef(...).eventMult` 传入。
+- 激活古墓时际遇率确为基准的 ×1.5；`audit13Residual.spec` 补「古墓激活 +
+  1.5 倍率」与三处调用点源判据。

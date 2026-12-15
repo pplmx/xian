@@ -613,9 +613,17 @@ function nextBattleTime(now: number): number {
  * 于是同一天同一地,离线挂机算出的事件数比在线少一成。故抽成一处,
  * 让"所见即所算"有地方可钉(见 astronomy.spec 的在线/离线同源一条)。
  */
-export function exploreEventChance(regionId: string, mods: StatMods, totalPlaySec: number): number {
+export function exploreEventChance(
+  regionId: string,
+  mods: StatMods,
+  totalPlaySec: number,
+  /** 区域事件自带的触发率修正（古墓开启 ×1.5）；调用方从 active event 取（B1） */
+  eventMult = 1,
+): number {
   return (
-    EXPLORE_EVENT_CHANCE * (1 + modOf(mods, "eventLuck") + mansionEventLuck(regionId, totalPlaySec))
+    EXPLORE_EVENT_CHANCE *
+    (1 + modOf(mods, "eventLuck") + mansionEventLuck(regionId, totalPlaySec)) *
+    eventMult
   );
 }
 
@@ -702,7 +710,13 @@ export function tickExploration(now: number, totalPlaySec: number): void {
   if (now >= s.nextBattleAt) {
     const region = regionDef(s.regionId);
     if (!region) return;
-    if (rng.chance(exploreEventChance(region.id, player.finalStats.mods, totalPlaySec))) {
+    const activeEv = player.currentRegionEvent(region.id);
+    const eventMult = activeEv
+      ? (regionEventDef(activeEv.eventId, player.major)?.eventMult ?? 1)
+      : 1;
+    if (
+      rng.chance(exploreEventChance(region.id, player.finalStats.mods, totalPlaySec, eventMult))
+    ) {
       // 事件标签同样走本世内容
       const ev = pickEventFor({ ...region, eventTags: [...placeContent(region.id).eventTags] });
       if (ev && useSettingsStore().dndEvents) {

@@ -510,7 +510,15 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
       const encounters = Math.floor((simSec / EXPLORE_BATTLE_INTERVAL) * speed);
       // 与在线同源:同一个 exploreEventChance(含今日星象之利)——
       // 从前离线漏了星象,同一天同一地会比在线少算一成际遇
-      events = Math.round(encounters * exploreEventChance(region.id, mods, game.totalPlaySec));
+      events = Math.round(
+        encounters *
+          exploreEventChance(
+            region.id,
+            mods,
+            game.totalPlaySec,
+            regEvent ? (regionEventDef(regEvent.eventId)?.eventMult ?? 1) : 1,
+          ),
+      );
       // 事件只实际结算 40 个封顶(见下方 evCap / 结账)。battles 必须对「真正会结算的
       // 事件数」取差,而不是对全量估算取差 —— 否则 events 估到 >40 时,超额那十几场
       // 遭遇既没当事件结、也没当战斗结,凭空蒸发;非事即战就闭合不上了。
