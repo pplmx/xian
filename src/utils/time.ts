@@ -34,6 +34,12 @@ export function dayOfLocalMs(ms: number): number {
   return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 }
 
+/** 毫秒时间戳之后的下一个本地零点（同一天内按本地日历推进一天） */
+export function nextLocalMidnightMs(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+}
+
 /** 时间戳 → 可读「M月D日」 */
 export function formatDate(ts: number): string {
   const d = new Date(ts);

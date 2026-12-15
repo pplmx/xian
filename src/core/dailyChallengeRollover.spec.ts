@@ -40,10 +40,12 @@ describe("今日天道 · 跨零点自动换题", () => {
     const before = new Date(2027, 5, 24, 23, 59, 50).getTime();
     vi.setSystemTime(before);
     expect(todayLocalNum()).toBe(20270624);
-    const clock = createTodayClock(1000, before);
+    const clock = createTodayClock(before);
     expect(clock.day.value).toBe(20270624);
     vi.setSystemTime(new Date(2027, 5, 25, 0, 0, 1).getTime());
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(9_000);
+    expect(clock.day.value, "零点前不应提前换日").toBe(20270624);
+    vi.advanceTimersByTime(1_000);
     expect(clock.day.value).toBe(20270625);
     clock.stop();
   });
@@ -74,5 +76,6 @@ describe("今日天道 · 界面不再把无题说成未择道途", () => {
     expect(celestial).toContain("today.value");
     expect(home).toContain("useToday()");
     expect(home).toContain("todayChallenge(today.value)");
+    expect(home).toContain("watch(today, () => rolloverDailyIfNeeded()");
   });
 });

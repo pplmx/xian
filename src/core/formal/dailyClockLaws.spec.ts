@@ -419,10 +419,10 @@ describe("今日天道无题日与跨零点翻页（DC 组）", () => {
         expect(dayOfLocalMs(afterMs), `${y}-${m} 零点后日号`).toBe(expectedAfter);
         vi.useFakeTimers();
         vi.setSystemTime(beforeMs);
-        const clock = createTodayClock(1_000, beforeMs);
+        const clock = createTodayClock(beforeMs);
         expect(clock.day.value, `${y}-${m} 初始日号`).toBe(expectedBefore);
         vi.setSystemTime(afterMs);
-        vi.advanceTimersByTime(1_000);
+        vi.advanceTimersByTime(11_000);
         expect(clock.day.value, `${y}-${m} 跨零点后日号`).toBe(expectedAfter);
         expect(clock.day.value, `${y}-${m} 跨零点后等于 dayOfLocalMs(now)`).toBe(
           dayOfLocalMs(afterMs),
@@ -435,36 +435,31 @@ describe("今日天道无题日与跨零点翻页（DC 组）", () => {
     expect(transitions, "月/年界翻页格数下限").toBeGreaterThanOrEqual(24);
     expect(transitions, "2026-01..2028-01 月界数").toBe(25);
 
-    // 连续多日：同一只日钟跨年末连翻两天
+    // 连续多日：同一只日钟跨年末连翻两天（零点一次性定时器）
     vi.useFakeTimers();
     const start = new Date(2027, 11, 30, 23, 59, 50).getTime();
     vi.setSystemTime(start);
-    const clock = createTodayClock(1_000, start);
+    const clock = createTodayClock(start);
     const seen = [clock.day.value];
-    const targets = [
-      new Date(2027, 11, 31, 0, 0, 1).getTime(),
-      new Date(2028, 0, 1, 0, 0, 1).getTime(),
-      new Date(2028, 0, 2, 0, 0, 1).getTime(),
-    ];
-    for (const target of targets) {
-      vi.setSystemTime(target);
-      vi.advanceTimersByTime(1_000);
-      seen.push(clock.day.value);
-    }
+    vi.advanceTimersByTime(10_000);
+    seen.push(clock.day.value);
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    seen.push(clock.day.value);
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    seen.push(clock.day.value);
     expect(seen, "跨年连续翻页序列").toEqual([20271230, 20271231, 20280101, 20280102]);
     clock.stop();
 
     // tick 语义：系统时间过了零点但定时器未触发时仍停在旧日；触发后才翻页
     const before = new Date(2027, 5, 24, 23, 59, 50).getTime();
-    const after = new Date(2027, 5, 25, 0, 0, 1).getTime();
     vi.setSystemTime(before);
-    const tickClock = createTodayClock(1_000, before);
-    vi.setSystemTime(after);
+    const tickClock = createTodayClock(before);
+    vi.setSystemTime(new Date(2027, 5, 25, 0, 0, 1).getTime());
     expect(tickClock.day.value, "未触发 tick 前仍为旧日").toBe(20270624);
-    vi.advanceTimersByTime(999);
-    expect(tickClock.day.value, "未满一个 interval 仍为旧日").toBe(20270624);
-    vi.advanceTimersByTime(1);
-    expect(tickClock.day.value, "满一个 interval 后翻到新日").toBe(20270625);
+    vi.advanceTimersByTime(9_000);
+    expect(tickClock.day.value, "未到零点定时器仍为旧日").toBe(20270624);
+    vi.advanceTimersByTime(1_000);
+    expect(tickClock.day.value, "零点后翻到新日").toBe(20270625);
     // 不跨日时重复 tick 稳定
     vi.setSystemTime(new Date(2027, 5, 25, 0, 0, 30).getTime());
     vi.advanceTimersByTime(3_000);
@@ -473,7 +468,7 @@ describe("今日天道无题日与跨零点翻页（DC 组）", () => {
 
     // stop() 冻结日号：停钟后系统时间跨日也不再更新
     vi.setSystemTime(before);
-    const stopped = createTodayClock(1_000, before);
+    const stopped = createTodayClock(before);
     stopped.stop();
     vi.setSystemTime(new Date(2027, 5, 26, 0, 0, 1).getTime());
     vi.advanceTimersByTime(5_000);

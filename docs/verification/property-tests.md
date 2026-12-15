@@ -7762,3 +7762,17 @@ git status --short   本批：M docs/verification/property-tests.md
 - 今日天道按钮先判 `dailyDoneDay === daily.day`，再判 `challengeDaoShort`：
   「今日已成 + 道源不足」显示「今日已成,明日再会」，不再误报「尚差 15 道源」。
 - 旧档没有 `doneTiers` 时退回当前层级（仅显示，不影响已入账）。
+
+## 第五十二批：日钟改零点定时器（B90 收口）
+
+`useToday()` 从 30 秒轮询改为「下一次本地零点」一次性定时器：`createTodayClock`
+用 `nextLocalMidnightMs` 排到零点，触发后刷新日号并重排到再下一个零点；
+`visibilitychange` 恢复可见时补一次对齐。跨零点窗口从 ≤30s 收到一个 tick，
+平时也不反复触发消费方 computed。
+
+- `dailyChallengeRollover.spec`：23:59:50 起，9 秒后仍为 20270624，10 秒后
+  （零点）变 20270625；首页同时 `watch(today, () => rolloverDailyIfNeeded())`，
+  日课卡跨零点不显示昨日全清。
+- `formal/dailyClockLaws.spec` 的月界/年界/连续翻页/tick/stop 断言全部改为
+  零点定时器语义；`dailyChallengeRollover` 与 `dailyClockLaws` 均通过。
+- B90 从「30 秒显示延迟」收紧为「零点后最多一个 tick」。

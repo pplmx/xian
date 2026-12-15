@@ -448,7 +448,7 @@
 
 <script setup lang="ts">
 import "@/styles/pages/home.css";
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { dailyRouteOf } from "@/ui/dailyRoutes";
 import { RouterLink } from "vue-router";
 import { usePlayerStore } from "@/stores/player";
@@ -475,7 +475,7 @@ import { breakthroughInfo } from "@/core/breakthrough";
 import { qiEta } from "@/core/qiEta";
 import { useResourcesStore } from "@/stores/resources";
 import { formatDuration } from "@/utils/format";
-import { playerTier, rewardText, rewardTextAtTier } from "@/core/progress";
+import { playerTier, rewardText, rewardTextAtTier, rolloverDailyIfNeeded } from "@/core/progress";
 import { modsText } from "@/data/statNames";
 import { isRetreating } from "@/core/earlyGameService";
 import { dailyRowsOf, dailyStateOf } from "@/core/engineDailies";
@@ -515,6 +515,8 @@ const dailyPending = computed(() => {
   const d = todayChallenge(today.value);
   return !!d && endgame.dailyDoneDay !== d.day;
 });
+/** 跨零点时先把日课账换到今日，首页的日课卡不显示昨日；换期本身幂等 */
+watch(today, () => rolloverDailyIfNeeded(), { immediate: true });
 const quests = useQuestsStore();
 const resources = useResourcesStore();
 const now = useNow();
