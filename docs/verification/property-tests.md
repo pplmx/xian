@@ -7472,3 +7472,145 @@ engineCodexParity / codex*    图鉴档位与各维度取高的库侧规则
 - 测试用假时钟验证：23:59:50→00:00:01 跨越本地零点后日号从 20270624 变为
   20270625；`dayOfLocalMs` 与 `todayLocalNum` 同一本地日口径。
 - 未改候选上限 16：2027-06-26 仍是无题日，只是界面不再误报原因。
+
+## 第四十九批：今日天道全量反例搜猎与日课时序（fuzz30）
+
+`src/core/fuzz/` 新增 3 个 spec：`dailyChallengeScanFuzz.spec.ts`、
+`dailyUndertakeFuzz.spec.ts`、`dailyRolloverFuzz.spec.ts`。本批对
+2026-01-01..2035-12-31 的 **3,652 个真实本地日**做探针全扫（16 进程并行），
+把日期边界、裁判映射、应战账与跨零点时序钉成常驻回归。搜出并修复 **2 条真实可达
+缺陷**：F83 跨零点后的第一笔 `track` 仍按昨日日课板结算、F84 跨日旧题仍可在
+零点后应战；另登记 2 条无题日事实与 2 条边界/观察。
+
+### 输入空间
+
+```text
+日期       2026-01-01..2035-12-31 全部 3,652 个真实本地日（按本地日历生成，跳过无效日）
+候选       每日 todayChallenge(day) × 2 + dailyCandidates(day) × 2 + dailySkipNote(day)
+           去重候选草稿 5,061 份（world 5 × 两个有序变数 20×19 × pact/null 14）
+裁判       verifyChallenge：6 流派 × 8 局；best∈{0,1/8,…,8/8}、viable、reward、difficulty
+应战       undertakeDaily：成功 / 同日幂等 / 失败重试 / 换日再战 / 道源不足（<15、=15）/
+           未择道途 / 跨日旧题
+换期       track × 本地日 23:59→00:00:05；todayStr / todayLocalNum / todayNumber；
+           天时在墙钟零点与游戏日推进下的行为（DEC-120）
+```
+
+### 全量扫描读数（3,652 日，0 条结构异常）
+
+```text
+有题 3,650 天 / 无题 2 天：2027-06-26、2030-01-09（各 16 道全驳回，理由两种）
+候选数 1..16 全出现：1376 / 861 / 472 / 348 / 238 / 139 / 87 / 53 / 30 / 21 / 10 / 6 / 2 / 4 / 2 / 3
+  撞到上限 16 的 3 天：两个无题日 + 2031-05-12（第 16 道 index 15 才通过，上限是紧的）
+首道通过 1,376 天；顺延通过 2,274 天（dailySkipNote 非空 2,274 天，全部与候选逐字一致）
+候选双读 / todayChallenge 双读 / 通过项在末尾 / 同界 / 变数互异且认得出 / 契约认得出：0 异常
+5,061 份去重草稿的裁决：无解 703（best=0:367、1/8:336）、虚设 2,398（best=1）、
+  受约 1,960（best 2/8:278、3/8:280、4/8:310、5/8:297、6/8:325、7/8:470）
+映射逐字段重放（raw 6 局）与 verifyChallenge 返回值 0 mismatch
+```
+
+### F83：跨零点后的第一笔 `track` 仍按昨日日课板结算（已修）
+
+**最小复现。** 本地日 2026-12-14 23:59，日课板仍在 12-14（`base={}`、`done=[]`），
+计数 `kills=14`（还差 1 个完成 d_kill）；设置假时钟到 12-15 00:00:05 后调用
+`track("kills", 1)`（尚未轮到 30s 周期换期）：
+
+```text
+旧实现：quests.daily.done = ["d_kill"]，灵石赏格已发放，daily.date 仍是 2026-12-14；
+        随后 rolloverDailyIfNeeded() 把 base.kills 快照为 15、done 清空 → 今日 0/15
+期望  ：先翻日（base.kills = 14），本次击杀计入今日 1/15，昨日差 1 的 d_kill 不发赏
+```
+
+**根因。** `src/core/progress.ts:386` 的 `track()` 先 `quests.inc()` 再 `checkDaily()`，
+从不先换期；`rolloverDailyIfNeeded()` 只在 `engine.start`、离线恢复分支与
+`engine.ts` 的 `PERIODIC_CHECK_SEC = 30` 周期检查里执行。在线时 `advance()` 里的
+`tickExploration`（`exploration.ts:455 track("kills")`、`exploration.ts:206
+track("explores")`）以及玩家点击动作（服丹/强化/炼丹等）都会直接 `track`，
+故本地零点后的 ≤30s 窗口内任何 `track` 都命中昨日板。
+
+**可达性 / 影响。** 正常在线跨零点即可触发，无需坏档；会让昨日未完成的日课被
+00:00 后的动作补完并发出昨日赏格，随后周期换期又把触发动作的今日进度抹成 0。
+
+**修复。** `src/core/progress.ts:398` 在 `track()` 开头、`inc()` 之前调用
+`rolloverDailyIfNeeded()`（换期内部只读计数与 `atMaxRealm`，不递归；同期重复调用
+由库的幂等保证）。新增 `dailyRolloverFuzz.spec.ts` 回归上述最小序列，并覆盖
+同日重复、换期幂等。
+
+### F84：跨日旧题仍可在零点后应战（已修）
+
+**最小复现。** 假时钟停在 2027-06-27 中午，取 `yesterday = todayChallenge(20270625)`
+（`useToday()` 30s 轮询窗口里界面可能还拿着的昨日对象）并调用
+`undertakeDaily(yesterday)`：
+
+```text
+旧实现：返回战果、扣 15 道源、发 52 道源、dailyDoneDay 被写成 20270625
+期望  ：返回 null，不扣费、不发赏、不写完成日；提示「今日天道已换题,旧题作废」
+```
+
+**根因 / 可达性。** `undertakeDaily` 只比较 `dailyDoneDay === daily.day`，不校验
+`daily.day === todayNumber()`；界面侧 `useToday()` 默认 30s 一拍，本地零点后
+≤30s 内仍持有昨日 `daily`（`HomeView`/`CelestialView` 的 computed）。玩家在窗口内
+点击「应战」即可补领昨日赏；周期换题后今日题还能再领一次（「过了今日就丢」失效）。
+
+**修复。** `src/core/dailyChallenge.ts:118` 在 `undertakeDaily` 入口校验日号，不匹配
+时 `notify("今日天道已换题,旧题作废", "warn")` 并返回 null（检查在扣费/结算之前）。
+新增 `dailyUndertakeFuzz.spec.ts` 回归旧题被拒 + 今日题仍可应。
+
+### 已登记边界 / 观察（不按缺陷修）
+
+- **B89（数据事实）**：2027-06-26 与 **2030-01-09** 是两个无题日（16 道全驳回、
+  `dailySkipNote` 为 null）；上一批只钉了前者，本批补上后者。界面/核心对无题日
+  的通用分支已由上一批覆盖，不是新缺陷。
+- **B90（轮询粒度边界）**：核心已拒绝跨日旧题，但 `useToday()` 的 30s 轮询仍会让
+  界面在本地零点后 ≤30s 显示昨日题（显示延迟，不会发赏/扣费）。零点后立即点击
+  会收到「旧题作废」提示；如要零延迟，需缩小日钟周期或在界面侧按点击时校验。
+- **B91（不可达静默）**：未择道途时 `undertakeDaily` 返回 null 且不提示、不扣费、
+  不发赏；界面在无道途时不展开今日天道入口，故该静默分支不可达（与
+  `challengeTrial` 的「先择道途,方可赴试炼」提示口径不同，仅登记）。
+- **观察（注释漂移，未改）**：`dailyChallenge.ts:69` 的注释写两处共用
+  `candidatesFor`，实际函数名是 `draftAt`（`daoluService.ts` 里另有同名函数）；
+  不影响行为，留待 Lead 决定是否顺手改注释。
+- **测试夹具修正**：`reforgeSealFuzz.spec.ts` 的 `silenceRewards()` 原把日课板
+  `date` 写成 `"test"` 并标 `done=全部`；F83 修复后 `track()` 会先换期，假日期被
+  换成今日并清空 `done`，重铸第 3 次起把 d_up 的 12 尘发了出来。改为
+  `date: todayStr()`（当天全领）后该守卫恢复静音；不是产品回归。
+
+### 故障注入（证明判据有判别力）
+
+| 注入 | 结果 |
+| --- | --- |
+| `progress.ts` 的 `track()` 去掉 `rolloverDailyIfNeeded()` | `dailyRolloverFuzz` 1 failed：`跨零点后的第一笔 track 必须把日课板翻到今日: expected '2026-12-14' to be '2026-12-15'` |
+| `dailyChallenge.ts` 的 `undertakeDaily` 去掉日号校验 | `dailyUndertakeFuzz` 1 failed：`跨日旧题仍被受理 —— 过了今日就丢的承诺失效`（返回了战果） |
+| `challenge.ts` 的可行阈值 `0.35` 改 `0.25` | `dailyChallengeScanFuzz` 2 failed：映射表 `best=2/8` 的 `viable 0 → 1`；2031-05-12 的 `viable 5 → 6` |
+
+以上均为临时改产品源码、跑完立即恢复（`git diff` 只剩本批两处修复与 3 个新 spec
+及 1 处旧夹具日期更新）；另跑修复前/后探针确认 F83/F84 的最小复现与修复后行为。
+
+### 运行与范围
+
+```text
+npx vp test run src/core/fuzz                81 文件 / 709 tests 全绿（31.80s，exit=0；含本批 3 spec）
+npx vp test run <本批 3 spec + 相关 17 spec>  20 文件 / 131 tests 全绿（4.94s，exit=0；daily / celestial / reforge）
+npx vp test run <track 调用方相关 14 spec>    14 文件 / 100 tests 全绿（3.76s，exit=0；含 engine 对账与 formal/property）
+bun run type-check                           exit=0
+npx vp lint <本批 6 个改动 TS 文件>            0 warning / 0 error
+npx vp fmt --check <本批改动文件>              All matched files use the correct format
+```
+
+范围证据（未提交 git；产品改动仅 F83/F84 的最小修复，其余为 spec 与文档）：
+
+```text
+ M docs/verification/invariants.md
+ M docs/verification/property-tests.md
+ M src/core/dailyChallenge.ts
+ M src/core/fuzz/reforgeSealFuzz.spec.ts
+ M src/core/progress.ts
+?? src/core/fuzz/dailyChallengeScanFuzz.spec.ts
+?? src/core/fuzz/dailyUndertakeFuzz.spec.ts
+?? src/core/fuzz/dailyRolloverFuzz.spec.ts
+```
+
+`README.md` / `docs/development.md` 的 spec 计数按范围留给 Lead 收口（`docs-check`
+当前报全量 1147→1151、本作 1067→1071，含本批 3 个与 task-86 的 1 个新 spec）；
+并行 task-84/86 的文件与本批不重叠（task-86 的
+`formal/dailyClockLaws.spec.ts` 与 invariants 第三十六组已在盘上，本批只追加
+第三十七组）。临时 `/tmp` 探针不入库。

@@ -385,6 +385,17 @@ export function rolloverDailyIfNeeded(): void {
 /** 统一行为汇报入口 */
 export function track(key: CounterKey, n = 1): void {
   const quests = useQuestsStore();
+  /*
+   * 先换期、再记数、再结算。
+   *
+   * 心跳的周期换期每 30s 才跑一次，而玩家的动作（服丹 / 强化 / 炼丹…）与
+   * 战斗结算随时会调 `track`。跨过本地零点后的第一笔 `track` 若不先翻日，
+   * `checkDaily` 会拿昨日日课板结算：昨日的「差 1 次」被今天这一次动作补完并
+   * 发赏；随后周期换期把基准快照成含这笔增量的计数，今日进度反被抹成 0。
+   *
+   * 换期必须在 `inc` 之前：基准要停在上一日结束时的计数，本次增量才计入今日。
+   */
+  rolloverDailyIfNeeded();
   quests.inc(key, n);
   checkAchievements();
   checkMainQuest();

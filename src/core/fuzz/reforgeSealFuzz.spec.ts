@@ -54,6 +54,7 @@ import { MAIN_QUESTS, DAILY_TASKS } from "@/data/quests";
 import { QUALITIES } from "@/data/qualities";
 import { gte, gn, toNum } from "@/utils/gnum";
 import { mulberry32 } from "@/utils/random";
+import { todayStr } from "@/utils/time";
 import type { EquipmentInstance } from "@/types";
 
 /** 把发放侧全部静音：本文件量的是扣费，不是成就 / 主线 / 日课赏格 */
@@ -61,7 +62,11 @@ function silenceRewards(): void {
   useQuestsStore().$patch({
     achieved: ACHIEVEMENTS.map((a) => a.id),
     mainIdx: MAIN_QUESTS.length,
-    daily: { date: "test", base: {}, done: DAILY_TASKS.map((t) => t.id) },
+    /*
+     * 日期要用「今天」：`track()` 在记数前先换期（fuzz30），昨日 / 假日期会被
+     * 换成今日并清空 `done`，于是「全静音」失效、重铸第 3 次起把 d_up 的 12 尘发出来。
+     */
+    daily: { date: todayStr(), base: {}, done: DAILY_TASKS.map((t) => t.id) },
     counters: { upgrades: 9_999 },
   });
 }

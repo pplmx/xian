@@ -110,6 +110,15 @@ export function todayChallenge(day = todayNumber()): DailyChallenge | null {
 /** 应战今日天道:当日限领一次赏,失败可自费重试 */
 export function undertakeDaily(daily: DailyChallenge): ExpeditionResult | null {
   const endgame = useEndgameStore();
+  /*
+   * 旧题只在它自己的那一天有效。`useToday()` 半分钟一拍，跨零点后界面可能
+   * 还拿着昨日的 `daily`；若这里不校验，玩家能在零点后补领昨日赏，换到
+   * 今日后还能再领一次（「过了今日就丢」失效）。核心兜住，不依赖界面刷新。
+   */
+  if (daily.day !== todayNumber()) {
+    notify("今日天道已换题,旧题作废", "warn");
+    return null;
+  }
   if (endgame.dailyDoneDay === daily.day) {
     notify("今日天道已了,明日再会", "info");
     return null;

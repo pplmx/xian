@@ -17,23 +17,33 @@
 > 镇压物产累计余数：`yieldWithCarry` 的整数/余数域、在线逐拍与离线整段等价、
 > 任意分段等价、余数键隔离与容差带（SY-1~SY-10），另登记速率行取整与既有 B16
 > 回执面（SY-11 / SY-12，只登记）。
+> 今日天道无题日与跨零点翻页：123 日候选轨迹（16 上限 / 全驳回 / 同界同 draft /
+> 掠过注记同源 / 2027-06-26 登记边界）与 10 年本地日界、假时钟日钟翻页（DC-1~DC-11）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 42 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 43 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（223 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（234 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **223 条**：**213 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **234 条**：**224 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 223 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 234 条**。
+  **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
+  两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
+  全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
+  56 条同理由 / 24 条混合理由），含 2027-06-26 无题日（恰 16 条全驳回）与 5 日冷缓存
+  重算；2026–2035 共 3,652 个本地日 × 5 个时刻（18,260 点）的本地日界全枚举，
+  60 点假时钟 `todayLocalNum` / `todayNumber` 同口径；`createTodayClock` 在 25 个月/年界
+  与连续多日上的假时钟翻页、tick 边界与停钟冻结。全部通过、**未发现新反例**；
+  未证边界见第三十六组与 §8。
   **第十四轮新增 11 条**（OT-1~OT-11）：把六条离线时间线（B84 充盈 / B85 兴衰 /
   B86 寿元 / TL-6a 道韵 / TL-6b 历练修为 / TL-6c 任期运气）从「代表性样例的回归」
   提升为显式分段命题 —— 充盈两截闭式 90 格 + 末境 24h（86,400 × 1s 在线拍）；
@@ -581,6 +591,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `suppressYieldCarryLaws.spec.ts` | 单步代数域（速率 × 时长 × 倍率 × 余数）、144 条分帧序列、44 地界同时镇压的在线/离线差分、兴衰 10 组、分段 10 组、reset 行为、44 键隔离、零时长、4 万拍长序列、132 格容差带与 132 条速率行 | 1,680 + 12；158,868 次纯函数调用；158,400 次地界-拍；10 + 10；40,000 拍；132 + 132 格 | ≥1,680 / =12 / ≥150,000 / ≥158,400 / =10+10 / =44 / =100 拍 / =40,000 / =132 / =132 |
 | `offlineTimelineLaws.spec.ts` | 离线时间线（OT 组）：充盈两截、寿元截断、兴衰分段与合成、道韵复合时间线、复聚截断、历练修为两截、任期运气、早退分支 | 充盈 90 + 15 格；寿元 20 格；兴衰 960 格 + 18 个门槛边界；合成倍率 90 + 12 格；道韵 54 格 + 12,625 拍；复聚 3 组；历练 24 + 16 格；任期 189 格 + 4/3 件；充盈探测失败域 210 格 / 2,075 点 | 下限：≥90 / ≥15 / =20 / ≥900 / ≥12 / ≥90 / ≥12 / ≥50 / ≥12 / ≥150 / ≥100 / ≥1,000 |
 | `evictCacheLaws.spec.ts` | 腾位缓存失效键：智能收纳指纹的 8 字段笛卡尔积、逐字段变动与对象身份无关性 | 2 × 9 × 33 × 2^5 = 19,008 组合 × 1 次指纹读取；8 个字段各改一次（8 次）＋ 2 次「同字段换新对象」 | =19,008 / =8 / =2 |
+| `dailyClockLaws.spec.ts` | 今日天道无题日与跨零点翻页（DC 组）：123 日候选轨迹 × 双读、5 日冷缓存重算、60 点假时钟本地日、10 年本地日界、日钟跨月/年界与连续多日翻页 | 123 日（122 有题 / 1 无题；42 首位通过 / 80 掠过注记；56 同理由 / 24 混合；363 候选行 × 2 读）；5 冷缓存重算；3,652 日 × 5 时刻 = 18,260 点 + 60 采样；25 月/年界翻页 + 4 日序列 + 4 tick 断言 + 1 停钟 | 下限：=123 日 / ≥300 行 / ≥100 有题 / ≥30 首位 / ≥60 注记 / ≥10 同理由 / ≥10 混合 / =5 冷重算 / =3,652 日 / =60 采样 / =25 月界 |
 
 ## 5. 证明
 
@@ -1761,6 +1772,21 @@ $ git status --short src/core/formal docs/verification/invariants.md
 维护范围；本轮按写作范围未改这两份既有文档。本页自身的「文档点名的路径 / 链接」检查
 已通过 —— 没有把 clamp 写法的方括号误拼成 Markdown 链接。
 
+第三十六组（今日天道无题日与跨零点翻页，DC 组）的实测读数：
+
+```text
+bun run test -- src/core/formal/dailyClockLaws.spec.ts   单文件全绿 / exit=0（11 tests，15.01s；前跑 14.53s）
+bun run test -- src/core/formal                          43 个文件 / 333 tests 全绿 / exit=0（15.54s；前跑 15.98s）
+bun run type-check                                       exit=0
+bunx vp lint src/core/formal/dailyClockLaws.spec.ts      0 warning / 0 error
+bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files use the correct format
+```
+
+证据与范围见第三十六组；该组只新增 `src/core/formal/dailyClockLaws.spec.ts` 并更新本页，
+未改产品源码、既有 spec、`package.json` / `vite.config.ts`；未提交 git。新增 spec 会触发
+`README.md` / `docs/development.md` 的 spec 计数漂移（属 Lead 维护范围，本组写作范围
+不含这两份文档）。
+
 ## 8. 未证与后续可做
 
 - **U-1 已结清**：品质抽样分布改用逆 CDF 区间测度精确证明（§5.6，QS-1~QS-5），
@@ -1830,6 +1856,18 @@ $ git status --short src/core/formal docs/verification/invariants.md
   形状不保证落在整数格）；灵石只证两条路相对误差 ≤1e-9（GNum 加法结合序不同，不是
   逐位相等）；SY-11 是已登记反例（速率行取整，未修），SY-12 的 B16 视图路径不在
   形式化域内、只引用既有登记。
+- **第三十六组（今日天道无题日与跨零点翻页，DC 组）已结清**：11 条新不变量在定义域上
+  通过，见第三十六组；定义域与枚举规模另见 §4 的新文件行。未证边界明确划在五处：
+  日题逐日扫描域是 2027-05-01..2027-08-31 的 123 日（2027 全年与 2026–2035 全 10 年
+  的逐日扫描属并行 fuzz 任务 task-84/85，本组不重跑）；「同 draft」只在
+  `dailyCandidates` 导出的 `worldId` + 通过位点 + `verifyChallenge(draft)` 复核这一
+  可观察面成立 —— 中间候选的 mutator/pact 未导出，不重造种子公式去反推；本地日界
+  证明在运行地时区（Asia/Shanghai、无夏令时）完成，DST 跳变或 `ms` 为非有限值的
+  域外行为未证；假时钟日钟只证本地零点前后与 `intervalMs` 触发的翻页语义，不证
+  `useToday` 在 `enginePaused` 下的冻结（既有 `useNow` 判据管辖）；`VERDICT_CACHE`
+  只有界（64）与同值不变量，缓存淘汰策略本身不在命题内（冷缓存重算首 5 日作为
+  观察样本）。本组未发现新反例；2027-06-26 是**数据决定的已登记无题日**（16 条候选
+  全被裁判驳回），不是产品缺陷，修复 3824e53f 只改界面文案与日号响应性。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
@@ -4229,3 +4267,201 @@ $ git status --short
 spec 文件，`README.md` / `docs/development.md` 的 spec 规模数按 `docs-check` 口径从
 1143 / 1063 同步到 1146 / 1066）；未改产品源码、既有 spec、`package.json` /
 `vite.config.ts`；未提交 git。
+
+### 第三十六组（今日天道无题日与跨零点翻页：DC 组）
+
+3824e53f（`fix(celestial): 今日无题日不再误报未择道途；跨零点自动换题`）修了两处
+日期可达问题；`src/core/dailyChallengeRollover.spec.ts` 只给了 6 条代表性样例。
+本组把这两处扩成**显式命题 + 有限域全枚举**：以今日天道的 123 日候选轨迹为域，
+逐条给出定义域、枚举规模、证明方式与状态；产品源码与既有 spec 均未修改。
+
+```text
+  命题域一（日题）  todayChallenge(day) / dailyCandidates(day) / dailySkipNote(day)
+                    的 16 候选上限、全驳回、同界同通过位点、掠过注记与日期种子确定性
+  命题域二（日钟）  createTodayClock 的假时钟跨零点翻页、dayOfLocalMs 与
+                    todayLocalNum / todayNumber 的本地日历日口径
+```
+
+#### 不变量（DC）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| DC-1 | `todayChallenge(day)=null` ⇒ `dailyCandidates(day)` 恰 16 条（上限）、索引 0..15、全 `rejected!==null`（非空字符串）、world 均在 `CELESTIAL_WORLDS` 内、`dailySkipNote(day)=null` | `src/core/dailyChallenge.ts:71-84`（`t<16` 循环）、`:100-108`、`:138-152`；3824e53f | 2027-05-01..2027-08-31 共 123 日全枚举；无题日 2027-06-26 的 16 行逐行断言 | 循环结构归纳（见下「证明」）+ 全 123 日扫描 | 已证 |
+| DC-2 | 有题日 ⇒ `dailyCandidates` 末行 `rejected===null`，且其 `worldId === challenge.draft.worldId`；通过项唯一且在末位；`challenge.day === day`、`verdict.ok===true` | `dailyChallenge.ts:71-84`（遇通过即 break）、`:87-97`（共用 `draftAt`）、`:100-108` | 122 个有题日 × 末行（下限 ≥100）；通过位点唯一性逐日扫描 | 共用 `draftAt` 的构造性论证 + 全枚举 | 已证 |
+| DC-3 | 有题日 `draft` 落在合法域：world ∈ 6 界表、`mutatorIds` 恰 2 个且互异均 ∈ `MUTATORS`、`pactId∈PACTS` 或 null、name 非空；`verdict` 满足 `ok`、reward∈[30,90] 整数、viable∈0..6 整数、difficulty 属四档；对同一 draft 再调 `verifyChallenge` 逐字段同值 | `src/core/challenge.ts:96-145`（`verdictKey`、固定种子 `510000+i*61+len*7+pactlen`、reward 闭式 `round(min(90,max(30,45*(1.9-best))))`、viable/difficulty 分支）；`src/core/buildSim.ts:42`（6 个 `BUILD_PROFILES`）；`data/endgame.ts:275`、`data/mutators.ts:59`、`data/pacts.ts:14` | 122 个有题日 draft/verdict 逐字段；122 次复制 draft 再裁判（收尾 64 条缓存之外多数为冷重算） | 构造域论证（`draftAt` 的取值来源与 6×8 固定种子裁判）+ 全枚举复核 | 已证 |
+| DC-4 | 候选轨迹结构域：每日 1..16 条；`index` 连续 0..n-1；仅末位可为通过（其前全驳回）；`todayChallenge=null ⇔` 末行被驳回，且有题日末行通过 / 无题日必用满 16；首位通过 ⇔ 候选只有 1 条；通过至多 1 条；world 合法、驳回理由非空 | `dailyChallenge.ts:71-84`、`:100-108`、`:138-152` | 123 日 × 363 候选行（双读共 726 行）；122 有题 / 1 无题；42 首位通过 / 80 掠过注记（56 同理由 / 24 混合） | 循环不变式归纳 + 全窗口逐行断言（下限：≥120 日、≥300 行、≥100 有题、≥30 首位、≥60 注记、≥10 同 / 混合理由） | 已证 |
+| DC-5 | 同 day 重复调用一致：连续两次 `todayChallenge`/`dailyCandidates`/`dailySkipNote` 深相等；扫完 363 次候选后重算最早 5 日仍深相等（缓存淘汰不改结果）；显式传 day 时结果与系统时钟无关（两个相隔 5 年的假系统时间下同值） | `dailyChallenge.ts:87-97`（种子 `day*131+t*977` 仅依赖 day 与 t、`mulberry32` 纯函数）、`:100-108`、`:138-152`；`src/core/challenge.ts:100-113`（按下 key 缓存） | 123 日 × 2 读（246 次读取）；5 日冷缓存重算；2 个 day × 2 个假系统时间 = 4 次 | 种子纯函数论证 + 全窗口双读对照 + 缓存轮转后重算 + 假时钟隔离 | 已证 |
+| DC-6 | `dailySkipNote(day)===null ⇔` 首位通过（候选仅 1 条）或全被驳回（`todayChallenge=null`）；有掠过时注记必为非空字符串 | `dailyChallenge.ts:138-142`（`passed = findIndex; if (passed <= 0) return null`） | 123 日全枚举：42 首位通过 + 1 全驳回 = 43 条 null；80 条非空 | 首/末位下标结构论证（0 与 -1 两支）+ 全枚举 | 已证 |
+| DC-7 | 非空 `dailySkipNote` 与候选轨迹逐段同源：`今日掠过 k 处：` 的 k = 候选数−1（1..15）；界名序列 = 前 k 行 `worldId` 映射的界名按序；括号仅当被跳过的驳回理由全同且内容为该理由；箭头唯一且落点 = 通过界 = `challenge.draft.worldId`；注记不含 `undefined` | `dailyChallenge.ts:138-152`、`:154-157`（`worldNameOf`）；`data/endgame.ts` 的界名表 | 80 条非空注记：56 条同理由（带括号）、24 条混合理由（不带括号）；按数据表重建期望字符串逐字比对 | 结构拆解（计数/界名序/理由括号/落点）+ 80 条全枚举 | 已证 |
+| DC-8 | 2027-06-26 是已登记无题日：`todayChallenge(20270626)=null`、`dailyCandidates` 恰 16 条全驳回、驳回理由 ∈ 裁判的两句固定文案、`dailySkipNote=null`；相邻日 20270625 / 20270627 有题；在 2027-05-01..2027-08-31 扫描窗口内它是**唯一**无题日 | `dailyChallenge.ts:100-108`、`:138-152`；`src/core/challenge.ts:137-142` 两句驳回文案；3824e53f；`src/core/dailyChallengeRollover.spec.ts:15-24`；`docs/development.md:23759`；`docs/verification/property-tests.md:7460` | 1 个无题日（16 行）+ 两个相邻有题日 + 123 日窗口唯一性；并直接重调三函数确认非快照假象 | 数据决定的全驳回边界（非缺陷）+ 窗口全枚举 | 已证（已登记边界，非反例） |
+| DC-9 | `createTodayClock(intervalMs, initialMs)` 在假系统时间跨越本地零点并推进一个 interval 后 `day` 由 D 变 D+1：覆盖 2026-01..2028-01 全部 25 个月/年界；同一只钟可连续翻多日（20271230→20271231→20280101→20280102）；tick 前 / 未满 interval 仍为旧日、满 interval 翻页；同日内重复 tick 稳定；`stop()` 后跨日不再更新（冻结） | `src/composables/useToday.ts:20-29`（`setInterval` 内 `now.value = Date.now()`、`day = computed(() => dayOfLocalMs(now.value))`、`stop = clearInterval`） | 25 个月/年界（每界取零点前 10s 与零点后 1s 两时刻、1,000ms interval）；1 组 4 日连续序列；999ms/1ms tick 边界；3,000ms 同日重复 tick；5,000ms 停钟后推进 | 假时钟（`vi.useFakeTimers` / `setSystemTime` / `advanceTimersByTime`）状态转移 + 25 界全枚举 | 已证 |
+| DC-10 | `dayOfLocalMs` 与 `todayLocalNum` / `todayNumber` 同一本地日历日口径：2026–2035 全部 3,652 个本地日的 `[mid−1, mid, mid+1, noon, nextMid−1]` 五点分别等于「前一日 / 本日 / 本日 / 本日 / 本日」，且跨零点严格递增；假系统时间下 10 年 × 6 个跨年月界采样点（60 点）三者逐点同值 | `src/utils/time.ts:27-35`（`todayLocalNum = dayOfLocalMs(Date.now())`、`dayOfLocalMs` 取本地 Y/M/D 拼合）；`src/core/dailyChallenge.ts:32-34`（`todayNumber = todayLocalNum()`） | 3,652 日 × 5 时刻 = 18,260 个日界点 + 60 个假时钟采样点（含 2025-12-31 跨年界、闰年 2028/2032） | 本地日历日界逐日全枚举（独立 `Date` 本地 getter 参考）+ 假时钟同值 | 已证 |
+| DC-11 | 跨零点默认日号换题：`todayChallenge()` / `dailyCandidates()` / `dailySkipNote()` 不带参时随本地日号切换 —— 假时钟步进 2027-06-24 23:59:50 → 06-25 00:00:01 → 06-25 23:59:59.999 → 06-26 00:00:01（无题）→ 06-27 00:00:01（恢复有题），默认读与显式 `todayChallenge(day)` 逐次相等；相邻两日默认读到的 `day` 字段确实不同 | `dailyChallenge.ts:32-34`、`:71`、`:100`、`:138`（默认参 `day = todayNumber()`）；`time.ts:27-35`；3824e53f 的 `today.value` 接线 | 5 个假时钟步进（含 1 个无题日前后共 4 个日号）+ 默认/显式双读对照；1 组相邻日 `day` 字段变化 | 默认参求值链（`todayNumber → todayLocalNum → dayOfLocalMs(Date.now())`）+ 假时钟全步进 | 已证 |
+
+#### 证明
+
+- **DC-1 / DC-2 / DC-4 / DC-6 / DC-7 的循环结构**：`dailyCandidates` 对
+  `t = 0..15` 逐次生成 `draftAt(day,t)` 并追加一行，遇 `verdict.ok` 即 `break`。
+  因此长度 ∈ [1,16]；除末行外每行都在未通过时追加，故必有 `rejected !== null`；
+  末行为 `null` ⇔ 循环在某处 `break`，末行为非空 ⇔ 16 次全被驳回。`todayChallenge`
+  走同一 `draftAt` 与同一 `verifyChallenge`（同 key 缓存）并在同一 `verdict.ok`
+  处返回第一个通过项：故 `todayChallenge === null` ⇔ 16 次全驳回 ⇔ 候选恰 16 条全驳回；
+  有题时通过下标 `t*` = 候选末下标，且 `challenge.draft.worldId` 就是末行的 `worldId`
+  （共同 `draftAt`，唯一草案来源）。`dailySkipNote` 取 `findIndex(r => r.rejected===null)`：
+  首位通过得 0、全驳回得 −1，两支都 `<= 0` 返回 `null`；否则下标 `k ∈ [1,15]`，
+  拼接 `rows.slice(0,k)` 的界名与理由括号、末行落点 —— 这就是 DC-7 的字符串等式。
+  **前提**：`dailyCandidates` 只暴露 `worldId` 与 `rejected`，中间候选的 mutator/pact
+  未导出；「同 draft」的可观察面因而是「同界 + 同通过位点 + 再用 `verifyChallenge`
+  复核同值」，不重造种子公式去反推中间草案。
+- **DC-3 的确定性**：`computeChallengeVerdict` 对每个流派 `i` 用固定种子
+  `510000 + i×61 + mutatorIds.length×7 + (pactId?.length ?? 0)` 新建 `RandomService`，
+  不使用全局 `rng`；`verifyChallenge` 的缓存 key 只由 `worldId|pactId|mutatorIds`
+  决定。故对同一份 draft 两次裁判必同值；本组复制 draft 后再调一次，且扫描后缓存
+  只留最近 64 键，122 次再裁判中大多数是冷重算（实测耗时约 3s 也印证并非全命中缓存）。
+  合法域来自 `draftAt` 的取值来源：world 由 `rng.int(0, CELESTIAL_WORLDS.length-1)` 抽；
+  两个 mutator 从 `[...MUTATORS]` 逐个 splice 取出（不放回 ⇒ 互异且必在表内）；
+  pact 以 0.35 概率从 `PACTS` 抽否则 null；`reward` 是 `Math.round` 夹在 [30,90] 的
+  整数；`viable` 是 6 个流派里 `rate >= 0.35` 的计数；`difficulty` 是四档三目分支。
+- **DC-5 的种子确定性**：`draftAt(day,t)` 只把 `mulberry32(day*131 + t*977)` 喂给
+  新建的 `RandomService` —— `day` 与 `t` 是纯参数，不读 `Date.now()`、不读模块级
+  可变状态；`dailySkipNote` 也不引入任何额外随机。故同一 `day` 的双读应逐字段同值。
+  冷缓存重算与「显式 day × 两套假系统时间」两组额外排除「缓存内容」「系统时钟」两个
+  隐藏输入。
+- **DC-8 的边界性质**：它不是缺陷而是数据事实 —— 2027-06-26 这天，按种子生成的
+  16 份草案全部被裁判判为「近乎无解」或「形同虚设」，因此 `todayChallenge` 返回
+  null；界面在 3824e53f 中改报「今日无题」并展示候选轨迹。本组把它作为**已登记边界**
+  钉死：16 条上限、全驳回、理由集合、相邻日有题、窗口内唯一。未发现新的产品反例。
+- **DC-9 的日钟语义**：`createTodayClock` 把 `now` 初始化为 `initialMs`，`setInterval`
+  每 `intervalMs` 把 `now.value` 设为当时的 `Date.now()`；`day` 是 `dayOfLocalMs(now)`
+  的 computed。假时钟把系统时间从本地零点前推到零点后并触发一次 interval，等价于
+  「跨过本地零点后第一次 tick」；25 个边界全枚举确认 `day` 恰为次日日号。tick 边界
+  与停钟断言则钉住「翻页是 interval 驱动、最多延迟一个 interval（默认 30s）」和
+  「`stop()` 后 `now` 不再更新」这两条实现契约。
+- **DC-10 的本地日口径**：`todayLocalNum()` 的实现就是 `dayOfLocalMs(Date.now())`
+  （`time.ts:27-29`），`dayOfLocalMs` 用 `new Date(ms)` 的 `getFullYear/getMonth/getDate`
+  拼 `YYYYMMDD`；因此同口径是定义上的恒等式。枚举部分把这条定义在 10 年本地日历的
+  每一天上展开：`mid−1` 属于前一日、`mid`/`mid+1`/正午/`nextMid−1` 属于本日，
+  从而排除「按 UTC 日」「按 24h 整除」「跨月/年偏移」等错误口径；60 点假时钟再证
+  `todayLocalNum` 与 `todayNumber` 都走同一条 `Date.now()` 路径。
+- **DC-11 的默认参链**：三个导出函数的 `day` 默认值都是 `todayNumber()`，而
+  `todayNumber() = todayLocalNum() = dayOfLocalMs(Date.now())`（`dailyChallenge.ts:32-34`、
+  `time.ts:27-35`）。故假系统时间推进到本地次日时，不带参调用的日号随 `Date.now()`
+  切换，题目与候选轨迹/注记随之按新日种子重算；在无题日当天返回 null、次日恢复有题。
+
+#### 未证边界与误报排除
+
+- **日题扫描域**只到 2027-05-01..2027-08-31 的 123 日（其中唯一无题日为 2027-06-26）；
+  2027 全年与 2026–2035 的逐日扫描属并行 fuzz 任务 task-84/85，本组不重跑。因此
+  DC-8 的「唯一性」限定在该窗口内，不声称全十年唯一。
+- **同 draft 的可观察面**：`DailyCandidate` 不含 mutator/pact；「与 todayChallenge
+  同 draft」以共同 `draftAt` 为代码前提、以 `worldId` + 位点 + `verifyChallenge(draft)`
+  复核为可观察断言（见「证明」）。
+- **缓存策略**：`VERDICT_CACHE_MAX=64` 的淘汰顺序不在命题内；冷缓存重算用最早 5 日
+  作为样本，且 DC-3 的再裁判本身会在缓存轮转下触发大量冷计算。缓存键若碰撞不在
+  本组范围（同 world/pact/mutators 按 `verdictKey` 视为同一 draft）。
+- **时区与夏令时**：本地日界全枚举在运行地时区（Asia/Shanghai、无夏令时）完成；
+  有 DST 的时区里本地日界跳变是否满足同样的「mid−1 / mid」关系未证。`dayOfLocalMs`
+  对非有限 `ms`（NaN/±Infinity）的域外输入未在命题内。
+- **日钟的 `useToday` 与暂停**：本组只证可独立起停的 `createTodayClock`；
+  `useToday` 的挂载/卸载与 `enginePaused` 冻结沿用 `useNow` 的既有判据，不在本组
+  重证；`createTodayClock` 也不模拟浏览器挂起 tab 导致定时器延迟的情况。
+- **2027-06-26 不是缺陷**：它是数据决定的已登记无题日；修复 3824e53f 改的是界面
+  文案与响应式日号，未改候选上限 16 与裁判规则。本组未发现新反例。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/dailyClockLaws.spec.ts   单文件全绿 / exit=0（11 tests，15.01s；前跑 14.53s）
+bun run test -- src/core/formal                          43 个文件 / 333 tests 全绿 / exit=0（15.54s；前跑 15.98s）
+bun run type-check                                       exit=0
+bunx vp lint src/core/formal/dailyClockLaws.spec.ts      0 warning / 0 error
+bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files use the correct format
+```
+
+范围证据：
+
+```text
+$ git status --short src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/dailyClockLaws.spec.ts
+```
+
+本组只新增 `src/core/formal/dailyClockLaws.spec.ts` 并更新本页；未改产品源码、既有
+spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并行任务（task-84/85
+的 fuzz 探针与 `src/core/fuzz/` 改动、其他形式化任务）不属于本组，本页计数与
+`git status --short` 只按本组范围记录。新增 spec 会触发 `README.md` /
+`docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。
+
+### 第三十七组（每日天道日期空间 / 应战账 / 日课跨零点：DQ 组，fuzz30）
+
+本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
+F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
+`src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 223 条形式化清单**。
+
+| 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| DQ-1 | 日期空间：2026-01-01..2035-12-31 的 3,652 个真实本地日里，每日候选数 ∈ [1,16]；有题 3,650 天 / 无题 2 天（2027-06-26、2030-01-09）；16 上限是紧的（2031-05-12 index 15 才通过）；同日双读一致；有题日通过项唯一位于末尾、与 `todayChallenge` 同界；`dailySkipNote` 与候选逐字一致（首位通过/全驳回为 null） | `src/core/dailyChallenge.ts:71-157` | 3,652 日 × 每日候选（合计 9,785 条候选记录、5,061 份去重草稿）；常驻回归取 15 个代表日 + 映射表 + 缓存淘汰重算 | 16 进程并行探针全扫 + 固定代表日逐字段断言 | 已证 |
+| DQ-2 | 裁判映射：`verifyChallenge` 的 `best` 只取 1/8 的倍数；`best < 0.15 ⇔ best∈{0,1/8}` 驳回、`best > 0.97 ⇔ best=1` 驳回；0.35 可行阈值实际从 3/8 起算；难度 0.4/0.6/0.85 落点；赏格 45×(1.9−best) 四舍五入为 74/69/63/57/52/46（2/8..7/8），clamp [30,90] 当前不可达 | `src/core/challenge.ts:133-144` | 5,061 份真实候选草稿重放 raw 6 局；常驻回归 9 档 best（0..8/8）+ 可行阈值两侧共 10 条 fixture | raw 重放对照 + 真 `verifyChallenge` 返回值逐字段深等 | 已证 |
+| DQ-3 | F83 日课跨零点：本地零点后的第一笔 `track` 必须先把日课板翻到今日（`daily.date=todayStr()`、`base` 为上一日结束计数），再把本次增量计入今日；昨日未完成日课不发赏；同一本地日重复 `track`/`rolloverDailyIfNeeded` 幂等（base 与 done 不被重置） | `src/core/progress.ts:376-403`；`src/core/engine.ts:325-328`；`src/core/exploration.ts:206,455` | 2026-12-14 23:59（kills=14）→ 2026-12-15 00:00:05（+1）；真 Pinia + 假时钟 | 真状态转移 + 旧实现注入（去掉 `rolloverDailyIfNeeded()` 即红） | 否证（原命题；修复后条件已证） |
+| DQ-4 | 应战账：成功扣 15 发 `verdict.reward`、记 `dailyDoneDay`、只记 `first_daily`、不写 `marks/records`（isDaily 分支）；同日再应战返回 null 不扣不发；失败不记完成可自费重试；换日再战且 `first_daily` 只记一次；道源 <15 不扣不发提示尚差、=15 可应战；未择道途返回 null 不扣不发 | `src/core/dailyChallenge.ts:111-132`；`src/core/challenge.ts:148-231` | 固定 2027-06-25（赏 52）、2027-06-27（赏 57）；真仙 9 境必败 / 12 境起必捷；7 组真 Pinia 场景 | 真 store 账本断言（daoSource / dailyDoneDay / marks / records / milestones）+ toast 文本 | 已证 |
+| DQ-5 | F84 跨日旧题门：`undertakeDaily` 只受理 `daily.day === todayNumber()` 的题；本地零点后拿着昨日 `daily`（`useToday()` 30s 轮询窗口可达）必须返回 null、不扣道源、不发赏、不写完成日，并提示「今日天道已换题,旧题作废」；今日题仍可应 | `src/core/dailyChallenge.ts:113-121`；`src/composables/useToday.ts:20-35` | 假时钟 2027-06-27 + `todayChallenge(20270625)` 旧题 + `todayChallenge(20270627)` 今日题；真 Pinia | 真 store 调用 + 旧实现注入（去掉日号校验即红） | 否证（原命题；修复后条件已证） |
+| DQ-6 | 日号同源与天时边界：`todayStr()`（日课 period）/ `todayLocalNum()`（洞府巡游、今日天道日号）/ `todayNumber()` 在跨月、跨年本地零点同一刻翻到同一天；天时按游戏内 `totalPlaySec` 派生（DEC-120），墙钟跨零点不换天、游戏日推进后才换成预告的次日 | `src/utils/time.ts`；`src/core/weather.ts:300-315`；`src/core/engine.ts:264-266` | 2026-12-31 23:59:59 → 2027-01-01 00:00:00；2027-06-24 23:59:50 → 00:00:01 + totalPlaySec 跨游戏日 | 假时钟 + 现有 `weather.spec`/`weatherTribulationCycleFuzz` 同源读数 | 已证 |
+| DQ-7 | 已登记边界（不按缺陷修）：2027-06-26 与 2030-01-09 为无题日数据事实；核心拒旧题但 `useToday()` 30s 轮询仍使界面在零点后 ≤30s 显示昨日题；未择道途时 `undertakeDaily` 静默返回 null（界面无入口，不可达）；`dailyChallenge.ts:69` 注释仍写不存在的 `candidatesFor`（实际 `draftAt`） | `docs/verification/property-tests.md` 第四十九批 | 见上 | 探针 + 源码核对 | 边界 / 观察（B89–B91、O-1） |
+
+#### 未证边界与误报排除
+
+- **全量扫描是探针，不进常驻单测**：3,652 日 × 5,061 份待遇见草稿重放约 2 分钟量级；
+  常驻 `dailyChallengeScanFuzz` 固定 15 个代表日 + 2031-05-12/两个无题日/映射表，
+  避免 fuzz 目录每次重复 5,000 次裁判。如果数据表或 CMS 平衡变化，固定快照（world、
+  verdict、skip note）会红，应更新探针读数而不是删断言。
+- **2027-06-26 不是缺陷**：它与 2030-01-09 都是日期种子 + 当前数据表决定的「16 道全驳回」，
+  核心与界面已按通用分支处理（上一批的「今日无题」文案 + 本批确认 2030-01-09 也走同一条路）。
+- **30s 轮询延迟只登记**：`useToday()` 的 `intervalMs=30_000` 是上一批选定的节奏；
+  F84 在核心入口兜住了发赏/扣费/完成日，但 UI 仍可能在窗口内显示旧题并提示作废。
+  若将来要求零延迟，应改日钟周期或在视图点击处校验，不在本批扩大。
+- **未择道途的静默**：`undertakeChallenge` 在 `!endgame.daoPath` 时早退无提示；
+  今日天道入口只在有道途时渲染（`CelestialView` 的 `daily` 条件），产品路径不可达，
+  故只登记 B91，不改核心口径。
+- **天时与今日天道不是同一个「今天」**：天时按游戏内已游玩时长（DEC-120），今日天道/
+  日课/洞府巡游按本地墙钟日；`HomeView` 的「尚需修行 / 下一天时」措辞已把这一点写明。
+  本组只钉住两者互不串台，不要求它们同刻翻页。
+
+#### 故障注入
+
+| 注入 | 结果 |
+| --- | --- |
+| `progress.ts` 的 `track()` 去掉 `rolloverDailyIfNeeded()` | `dailyRolloverFuzz` 1 failed：`跨零点后的第一笔 track 必须把日课板翻到今日: expected '2026-12-14' to be '2026-12-15'` |
+| `dailyChallenge.ts` 的 `undertakeDaily` 去掉 `daily.day !== todayNumber()` 门 | `dailyUndertakeFuzz` 1 failed：`跨日旧题仍被受理 —— 过了今日就丢的承诺失效` |
+| `challenge.ts` 的可行阈值 `0.35` 改为 `0.25` | `dailyChallengeScanFuzz` 2 failed：`best=2/8` 的 `viable 0 → 1`，2031-05-12 的 `viable 5 → 6` |
+
+#### 运行与范围
+
+```text
+npx vp test run src/core/fuzz                              81 文件 / 709 tests 全绿 / exit=0（31.80s）
+npx vp test run <本批 3 spec + 相关 17 spec>               20 文件 / 131 tests 全绿 / exit=0（4.94s）
+npx vp test run <track 调用方相关 14 spec>                 14 文件 / 100 tests 全绿 / exit=0（3.76s）
+bun run type-check                                         exit=0
+npx vp lint <本批 6 个改动 TS 文件>                         0 warning / 0 error
+npx vp fmt --check <本批改动 TS 文件>                       All matched files use the correct format
+```
+
+范围证据：
+
+```text
+$ git status --short
+ M docs/verification/invariants.md
+ M docs/verification/property-tests.md
+ M src/core/dailyChallenge.ts
+ M src/core/fuzz/reforgeSealFuzz.spec.ts
+ M src/core/progress.ts
+?? src/core/fuzz/dailyChallengeScanFuzz.spec.ts
+?? src/core/fuzz/dailyUndertakeFuzz.spec.ts
+?? src/core/fuzz/dailyRolloverFuzz.spec.ts
+```
+
+本组只改 F83/F84 两处产品代码与 1 处旧 fuzz 夹具的静音日期（`reforgeSealFuzz.spec.ts` 的
+`silenceRewards` 原用假日期 `"test"`，F83 修复后会按真实今日换期并取消静音），新增 3 个
+fuzz spec 并更新两页登记；未改 `challenge.ts` 最终内容（仅故障注入时临时改过并恢复），
+未改 `package.json` / `vite.config.ts`，未提交 git。`README.md` / `docs/development.md`
+的 spec 计数漂移留给 Lead 收口。
