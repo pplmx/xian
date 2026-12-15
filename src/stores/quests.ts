@@ -36,6 +36,10 @@ function uniqueKnown(ids: string[], exists: (id: string) => boolean): string[] {
   return out;
 }
 
+function withEntry<T>(map: Record<string, T>, key: string, value: T): Record<string, T> {
+  return { ...map, [key]: value };
+}
+
 /**
  * 日课已达成层级的合法上界 —— 与 `core/progress.ts` 的 `playerTier()` 封顶一致。
  *
@@ -325,10 +329,7 @@ export const useQuestsStore = defineStore(
     function ownTitle(id: string, moment: CodexMoment): boolean {
       if (titlesOwned.value.includes(id)) return false;
       titlesOwned.value = [...titlesOwned.value, id];
-      titleMoments.value = {
-        ...titleMoments.value,
-        [id]: moment,
-      };
+      titleMoments.value = withEntry(titleMoments.value, id, moment);
       return true;
     }
 
@@ -339,10 +340,7 @@ export const useQuestsStore = defineStore(
       collections.value = { ...collections.value, [category]: [...list, id] };
       collectedAt.value = { ...collectedAt.value, [key]: Date.now() };
       // 道历读数取自玩家自身:第几世与这一世活到几岁,都是已有事实,不另记一份钟
-      collectedMoment.value = {
-        ...collectedMoment.value,
-        [key]: moment,
-      };
+      collectedMoment.value = withEntry(collectedMoment.value, key, moment);
       return true;
     }
 
@@ -357,10 +355,7 @@ export const useQuestsStore = defineStore(
     function recordPetCompanion(id: string, moment: CodexMoment): void {
       if (!id || petCompanions.value.includes(id)) return;
       petCompanions.value = [...petCompanions.value, id];
-      petMoments.value = {
-        ...petMoments.value,
-        [id]: moment,
-      };
+      petMoments.value = withEntry(petMoments.value, id, moment);
     }
 
     /**
@@ -381,18 +376,14 @@ export const useQuestsStore = defineStore(
        * 把 `doneTiers` 清掉,否则已成行失去达成时层级,退回当前境界重定价。
        * 只有期号真的变化,或本轮把 `done` 清空时,才一并清空旧层级记录。
        */
-      const clearTiers = next.date !== prev.date || next.done.length === 0;
       const samePeriod = next.date === prev.date;
+      const apex = samePeriod ? prev.apex : atMaxRealm;
       daily.value = {
         ...next,
-        doneTiers: clearTiers ? {} : { ...prev.doneTiers },
+        doneTiers: samePeriod && next.done.length > 0 ? { ...prev.doneTiers } : {},
         // 同一期换期是幂等空操作，板块也保持今日开盘时那一块；
         // 跨日才按当下是否满级选常规/满级板（B18：换板当天不再多领一条）
-        ...(samePeriod
-          ? prev.apex !== undefined
-            ? { apex: prev.apex }
-            : {}
-          : { apex: atMaxRealm }),
+        ...(apex !== undefined ? { apex } : {}),
       };
     }
 

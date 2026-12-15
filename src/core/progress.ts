@@ -98,6 +98,15 @@ export function acquirePill(id: string, count = 1): boolean {
   return true;
 }
 
+/** 小资源奖励的键与文案前缀 —— 入账与奖励文案共用这一份顺序 */
+const SMALL_REWARD_LABELS = [
+  ["wudao", "悟道点"],
+  ["herb", "灵草"],
+  ["ore", "玄铁"],
+  ["page", "残页"],
+  ["dust", "器灵尘"],
+] as const;
+
 export function grantReward(bundle: RewardBundle, quiet = false): string[] {
   const resources = useResourcesStore();
   const quests = useQuestsStore();
@@ -113,25 +122,11 @@ export function grantReward(bundle: RewardBundle, quiet = false): string[] {
     resources.addStone(v);
     lines.push("灵石");
   }
-  if (bundle.wudao) {
-    resources.addSmall("wudao", bundle.wudao);
-    lines.push(`悟道点×${bundle.wudao}`);
-  }
-  if (bundle.herb) {
-    resources.addSmall("herb", bundle.herb);
-    lines.push(`灵草×${bundle.herb}`);
-  }
-  if (bundle.ore) {
-    resources.addSmall("ore", bundle.ore);
-    lines.push(`玄铁×${bundle.ore}`);
-  }
-  if (bundle.page) {
-    resources.addSmall("page", bundle.page);
-    lines.push(`残页×${bundle.page}`);
-  }
-  if (bundle.dust) {
-    resources.addSmall("dust", bundle.dust);
-    lines.push(`器灵尘×${bundle.dust}`);
+  for (const [key, label] of SMALL_REWARD_LABELS) {
+    const v = bundle[key];
+    if (!v) continue;
+    resources.addSmall(key, v);
+    lines.push(`${label}×${v}`);
   }
   if (bundle.pillId && acquirePill(bundle.pillId, 1)) {
     lines.push(`丹药「${pillDef(bundle.pillId)!.name}」`);
@@ -166,11 +161,10 @@ export function rewardTextAtTier(bundle: RewardBundle | undefined, tier: number)
   if (!bundle) return "";
   const parts: string[] = [];
   if (bundle.stoneTier) parts.push(`灵石 ${formatGN(stoneByTier(tier, bundle.stoneTier))}`);
-  if (bundle.wudao) parts.push(`悟道点×${bundle.wudao}`);
-  if (bundle.herb) parts.push(`灵草×${bundle.herb}`);
-  if (bundle.ore) parts.push(`玄铁×${bundle.ore}`);
-  if (bundle.page) parts.push(`残页×${bundle.page}`);
-  if (bundle.dust) parts.push(`器灵尘×${bundle.dust}`);
+  for (const [key, label] of SMALL_REWARD_LABELS) {
+    const v = bundle[key];
+    if (v) parts.push(`${label}×${v}`);
+  }
   if (bundle.pillId && pillDef(bundle.pillId))
     parts.push(`丹药「${pillDef(bundle.pillId)!.name}」`);
   if (bundle.titleId && titleDef(bundle.titleId))
@@ -209,6 +203,15 @@ function unlockAchievement(id: string): void {
   if (!out.unlocked || !out.def) return;
   quests.setAchieved(achievementIdsOf(out.state));
   announceAchievement(out.def);
+}
+
+/** 按判据解锁成就 —— 境界 / 品质 / 自定义三处共用同一套去重与解锁 */
+function unlockMatching(match: (def: AchievementDef) => boolean): void {
+  const quests = useQuestsStore();
+  for (const def of ACHIEVEMENTS) {
+    if (!match(def) || quests.hasAchieved(def.id)) continue;
+    unlockAchievement(def.id);
+  }
 }
 
 /** 发奖 + 报喜(顺序与迁移前一致:先发赏,再提示) */
@@ -256,21 +259,12 @@ export function checkQualityAchievement(rank: number): void {
    * 两个调用点就是两本账(与 player 的 notePeak 同一条纪律)。
    */
   quests.noteQualityPeak(rank);
-  for (const def of ACHIEVEMENTS) {
-    if (def.cond.type === "quality" && !quests.hasAchieved(def.id) && rank >= def.cond.rank) {
-      unlockAchievement(def.id);
-    }
-  }
+  unlockMatching((def) => def.cond.type === "quality" && rank >= def.cond.rank);
 }
 
 /** 特判成就 */
 export function checkCustomAchievement(key: string): void {
-  const quests = useQuestsStore();
-  for (const def of ACHIEVEMENTS) {
-    if (def.cond.type === "custom" && def.cond.key === key && !quests.hasAchieved(def.id)) {
-      unlockAchievement(def.id);
-    }
-  }
+  unlockMatching((def) => def.cond.type === "custom" && def.cond.key === key);
 }
 
 /** 周期检查(寿元/灵石等状态型成就) */
@@ -414,16 +408,7 @@ export function track(key: CounterKey, n = 1): void {
 /** 境界成就(突破后调用) */
 export function trackRealm(): void {
   const player = usePlayerStore();
-  const quests = useQuestsStore();
-  for (const def of ACHIEVEMENTS) {
-    if (
-      def.cond.type === "realm" &&
-      !quests.hasAchieved(def.id) &&
-      player.major >= def.cond.major
-    ) {
-      unlockAchievement(def.id);
-    }
-  }
+  unlockMatching((def) => def.cond.type === "realm" && player.major >= def.cond.major);
   // 小层也走这里:realm_<major>_<sub> 型成就要在「修至本境圆满」那一刻就解锁
   checkAchievements();
   checkMainQuest();

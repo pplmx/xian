@@ -78,6 +78,16 @@
   (`git diff --numstat`:97 insertions / 164 deletions);临时深序列化探针
   (1,877,078 字节 JSON,180 组战斗 + 19 组端到端远征 + 110 组试炼阵容 + 9 组藏经阁)
   双路 sha256 相同。逐项见下「第十四批」。
+- **第十五批(产品代码第六轮:8 个文件):净减 73 行** —— 复核第十四批放弃项与
+  近几轮日课 / 终局 / D1~D4 周边改动,按「同形返回体 / 同形小资源分支 / 同形时刻写入 /
+  三处解锁循环」落到 8 个文件:`progress` 的小资源奖励表与 `unlockMatching`、
+  `secretRealm` 预览共享摘要、`cultivationStage` / `bondQuiet` / `loreService` 的短返回
+  构造器、`forge` 的 `salvageTotal`、`quests` 的 `withEntry` 与换期化简、`endgame` 的
+  `equippedList`。8 个文件 3,152 → 3,079 行(`git diff --numstat`:89 insertions /
+  162 deletions);临时深序列化探针(554,043 字节 JSON,43 组场景,保留键序 /
+  `undefined` / `NaN` / `±Infinity` / `-0` / `Map` / `Set`,仅屏蔽墙钟字段)双路
+  sha256 = `938020e76b2cac33c14f4d7e14e3b3b2ede1e7559371570616a373d0612d8fff` 相同。
+  逐项见下「第十五批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -2088,6 +2098,204 @@ rumdl check docs/verification/code-size.md
 SHRINK_PROBE_OUT=/tmp/shrink5-base.json bun run test -- <临时 spec>
 SHRINK_PROBE_OUT=/tmp/shrink5-now.json bun run test -- <临时 spec>
 sha256sum /tmp/shrink5-base.json /tmp/shrink5-now.json
+```
+
+## 第十五批:产品代码第六轮减量 —— 8 个文件净减 73 行
+
+2026-12-15 第十五轮(`git HEAD` = 156d3b39)。对象仍是产品侧:`src/core` 与 `src/stores`
+的非 spec 文件。本批先复核第十四批留下的候选与近几轮新增代码(`useToday` 的
+`frozenDay`、日课 `apex`、D1~D4 周边),再按「同形返回体 / 同形小资源分支 / 同形时刻写入 /
+三处解锁循环」筛出 8 个低风险文件。未改测试、`package.json`、`vite.config.ts`,
+**不提交 git**。
+
+### 复核与审计表
+
+| 候选 | 位置 | 实测 / 估算 | 结论 |
+| --- | --- | ---: | --- |
+| `useToday` 日号冻结 | `src/composables/useToday.ts` | 范围外 | 只读复核:composables 不在本批写范围,未改;其日号快照在 store 侧的日课口径已核对 |
+| D2 只读页换期守卫 | `core/progress.ts` 的 `rolloverDailyIfNeeded` | 保留原样 | `if (saveReader.value) return;` 与 `quests.daily.apex ?? usePlayerStore().atMaxRealm` 字面未动(`dailyBoardSwitch.spec` 钉住) |
+| 日课 `apex` 换期三元 | `stores/quests.ts` 的 `rolloverDaily` | 采用(本文件合计 −9 实测) | 嵌套三元改为局部 `apex = samePeriod ? prev.apex : atMaxRealm`;`clearTiers` 按 De Morgan 合并为 `samePeriod && next.done.length > 0` |
+| 时刻表写入三处 | `stores/quests.ts` 的 `ownTitle` / `collect` / `recordPetCompanion` | 采用(同上) | `withEntry(map, key, value)` 收 `{ ...map, [key]: value }`;键序与旧写法相同 |
+| 小资源奖励五分支 ×2 | `core/progress.ts` 的 `grantReward` / `rewardTextAtTier` | 采用(本文件合计 −15 实测) | 本地 `SMALL_REWARD_LABELS` 表;顺序 `wudao → herb → ore → page → dust` 原样保留 |
+| 成就解锁三处循环 | `core/progress.ts` 的 `trackRealm` / `checkQualityAchievement` / `checkCustomAchievement` | 采用(同上) | `unlockMatching(match)` 仍按 `ACHIEVEMENTS` 原序、`hasAchieved` 去重后解锁 |
+| B91 未择道途守卫 / 16 次候选循环 | `core/dailyChallenge.ts` | ≤0(复核) | 4 行守卫无重复;候选循环第十三批已量过 ≤0,不动 |
+| B15 寄卖格号 / B17 坏档丹单 / B11 `clears=0` | `stores/market.ts` / `stores/bounty.ts` / `stores/endgame.ts` | 实测:仅 `endgame` 可收 | `market` 两处格号逻辑形状不同;`bounty` 的 `kindId` 抽取只省 1 行;`endgame` 器魂三处坏形过滤收 `equippedList`(−3 实测) |
+| B11 `clears=0` 丢弃 / D1~D4 周边 | `stores/endgame.ts` / `utils/clearSave.ts` / `utils/storage.ts` | 单点条件,无重复 | 分批改动的逻辑本身无同形块;`utils/*` 不在本批写范围 |
+| 大道熔真 tick 两份 / 路由两处 | `core/apexCultivation.ts` / `stores/apexCultivation.ts` | 复核不赚 | 两个 tick 抽公共余数后仍要保留两个导出壳,净约 −1;路由 `melt()` 第十二批已量 0 |
+| 第十四批留下:`combat` 采样循环两份 | `core/combat.ts` 的 `sampleWinRate` / `sampleWinRateRaw` | +6(前批估) | 复核仍不采用 |
+| 第十四批留下:`player` 角色重置两处 | `stores/player.ts` 的 `initCharacter` / `rebirth` | 0~+2(前批估) | 复核仍不采用 |
+| 第十四批留下:`ruleVector` / `ruleDistance` | `core/motivationType.ts` / `core/worldGen.ts` | 不可等价合并 | 两者维度不同(`playerStartHpPct` vs `playerExtraMods.critDamage / 2`),不动 |
+| 第十四批留下:`bounty` / `save` 解析前奏 | `stores/bounty.ts` / `core/save.ts` | ≤0(前批估) | 复核仍不赚 |
+| 设置布尔归一 | `stores/settings.ts` 的 `sanitize` | 估 −3~−4 | 需拆两组数组才不在 100 列折行;本批已达标,不扩面 |
+| 前批已回退表 | `core/samsaraAudit.ts` / `core/fingerprints.ts` / `core/apexDeeds.ts` | −18 / −10 / +6(第十一批实测) | 可读性与版心结论仍成立,不重试 |
+| 预览返回体同形后缀 | `core/secretRealm.ts` 的 `secretLayerPreview` | −16(实测) | 两个返回共享 `summary = { reward, lossesLeft, healBetweenPct, isFinalLayer }` |
+| 阶段短返回四支 | `core/cultivationStage.ts` 的 `cultivationStageOf` | −12(实测) | 仅把四条短返回收进 `stage()`;两条长/三元分支保持字面量 |
+| 同行帖四档返回 | `core/bondQuiet.ts` 的 `bondQuietLine` | −8(实测) | 四档返回收进 `quietLine()`;四个 `kind` / 文案逐字不变 |
+| 藏经阁三返回 | `core/loreService.ts` 的 `studyEta` | −6(实测) | 三个返回收进 `etaOf()`;字段序 `library / readingId / nextIsNew / nextInSec` 不变 |
+| 分解汇总两处循环 | `core/forge.ts` 的 `decomposeBatch` / `decomposePreview` | −4(实测) | 共用 `salvageTotal(items)`;先过滤再汇总(见下等价点) |
+| 注释 / 数据 / 测试 | 全仓 | — | 注释属「判据的来路」;测试与数据不在本轮范围;均未动 |
+
+### 逐文件(实测)
+
+| 文件 | 前 → 后 | Δ | 主要改写 |
+| --- | ---: | ---: | --- |
+| `core/progress.ts` | 439 → 424 | −15 | `SMALL_REWARD_LABELS` 收五类小资源入账与文案;`unlockMatching` 收三处成就解锁循环 |
+| `core/secretRealm.ts` | 446 → 430 | −16 | `secretLayerPreview` 两个返回共享 `summary` 后缀;属性序不变 |
+| `core/cultivationStage.ts` | 85 → 73 | −12 | `stage(key, label, hint)` 收四条短返回;长分支原样 |
+| `core/bondQuiet.ts` | 130 → 122 | −8 | `quietLine(kind, title, copy)` 收四档返回 |
+| `core/loreService.ts` | 507 → 501 | −6 | `etaOf` 收 `studyEta` 三处返回 |
+| `core/forge.ts` | 370 → 366 | −4 | `salvageTotal` 收 `decomposeBatch` / `decomposePreview` 的累加循环 |
+| `stores/quests.ts` | 453 → 444 | −9 | `withEntry` 收三处时刻表写入;换期 `apex` / `doneTiers` 条件化简 |
+| `stores/endgame.ts` | 722 → 719 | −3 | `equippedList` 收 `equipSoul` / `unequipSoul` / `dissolveSoul` 三处坏形守卫 |
+| **合计** | **3,152 → 3,079** | **−73** | `git diff --numstat`:89 insertions / 162 deletions |
+
+### 等价证据
+
+1. **深序列化双路差分(sha256 相同)**:临时探针 spec(交付前已删)
+   在 `HEAD` 干净 worktree(`/tmp/xian-shrink-base6`)与工作区各跑一次,共 43 组场景、
+   无 `err` 行。两份 JSON 均为 **554,043 字节**,
+   `sha256 = 938020e76b2cac33c14f4d7e14e3b3b2ede1e7559371570616a373d0612d8fff`,
+   `cmp` 退出码 0。序列化保留键插入序、`undefined`、`NaN` / `±Infinity`、`-0`、
+   `Map` / `Set`、数组长度与函数标记,仅屏蔽墙钟字段(`at` / `metAt` / `lastUpdateAt` /
+   `updatedAt` / `enteredAt` / `nextEventAt` / `nextBattleAt` / `finishAt` /
+   `lastCollectionViewAt` / `lastExportAt` / `lastCaveEventDay` / `lastActiveAt` /
+   `expiresAt` / `readyAt` / `startedAt` / `since` / `ts` 及 `collectedAt` 的数值)。探针覆盖:
+
+   ```text
+   progress       13 种奖励 bundle × quiet {false,true}(26 组):返回值 / 通知 /
+                  quests / resources / inventory 深快照;全部成就 + 主线 + 日课 + 合成
+                  bundle 的 rewardTextAtTier × 6 层级与 rewardText;trackRealm 13 境界
+                  × 5 小层(65 组);checkQualityAchievement 11 档 + checkCustomAchievement
+                  5 键;track 日课 2 组(含满级板);rolloverDailyIfNeeded 连调两次
+   secretRealm    secretLayerPreview:7 境界 × 全部 SECRET_REALMS × 3 层 × 有无 foe;
+                  tierOfMajor / entryCostOf / daoSourceCostAt / secretFightRules /
+                  secretLayerReward:全部秘境 × 8 境界;realmUnlock / availableRealms 6 境界
+   cultivationStage  192 组输入(expFull / breakthroughReady / atMaxRealm / retreating /
+                  injured / 4 种 breakthroughReason)
+   bondQuiet      120 组(fallen / departed / done / total 网格,含负值与越界)
+   loreService    studyEta:4 藏经阁等级 × 5 境界 × 4 种 recipeLore × 3 种 studyFrac(240 组)
+   forge          4 件物品(凡/良、不同等级、锁定、重复 uid)的 decomposePreview /
+                  decomposeBatch / decomposeByRanks,inventory / resources / quests 深快照
+   quests         sanitize 5 种 daily 坏形;ownTitle / collect / recordPetCompanion
+                  各带时刻与重复调用;rolloverDaily 9 步序列(同期 / 跨日 / 空 done /
+                  缺 apex / 坏 apex);recordDailyTiers / setDailyState
+   endgame        equipSoul / unequipSoul / dissolveSoul 正常路 + equippedSouls 为
+                  null / 字符串 / 重复 uid / 幽灵 uid;activeSouls / souls 状态
+   ```
+
+2. **导出面**:用 TypeScript 编译器 API 对 8 个文件逐个取顶层导出名,与 `HEAD` 完全一致
+   (合计 85 个导出:17 / 18 / 3 / 4 / 22 / 17 / 1 / 3);新增 helper 全部是文件本地常量。
+
+3. **逐项等价点**:
+
+   - `progress.SMALL_REWARD_LABELS` 的键序 `wudao, herb, ore, page, dust` 与原五段 `if`
+     顺序相同;`if (!v)` 与原各字段 truthiness 判法一致;入账与文案的标签逐字相同。
+     `unlockMatching` 仍遍历 `ACHIEVEMENTS` 原序,以 `match(def)` 与原三处条件等价,
+     `hasAchieved` 去重后调用同一个 `unlockAchievement`;三处判据只读纯数据,比较次序交换
+     不改变结果。
+   - `secretRealm.secretLayerPreview` 的 `summary` 字段按原序展开在 `winText` 之后
+     (`foe, rate, winText, reward, lossesLeft, healBetweenPct, isFinalLayer`);
+     `reward / lossesLeft / healBetweenPct / isFinalLayer` 仍在分支前求值,`foe` 与 `rate`
+     的取法未动。
+   - `cultivationStage.stage()` 返回 `{ key, label, hint }` 同键序;仅替换四条短分支,
+     优先级与长分支(`atMaxRealm` / `reason` 三元)逐字未动。
+   - `bondQuiet.quietLine()` 返回 `{ kind, title, copy }` 同键序;四个分支条件与文案未动。
+   - `loreService.etaOf()` 返回 `{ library, readingId, nextIsNew, nextInSec }` 同键序;
+     三支的条件、减法与除法表达式未动。
+   - `forge.salvageTotal` 同步分解批次的差异:原 `decomposeBatch` 在循环内
+     「先 `decomposeEquipment` 再 `salvageOf(it)`」;`salvageOf` 是纯函数(只读 item 与静态表,
+     不读 store),`decomposeEquipment` 只改 inventory 与资源,不改传入 item,故先按
+     `decomposeEquipment` 返回过滤再按原顺序汇总,命中的件、件数与金额完全相同;
+     `decomposePreview` 仍走 `decomposeTargets` 的原顺序。
+   - `quests.withEntry` 与原 `{ ...map, [key]: value }` 等价(键序:已有键原位、新键尾插);
+     `rolloverDaily` 中 `samePeriod && next.done.length > 0` 与
+     `!(next.date !== prev.date || next.done.length === 0)` 同值;`apex` 仅在
+     `samePeriod ? prev.apex : atMaxRealm` 非 `undefined` 时写入,保留旧档「同期无 apex 键」
+     的状态。
+   - `endgame.equippedList()` 逐字保留原 `Array.isArray(equippedSouls.value) ? equippedSouls.value : []`;
+     三处过滤谓词与赋值顺序未动。
+
+4. **判据与类型**:
+
+   - 全量 `bun run test`:**1,162 个 spec 文件 / 8,727 项全绿**,exit 0(74.92s)。
+   - 直接 import 本批 8 个模块的 spec:**135 个文件 / 1,582 项全绿**。
+   - 14 个源码 / 元判据(`assertionLiveness` / `deadExportAudit` / `exportReach` /
+     `importCycles` / `layeringAudit` / `mechanismVisibility` / `reportTestDecl` /
+     `saveSanitizeCoverage` / `singleSourceAudit` / `sourceScanTruth` /
+     `storeCountTruth` / `storeResilience` / `tautologyGuard` / `uiLayering`):
+     **568 项全绿**。
+   - `bun run type-check`:**exit 0**。
+   - 8 个文件 `vp fmt --check` 通过;`vp lint` **0 warnings / 0 errors**。
+   - `rumdl check docs/verification/code-size.md` 通过;`bun scripts/docs-check.mjs` 通过。
+
+### 风险与边界
+
+- `salvageTotal` 依赖 `core/salvage.ts` 的 `salvageOf` 为纯函数(文件头已注明只读
+  `invested`/静态表);若将来 `salvageOf` 读 store,需回到逐件交错写法。探针已覆盖
+  锁定件、重复 uid、混合品质/等级;`decomposeBatch` 与 `decomposePreview` 结果按字节一致。
+- `unlockMatching` 把原来「先查 `hasAchieved` 再比条件」改成「先比条件再查
+  `hasAchieved`」;两边都只读静态成就表与纯布尔状态,没有副作用。若将来判据里加入
+  计数/写入式匹配函数,需要重新核对次序。
+- `SMALL_REWARD_LABELS` 是本地表:以后 `RewardBundle` 新增小资源类型时,入账与文案两条路
+  都只认这张表,须在同一处补一行(不会再出现两本账,但漏补会同时漏两边)。
+- `quests.rolloverDaily` 的同期幂等分支仍保留「旧档无 `apex` 键」形状;跨日才写入
+  `atMaxRealm`。`dailyBoardSwitch.spec` 与 `progress.ts` 的 `apex ?? atMaxRealm` 字面未动。
+- 本批只改 8 个产品文件与本文件;未改测试、`package.json`、`vite.config.ts`、`src/data`
+  或任何 `.vue`;临时探针、基线 worktree 及其副本已删除。**未提交 git**。
+
+### 复现(第十五批)
+
+```bash
+cd /workspace/xian
+
+# 逐文件行数与净减
+for f in src/core/progress.ts src/core/secretRealm.ts src/core/cultivationStage.ts \
+         src/core/bondQuiet.ts src/core/loreService.ts src/core/forge.ts \
+         src/stores/quests.ts src/stores/endgame.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+git diff --numstat -- src/core/progress.ts src/core/secretRealm.ts \
+  src/core/cultivationStage.ts src/core/bondQuiet.ts src/core/loreService.ts \
+  src/core/forge.ts src/stores/quests.ts src/stores/endgame.ts
+
+# 直接 import 本批模块的判据(135 文件,1,582 项)
+files=$(for m in progress secretRealm cultivationStage bondQuiet loreService forge \
+  quests endgame; do
+  grep -rlE "from [\"']@/(core|stores)/${m}[\"']" src --include='*.spec.ts'
+  grep -rlE "from [\"']\./${m}[\"']" src --include='*.spec.ts'
+  grep -rlE "from [\"']\.\./${m}[\"']" src --include='*.spec.ts'
+done | sort -u | tr '\n' ' ')
+bun run test -- $files
+
+# 元判据(14 文件,568 项)
+bun run test -- src/core/assertionLiveness.spec.ts src/core/deadExportAudit.spec.ts \
+  src/core/exportReach.spec.ts src/core/importCycles.spec.ts src/core/layeringAudit.spec.ts \
+  src/core/mechanismVisibility.spec.ts src/core/reportTestDecl.spec.ts \
+  src/core/saveSanitizeCoverage.spec.ts src/core/singleSourceAudit.spec.ts \
+  src/core/sourceScanTruth.spec.ts src/core/storeCountTruth.spec.ts \
+  src/core/storeResilience.spec.ts src/core/tautologyGuard.spec.ts \
+  src/core/uiLayering.spec.ts
+
+# 类型 / 格式 / lint / 文档
+bun run type-check
+vp fmt --check src/core/progress.ts src/core/secretRealm.ts src/core/cultivationStage.ts \
+  src/core/bondQuiet.ts src/core/loreService.ts src/core/forge.ts \
+  src/stores/quests.ts src/stores/endgame.ts
+vp lint src/core/progress.ts src/core/secretRealm.ts src/core/cultivationStage.ts \
+  src/core/bondQuiet.ts src/core/loreService.ts src/core/forge.ts \
+  src/stores/quests.ts src/stores/endgame.ts
+rumdl check docs/verification/code-size.md
+bun scripts/docs-check.mjs
+
+# 深序列化双路差分(临时探针,已删)
+git worktree add --detach /tmp/xian-shrink-base6 HEAD
+ln -s "$PWD/node_modules" /tmp/xian-shrink-base6/node_modules
+# 在基线 worktree 与工作区各跑一次同一份临时 spec:
+cd /tmp/xian-shrink-base6 && SHRINK6_PROBE_OUT=/tmp/shrink6-base.json \
+  bun run test -- <临时探针 spec>
+cd /workspace/xian && SHRINK6_PROBE_OUT=/tmp/shrink6-now.json \
+  bun run test -- <临时探针 spec>
+sha256sum /tmp/shrink6-base.json /tmp/shrink6-now.json
 ```
 
 ## 复现

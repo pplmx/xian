@@ -279,6 +279,10 @@ export interface StudyEta {
   nextInSec: number;
 }
 
+function etaOf(lib: number, id: string | null, isNew: boolean, sec: number): StudyEta {
+  return { library: lib, readingId: id, nextIsNew: isNew, nextInSec: sec };
+}
+
 /** 已知未通方子里最生的那一张(studyEta / studyStepOnce 共用同一扫描) */
 function lowestStudyTarget(recipeLore: Record<string, number>): string | null {
   let lowest = 1;
@@ -308,25 +312,15 @@ export function studyEta(): StudyEta | null {
   const frac = lore.studyFrac;
   if (target !== null) {
     const room = 1 - lore.recipeMastery(target);
-    return {
-      library: libLv,
-      readingId: target,
-      nextIsNew: false,
-      nextInSec: Math.max(0, room - frac) / ratePerSec,
-    };
+    return etaOf(libLv, target, false, Math.max(0, room - frac) / ratePerSec);
   }
   // 都在手了 —— 求索新的那张
   const found = studiableRecipes(usePlayerStore().major, (id) => lore.recipeMastery(id))[0];
   if (!found) {
     // 够得着的都已到手,再积也无书可翻(与 studyTick 的 studyFrac 清零同一判据)
-    return { library: libLv, readingId: null, nextIsNew: false, nextInSec: 0 };
+    return etaOf(libLv, null, false, 0);
   }
-  return {
-    library: libLv,
-    readingId: null,
-    nextIsNew: true,
-    nextInSec: Math.max(0, NEW_RECIPE_COST - frac) / ratePerSec,
-  };
+  return etaOf(libLv, null, true, Math.max(0, NEW_RECIPE_COST - frac) / ratePerSec);
 }
 
 /**

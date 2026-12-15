@@ -279,6 +279,17 @@ export interface DecomposeBatch {
   stone: GNum;
 }
 
+function salvageTotal(items: readonly EquipmentInstance[]): DecomposeBatch {
+  const total: DecomposeBatch = { count: 0, dust: 0, stone: gnZero() };
+  for (const it of items) {
+    const gain = salvageOf(it);
+    total.count += 1;
+    total.dust += gain.dust;
+    total.stone = add(total.stone, gain.stone);
+  }
+  return total;
+}
+
 /** 批量分解的账目文案:批量路径只有这一处措辞,免得各写各的 */
 export function batchYieldText(b: DecomposeBatch): string {
   return isZero(b.stone)
@@ -291,15 +302,7 @@ export function batchYieldText(b: DecomposeBatch): string {
  * 逐件弹会把「一共拆了多少、拿回多少」的总账顶掉。调用方自己按总量报一次。
  */
 export function decomposeBatch(items: readonly EquipmentInstance[]): DecomposeBatch {
-  const total: DecomposeBatch = { count: 0, dust: 0, stone: gnZero() };
-  for (const it of items) {
-    if (!decomposeEquipment(it.uid, { quiet: true })) continue;
-    const gain = salvageOf(it);
-    total.count += 1;
-    total.dust += gain.dust;
-    total.stone = add(total.stone, gain.stone);
-  }
-  return total;
+  return salvageTotal(items.filter((it) => decomposeEquipment(it.uid, { quiet: true })));
 }
 
 /** 行囊中勾选品质的未锁定装备(预告与下手用同一套筛选,所见即所得) */
@@ -312,14 +315,7 @@ function decomposeTargets(ranks: readonly number[]): EquipmentInstance[] {
 
 /** 分解预告:会拆几件、拿回什么 —— 弹窗上写的数就是真下手的数 */
 export function decomposePreview(ranks: readonly number[]): DecomposeBatch {
-  const total: DecomposeBatch = { count: 0, dust: 0, stone: gnZero() };
-  for (const it of decomposeTargets(ranks)) {
-    const gain = salvageOf(it);
-    total.count += 1;
-    total.dust += gain.dust;
-    total.stone = add(total.stone, gain.stone);
-  }
-  return total;
+  return salvageTotal(decomposeTargets(ranks));
 }
 
 /** 一键分解:行囊中勾选品质 rank 的未锁定装备,按一次总账报出来,返回分解件数 */

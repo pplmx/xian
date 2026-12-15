@@ -59,6 +59,10 @@ export interface BondQuietLine {
   copy: string;
 }
 
+function quietLine(kind: BondQuietKind, title: string, copy: string): BondQuietLine {
+  return { kind, title, copy };
+}
+
 /**
  * 这本书还剩几页没翻。
  *
@@ -91,18 +95,10 @@ export interface BondQuietFacts {
  */
 export function bondQuietLine(facts: BondQuietFacts): BondQuietLine {
   if (facts.fallen) {
-    return {
-      kind: "fallen",
-      title: "此世同行已止",
-      copy: "人不随转世回来，历世同行仍留在卷末。",
-    };
+    return quietLine("fallen", "此世同行已止", "人不随转世回来，历世同行仍留在卷末。");
   }
   if (facts.departed) {
-    return {
-      kind: "departed",
-      title: "此世已分道",
-      copy: "关系停在此处，走远的人不会再追问。",
-    };
+    return quietLine("departed", "此世已分道", "关系停在此处，走远的人不会再追问。");
   }
   /*
    * 「历尽」的判据是 done >= total 且 total > 0。
@@ -111,20 +107,16 @@ export function bondQuietLine(facts: BondQuietFacts): BondQuietLine {
    * 说「此书已尽」会把一个配置问题说成设计。那时退回「没事说」。
    */
   if (facts.total > 0 && facts.done >= facts.total) {
-    return {
-      kind: "exhausted",
-      title: "此世的缘分已尽数走过",
+    return quietLine(
+      "exhausted",
+      "此世的缘分已尽数走过",
       /*
        * 不说「再无新的」而说「这一世的」:下一世还有别人、还有别的缘 ——
        * 这是「此世」的内容用完了,不是这个系统到顶了。两者的区别，
        * 正是本仓在「渡劫飞升」与「混沌道祖」之间分过的那一次。
        */
-      copy: "这一世的共同经历已经全部走过；往后的路，你们只并肩，不再有新的事。",
-    };
+      "这一世的共同经历已经全部走过；往后的路，你们只并肩，不再有新的事。",
+    );
   }
-  return {
-    kind: "idle",
-    title: "此刻没有未了之言",
-    copy: "多走几处地界，新的相遇会自己找上来。",
-  };
+  return quietLine("idle", "此刻没有未了之言", "多走几处地界，新的相遇会自己找上来。");
 }

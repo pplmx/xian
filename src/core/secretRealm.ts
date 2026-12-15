@@ -348,28 +348,12 @@ export function secretLayerPreview(state: SecretRealmState): SecretLayerPreview 
   const lossesLeft = Math.max(0, SECRET_MAX_LOSSES - state.losses);
   const healBetweenPct = def?.healBetweenPct;
   const isFinalLayer = state.layer >= SECRET_LAYERS;
-  if (!state.foe)
-    return {
-      foe: null,
-      rate: 0,
-      winText: "莫测",
-      reward,
-      lossesLeft,
-      healBetweenPct,
-      isFinalLayer,
-    };
+  const summary = { reward, lossesLeft, healBetweenPct, isFinalLayer };
+  if (!state.foe) return { foe: null, rate: 0, winText: "莫测", ...summary };
   const playerSnap = buildPlayerSnap();
   const rules = layerRules(state);
   const rate = sampleWinRate(playerSnap, state.foe, previewRngFor(state), 3, rules);
-  return {
-    foe: state.foe,
-    rate,
-    winText: winTextForRate(rate),
-    reward,
-    lossesLeft,
-    healBetweenPct,
-    isFinalLayer,
-  };
+  return { foe: state.foe, rate, winText: winTextForRate(rate), ...summary };
 }
 
 /** 打一层 */

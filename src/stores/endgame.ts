@@ -362,6 +362,9 @@ export const useEndgameStore = defineStore(
     const equippedSouls = ref<string[]>([]);
     const soulTutorialSeen = ref(false);
 
+    const equippedList = (): string[] =>
+      Array.isArray(equippedSouls.value) ? equippedSouls.value : [];
+
     /**
      * 存档修复:道痕/器魂/纪录表被写坏会让天界页在渲染期抛错。
      * (activeSouls 已有一层防御读取,但那是补丁;这里把形状一次修平)
@@ -574,9 +577,7 @@ export const useEndgameStore = defineStore(
     function equipSoul(uid: string): boolean {
       const owned = new Set(soulList.value.map((s) => s.uid));
       if (!owned.has(uid)) return false;
-      const equipped = (Array.isArray(equippedSouls.value) ? equippedSouls.value : []).filter(
-        (id) => owned.has(id),
-      );
+      const equipped = equippedList().filter((id) => owned.has(id));
       if (equipped.includes(uid)) return false;
       if (equipped.length >= SOUL_SLOTS) return false;
       equippedSouls.value = [...equipped, uid];
@@ -584,17 +585,13 @@ export const useEndgameStore = defineStore(
     }
 
     function unequipSoul(uid: string): void {
-      equippedSouls.value = (Array.isArray(equippedSouls.value) ? equippedSouls.value : []).filter(
-        (id) => id !== uid,
-      );
+      equippedSouls.value = equippedList().filter((id) => id !== uid);
     }
 
     /** 散去器魂(不可逆:原器早已毁去,散了就没了) */
     function dissolveSoul(uid: string): void {
       souls.value = soulList.value.filter((s) => s.uid !== uid);
-      equippedSouls.value = (Array.isArray(equippedSouls.value) ? equippedSouls.value : []).filter(
-        (id) => id !== uid,
-      );
+      equippedSouls.value = equippedList().filter((id) => id !== uid);
     }
 
     const totalClears = computed(

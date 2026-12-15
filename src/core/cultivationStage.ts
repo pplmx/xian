@@ -20,6 +20,10 @@ export interface CultivationStage {
   hint: string;
 }
 
+function stage(key: CultivationStage["key"], label: string, hint: string): CultivationStage {
+  return { key, label, hint };
+}
+
 /**
  * 修行页卷首只报一个当前阶段。
  *
@@ -28,11 +32,7 @@ export interface CultivationStage {
  */
 export function cultivationStageOf(input: CultivationStageInput): CultivationStage {
   if (input.expFull && input.breakthroughReady) {
-    return {
-      key: "gate",
-      label: "关隘已开",
-      hint: "修为圆满，破境条件已齐 —— 下一步就在下方。",
-    };
+    return stage("gate", "关隘已开", "修为圆满，破境条件已齐 —— 下一步就在下方。");
   }
   if (input.expFull) {
     /*
@@ -64,22 +64,10 @@ export function cultivationStageOf(input: CultivationStageInput): CultivationSta
     };
   }
   if (input.injured) {
-    return {
-      key: "injured",
-      label: "带伤行功",
-      hint: "伤势正拖慢修炼速度，可在下方引气静养。",
-    };
+    return stage("injured", "带伤行功", "伤势正拖慢修炼速度，可在下方引气静养。");
   }
   if (input.retreating) {
-    return {
-      key: "retreat",
-      label: "闭关中",
-      hint: "封洞静坐，闭关带来的修炼加速正在计时。",
-    };
+    return stage("retreat", "闭关中", "封洞静坐，闭关带来的修炼加速正在计时。");
   }
-  return {
-    key: "flow",
-    label: "吐纳中",
-    hint: "修为正按此刻行速持续入账。",
-  };
+  return stage("flow", "吐纳中", "修为正按此刻行速持续入账。");
 }
