@@ -46,9 +46,12 @@
 import { ref, computed, onUnmounted } from "vue";
 import { LINGGEN_GRADES as GRADES } from "@/core/linggenGen";
 import { gameClock } from "@/composables/useGameClock";
+import { useSettingsStore } from "@/stores/settings";
+import { reducedMotionActive } from "@/ui/motionPrefs";
 
 const visible = ref(false);
 const animating = ref(false);
+const settings = useSettingsStore();
 
 /** 当前轮换位置(轮换中随机,结束时定格为真实灵根;必须用 ref 才能触发 computed 重算) */
 const cycleIdx = ref(0);
@@ -92,6 +95,16 @@ function show(gradeName: string, onDone?: () => void): void {
   // 灵根品阶越高颜色越亮(从 GRADES 里找真实灵根对应的颜色)
   realColor = GRADES.find((g) => g.name === gradeName)?.color ?? STAGE_GOLD;
   visible.value = true;
+  if (reducedMotionActive(settings.reduceMotion)) {
+    // 减少动效：不闪品阶、不拖 2.2s，定格真容后立刻交还操作（D2）
+    animating.value = false;
+    const leave = setTimeout(() => {
+      visible.value = false;
+      if (!unmounted) onDone?.();
+    }, 0);
+    stopTimers = () => clearTimeout(leave);
+    return;
+  }
   animating.value = true;
   // 随机闪现所有灵根品阶(100ms 一次,约 20 次后显出真容)
   // gameClock(暂停冻结)收口:这是建号流程里的演出,心跳若停着演出也跟着停,

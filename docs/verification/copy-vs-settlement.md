@@ -5654,3 +5654,731 @@ M src/views/LegacyView.vue
 10. **不改**：B47 坏档档位不夹（已知边界）、旧档 `doneTiers` 回退当前 tier（第八轮边界）、
     B18 已修的换板语义、B16 悬赏一键领取（第六轮）、`mainAchievementCrossFuzz` 的
     旧档按当前 tier 补发口径、成就达成前不显赏格。
+
+## 九十九、结论摘要（第十二轮 · 设置 / 主题 / 音频 / 键盘 / 导航）
+
+基线 HEAD `1d38a7a7`（审计开始时工作区干净）。本轮只读：未改产品源码，未提交 git；
+唯一仓库改动是本文件。所有 `file:line` 按基线 HEAD 引用；写入时工作区已有 Lead 的
+并发修复（非本任务所写，见 §一百零七）。
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead；工作区并发修复已落地 D1–D7） | 7 | D1 减少动效 CSS 漏掉 Teleport 到 body 的浮层；D2 JS 驱动开场演出不读减少动效；D3 纯键盘用户永远解锁不了音频/无按钮点击音；D4 音频加载或启动失败无回执、不进留痕；D5 设置页触感主读数与注脚自相矛盾；D6 五个页面返回按钮读屏名「返回返回」；D7 桌面书脊在粗指针触屏仍摆出 Ctrl K |
+| 新登记边界 | 7 | B1 `xuanshu.boot-theme` 被 `xuanshu.` 存档键域吞掉（导入成功删首帧主题锁）；B2 只读页切主题仍直写 boot 键；B3 「改动即时写入本机设置」vs 5 秒写盘节流；B4 背包新货角标离开页才清账（与「开包即隐」/spec 头不符）；B5 玄枢图搜索结果的「在」与 RouterLink `aria-current` 口径分叉；B6 遇事勿扰/「默选」存在 31 个事件多个默认项（邻接发现，待裁决）；B7 `configureAudio` 的“第二道保险”对 NaN 失效 |
+| 误报排除 / 已守复核 | 11 类 | 设置开关消费点、主题三档与首帧色抄本、音量 0-100→0-1 链路、音频样本完整性、触感相与、Esc/IME/弹窗栈、焦点陷阱与归还、路由守卫与 goBack、useRouteTab 状态机、底栏选中态与 signals、设置页七组账签与工作区类型检查相关项 |
+
+六条真缺陷的共同形状是**同一个 UI 承诺在一层生效、跨过一层边界就失效**：
+
+```text
+D1  「减少动效」挂在 .app-shell，而 Teleport 到 body 的浮层不在它的后代里
+D2  减少动效只接进 CSS 与两处战报，JS 计时器/开场演出从未问过这句话
+D3  音频解锁只绑 pointerdown；键盘激活走 click，同一句「首次交互后出声」漏了一支
+D4  音频故障被 catch 后只 console.error，设置页仍报「开 · 50」、留痕仍为 0
+D5  实际触感是 hapticsOn && !reduceMotion，主读数只读前半段，注脚又写后半段
+D6  返回按钮的读屏名把「返回」前缀重复拼在 back-label 上
+D7  玄枢图按 finePointer 藏快捷键提示，桌面书脊没有同一道门
+```
+
+## 一百、口径与覆盖
+
+```text
+任务        第十二轮 UI 同源审计：设置 / 主题 / 音频 / 键盘快捷键 / 导航
+设置        SettingsView.vue（六章、七组 InkChoice、range 音量、导入/导出/重置/诊断）
+            stores/settings.ts（持久化、sanitize、系统 reduceMotion 播种）
+            ui/settingsDesk.ts（声息/观照/存续读数）、SettingsCompass、InkChoice
+主题        core/theme.ts（三档、auto 监听、theme-color meta、boot-theme 键）
+            index.html（首帧内联脚本 + boot 色块）、style.css 主题 token
+            App.vue 的 applyTheme/initTheme 接线
+音频        core/audio.ts（Tone 加载、BGM/SFX、解锁、可见性暂停、音量总线）
+            App.vue 的 pointerdown/keydown 接线与 configureAudio watch
+            ToastHost / Breakthrough / WorldTransitionVeil / OfflineRewardDialog / PillService
+            ui/haptics、ui/rareSfx、ui/flashTier；public/audio 采样清单
+键盘/焦点   App.vue 全局 keydown、BaseModal、ui/modalStack、NavigationAtlas
+            FolioPageHeader、ExitConfirmDialog、useTabKeys、各类页签栏
+导航        router/{index,guard,goBack}、BottomNavigation、DesktopSpine
+            NavigationAtlas、ui/{navigation,atlas,folioArrival,folioTurn}
+            composables/{useRouteTab,useNavigationSignals}、七个分册视图
+```
+
+覆盖的既有判据：`core/settingsWiring.spec`、`core/audioVolumeChain.spec`、
+`core/audio.spec`、`core/theme.spec`、`core/hapticReduceMotion.spec`、
+`ui/reduceMotionGlobalRule.spec`、`ui/haptics.spec`、`ui/settingsDesk.spec`、
+`ui/navigation.spec`、`ui/atlas.spec`、`ui/desktopSpine.spec`、`ui/folioChrome.spec`、
+`ui/modalStack.spec`、`composables/useTabKeys.spec`、`router/guard.spec`、
+`router/goBack.spec`、`core/uiSmokeBackNav.spec`、`core/fuzz/routeTabStateFuzz.spec`、
+`core/fuzz/settingsBoolFuzz.spec`、`core/property/settingsBoolResidual.spec`、
+`core/property/imeEscapeResidual.spec`、`core/formal/settingsSanitizeLaws.spec`、
+`core/uiLayering.spec`（256 条全量）。
+
+真浏览器读数来自基线工作区的 `dist/`（build 时间 04:47，当时工作区干净）与 Playwright
+Chromium；具体命令与读数见 §一百零二、§一百零五、§一百零六。
+
+## 一百零一、审计表
+
+`判定` 列：真缺陷 / 边界 / 已守 / 误报排除 / 观察。行号按基线 HEAD `1d38a7a7`。
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 主题三档 `auto/light/dark` 切换与持久化 | `core/theme.ts:47-55`、`App.vue:313-318` | 真浏览器点「夜间」→ `data-theme=dark`、`xuanshu.boot-theme=dark`；切「跟随系统」→ 系统暗时 `data-theme=dark` 且键删除、系统切亮后 `data-theme=light` | 已守（`theme.spec` 9 条） |
+| 2 | `auto` 模式跟随系统深浅变化 | `core/theme.ts:64-77`、`App.vue:364` | `initTheme` 注册 `matchMedia` change；非 auto 不回写；真浏览器系统明暗切换后 `data-theme` 跟随（见 §一百零五 R5） | 已守 |
+| 3 | 首帧主题色与三端抄本 | `core/theme.ts:16-17`、`index.html:9,25-28`、`public/manifest.webmanifest`、`scripts/gen-pwa-icons.mjs` | 亮色 `#F3EFE4` 与暗色 `#211F1C` 在 meta/manifest/图标脚本/首帧色块逐处对账；boot 键名在 `theme.ts` 与 `index.html` 用正则互比 | 已守（`theme.spec` 4 条 + `uiLayering.spec` 5 条） |
+| 4 | 首帧主题键是否属于存档键域 | `utils/storage.ts:100-104,157-175,911-929`、`core/theme.ts:31,35-36` | `isSaveOwnedKey` 认所有 `xuanshu.*` 前缀；`applyImportPayload` 先 `clearOwnedSaveKeys()`；真浏览器导入成功后 `xuanshu.boot-theme` 从 `dark` 变为 `null`，而 `data-theme` 仍 `dark` | **边界 B1** |
+| 5 | 只读页改主题是否同源 | `core/theme.ts:34-38`、`App.vue:313-318`、`utils/storage.ts:440-470` | 只读页点击主题后只读横幅/写盘拦截 toast 报「这一步没有保存」，但 `xuanshu.boot-theme` 已由 `light` 写成 `dark`（save 分片确被拦） | **边界 B2** |
+| 6 | 减少动效 CSS 覆盖 | `App.vue:5`、`style.css:4295-4303`、五个 Teleport 组件 | `.reduce-motion` 挂 `.app-shell`，规则是后代选择器；BaseModal/ToastHost/SpiritRootReveal/WarpPortal/BreakthroughResultDialog 均 Teleport 到 body。真浏览器 modal 0.2s/0.22s、rare-flash 1.6s、toast 0.25s 均未压到 | **真缺陷 D1** |
+| 7 | 减少动效 JS 层 | `SpiritRootReveal.vue:84-111`、`WelcomeView.vue:188-196`、`WorldTransitionVeil.vue:45,54-65` | 三处都不读 `settings.reduceMotion`/`prefers-reduced-motion`；系统 reduce 下真浏览器仍 100ms 轮换灵根名并阻塞返首页、warp 遮罩仍等 2.5s | **真缺陷 D2** |
+| 8 | 触感实际生效条件 | `stores/ui.ts:102-103`、`core/hapticReduceMotion.spec`、`ui/haptics.spec` | `enabled = hapticsOn && !reduceMotion`；三档型样与设备无 vibrate 时静默降级；真实浏览器 `layout-check` 已量三档 / 关触感 / 开减少动效 / 寻常提示 | 已守（功能层） |
+| 9 | 设置页触感主读数与注脚 | `views/SettingsView.vue:130,145-146` | `hapticsOn=true, reduceMotion=true` 时主读数「开 · 稀有报喜轻震」，注脚「已开『减少动效』—— 触感也随之关闭」；真浏览器同屏共存 | **真缺陷 D5** |
+| 10 | 音乐/音效开关与音量 | `App.vue:304-310`、`core/audio.ts:425-431`、`stores/settings.ts:73-93` | settings 存 0-100，App watch 除 100 交 `configureAudio`，后者再夹 0-1；`musicBus.gain` 与 `sfxBus.gain` 在 `applyPrefs` 用 `prefs.*Vol * 0.9/0.8` | 已守（`audioVolumeChain.spec` 3 条） |
+| 11 | `configureAudio` 对 NaN 的“第二道保险” | `core/audio.ts:428-429` | `Math.max(0, Math.min(1, NaN))` 仍为 `NaN`；注释声称防止绕过 App 的调用方放大增益。正常启动中 settings.sanitize 在首次交互前修好，未观察到产品路径失败 | **边界 B7** |
+| 12 | 音频解锁与 BGM 生命周期 | `core/audio.ts:443-485`、`App.vue:280-282,484` | 指针路径首次交互解锁、再次交互不重复初始化；`musicOn` 开关停止/启动 transport；切后台 pause、回前台续播；两开关全关时延迟加载；样本 URL 与 `public/audio` 文件逐个对上 | 已守（指针路径）；键盘路径见 D3 |
+| 13 | 纯键盘激活按钮时的音频 | `App.vue:280-282,484`、`App.vue:291-299` | 仅 `pointerdown` 调 `unlockAudio`/`playSfx("click")`；真浏览器焦点到开关按 Enter 后 AudioContext 创建 0 次、pointerdown 0 次、click 1 次；鼠标点击后才 1 次 | **真缺陷 D3** |
+| 14 | 音频加载/启动失败回执 | `core/audio.ts:434-440,459-470`、`stores/diag.ts`、`views/SettingsView.vue:431-442` | 两个 catch 只 console.error/冷却；真浏览器注入 AudioContext 抛错与 `**/audio/**` 请求 abort 后，toast 0、diag.errors 0、设置页仍「乐 60 · 音 60」 | **真缺陷 D4** |
+| 15 | Esc / 输入法组字 / 弹窗栈 | `components/common/BaseModal.vue:103-130`、`ui/modalStack.ts:36-49` | 只关栈顶可关层；`isComposing || keyCode===229` 让给输入法；不可关顶层挡住下一层与返回键 | 已守（`modalStack.spec` 6 条 + `imeEscapeResidual.spec`） |
+| 16 | 弹窗焦点陷阱 / 初始焦点 / 关闭归还 | `BaseModal.vue:214-274`、`NavigationAtlas.vue:373-386` | Tab/Shift+Tab 在面板内循环；`initialFocus` 桌面落搜索框、触屏落当前卷签；关闭归还 `isConnected` 的 opener | 已守（`uiLayering.spec` + `layout-check` 既有 375 任务） |
+| 17 | 跳读 / 焦点可见 / 路由播报 | `App.vue:12-37,213-231`、`ui/folioArrival.ts`、`style.css :focus-visible` | 首次 Tab 展开「直入正文」；main `tabindex=-1` 可接收程序化焦点；每次 afterEach 从玄枢册目报卷/册名 | 已守（`folioChrome.spec` 22 条、既有 layout-check） |
+| 18 | 全局 Ctrl+K / 输入框让位 / 重复键 / 弹窗让位 | `App.vue:291-304`、`ui/atlas.ts:169-181`、`ui/atlas.spec` | `isAtlasShortcut` 只认 Ctrl/⌘+K 且非 Alt；输入元素、`event.repeat`、`hasOpenModal` 让给原行为；atlas 打开时再按收起；真浏览器 1280 开图/焦点/搜索/分册落点均通过 | 已守 |
+| 19 | 玄枢图快捷键提示按指针隐藏 | `NavigationAtlas.vue:44,373`、`ui/atlas.spec:183` | `finePointer = matchMedia("(pointer: fine)")`，触屏不渲染 `atlas-search__key` | 已守 |
+| 20 | 书脊快捷键提示按指针隐藏 | `DesktopSpine.vue:30,37,155`、`docs/design.md:505-506` | 无指针判断；真浏览器 1280 touch（`pointer: fine=false, coarse=true`）书脊可见且 `.desktop-spine__lookup-key` 显示「Ctrl K」，aria-label 同带快捷键 | **真缺陷 D7** |
+| 21 | 页面返回按钮读屏名 | `FolioPageHeader.vue:32,207`、五个视图的 `back-label="返回"` | 模板拼 `返回${backLabel}`；真浏览器 `/settings` 返回按钮 `aria-label="返回返回"`；`人物/天界` 四页正常 | **真缺陷 D6** |
+| 22 | 返回键冷启动兜底与安卓返回根页 | `router/goBack.ts:15-19`、`ExitConfirmDialog.vue:39-80` | 有站内 `history.state.back` 才 `back()`，否则回父页；安卓返回先关栈顶弹窗→不可关挡住→非根页回根页→根页开「暂别」；根页取 `game.started` | 已守（`goBack.spec` 3 条 + `modalStack.spec` 1 条 + `uiSmokeBackNav.spec` 4 条） |
+| 23 | 路由准入三条规则 | `router/guard.ts:25-38`、`router/index.ts:56-64` | 有档时 welcome/create→home；无档无隐私只留 welcome；无档有隐私仅放行 create；未知路径在无档时也不放行 | 已守（`guard.spec` 6 条） |
+| 24 | 七册页签 `?tab=` 双向同步 | `composables/useRouteTab.ts:24-68` | 创建时记 `ownRouteName`，离场页不写新地址；换册用 replace；非法/重复/空 query 退默认册；换册保留其它 query | 已守（`routeTabStateFuzz.spec` 12 条 + `navigation.spec`） |
+| 25 | 底栏选中态与五页签 | `BottomNavigation.vue:2-100`、`ui/navigation.spec`、layout-check | 5 个 RouterLink 由 vue-router 自出 `aria-current="page"`；`data-dock-current` 同源 `route.name`；不在五页签时无当前项；真浏览器既有巡页断言 | 已守 |
+| 26 | 跨页待办 signals 同源 | `composables/useNavigationSignals.ts`、`BottomNavigation.vue:42-84`、`DesktopSpine.vue:84-100`、`NavigationAtlas.vue:395-415` | 新货计数来自 `inventory.newItemCount`，可破境来自 `breakthroughInfo().ready`；三处同读一份；玄枢图卷签/册目/搜索结果共用 `atlasEntryCueOf` | 已守 |
+| 27 | 行囊新货角标清账时机 | `BottomNavigation.vue:37`、`InventoryView.vue:762-767`、`stores/inventorySeen.spec.ts:2-6` | 注释写「开包即隐」，spec 头写 `InventoryView onMounted` 整批替换；实现是 `onUnmounted` 才 `markInventorySeen`。真浏览器：在 `/inventory` 仍显示「6」角标与 `(6 件新物)`，在同一页刷新后仍为 6，离开到 `/` 后才消失 | **边界 B4** |
+| 28 | 玄枢图搜索结果的当前册标记 | `NavigationAtlas.vue:269-298,451-455` | `isCurrentResult` 只认 `route.query.tab === chapter.id`；但 RouterLink 对同路径链接自动给 `aria-current`。真浏览器 `/inventory` 搜「装备」：目标 `#/inventory?tab=equip` 的 `data-atlas-result-current` 为 false、无「在」标，却有 `aria-current="page"`；带 `?tab=equip` 时两者一致 | **边界 B5** |
+| 29 | 桌面书脊在 `/settings` 的 `aria-current` | `DesktopSpine.vue:104-112,117-127` | 书脊册目「设置」与随身账「设置」都链同一页，RouterLink 各出一个 `aria-current="page"`（真浏览器两个锚点） | 观察（低危，不算错，但读屏会听到两个当前页入口） |
+| 30 | 设置页七组账签 / 触达 / 无原生 checkbox | `SettingsView.vue`、`InkChoice.vue`、`ui/settingsDesk.spec`、`layout-check` | 7 组各 2 选项，`role=group` + `aria-pressed`，40px 高/无横向溢出，原生 checkbox 0 个；七章顺序 sound/sight/conduct/archive/trail/index | 已守（`settingsDesk.spec` 15 条 + layout-check 既有门） |
+| 31 | 「改动即时写入本机设置」文案 | `SettingsView.vue:260`、`utils/storage.ts:237,391-470` | persist 写盘经 `THROTTLED_STORAGE` 入队，`SAVE_FLUSH_MS=5000` 后才加密落盘，只有 `pagehide`/`beforeunload`/`visibilitychange hidden` 提前 flush | **边界 B3**（口径偏强，非功能故障） |
+| 32 | 遇事勿扰接线 | `core/exploration.ts:706-725`、`stores/settings.ts:64-70`、`explorationDnd.spec.ts` | `settings.dndEvents` 命中时走 `autoResolveEvent`、不挂 pending、事件照计、下一场照排；历练页可见提示与就地关闭 | 已守（接线层） |
+| 33 | 事件「默选」默认项唯一性 | `data/events.ts:54`、`data/chains.ts:47-48`、`EventDialog.vue:137,164`、`packages/engine/src/choices.ts:106-111` | 178 个事件中 31 个有两个 `isDefault: true`，EventDialog 对两项都打「默选」；`defaultIndex` 实际取第一个可用的默认项；其中 `wounded_fox_1` 第二枚「离开」还带 `endsChain` | **边界 B6**（邻接，待 Lead 裁决） |
+| 34 | 设置默认 `reduceMotion` 系统播种 | `stores/settings.ts:24-34`、`stores/settings.spec.ts` | 首次 store 创建读 `matchMedia("(prefers-reduced-motion: reduce)")`；持久化档覆盖播种；无 matchMedia 环境回落 false | 已守（`settings.spec` 3 条） |
+| 35 | 设置 sanitize 坏档防御 | `stores/settings.ts:73-108`、`formal/settingsSanitizeLaws.spec`、`property/settingsBoolResidual.spec` | 7 个布尔只认 `=== true`；音量夹 0-100 有限数；倍速只认 1/2/4；主题只认三档；`smartKeep` 字段闭合且幂等 | 已守（12 + 1 + 4 条） |
+
+## 一百零二、真缺陷（D1–D7，基线实测）
+
+> 以下判定与读数均按基线 HEAD `1d38a7a7` 与当时 `dist/`；写入时工作区已有 Lead 的
+> 并发修复，见 §一百零七。真浏览器脚本均为临时文件，已清理，核心片段见 §一百零五。
+
+### 102.1 D1 减少动效的 CSS 规则漏掉所有 Teleport 到 body 的浮层
+
+**承诺。** 设置页「减少动效」写「入场、进度与战报回放少走过场，需要结果的步骤直接
+给结果」；`style.css:4295-4303` 的注释把时长压到 0.01ms 并清 delay；`docs/design.md`
+「`prefers-reduced-motion` 与应用内「减少动效」仍把时长压到零」。
+
+**实现。** `App.vue:5` 把 `reduce-motion` 类挂在根 `.app-shell` 上；`style.css:4295-4298`
+写的是后代选择器 `.reduce-motion *`。而以下五处都 `<Teleport to="body">`，被挂在
+`body` 下、不再是 `.app-shell` 的后代：
+
+```text
+BaseModal.vue:2            所有弹窗的 modal-fade 过渡（含 modal-panel 缩放/模糊）
+ToastHost.vue:10           toast-slide 过渡与 .rare-flash 全屏光
+SpiritRootReveal.vue:2     灵根鉴定的根层与光环（CSS 部分）
+WarpPortal.vue:2           开局传送门
+BreakthroughResultDialog.vue:3  突破成功的 ink-wave
+```
+
+**真浏览器实测（同一存档，`settings.reduceMotion=true`）。**
+
+| 量什么 | 系统 no-preference | 系统 reduced-motion |
+| --- | ---: | ---: |
+| `.modal-fade-enter-active` transitionDuration | `0.2s` | `1e-05s` |
+| `.modal-panel` transitionDuration | `0.22s, 0.2s, 0.2s` | `1e-05s` |
+| `.rare-flash` animationDuration | `1.6s` | `1e-05s` |
+| `[data-toast]` transitionDuration | `0.25s, 0.25s` | `1e-05s` |
+| 浮层是否在 `.reduce-motion` 后代内 | 否 | 否 |
+| `.app-shell` 是否带 `reduce-motion` | 是 | 是 |
+
+也就是说：**应用内开关在系统没有开减少动效时对这些浮层全不生效**；同一存档切到系统
+减少动效时它们才被 `@media` 压到 1e-05s。一个明确在设置页打开「减少动效」的玩家，
+打开任一弹窗、拿到神品触发全屏闪光或看到提示条滑入时，仍是完整动画。
+
+**建议修法。** 把 `reduce-motion` 类挂到 `<html>`（或 `<body>`）而不是只挂
+`.app-shell`，或补一条全局 `html.reduce-motion *` 规则；同时新增判据：在真浏览器里
+对 Teleport 后的弹窗、rare-flash、toast 断言「开——系统关」时计算时长被压低。工作区
+并发修复选择了在 `App.vue` 里给 `documentElement` 同步 `reduce-motion` 类（保留原
+`.app-shell` 类）。
+
+### 102.2 D2 JS 驱动的开场演出不读减少动效（连系统偏好也挡不住）
+
+**实现。**
+
+```text
+SpiritRootReveal.vue:84-111   100ms 随机轮换品阶名，2200ms 后定格 + 400ms 淡出；不读 settings/媒体查询
+WelcomeView.vue:188-196       confirmStart 先播传送门、固定 2500ms 后 router.push("/create")；不读减少动效
+WorldTransitionVeil.vue:45,54-65   VEIL_HOLD_MS=2800 的全屏揭幕计时器；不读 reduceMotion
+```
+
+**真浏览器实测（`page.emulateMedia({ reducedMotion: "reduce" })`、新档开局）。**
+
+```text
+点击「启封入山」→ 同意隐私 → 点「署印入山」
+700ms 后：hash 仍 #/welcome；.warp-overlay 在场；.warp-star animationDuration=1e-05s
+约 2.5s 后（自确认起）才到 #/create；从点启封入山共约 3150ms
+
+点「踏入仙途」后：
+400ms 后：.root-overlay 在场、.root-text 仍在、.root-name = 「变异灵根」、.root-ring animationDuration=1e-05s
+1100ms 后：.root-overlay 在场、.root-name = 「天灵根」、hash 仍 #/create
+约 2659ms 后才到 #/
+```
+
+CSS 动画（光环、星光）确实已被系统媒体查询压到 1e-05s，但**射线/文字轮换和计时等待
+照旧**：对「减少动效」的人来说，仍是每 100ms 闪一次品阶名并被迫等 2.6s；开局前
+2.5s 的传送门也仍挡在入世流程中间。应用内开关在正常新建号流程里无法在进入 create
+之前打开（设置页在游戏内），但**系统偏好**是首开时 `reduceMotion` 默认值的唯一来源，
+而它同样挡不住这两段 JS 计时；游戏内的 `WorldTransitionVeil` 则直接无视应用内开关。
+
+**建议修法。** 抽统一判据（设置开关或 `prefers-reduced-motion: reduce` 任一为真），
+让三处 JS 计时在减少动效时跳过轮换/缩短等待，直接给出定稿结果（并保留
+`aria-live` 的结果播报与必要音效）。判据要守 JS 计时，不只守 CSS。
+
+### 102.3 D3 键盘用户永远解锁不了音频，也没有按钮点击音
+
+**实现。** `App.vue:280-282` 的 `onPointerDown` 同时做 `unlockAudio()` 与
+`playSfx("click")`；`App.vue:484` 只注册了 `pointerdown` 监听。`onGlobalKeydown`
+（`App.vue:291-304`）只管 Ctrl+K，不做音频解锁。
+
+**真浏览器实测（无 autoplay override，musicOn/sfxOn 均开）。**
+
+```text
+焦点落在设置页「背景音乐」开关，按 Enter（键盘激活）：
+  AudioContext 构造次数 0 · pointerdown 次数 0 · click 次数 1
+随后鼠标点击任一按钮：
+  AudioContext 构造次数 1 · pointerdown 次数 1 · click 次数 2
+```
+
+**影响。** 纯键盘/读屏虚拟点击玩家整场游戏都听不到 BGM 和 SFX；本仓恰恰为键盘做了
+跳读、Ctrl+K、弹窗焦点陷阱与 roving tabindex，这类玩家并非边缘。即使已由鼠标解锁，
+键盘激活按钮也仍无 `click` 音效（只有 pointerdown 发），与「顺带给所有按钮一个轻
+点击音」不同源。
+
+**建议修法。** 在 keydown（Enter/Space 命中 `button, a, [role=button]`）或 click
+路径补 `unlockAudio()` / `playSfx("click")`，注意与 pointerdown 不重复计音；键盘
+事件的用户激活同样满足浏览器手势要求。工作区并发修复已接 `onAudioKeydown`。
+
+### 102.4 D4 音频加载/启动失败无玩家回执，也不进「留痕」
+
+**实现。** `core/audio.ts:434-440` 的 `startTone` 把 `T.start()` 的拒绝吞掉并设
+10 秒冷却；`core/audio.ts:459-470` 的 `init().catch` 只 `console.error` 并重置
+`initPromise` 让下次交互重试。两处都没有 `notify`、`ui.toast` 或
+`recordRuntimeDiagnostic`；`main.ts` 的 `unhandledrejection` 也接不到（已被 catch）。
+
+**真浏览器故障注入（基线 dist）。**
+
+| 故障 | toast | `diag.errors` | 设置页声息读数 | 控制台 |
+| --- | ---: | ---: | --- | --- |
+| `AudioContext` 构造抛 `synthetic audio device failure` | 0 条 | 0 条 | `乐 60 · 音 60` | `[音频] 引擎加载失败…` |
+| 拦截 `**/audio/**` 请求 abort（采样 404/离线同类） | 0 条 | 0 条 | `乐 60 · 音 60` | 多条加载失败 + 引擎加载失败 |
+
+**影响。** 设置页说开着、音量为 60，玩家却听不到任何声音；手机端没有控制台，留痕页
+也仍写「未记录到异常。真出问题时这里会自动留一条」。这不是音质问题，是**有开关读数
+却没有任何失败回执**，玩家只会反复调音量/重装。
+
+**建议修法。** 在 `init` 失败和 `startTone` 失败处做一次性 `notify`（带重试承诺）
+并 `recordRuntimeDiagnostic`，成功后复位通知标记；保留现有 `initPromise = null` 的
+自动重试与冷却。工作区并发修复已接入 `reportAudioFailure`（见 §一百零七 的复位
+细节）。
+
+### 102.5 D5 设置页「触感」主读数与下方说明同屏自相矛盾
+
+**承诺与实际。** 实际震动条件是 `settings.hapticsOn && !settings.reduceMotion`
+（`stores/ui.ts:102-103`）。但设置页在 `hapticsOn=true, reduceMotion=true` 时：
+
+```text
+SettingsView.vue:130   主读数：开 · 稀有报喜轻震
+SettingsView.vue:145-146 注脚：已开「减少动效」—— 触感也随之关闭，两处要一起开才会震。
+```
+
+真浏览器确认两句同时渲染。主读数是玩家扫一眼就看的那一行，它说的行为（轻震）与
+真实结算（不震）相反，只有读下面的注脚才能纠偏；本仓要求「界面上的每个数字/读数与
+结算同源」，这里主读数只读了开关前半段。
+
+**建议修法。** 由同一处纯函数派生「触感是否生效」与显示文案（如
+`开 · 减少动效中，触感暂关` / `关（随减少动效）`），让主读数与 note 共用该判据；补
+一条文字/状态同源判据。工作区并发修复已改主读数。
+
+### 102.6 D6 五个页面返回按钮的读屏名是「返回返回」
+
+`FolioPageHeader.vue:32` 写 `:aria-label="\`返回${backLabel}\`"`，而默认
+`backLabel` 就是「返回」（`:207`）。实际传入 `back-label="返回"` 的五个页面：
+
+```text
+src/views/DongfuView.vue:3
+src/views/ApprenticeView.vue:448
+src/views/SettingsView.vue:8
+src/views/MarketView.vue:615
+src/views/CelestialView.vue:7
+```
+
+真浏览器 `/settings` 读到返回按钮 `aria-label="返回返回"`；人物/天界等页读
+「返回人物」「返回天界」正常。读屏用户会听到重复词，且与可见文字「← 返回」不一致。
+
+**建议修法。** `backLabel === "返回"` 时只输出「返回」，或把 `aria-label` 统一成
+「返回」+ 仅当 backLabel 不是「返回」时的目的地。补一条源/真浏览器对账（五个页面
+不得出现「返回返回」）。
+
+### 102.7 D7 桌面书脊在粗指针触屏上仍显示 Ctrl K 快捷键提示
+
+**承诺。** `docs/design.md:505-506`：「键盘快捷键只在精细指针设备上显示,触屏不摆一枚
+按不出的 `Ctrl K`,寻册口本身仍在原位。」玄枢图搜索口与 `atlasInitialFocusOf` 都按
+`finePointer` 分流（`NavigationAtlas.vue:44,373`）。
+
+**实现与实测。** `DesktopSpine.vue:30,37,155` 直接用 `atlasShortcutHintOf(platform)`
+拼提示与 aria-label，从未读 `(pointer: fine)`。真浏览器 1280×800、`hasTouch:true`
+（`matchMedia("(pointer: fine)")=false`、`coarse=true`）：桌面书脊出现，
+`.desktop-spine__lookup-key` 可见并显示「Ctrl K」，`[data-spine-atlas-trigger]` 的
+aria-label 为「打开玄枢图寻册(Ctrl K)」。平板横屏 ≥1100px 或触屏笔记本会撞上。
+
+**建议修法。** 与 `NavigationAtlas` 同用 `useMediaQuery("(pointer: fine)")` 控制 hint
+显示与 aria-label（或 CSS 媒体查询隐藏），并以粗指针 1280 场景补浏览器判据。
+工作区并发修复已在书脊接 `finePointer`。
+
+## 一百零三、新登记边界（B1–B7）
+
+### 103.1 B1 `xuanshu.boot-theme` 被吞进存档键域，导入成功时首帧主题锁被清掉
+
+**源码对账。** `utils/storage.ts:100-104` 的 `isSaveOwnedKey` 把任何
+`xuanshu.*` 或 `corrupt.xuanshu.*` 认作存档键；`scanSaveKeys` 扫描全部 localStorage
+键并纳入 `xuanshu.boot-theme`（`core/theme.ts:31`）。`applyImportPayload`
+（`utils/storage.ts:911-929`）成功路径第一步调 `clearOwnedSaveKeys()`，于是导入会
+删除 boot-theme，也会删 `xuanshu.swSeenVersion`
+（`composables/useServiceWorkerUpdate.ts:40`）和 `xuanshu.notice.corrupt`
+（`utils/storage.ts:634`）。`clearAllSave` 重置时也清它们（对重置可算合理）。
+
+**真浏览器实测。** 基线存档 theme=dark、系统色浅：
+
+```text
+导入确认前：localStorage["xuanshu.boot-theme"] = "dark"，documentElement.dataset.theme = "dark"
+点「用这份替换」并提示「存档导入成功,即将重入仙途」后：
+  localStorage["xuanshu.boot-theme"] = null（期望应保留到重载前）
+  documentElement.dataset.theme 仍 = "dark"
+```
+
+重载后内联脚本读不到键，会按系统浅色画首帧，随后 App 再从加密 settings 读回 dark ——
+恰好把 boot-theme 机制要消除的那一帧闪亮还回来；`swSeenVersion` 被清会让已处理过的
+更新版本再提示一次。建议 `isSaveOwnedKey` 收窄为 `PERSISTED_STORES` 派生的分片键与
+`corrupt.` 备份键，或对 boot/notice/swSeen 单独放行。
+
+### 103.2 B2 只读页切主题仍直写 `xuanshu.boot-theme`
+
+**源码对账。** 只读页的所有存档分片写入被 `utils/storage.ts` 的 `writesBlocked` 挡下并
+发「本页只读 —— 这一步没有保存」toast；但 `core/theme.ts:34-38` 的 `syncBootTheme`
+是直接 `localStorage.setItem/removeItem`，不经过持久化插件也不经过写盘闸。`App.vue`
+watch 在只读页同样响应 `settings.theme` 变化，于是主题的**首帧偏好**确实写进了本机。
+
+**真浏览器实测（同 context 双标签，写者持 Web Lock、第二页只读）。**
+
+```text
+只读页进入 /settings：boot-theme="light"，data-theme="light"
+点「夜间」后：
+  boot-theme="dark"，data-theme="dark"（内存 settings.theme 也变 dark）
+  toast 同时显示「本页只读 —— 这一步没有保存,换到另一处继续吧」
+  save 分片未写
+```
+
+玩家被明确告知「没有保存」，却有一个键落盘；下次刷新首帧会按这个键闪暗，再被只读
+档的持久化设置改回亮。建议只在非只读或通过写盘层写 boot 键；或明确在只读页禁改主题
+（不仅是分片）。
+
+### 103.3 B3 「改动即时写入本机设置」vs 5 秒写盘节流
+
+`SettingsView.vue:260` 写「改动即时写入本机设置」；实际 persist 走
+`utils/storage.ts:391-470` 的入队 + `SAVE_FLUSH_MS=5000`（`:237`）定时加密落盘，只在
+`pagehide` / `beforeunload` / 页面隐藏时立即 flush。功能上不会丢（正常离开会 flush），
+文案却把「即时生效」写成了「即时落盘」；在 5 秒内硬杀进程/掉电时这次设置会丢。建议
+改为「即时生效并自动保存」或在设置变更时主动 `flushSaveWrites()`（性能影响小，设置
+变更低频）。
+
+### 103.4 B4 行囊新货角标的清账时机：「开包即隐」与 `onUnmounted` 不一致
+
+```text
+BottomNavigation.vue:37            注释：从任何页都看得见「有新货」，开包即隐
+stores/inventorySeen.spec.ts:2-6   spec 头：打开背包(InventoryView onMounted)即整批替换
+InventoryView.vue:762-767          实现：onUnmounted(() => inventory.markInventorySeen())
+```
+
+实现作者在 `InventoryView.vue:763-766` 留了注释说明为何不在挂载时清（否则首帧把
+刚渲染的「新」抹掉），因此这是**有意的延后**，但留下了三处口径不一致：
+
+真浏览器（6 件新货）实测：
+
+```text
+进入 /inventory：底栏仍显示计数角标「6」与读屏 (6 件新物)
+在 /inventory 原地刷新：仍「6」（onUnmounted 未跑，seenUids 未更新）
+离开到 /：底栏角标消失
+```
+
+玩家已经在包里看了一整屏新件，底栏仍报 6 新；在包内刷新/关标签后，下次打开还报 6。
+建议：要么按注释把底栏角标在当前页隐藏（或离开、pagehide 时也记已见），要么把
+注释/spec 头的「开包即隐」「onMounted」改成与实现一致；先由产品裁决语义再补判据。
+
+### 103.5 B5 玄枢图搜索「在」标记与 RouterLink 的 `aria-current` 分叉
+
+**实现。** `NavigationAtlas.vue:451-455` 的 `isCurrentResult` 对分册结果要求显式
+`route.query.tab === chapter.id`；但搜索结果本身是 RouterLink，vue-router 只按路径
+匹配出 `aria-current="page"`，不看 query。
+
+**真浏览器实测（1280 桌面）。**
+
+```text
+在 #/inventory（默认册 equip，无 ?tab=）搜「装备」：
+  #/inventory?tab=equip：data-atlas-result-current 缺失（无「在」印），aria-current="page"
+  #/souls：无 aria-current
+在 #/inventory?tab=equip 搜「装备」：
+  #/inventory?tab=equip：data-atlas-result-current 存在（有「在」印），aria-current="page"
+```
+
+也就是说：玩家在默认册时视觉没有「在」印，读屏却说当前页；若在 `?tab=pill` 时搜
+「装备」，RouterLink 仍会给它 `aria-current="page"`（路径同 `/inventory`），读屏把
+另一个分册结果念成当前页。属于选中态/可访问性不一致（低危）。建议给分册结果显式
+控制 `aria-current`（或让 `isCurrentResult` 解析默认册并在无 query 时也标当前），
+两者取同一个判定。
+
+### 103.6 B6 「默选」与遇事勿扰默认项：31 个事件有两个 `isDefault`
+
+**数据扫描（`bun` 直接读 `src/data/events.ts`，178 个事件）。**
+
+```text
+多默认项事件：31 个
+其中 wounded_fox_1「受伤的灵狐」：默选「替它解夹」 + 默选「离开 [endsChain]」
+默认项伤害结果：32 个事件
+其中 default 的某条 outcome 只有 injury、没有任何 gain：27 条（如 ev_spring 25%「灵中灵毒」）
+```
+
+`EventDialog.vue:137` 对每个 `isDefault` 都打「默选」标签，`:164` 的说明写「逾时按可选
+的『默选』结算」；`packages/engine/src/choices.ts:106-111` 的 `defaultIndex` 实际取
+**第一个可用的**默认项。于是 31 个事件同屏出现两枚「默选」，玩家无法从界面判断哪一
+个会真被自动选中；`wounded_fox_1` 第二个默认还标「断此缘」，若第一个默认不可用（数据
+中当前无 cond 时不触发）才轮到它。另外设置页 `:257` 的遇事勿扰 copy 写「按默认好愿
+当场结清，奖励照拿」，而默认项 outcome 可能只有伤害/无奖励，字面不成立（超时路径也
+一样）。这属于遇事勿扰/事件内容邻接发现，未列为设置页本轮真缺陷，交 Lead 裁决：
+要么数据侧只保留一个默认项，要么界面只给实际会被选中的那项打「默选」；copy 改为
+「按默认项自动结算（结果仍可随机）」或筛选无伤害默认项。
+
+### 103.7 B7 `configureAudio` 的“第二道保险”对 NaN 不是钳制
+
+`core/audio.ts:425-431` 用 `Math.max(0, Math.min(1, p.musicVol))` 夹音量；JS 中
+`Math.min(1, NaN)` 与 `Math.max(0, NaN)` 都是 `NaN`，不是 0/1。`App.vue` 的 watch
+在设置 sanitize 之前也会以持久化坏值跑一次（例如 `musicVol="loud"` → `NaN / 100`），
+正常启动随后会被 `sanitizeOfflineInputs` 修回并重算，因此本轮未在真实路径上看到
+音频坏掉；但注释把这里说成「第二道保险，防别的调用方绕过 App.vue」，实际上坏输入
+仍能漏进 `prefs`。建议改成 `Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0`
+之类，并把这条边界的纯函数测试补上。
+
+## 一百零四、误报排除 / 已守复核
+
+以下均核过，不是缺陷，不重复登记：
+
+1. **设置开关都有真实消费点**：`settingsWiring.spec` 4 条从 `stores/settings.ts` 现读
+   开关清单，排除声明/接线文件后扫全仓 `settings.x`；`hapticsOn` / `reduceMotion` /
+   `dndEvents` 三个高危项单独点名。11 个公开设置项里 `musicOn/sfxOn/musicVol/sfxVol`
+   由 `App.vue` watch 消费，`battleSpeed` 由 CombatPanel/GauntletPanel，
+   `theme` 由 App applyTheme/initTheme，`smartKeep/decomposeRanks` 由 DismantleDialog。
+2. **主题三档与首帧色并非漏撤**：`applyTheme` 写 `data-theme`、同步
+   `theme-color` meta、写/删 boot 键；`theme.spec` 9 条覆盖 auto/显式/无 matchMedia；
+   首帧色 `#F3EFE4` 在 index.html meta、PWA manifest、图标生成脚本逐一相等。
+3. **音量不是 45 倍增益**：settings 存 0-100、App watch 除 100、audio 层
+   `Gain(vol * 0.9)` 与 `rampTo` 均在 0-0.9；`audioVolumeChain.spec` 3 条已守住
+   「上界 100 / 除 100 / 二道夹 0-1」的文本链（NaN 细节见 B7）。
+4. **音频采样文件齐全**：`core/audio.ts` 引用的 14 个 mp3 文件名在 `public/audio/`
+   六个子目录（zheng/pipa/wood/drum/bell/chime）中全部存在；缺采样是 D4 的故障场景，
+   不是静态缺文件。
+5. **触感相与与静默降级**：`stores/ui.ts:102-103` 的 `enabled` 同时要求
+   `hapticsOn` 且 `reduceMotion` 取反，`hapticReduceMotion.spec` 3 条 + `haptics.spec`
+   9 条 + layout-check 真浏览器（三档型样 / 关触感 / 开减少动效 / 寻常不震）全绿；
+   设备无 `navigator.vibrate` 时按设计静默跳过，不报错不打日志（非缺陷）。
+6. **模态栈与 Esc/IME**：BaseModal 模块级唯一 window keydown，Esc 只关栈顶可关层，
+   不可关顶层挡住返回键，ime 组字与 Safari keyCode 229 让给输入法；`modalStack.spec`
+   与 `imeEscapeResidual.spec`（属性化 60 组）全绿；焦点进模、Tab 循环、关闭交还
+   opener 的实现与既有 layout-check 375 弹窗判据一致（未跑本轮完整 layout-check）。
+7. **Ctrl+K 与玄枢图**：全局 shortcut 只认 ctrl/meta+k 且非 alt；输入框、repeat、
+   hasOpenModal 让位；atlas 自身打开时 Ctrl+K 收起；atlas 搜索框的 IME 组合让位、
+   方向键游标、polite 播报、桌面首焦点输入框/触屏首焦点卷签、五卷 tablist 的 roving
+   tabindex 均在 `atlas.spec` 8 条与 `layout-check` 既有任务里把住（除 D7 书脊提示）。
+8. **路由与返回**：`routeAdmit` 三条规则在 `guard.spec` 6 条覆盖（含未知路径与
+   `undefined`）；`goBack` 只在有 `history.state.back` 时 `back()`，否则回父页
+   （`goBack.spec` 3 条 + `uiSmokeBackNav.spec` 4 条）；ExitConfirmDialog 的 rootName
+   与弹窗栈顺序与 `modalStack.spec` 的 B40 断言一致。未发现新缺陷。
+9. **页签与地址状态机**：`useRouteTab.ts` 的 `ownRouteName` 防离场页回写、replace
+   换册保留其它 query、非法/重复 query 退默认册由 `routeTabStateFuzz.spec` 12 条与
+   `navigation.spec` 守住；未发现新缺陷（仅 B5 是 atlas 搜索结果的独立标记问题）。
+10. **底栏与 signals**：底栏五页签的 `aria-current` 由 RouterLink 出、`data-dock-current`
+    同源 route.name；`useNavigationSignals` 被底栏/书脊/玄枢图三处共用；既有
+    layout-check 逐页断言「五个页签恰一枚当前项」，本轮复跑相关 spec 通过。`/settings`
+    的书脊两个当前链接是入口重复（观察行 29），不是五个页签项的错标。
+11. **设置页账签与布局/读数**：7 组 `InkChoice` 的 `aria-pressed`、`role=group`、
+    40px 触达、六章顺序、天机盘读数同源均由 `settingsDesk.spec` 15 条与 layout-check
+    既有任务守住；本轮未发现布局或读数同源新缺陷。`shouldPromptBackup` 在
+    `lastExportAt > now` 时被 `daysSinceExport` 的 `Math.max(0, …)` 钳为今天/fresh，
+    导出后不会出现负数天，非缺陷。
+
+## 一百零五、可执行最小复现
+
+以下 R1–R5 在基线 `dist/` 上用 Playwright Chromium 真浏览器跑过（`bun` 直跑临时
+`.mjs`，使用 `scripts/lib/saveFixture.mjs` 的 `showcaseSlices`/`seedSave`；临时脚本已
+删除）；R6 是纯源码/数据复现，可直接 `bun -e` 跑。
+
+### R1 真浏览器 · 减少动效漏 Teleport（D1）
+
+```js
+// 起点：seedSave(ctx, {...showcaseSlices("light"), settings: {..., reduceMotion: true,
+//   musicOn: false, sfxOn: false, musicVol: 0, sfxVol: 0}}, flag)
+// 打开 dist/index.html#/settings，等 900ms：
+await page.evaluate(() => {
+  window.__p = [];
+  new MutationObserver(() => {
+    const el = document.querySelector(".modal-fade-enter-active");
+    if (el && !window.__p.length) {
+      const cs = getComputedStyle(el);
+      const ps = getComputedStyle(document.querySelector(".modal-panel"));
+      window.__p.push({ enter: cs.transitionDuration, panel: ps.transitionDuration,
+        inReduce: !!el.closest(".reduce-motion"),
+        shell: document.querySelector(".app-shell").classList.contains("reduce-motion") });
+    }
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+});
+await page.locator("[data-settings-about]").click();
+// 实测（系统 no-preference）：{enter:"0.2s", panel:"0.22s, 0.2s, 0.2s", inReduce:false, shell:true}
+// 再 page.emulateMedia({reducedMotion:"reduce"}) 同一路径：enter/panel 均为 "1e-05s"
+```
+
+另在页面里 `pinia._s.get("ui").toast("神品落地","rare","divine")` 等 30ms 读
+`.rare-flash` 的 `animationDuration`：实测 `1.6s`（系统 reduce 时 `1e-05s`），
+`inShell=false`、`inReduce=false`。
+
+### R2 真浏览器 · 纯键盘解锁不了音频（D3）
+
+```js
+// addInitScript: 统计 AudioContext 构造次数、pointerdown 次数；window.AudioContext class wrapper
+// settings: musicOn=true, sfxOn=true, musicVol=60, sfxVol=60
+await page.goto(INDEX + "#/settings");
+await page.waitForTimeout(800);
+await page.locator('[data-ink-choice="music"] button').nth(1).focus();
+await page.keyboard.press("Enter");
+await page.waitForTimeout(1200);
+// 实测：AudioContext 0 · pointerdown 0 · click 1
+await page.locator("[data-settings-about]").click();
+await page.waitForTimeout(1500);
+// 实测：AudioContext 1 · pointerdown 1 · click 2
+```
+
+### R3 真浏览器 · 音频失败无回执（D4）
+
+```js
+// 故障注入 A：addInitScript 把 AudioContext 包成构造即 throw
+// 故障注入 B：page.route("**/audio/**", r => r.abort())
+// 打开 /settings → 900ms → 鼠标点 [data-settings-about]（触发 pointerdown unlockAudio）→ 等 3.5s
+const out = await page.evaluate(() => {
+  const app = document.querySelector("#app").__vue_app__;
+  const pinia = app.config.globalProperties.$pinia;
+  return {
+    toasts: pinia._s.get("ui").toasts.map(t => t.text),
+    diag: pinia._s.get("diag").errors.length,
+    sound: document.querySelector("[data-settings-sound]")?.textContent.trim(),
+  };
+});
+// 两种注入实测均为：{toasts: [], diag: 0, sound: "乐 60 · 音 60"}
+// 控制台可见 "[音频] 引擎加载失败,下次交互将重试"
+```
+
+### R4 真浏览器 · 开场演出无视系统 reduced-motion（D2）
+
+```js
+const ctx = await browser.newContext({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+const page = await ctx.newPage();
+await page.emulateMedia({ reducedMotion: "reduce" });
+await page.goto(INDEX);
+await page.locator("[data-opening-enter]").click();
+await page.waitForTimeout(500);
+await page.locator("input[type=checkbox]").first().check();
+await page.locator("button", { hasText: /署印入山/ }).first().click();
+await page.waitForTimeout(700);
+// 实测：location.hash === "#/welcome"；.warp-overlay 仍在；.warp-star animationDuration === "1e-05s"
+await page.waitForFunction(() => location.hash === "#/create", { timeout: 5000 });
+// 约 2.5s 后才到 /create；填名点「踏入仙途」后：
+// 400ms：.root-overlay 在、.root-name="变异灵根"、.root-ring animationDuration="1e-05s"
+// 1100ms：.root-overlay 在、.root-name="天灵根"、hash 仍 "#/create"；约 2.66s 后到 "#/"
+```
+
+### R5 真浏览器 · 其余几条（D5/D6/D7/B1/B2/B4/B5 的核心读数）
+
+```js
+// D5：seed settings {hapticsOn:true, reduceMotion:true} → /settings
+// 读 [data-settings-haptics] 的 value / note：
+//   实测 value="开 · 稀有报喜轻震"，note="已开「减少动效」—— 触感也随之关闭，两处要一起开才会震。"
+// D6：/settings 返回按钮：document.querySelector("[data-folio-masthead] button").aria-label === "返回返回"
+// D7：1280×800 context，hasTouch:true，打开首页：
+//   matchMedia("(pointer: fine)").matches === false；.desktop-spine__lookup-key 可见且 text "Ctrl K"；
+//   [data-spine-atlas-trigger].aria-label === "打开玄枢图寻册(Ctrl K)"
+// B1：seed theme:"dark" → /settings，导入一份合法 .save：
+//   确认前 boot-theme="dark"；确认后 boot-theme=null，data-theme="dark"
+// B2：同 context 开第二页（Web Lock 被第一页持有，等 [data-save-reader] 出现）→ /settings：
+//   点「夜间」后 boot-theme="dark"，toast="本页只读 —— 这一步没有保存,换到另一处继续吧"
+// B4：种子带 6 件未看新货 → /inventory：
+//   底栏仍显示 "6" 与 "(6 件新物)"；原地 reload 后仍 "6"；离开到 "/" 后消失
+// B5：/inventory 打开玄枢图搜「装备」：
+//   结果 #/inventory?tab=equip 的 data-atlas-result-current=false，但 aria-current="page"
+```
+
+### R6 纯数据/源码 · 多默认项与 NaN 钳制
+
+```bash
+cd /workspace/xian
+bun -e '
+import { EVENTS } from "./src/data/events.ts";
+const multi = EVENTS.filter(ev => ev.choices.filter(c => c.isDefault).length > 1);
+console.log(EVENTS.length, multi.length, multi.map(e => e.id));
+'
+# 实测：178 31 [old_man_stone_1, old_man_stone_2, sword_in_lake_1, wounded_fox_1, ...]
+```
+
+```js
+Math.max(0, Math.min(1, Number.NaN)); // => NaN（不是 0/1）
+```
+
+## 一百零六、运行结果与范围证据
+
+### 106.1 本轮实际跑过的
+
+```text
+基线状态：HEAD 1d38a7a7，开始审计时工作区干净（git status --short 为空）
+相关 spec 批（24 文件）：
+  core/{settingsWiring,audioVolumeChain,audio,theme,hapticReduceMotion,
+        uiSmokeBackNav}、
+  stores/{settings,settingsSanitize}、
+  ui/{settingsDesk,reduceMotionGlobalRule,haptics,navigation,atlas,desktopSpine,
+      modalStack,folioChrome}、
+  composables/useTabKeys、
+  router/{guard,goBack}、
+  core/fuzz/{routeTabStateFuzz,settingsBoolFuzz}、
+  core/property/{settingsBoolResidual,imeEscapeResidual}、
+  core/formal/settingsSanitizeLaws
+  → Test Files 24 passed (24)；Tests 166 passed (166)；Duration 9.00s；exit=0
+  （注：此后工作区已有 Lead 并发修复，这条是在当前工作区上跑的，不是纯基线）
+全站分层 spec：src/core/uiLayering.spec.ts → 256 tests passed；exit=0
+类型检查：vp run type-check（vue-tsc -b）→ 缓存关闭输出后 exit=0
+报告文档：
+  bunx --no-install rumdl check docs/verification/copy-vs-settlement.md
+    → Success: No issues found in 1 file；exit=0
+  bun scripts/docs-check.mjs
+    → rumdl 通过；文档自检通过（25 份文档、556 条命令、1093 条路径、503 个 spec 引用）；exit=0
+  （首次 rumdl 命中一处 MD004：误把行首「+」当列表项；改成文字后复跑通过）
+真浏览器基线 probes：用基线的 dist/ 与 Playwright Chromium 跑 5 个临时 .mjs
+  （/tmp/audit12-browser*.mjs、/tmp/audit12-import.save），读数见 §一百零二/§一百零三；
+  临时脚本与导入样本已删除，未入库。
+```
+
+### 106.2 工作区 / 并行改动
+
+审计开始后、写入本报告时，工作区出现 Lead/并行方的未提交产品改动（非本任务所写，
+本任务只改本文件）：
+
+```text
+M src/App.vue                         M src/components/common/DesktopSpine.vue
+M src/components/common/FolioPageHeader.vue
+M src/components/common/SpiritRootReveal.vue
+M src/components/common/WorldTransitionVeil.vue
+M src/core/audio.ts
+M src/views/SettingsView.vue
+M src/views/WelcomeView.vue
+?? src/ui/motionPrefs.ts
+（写入过程中又出现并行任务的文档/计数维护：README.md、docs/development.md、
+  docs/verification/property-tests.md、scripts/test-report.mjs 与
+  src/core/audit12Residual.spec.ts；均非本任务所写，之后可能继续增加）
+```
+
+这些改动与 §一百零二 D1–D7 的修复方向一致。本报告 D1–D7 的**复现读数**全部取自
+基线 `dist/`（改动前），不是对当前修复后代码的实测；对当前工作区只做了上面的 spec
+批、`uiLayering.spec` 与 `type-check`，未重建 `dist/`、未重跑真浏览器门。因此
+「修复是否彻底、是否需要新判据」留给 Lead 收口时复验。
+
+### 106.3 没跑的
+
+- 全量 `vp test`、`vp check` 全仓门禁与 `vp fmt --check`（按任务只跑相关 spec 与
+  `type-check`、文档检查）。
+- 完整 `layout-check` / `ui-smoke` / `offline-check`（需要全量 build 与较长浏览器
+  巡游）；本轮只对基线 `dist/` 跑了定向 Playwright probes，未做完整巡页。
+- 真实移动设备/安卓返回键/APK 与 PWA 离线实测；未对产品源码做故障注入
+  （临时脚本只改浏览器运行态/网络 route，未改仓库文件）。
+- 未提交 git；未修改产品源码；未新增/保留 spec；临时脚本与 `/tmp/audit12-import.save`
+  会在收尾时删除。
+
+### 106.4 范围证据
+
+- 本任务唯一仓库改动：`docs/verification/copy-vs-settlement.md`（本追加节）。
+- 基线 HEAD `1d38a7a7`；审计开始前工作区干净。写入时另有 §106.2 的并发改动，均非
+  本任务所写；未触碰它们。
+- 测试运行产生的 `.vitest/vitest-report.json` 为 vitest reporter 副产物（未纳入
+  本任务交付，未提交）。
+- 已查既有档案：本文件第一至第十一轮（尤其第八轮 D2 时间/暂停、第九轮只读页与
+  导入、第十轮 `exportedAt`）、`docs/development.md` 第 175 / 217 / 218 / 219 /
+  222 / 328 / 346 / 439 / 446 / 450 轮、`docs/design.md:496-506,1325-1345,15327-15420`、
+  `docs/usage.md:160-175,275-302`，均未发现 D1–D7 与 B1–B7 的既有裁决。
+
+## 一百零七、工作区并发修复与复核观察
+
+Lead 在收到 §D1–D7 初步报告后于工作区做了并发修复（见 §106.2），方向与报告一致：
+
+```text
+D1  App.vue 新增 watch(settings.reduceMotion) 同步 documentElement.classList.toggle("reduce-motion")
+    （保留原 app-shell 类；Teleport 层现被 html.reduce-motion * 覆盖）
+D2  WelcomeView / SpiritRootReveal / WorldTransitionVeil 接 reducedMotionActive(settings.reduceMotion)
+    并新增纯函数 ui/motionPrefs.ts
+D3  App.vue 注册 onAudioKeydown：button/a/[role=button] 上 Enter/Space → unlockAudio + playSfx("click")
+D4  audio.ts 接 notify + recordRuntimeDiagnostic；init 失败/startTone 失败都报一次
+D5  SettingsView 触感主读数在 reduceMotion 时改为「开 · 减少动效中，触感暂关」
+D6  FolioPageHeader aria-label：backLabel === "返回" 时只输出「返回」
+D7  DesktopSpine 用 useMediaQuery("(pointer: fine)") 控制 shortcutHint 显示与 aria-label
+```
+
+复核 diff 发现两处修复副作用，已同时回报 Lead（本任务未改）：
+
+1. **`WorldTransitionVeil.vue` 在减少动效分支提前 `return`，跳过了
+   `playSfx("worldRise")`**。减少动效只该省视觉/2.8s 等待，不应静音；这与
+   `uiLayering.spec` 的「世界越界有一声 —— 不许静默揭幕」承诺及 `docs/design.md`
+   的越界音效判据相反。建议把 `playSfx("worldRise")` 放到 `reducedMotionActive`
+   判断之前（或分支内也调用），只跳过 `rite` 的视觉停留。
+2. **`audio.ts` 的 `audioFailureNotified` 只在 `init().then` 成功时复位**；
+   `startTone()` 先失败（播一次 toast）→ 10s 冷却后重试成功 → 再次失败时不会再通知。
+   低危；建议 `startTone` 的 `T.start()` 成功 `.then` 中也复位。
+
+其余修复方向未见明显问题；但 `App.vue` 的 `onAudioKeydown` 目前对 `a` 链接也响应
+Space（普通链接 Space 不激活），且未判 `e.repeat`，属于低危行为细节，可在补判据时
+一起考虑。D1 修复保留 `.app-shell` 的 `reduce-motion` 类与新增 html 类并存，无功能
+冲突；D4 新增的 `notify` 走 `core/notify`，与 `diag` 同步记录，符合既有端口模式。
+
+## 一百零八、判据建议与遗留
+
+1. **D1 判据**：真浏览器在 `settings.reduceMotion=true`、系统 no-preference 下打开
+   弹窗、触发 rare toast，断言 `.modal-fade-enter-active` / `.modal-panel` /
+   `.rare-flash` / toast 的计算 transition/animation 时长 ≤ 0.05s；或源码级判据
+   断言 `reduce-motion` 类挂在 `html/body` 而不是仅 `.app-shell`，并保留现有
+   `reduceMotionGlobalRule.spec`（它只守了 CSS 规则本身，没守作用域）。
+2. **D2 判据**：纯函数 `reducedMotionActive(true/false)` 与媒体查询桩的单测；
+   对 `SpiritRootReveal.show` / `WelcomeView.confirmStart` / `WorldTransitionVeil`
+   在 reduce 下「跳过计时/立即给结果」的行为判据（注意 source-only 容易只认
+   `reducedMotionActive` 字符串，要真断言计时器分支）；以及像 §102.2 的真浏览器
+   节流测量。
+3. **D3 判据**：真浏览器/事件层断言键盘 Enter/Space 激活按钮会调用音频解锁与点击音；
+   或至少源码对账 `keydown` 监听同时接 `unlockAudio` 与 pointerdown 双路径；避免
+   pointer+keyboard 重复计音（可在判据用例中比较一次 Enter 只触发一次 click 音）。
+4. **D4 判据**：模拟 `init` 拒绝 / `T.start()` 拒绝，断言只发一次 warn toast、写一条
+   diag、重试成功后标记复位；把「失败路径必须可观察」变成行为判据，而不是只查源码
+   里有 `notify`。
+5. **D5 判据**：把触感「是否实际生效」与设置页主读数抽同一纯函数（如
+   `hapticEnabled(hapticsOn, reduceMotion)`），用表驱动断言四种组合的 value 文案与
+   `pulseHaptics` enabled 一致；可同时把设置页 `v-if` note 的触发条件与主读数锁到
+   同一个值。
+6. **D6 判据**：真浏览器/模板断言所有 `back-label` 生成的 aria-label 不
+   包含重复「返回」；或把 `aria-label` 的组装抽成纯函数（`返回` 前缀只加一次）并单测。
+7. **D7 判据**：粗指针 1280/1100 场景断言 `.desktop-spine__lookup-key` 不渲染且
+   aria-label 不含快捷键；可复用 `useMediaQuery` 桩在单测或 layout-check 的 touch
+   context 里跑。
+8. **边界收口建议**：B1 收窄 `isSaveOwnedKey` 的键域（或对 boot/notice/swSeen 显式
+   放行）并补「导入后 boot 键仍在」判据；B2 让 `syncBootTheme` 走写盘闸或只读页禁改；
+   B3 改文案或设置变更立即 flush；B4 先裁决「开包即隐」语义再改注释/spec/行为；
+   B5 让 `aria-current` 与 `isCurrentResult` 共用判定；B6 决定事件数据是否允许双默认
+   项、`默选` 只标实际选中项并校「奖励照拿」文案；B7 `configureAudio` 用有限数判断
+   后再夹。
+9. **遗留**：§107 的两个修复副作用；D1–D7 修复后需由 Lead 重建 `dist/` 并跑完整
+   `layout-check` / `ui-smoke` 或至少定向真浏览器复核，再决定是否把对应判据入仓。

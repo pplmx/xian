@@ -8,6 +8,8 @@
  * 浏览器自动播放策略:必须在首次用户交互后 unlockAudio() 才会出声
  */
 import type * as ToneNS from "tone";
+import { notify } from "./notify";
+import { recordRuntimeDiagnostic, summarizeError } from "./diagnostics";
 
 export type SfxName =
   | "click"
@@ -422,6 +424,15 @@ async function init(): Promise<void> {
 }
 
 /** 同步偏好(设置页开关/音量变化时调用) */
+/** 音频故障只报一次 toast；重试成功后可再次报（D4） */
+let audioFailureNotified = false;
+function reportAudioFailure(info: string, err: unknown): void {
+  recordRuntimeDiagnostic({ info, message: summarizeError(err) });
+  if (audioFailureNotified) return;
+  audioFailureNotified = true;
+  notify("音频未能加载，本次没有声音；下次交互会再试", "warn");
+}
+
 export function configureAudio(p: AudioPrefs): void {
   prefs.musicOn = p.musicOn;
   prefs.sfxOn = p.sfxOn;
@@ -434,9 +445,14 @@ export function configureAudio(p: AudioPrefs): void {
 function startTone(): void {
   if (!T) return;
   if (Date.now() < startFailCooldownUntil) return;
-  void T.start().catch(() => {
-    startFailCooldownUntil = Date.now() + 10_000;
-  });
+  void T.start()
+    .then(() => {
+      audioFailureNotified = false;
+    })
+    .catch((err) => {
+      startFailCooldownUntil = Date.now() + 10_000;
+      reportAudioFailure("audio.start", err);
+    });
 }
 
 /** 首次用户交互时调用,加载引擎并解锁声音;每次交互重入无副作用 */
@@ -459,10 +475,12 @@ export function unlockAudio(): void {
   if (!initPromise) {
     initPromise = init()
       .then(() => {
+        audioFailureNotified = false;
         startTone();
         applyPrefs();
       })
       .catch((err) => {
+        reportAudioFailure("audio.init", err);
         // 若不把 initPromise 清回 null,`??=` 从此短路:一次瞬时失败(采样 404、资源没加载完)
         // 就让整局音乐永久沉默,控制台之外毫无痕迹、也不再试。清了,下次交互自动重试。
         console.error("[音频] 引擎加载失败,下次交互将重试", err);

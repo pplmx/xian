@@ -8304,3 +8304,17 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   冒称第一世。灵根对照改为「第 {{ first.index }} 世」；足迹/节奏的「首世」改为「起点」
   （比起点深/浅/同境、多活/少活、快/慢、同速），不再暗示从第一世起算。
 - `audit11Residual.spec` 补源码判据；`lifeFootprint.spec`/`lifePace.spec` 同步措辞。
+
+## 第七十二批：设置/主题/音频/键盘/导航审计（第十二轮 D1~D7）
+
+`audit12Residual.spec.ts`（8 条）收口第十二轮审计：
+
+- **D1**：`App` 把 `reduce-motion` 类同步到 `html`，Teleport 到 body 的弹窗/提示/浮层也受
+  CSS 减少动效约束；
+- **D2**：新增 `ui/motionPrefs.reducedMotionActive`（设置开或系统 prefers-reduced-motion），
+  灵根鉴定、欢迎页 2.5s 传送门、世界卷轴 2.8s 都不再在减少动效下硬等；
+- **D3**：`App` 在 Enter/Space 激活按钮时同样 `unlockAudio()/playSfx("click")`，键盘用户可解锁音频；
+- **D4**：音频 init/start 失败经 `notify` 提示并 `recordRuntimeDiagnostic` 留痕，重试成功后可再报；
+- **D5**：触感主读数在减少动效时写「开 · 减少动效中，触感暂关」，不与下方说明打架；
+- **D6**：`FolioPageHeader` 的 `backLabel === "返回"` 时 aria-label 只写「返回」；
+- **D7**：`DesktopSpine` 按 `(pointer: fine)` 决定是否显示 Ctrl K 提示与 aria-label。

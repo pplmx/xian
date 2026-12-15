@@ -31,6 +31,8 @@ import { usePlayerStore } from "@/stores/player";
 import { announceWorldEntry } from "@/core/worldRite";
 import { playSfx } from "@/core/audio";
 import type { WorldDef } from "@/data/realms";
+import { useSettingsStore } from "@/stores/settings";
+import { reducedMotionActive } from "@/ui/motionPrefs";
 
 /** 此刻宣告的这一界;null = 无宣告在场 */
 const rite = ref<WorldDef | null>(null);
@@ -56,9 +58,15 @@ watch(
   (next, prev) => {
     const w = announceWorldEntry(prev, next);
     if (!w) return;
-    rite.value = w;
-    // 换一片天,得有一声 —— 深钟开鸣的庄重;判据与揭示同源(同一 w)
+    // 换一片天,得有一声 —— 深钟开鸣的庄重;判据与揭示同源（同一 w）。
+    // 减少动效只省视觉/等待，不能连声音一起省掉。
     playSfx("worldRise");
+    if (reducedMotionActive(useSettingsStore().reduceMotion)) {
+      // 减少动效：不铺 2.8s 传送门（D2）
+      rite.value = null;
+      return;
+    }
+    rite.value = w;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       rite.value = null;

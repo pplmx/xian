@@ -27,14 +27,16 @@
         type="button"
         data-spine-atlas-trigger
         class="desktop-spine__lookup"
-        :aria-label="`打开玄枢图寻册(${shortcutHint})`"
+        :aria-label="finePointer ? `打开玄枢图寻册(${shortcutHint})` : '打开玄枢图寻册'"
         aria-haspopup="dialog"
         @click="emit('openAtlas')"
       >
         <span class="desktop-spine__lookup-mark" aria-hidden="true">寻</span>
         <span class="desktop-spine__lookup-copy">
           <span>寻册</span>
-          <span class="desktop-spine__lookup-key tabular">{{ shortcutHint }}</span>
+          <span v-if="finePointer" class="desktop-spine__lookup-key tabular">{{
+            shortcutHint
+          }}</span>
         </span>
       </button>
     </div>
@@ -140,6 +142,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { useNavigationSignals } from "@/composables/useNavigationSignals";
 import { LIFESPAN_WARN_RATIO } from "@/data/constants";
 import { usePlayerStore } from "@/stores/player";
+import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useResourcesStore } from "@/stores/resources";
 import { cnNumber, formatGN, formatNum, lifespanPair } from "@/utils/format";
 import { atlasShortcutHintOf } from "@/ui/atlas";
@@ -152,6 +155,7 @@ const player = usePlayerStore();
 const resources = useResourcesStore();
 const { bagNewCount, canBreakthrough } = useNavigationSignals();
 const lifespan = computed(() => lifespanPair(player.age, player.lifespanMax));
+const finePointer = useMediaQuery("(pointer: fine)");
 const shortcutHint = atlasShortcutHintOf(
   typeof navigator === "undefined" ? "" : navigator.platform,
 );

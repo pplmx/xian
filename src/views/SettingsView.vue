@@ -127,7 +127,13 @@
             <div class="settings-control__head">
               <span class="settings-control__label">触感</span>
               <span class="settings-control__value tabular">
-                {{ settings.hapticsOn ? "开 · 稀有报喜轻震" : "关" }}
+                {{
+                  settings.hapticsOn
+                    ? settings.reduceMotion
+                      ? "开 · 减少动效中，触感暂关"
+                      : "开 · 稀有报喜轻震"
+                    : "关"
+                }}
               </span>
             </div>
             <!--

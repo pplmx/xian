@@ -133,6 +133,7 @@
 import { onUnmounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import { useSettingsStore } from "@/stores/settings";
+import { reducedMotionActive } from "@/ui/motionPrefs";
 import { useUiStore } from "@/stores/ui";
 import { finishSaveImport, importSaveText } from "@/core/save";
 import { engine } from "@/core/engine";
@@ -188,6 +189,10 @@ onUnmounted(() => {
 function confirmStart(): void {
   settings.privacyAccepted = true;
   agreeOpen.value = false;
+  if (reducedMotionActive(settings.reduceMotion)) {
+    void router.push("/create");
+    return;
+  }
   warpRef.value?.show({ title: "云深不知处", subtitle: "一念修行 · 仙路自此始" });
   if (startTimer !== undefined) clearTimeout(startTimer);
   startTimer = setTimeout(() => {

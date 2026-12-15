@@ -29,7 +29,7 @@
         v-if="backTo"
         type="button"
         class="tap-row -my-1.5 min-h-7 py-1.5 text-body text-ink-faint active:text-ink-soft"
-        :aria-label="`返回${backLabel}`"
+        :aria-label="backLabel === '返回' ? '返回' : `返回${backLabel}`"
         @click="goBack(router, { name: backTo })"
       >
         ← {{ backLabel }}

@@ -319,6 +319,23 @@ watch(
 /** 只读页每隔多久问一次「写者席位空出来没有」——3 秒够快,又不至于吵 */
 const WRITER_WATCH_MS = 3000;
 const writerFreed = ref(false);
+/** 设置页的减少动效要覆盖 Teleport 到 body 的浮层：类挂到 html 上（D1） */
+watch(
+  () => settings.reduceMotion,
+  (on) => {
+    if (typeof document !== "undefined")
+      document.documentElement.classList.toggle("reduce-motion", on);
+  },
+  { immediate: true },
+);
+/** 键盘用户按 Enter/Space 激活按钮时也要解锁音频/发点击音（D3） */
+function onAudioKeydown(e: KeyboardEvent): void {
+  const target = e.target as HTMLElement | null;
+  if (!target?.closest("button, a, [role=button]")) return;
+  if (e.key !== "Enter" && e.key !== " ") return;
+  unlockAudio();
+  playSfx("click");
+}
 let writerWatch: number | undefined;
 /** 刷新交给玩家自己按:自动重载会让人以为页面崩了 */
 const reloadPage = (): void => window.location.reload();
@@ -483,6 +500,7 @@ onMounted(() => {
   if (saveReader.value) startWriterWatch();
   window.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("keydown", onGlobalKeydown);
+  window.addEventListener("keydown", onAudioKeydown);
   /*
    * 浮层分块等**楷体真正落定**之后再拉,不是等 `document.fonts.ready`。
    *
@@ -538,5 +556,7 @@ onUnmounted(() => {
   stopBgm();
   window.removeEventListener("pointerdown", onPointerDown);
   window.removeEventListener("keydown", onGlobalKeydown);
+  window.removeEventListener("keydown", onAudioKeydown);
+  if (typeof document !== "undefined") document.documentElement.classList.remove("reduce-motion");
 });
 </script>

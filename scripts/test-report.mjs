@@ -731,6 +731,7 @@ const CATEGORIES = [
       "clearSaveRollbackResidual",
       "audit10Residual",
       "audit11Residual",
+      "audit12Residual",
       "dailyChallengeRollover",
       // 终局五天:对某流派无挑战的现状快照
       "celestialTrivialSnapshot",
