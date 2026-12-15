@@ -11,7 +11,15 @@
         index="壹"
         title="今日天道"
         hint="日出而题,日落而息"
-        :fact="daily ? (endgame.dailyDoneDay === daily.day ? '今日已成' : '今日待战') : '待择道途'"
+        :fact="
+          daily
+            ? endgame.dailyDoneDay === daily.day
+              ? '今日已成'
+              : '今日待战'
+            : endgame.daoPath
+              ? '今日无题'
+              : '待择道途'
+        "
       />
       <div v-if="daily" class="celestial-trial-daily">
         <div class="celestial-trial-daily__head">
@@ -55,7 +63,23 @@
       <!-- 未择道途时「今日天道」是为空的一格:区段常驻,别让玩家以为它消失了 ——
            择了道途它就在这儿(判据与上方 daily 同源) -->
       <section v-else>
-        <p class="celestial-trial-empty" data-celestial-daily-empty>
+        <template v-if="endgame.daoPath">
+          <p class="celestial-trial-empty" data-celestial-daily-empty data-celestial-daily-none>
+            今日无题 —— 十六道候选皆未成题,天道今日不设题,明日再会。
+          </p>
+          <ul
+            v-if="attempts.length"
+            class="celestial-trial-daily__attempts"
+            data-celestial-daily-attempts
+          >
+            <li v-for="a in attempts" :key="a.index" class="celestial-trial-omen">
+              <span>候选 {{ a.index + 1 }}</span>
+              <span>{{ worldNameOf(a.worldId) }}</span>
+              <span class="celestial-trial-omen__text">{{ a.rejected }}</span>
+            </li>
+          </ul>
+        </template>
+        <p v-else class="celestial-trial-empty" data-celestial-daily-empty>
           今日天道随道途而定 —— 于道途一页择定「此世之路」后,自会在此展开。
         </p>
       </section>
@@ -523,7 +547,12 @@ import { useEndgameStore } from "@/stores/endgame";
 import { CELESTIAL_WORLDS, TRIALS } from "@/data/endgame";
 import { PACTS, pactDef, pactRuleLine } from "@/data/pacts";
 import { MUTATORS, mutatorDef } from "@/data/mutators";
-import { undertakeDaily, type DailyChallenge } from "@/core/dailyChallenge";
+import {
+  undertakeDaily,
+  worldNameOf,
+  type DailyCandidate,
+  type DailyChallenge,
+} from "@/core/dailyChallenge";
 import {
   challengeMutation,
   MUTATION_BASE_REWARD,
@@ -560,7 +589,12 @@ import { NAME_MAX } from "@/utils/nameLimit";
  * daily 由主文件传入(它同时供页签朱点 celTabRows 用,单源不重算);
  * 开战结果经 emit("report") 交主文件统一开战报。
  */
-const props = defineProps<{ daily: DailyChallenge | null }>();
+const props = withDefaults(
+  defineProps<{ daily: DailyChallenge | null; attempts?: DailyCandidate[] }>(),
+  {
+    attempts: () => [],
+  },
+);
 const emit = defineEmits<{ report: [ReportView] }>();
 const endgame = useEndgameStore();
 const player = usePlayerStore();

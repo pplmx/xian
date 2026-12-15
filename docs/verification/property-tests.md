@@ -7456,3 +7456,19 @@ engineCodexParity / codex*    图鉴档位与各维度取高的库侧规则
   `offline*Timeline` / `suppress*Timeline` 六件），且 `offlineTime.spec.ts` 行数过期
   （152 → 164）。本批按当前 `wc -l` 补齐 8 行（含本批 2 件）并把合计从 14,863 改为
   17,070、页首「84 个」改为「86 个」；行数与文件数都是可复算的。
+
+## 第四十八批：今日天道无题日与跨零点翻页
+
+`dailyChallengeRollover.spec.ts`（6 条）覆盖两处日期可达问题：
+
+- **2027-06-26 无题日**：`todayChallenge(20270626)` 为 null，`dailyCandidates` 的
+  16 条候选全被驳回，`dailySkipNote` 不报「掠过 N 处」。真实 Pinia 下玩家已择
+  道途时，试炼面板不再说「待择道途 / 择道后开题」，而报「今日无题」并列出
+  16 道候选的驳回轨迹；天界总账的 `dailyStateText` 同步改为「今日无题」。
+- **跨零点不换题**：首页 `dailyPending` 与天界 `daily` 原只在挂载时读一次
+  `new Date()`，页面开着过夜会继续停在昨日。新增 `useToday()`（跟随 `useNow`
+  的挂载/卸载与暂停守卫）与可独立测试的 `createTodayClock`，两处改为依赖响应式
+  日号，`todayChallenge(day)`/`dailyCandidates(day)`/`dailySkipNote(day)` 接显式日号。
+- 测试用假时钟验证：23:59:50→00:00:01 跨越本地零点后日号从 20270624 变为
+  20270625；`dayOfLocalMs` 与 `todayLocalNum` 同一本地日口径。
+- 未改候选上限 16：2027-06-26 仍是无题日，只是界面不再误报原因。

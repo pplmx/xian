@@ -187,13 +187,12 @@ describe("天界案 · 天门星图先立意,四册再落到总账", () => {
     expect(view, "远征面板按远征册挂载").toContain(
       '<ExpeditionPanel v-if="celTab === \'exped\'" @outcome="handleOutcome" />',
     );
-    expect(view, "试炼面板按试炼册挂载").toContain(
-      '<TrialPanel v-else-if="celTab === \'trial\'" :daily="daily" @report="openReport" />',
-    );
+    expect(view, "试炼面板按试炼册挂载").toContain("v-else-if=\"celTab === 'trial'\"");
+    expect(view, "试炼面板收下候选轨迹").toContain(':attempts="dailyAttempts"');
     expect(view, "道痕面板按道痕册挂载").toContain(
       '<MarksPanel v-else-if="celTab === \'marks\'" @report="openReport" />',
     );
-    expect(view, "今日天道只从日题纯函数取").toContain("todayChallenge()");
+    expect(view, "今日天道只从日题纯函数取").toContain("todayChallenge(today.value)");
     expect(view, "远征世界从真实世界解析").toContain("resolveWorld(endgame.worldRun.worldId)");
   });
 

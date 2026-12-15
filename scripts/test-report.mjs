@@ -725,6 +725,7 @@ const CATEGORIES = [
       "celestialRuleTruth",
       // 今日天道:为什么是这一界
       "dailyCandidateTrace",
+      "dailyChallengeRollover",
       // 终局五天:对某流派无挑战的现状快照
       "celestialTrivialSnapshot",
       // 首页那一格标签,按目标类型走

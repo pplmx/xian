@@ -460,6 +460,7 @@ import { useCultivationStore } from "@/stores/cultivation";
 import { useEndgameStore } from "@/stores/endgame";
 import { useQuestsStore } from "@/stores/quests";
 import { useNow } from "@/composables/useNow";
+import { useToday } from "@/composables/useToday";
 import { MAIN_QUESTS } from "@/data/quests";
 import { VEIN_UNLOCK_MAJOR } from "@/data/constants";
 import { LIFESPAN_WARN_RATIO } from "@/data/constants";
@@ -507,10 +508,11 @@ const offlineHrs = computed(() => dongfu.offlineCapHours);
 const adventure = useAdventureStore();
 const cultivation = useCultivationStore();
 const endgame = useEndgameStore();
+const today = useToday();
 /** 天界的今日天道还没做(每日挑战,过了今日就丢)—— 首页那一行要报出来 */
 const dailyPending = computed(() => {
   if (player.major < WORLD_BREAK_MAJOR || !endgame.daoPath) return false;
-  const d = todayChallenge();
+  const d = todayChallenge(today.value);
   return !!d && endgame.dailyDoneDay !== d.day;
 });
 const quests = useQuestsStore();

@@ -68,8 +68,7 @@ export interface DailyCandidate {
  * 而这条轨迹只在**一个地方**要（界面的说明行）—— 故单开。
  * 两处都走同一个 `candidatesFor`，故不会各算一套。
  */
-export function dailyCandidates(): DailyCandidate[] {
-  const day = todayNumber();
+export function dailyCandidates(day = todayNumber()): DailyCandidate[] {
   const out: DailyCandidate[] = [];
   for (let t = 0; t < 16; t += 1) {
     const draft = draftAt(day, t);
@@ -98,8 +97,7 @@ function draftAt(day: number, t: number): ChallengeDraft {
 }
 
 /** 生成今日天道:日期种子确定性;裁判不受(无解/虚设)则顺延候选 */
-export function todayChallenge(): DailyChallenge | null {
-  const day = todayNumber();
+export function todayChallenge(day = todayNumber()): DailyChallenge | null {
   for (let t = 0; t < 16; t += 1) {
     // 草案生成只有一份（`draftAt`）—— 与 `dailyCandidates` 共用，两边不会各掷一套
     const draft = draftAt(day, t);
@@ -137,8 +135,8 @@ export function undertakeDaily(daily: DailyChallenge): ExpeditionResult | null {
  *   今日掠过 2 处：星陨天（此局形同虚设）、万刃天（此局形同虚设）→ 落于赤炎天
  * ```
  */
-export function dailySkipNote(): string | null {
-  const rows = dailyCandidates();
+export function dailySkipNote(day = todayNumber()): string | null {
+  const rows = dailyCandidates(day);
   const passed = rows.findIndex((r) => r.rejected === null);
   if (passed <= 0) return null; // 一次即过，或一个都没过
   const skipped = rows.slice(0, passed);
@@ -154,6 +152,6 @@ export function dailySkipNote(): string | null {
 }
 
 /** 世界名 —— 找不到时退回 id（宁可露 id，也不印 undefined） */
-function worldNameOf(id: string): string {
+export function worldNameOf(id: string): string {
   return CELESTIAL_WORLDS.find((w) => w.id === id)?.name ?? id;
 }

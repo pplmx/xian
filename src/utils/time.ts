@@ -25,7 +25,12 @@ export function todayStr(): string {
  * 真要算天数差,转 `Date.UTC(y, m-1, d)` 再相减,别拿这个整数做算术。
  */
 export function todayLocalNum(): number {
-  const d = new Date();
+  return dayOfLocalMs(Date.now());
+}
+
+/** 毫秒时间戳 → 本地日号（YYYYMMDD）；与 todayLocalNum 同一口径，供响应式日钟使用 */
+export function dayOfLocalMs(ms: number): number {
+  const d = new Date(ms);
   return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 }
 

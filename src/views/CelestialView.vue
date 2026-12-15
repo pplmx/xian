@@ -342,7 +342,12 @@
         -->
         <ExpeditionPanel v-if="celTab === 'exped'" @outcome="handleOutcome" />
 
-        <TrialPanel v-else-if="celTab === 'trial'" :daily="daily" @report="openReport" />
+        <TrialPanel
+          v-else-if="celTab === 'trial'"
+          :daily="daily"
+          :attempts="dailyAttempts"
+          @report="openReport"
+        />
 
         <MarksPanel v-else-if="celTab === 'marks'" @report="openReport" />
       </div>
@@ -464,7 +469,8 @@ import {
   daoPathDef,
 } from "@/data/endgame";
 import { realmDef, WORLD_BREAK_MAJOR } from "@/data/realms";
-import { todayChallenge, dailySkipNote } from "@/core/dailyChallenge";
+import { todayChallenge, dailySkipNote, dailyCandidates } from "@/core/dailyChallenge";
+import { useToday } from "@/composables/useToday";
 import { chooseDaoPath, endgameUnlocked } from "@/core/endgameService";
 import { PROFILE_MIN_MARKS, cultivatorProfile } from "@/core/identity";
 import { BUILD_IDS, affinityFor, buildNameOf } from "@/core/daoAffinity";
@@ -525,10 +531,17 @@ const soulPulse = computed(() =>
 
 const unlocked = computed(() => endgameUnlocked());
 
+const today = useToday();
 /** 今日天道同时供卷首总账、页签朱点与试炼面板使用。 */
-const daily = computed(() => (unlocked.value && endgame.daoPath ? todayChallenge() : null));
+const daily = computed(() =>
+  unlocked.value && endgame.daoPath ? todayChallenge(today.value) : null,
+);
 /** 「今日为何是这一界」—— 没顺延过时为 null，界面上就不印那一句 */
-const dailySkip = computed(() => (daily.value ? dailySkipNote() : null));
+const dailySkip = computed(() => (daily.value ? dailySkipNote(today.value) : null));
+/** 有题与否都看同一日日号；当日十六道候选全被驳回时，供界面说清「今日无题」 */
+const dailyAttempts = computed(() =>
+  unlocked.value && endgame.daoPath && !daily.value ? dailyCandidates(today.value) : [],
+);
 
 const activeRunWorld = computed(() =>
   endgame.worldRun ? resolveWorld(endgame.worldRun.worldId) : undefined,
@@ -576,6 +589,7 @@ const celestialPulse = computed(() =>
 const dailyStateText = computed(() => {
   if (celestialPulse.value.dailyState === "ready") return "今日可应";
   if (celestialPulse.value.dailyState === "done") return "今日已成";
+  if (endgame.daoPath) return "今日无题";
   return "择道后开题";
 });
 
