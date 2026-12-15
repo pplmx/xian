@@ -23,6 +23,15 @@ describe("D1 暂停所有权归 SettingsView 一处", () => {
   });
 });
 
+describe("D2 只读页日号冻结在打开快照", () => {
+  it("useToday 在 saveReader 为真时冻结日号，翻只读后也冻住", () => {
+    const src = readSource("src/composables/useToday.ts");
+    expect(src).toContain("saveReader.value ? clock.day.value : null");
+    expect(src).toContain("frozenDay.value = clock.day.value");
+    expect(src).toContain("frozenDay.value ?? clock.day.value");
+  });
+});
+
 describe("D2 只读页跨零点不写日课账", () => {
   beforeEach(() => {
     setActivePinia(createPinia());

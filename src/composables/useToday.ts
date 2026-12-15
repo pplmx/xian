@@ -7,7 +7,8 @@
  * 定时器（而不是 30 秒轮询）：零点一到就换题，窗口从 ≤30s 收到 1 个 tick，
  * 平时也不反复触发消费方的 computed。
  */
-import { computed, onUnmounted, ref, type ComputedRef } from "vue";
+import { computed, onUnmounted, ref, watch, type ComputedRef } from "vue";
+import { saveReader } from "@/core/singleWriter";
 import { dayOfLocalMs, nextLocalMidnightMs } from "@/utils/time";
 
 export interface TodayClock {
@@ -51,9 +52,22 @@ export function createTodayClock(initialMs = Date.now()): TodayClock {
   };
 }
 
-/** 组件用日钟：挂载起表、卸载收表 */
+/**
+ * 组件用日钟：挂载起表、卸载收表。
+ *
+ * 只读页拿到的是「打开那一刻的存档快照」，日号也应冻在那一刻：否则跨零点后
+ * 今日天道/日课卡会滚到一张本页永远写不回去的今日账（第九轮审计观察）。
+ */
 export function useToday(): ComputedRef<number> {
   const clock = createTodayClock();
   onUnmounted(() => clock.stop());
-  return clock.day;
+  const frozenDay = ref<number | null>(saveReader.value ? clock.day.value : null);
+  watch(saveReader, (reader) => {
+    if (reader) {
+      if (frozenDay.value === null) frozenDay.value = clock.day.value;
+    } else {
+      frozenDay.value = null;
+    }
+  });
+  return computed(() => frozenDay.value ?? clock.day.value);
 }
