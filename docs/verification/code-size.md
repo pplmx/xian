@@ -70,6 +70,14 @@
   UI 视图端口接线。8 个文件 4,213 → 4,119 行;临时深序列化探针(231,944 字节 JSON,
   含成就/道侣/玩家属性与区域统计/洞府/图鉴时刻/UI 端口/忆战与试炼)双路 sha256 相同。
   逐项见下「第十三批」。
+- **第十四批(产品代码第五轮:8 个文件):净减 67 行** —— 复核上一批留下的
+  `perWinMods` / `Fighter` / 远征口径与终局对象 / `battleAnalysis` / `loreService`
+  五组候选:四处逐胜叠层收进 `daoDepth.perWinModsOf`、`Fighter` 初值收本地工厂、
+  内层一击选项收 `NO_FOLLOW`、远征的四次口径调用 / 三条终局返回 / 两处契约快照修饰
+  收本地 helper、敌方加成差额与最低掌握度扫描各收一处。8 个文件 3,943 → 3,876 行
+  (`git diff --numstat`:97 insertions / 164 deletions);临时深序列化探针
+  (1,877,078 字节 JSON,180 组战斗 + 19 组端到端远征 + 110 组试炼阵容 + 9 组藏经阁)
+  双路 sha256 相同。逐项见下「第十四批」。
 
 ## 基线(2026-12-13,`git HEAD` = bd22c2c4)
 
@@ -1661,13 +1669,16 @@ rumdl check docs/verification/code-size.md docs/verification/invariants.md
    探针跑在最终改写的**前一步**;此后只把掉落运气表达式拆成两个中间变量(原表达式
    `1 + modOf(...) + personalityEffects(...).dropLuck` 的两个操作数各取一次),拆出的
    两个数与最终的 `1 + luckMod + petDropLuck` 同序同值,未再改动其余代码。
+
 2. **浮点结合序**:掉落乘区只提**从前往后的精确前缀**(如
    `stoneBase = 10 * wins * mode * reg`,再用 `stoneBase * (1 + …) * double * bias`),
    不是任意重排 —— JS 的 `*` 左结合且浮点乘法不满足结合律,换个括号就可能差 1 ulp。
    逐条实现见 `offline.ts` 的「乘法仍按原来那串因子从左往右取」注释。
+
 3. **源码文本判据反向核对**:`offlineParity` / `battleFactor` / `mortalBias` /
    `nemesisCap` / `formal/sanitizeTotalLaws` 等按源码正则取契约,**三处本来更省的改写
    被它们挡回**(首领奖励倍率提取、17 站表驱动、`recordLoss` 单点化),逐条见放弃清单。
+
 4. **测试**:`vp test run`(精确命令见「复现(第十二批)」)——
    - 离线 / 镇压 / 宿敌 / 区域 / apex / 同源元判据:**32 文件 / 794 项全绿**
    - `src/core/formal` + `src/core/property`:**125 文件 / 465 项全绿**(含
@@ -1677,6 +1688,7 @@ rumdl check docs/verification/code-size.md docs/verification/invariants.md
    - 其余 7 个间接引用(`absenceLedger` / `dataTextAudit` / `earlyGameService` /
      `highTierSmoke` / `nemesisVisibleBeforeFight` / `unlockChainSelfHeal` /
      `player.rebirth`):**7 文件 / 144 项全绿**
+
 5. **类型 / 格式 / lint**:`vue-tsc -b` exit 0;4 个文件 `vp fmt --check` 通过、
    `vp lint` 0 warnings / 0 errors;`deadExportAudit` / `exportReach` /
    `singleSourceAudit` / `layeringAudit` 全绿(导出面未增删;`aftermathText` 第二参仍是
@@ -1837,8 +1849,10 @@ rumdl check docs/verification/code-size.md
      不补造任何旧档没有的时刻;`collectedMoment` 的独立循环未动。
    - `void (useUiStore().x = value)` 先求值赋值、再返回 `undefined`,与四行块箭头返回 `void`
      等价;`...args` 转发与 `toast` 等其余接线未改。
+
 3. **导出面**:8 个文件未新增 / 删除导出;`deadExportAudit` / `exportReach` /
    `layeringAudit` / `storeCountTruth` 全绿。
+
 4. **判据与类型**:
    - `bun run test`(全量):**1,157 个 spec 文件 / 8,678 项全绿**,exit 0。
    - 直接 import 本批模块的 spec(import 图反查):**260 个文件 / 2,704 项全绿**。
@@ -1907,6 +1921,173 @@ rumdl check docs/verification/code-size.md
 SHRINK_PROBE_OUT=/tmp/shrink-base.json bun run test -- <临时 spec>
 SHRINK_PROBE_OUT=/tmp/shrink-now.json bun run test -- <临时 spec>
 sha256sum /tmp/shrink-base.json /tmp/shrink-now.json
+```
+
+## 第十四批:产品代码第五轮减量 —— 8 个文件净减 67 行
+
+2026-12-15 第十四轮(`git HEAD` = d37099bf)。对象仍是产品侧:`src/core` 与
+`src/stores` 的非 spec 文件。本批复核第十三批留下的候选,按「同形三元 / 同形初值 /
+同形口径调用 / 同形返回体 / 同形汇总」落到 8 个文件;未改测试、`package.json`、
+`vite.config.ts`,**不提交 git**。
+
+### 审计表
+
+| 候选 | 位置 | 实测 / 估算 | 结论 |
+| --- | --- | ---: | --- |
+| `perWinMods` 三元四份 | `core/daoDepth.ts` + `challenge.ts` / `endgameService.ts` / `trialForecast.ts` / `expedition.ts` | −16(实测;`daoDepth` +7) | 采用:新增导出 `perWinModsOf(daoPath)`;四处调用点收一行 |
+| `Fighter` 初值两遍 + 内层一击选项四份 | `core/combat.ts` 的 `resolveCombat` | −15(实测) | 采用:`makeFighter(snap, hp)` 收初值;四份 `{ skipFollowups: true, skipCounter: true }` 收模块级 `NO_FOLLOW` |
+| 远征口径调用四处 + 终局返回三处 + 契约快照修饰两处 | `core/expedition.ts` 的 `fightStep` / `previewFight` / `challengeMutation` / `forecastExpedition` | −26(实测;另 `perWinMods` 本地函数 −8 计入上一行) | 采用:`playerCaliber(anchorTier)`、`outcome(type, reward)`、`applyPactSpecials(snap, pact)` |
+| 敌方加成汇总两份 | `core/battleAnalysis.ts` 的 `foeOriginLines` / `foeOriginRow` | −5(实测,估 −4) | 采用:`originExtras(origin)` 返回差额文案;逐来源明细与 `1e-9` 阈值不变 |
+| 最低掌握度扫描两份 | `core/loreService.ts` 的 `studyEta` / `studyStepOnce` | −5(实测,估 −3) | 采用:`lowestStudyTarget(recipeLore)`;按 `Object.entries` 原序严格 `<` 取第一 |
+| 采样循环两份 | `core/combat.ts` 的 `sampleWinRate` / `sampleWinRateRaw` | +6(估) | 不采用:helper 形参折行 + 循环体约 12 行,两处各只省 3 行 |
+| 角色重置段两处 | `stores/player.ts` 的 `initCharacter` / `rebirth` | 0~+2(估) | 不采用:helper 7 行 + 两处各 1 行调用,与现状持平 |
+| `ruleVector` / `ruleDistance` 两份 | `core/motivationType.ts` / `core/worldGen.ts` | 不可等价合并 | 不采用:两者维度不同(`playerStartHpPct` vs `playerExtraMods.critDamage / 2`),统一会改距离定义 |
+| 悬赏 / 存读解析前奏 | `stores/bounty.ts` / `core/save.ts` | ≤0(估) | 不采用:前者需区分 `expired` / `missing` 两出口,后者抽 helper 需同时改控制流,不赚 |
+| 注释 / 数据 / 测试 | 全仓 | — | 注释属「判据的来路」;测试与数据在本轮范围之外;均未动 |
+
+### 逐文件(实测)
+
+| 文件 | 前 → 后 | Δ | 主要改写 |
+| --- | ---: | ---: | --- |
+| `core/combat.ts` | 928 → 913 | −15 | `makeFighter` 收双方初值;`NO_FOLLOW` 收四处内层一击选项 |
+| `core/expedition.ts` | 876 → 842 | −34 | `playerCaliber` / `applyPactSpecials` / `outcome` 三个本地 helper;删本地 `perWinMods`,改 import `daoDepth.perWinModsOf` |
+| `core/battleAnalysis.ts` | 592 → 587 | −5 | `originExtras` 收两份增伤/减伤差额 |
+| `core/loreService.ts` | 512 → 507 | −5 | `lowestStudyTarget` 收两份最生方子扫描 |
+| `core/daoDepth.ts` | 129 → 136 | +7 | 新增导出 `perWinModsOf`,四处调用点共用 |
+| `core/challenge.ts` | 231 → 226 | −5 | `undertakeChallenge` 的逐胜叠层改调 `perWinModsOf` |
+| `core/endgameService.ts` | 493 → 488 | −5 | `rewriteMark` 的逐胜叠层改调 `perWinModsOf` |
+| `core/trialForecast.ts` | 182 → 177 | −5 | `trialLineup` 的逐胜叠层改调 `perWinModsOf` |
+| **合计** | **3,943 → 3,876** | **−67** | `git diff --numstat`:97 insertions / 164 deletions |
+
+### 等价证据
+
+1. **深序列化双路差分(sha256 相同)**:临时探针(已删)在 `HEAD` 干净 worktree
+   (`/tmp/xian-shrink-base5`)与工作区各跑一次,保留键插入序、`undefined`、`NaN` /
+   `±Infinity`、`-0`、`Map` / `Set`,仅屏蔽墙钟字段(`at` / `lastUpdateAt` / `metAt` /
+   `updatedAt`)。两份 JSON 均 **1,877,078 字节**,
+   `sha256 = 4876eb05193de0acc9f1ad498e0ba6f6698afb56b61cd697b69230f597c0cce5`,
+   `cmp` 退出码 0;工作区重复运行 sha256 不变。探针覆盖:
+
+   ```text
+   combat               180 组 resolveCombat(4 玩家组合技 × 3 敌方组合技 × 3 规则 × 5 种子),
+                        覆盖玄罡反震 / 顺势反击 / 锋连诀 / 追击 / 技能日志;
+                        sampleWinRate / sampleWinRateRaw 取 0/1/2/3/5 档 × 2 种子;
+                        makeEnemySnap / mortalFoeOrigin / mortalFoeOriginFromParts
+   battleAnalysis       8 组 FoeOrigin 的 foeOriginLines / foeOriginRow / foeOriginPartsText;
+                        analyzeBattle 4 组手工 + 12 组实战结果;battleDataRows
+   expedition           13 组 forecastExpedition(2 世界 × 5 契约 + 3 门);
+                        8 组出发前 previewFight + 3 组在途 run;19 组完整远征链
+                        (advance / cleared / lost / pactBroken 四种结局均有命中);
+                        6 组 challengeMutation + 1 组坏变数;12 组 undertakeChallenge;
+                        3 组 replayMark / rewriteMark;10 组 challengeTrial;
+                        110 组 trialLineup(10 试炼 × 11 道途含 null / 空串 / 未知 id)+
+                        10 组 forecastTrial;worldRun / marks / daoSource 状态入快照
+   loreService          9 组藏经阁场景(库级 0~6、掌握度空/单张/并列/边界/负值、
+                        studyFrac 0.01~2.5、dt 1h~100h)× studyEta + 两次 studyTick
+   ```
+
+   新导出 `perWinModsOf` 在基线不存在,差分不直接调用它;其映射由四个调用点间接覆盖:
+   `trialLineup` 110 组、`rewriteMark` 3 组、`undertakeChallenge` 12 组、
+   `challengeMutation` 6 组、`startWorldExpedition` 19 组。
+
+2. **逐项等价点**:
+   - `makeFighter(snap, hp)` 的对象键序与 `snap / hp / shield / stunned / weaken / atkRamp /
+     defSunder / comboUses / stats` 原初值逐字一致,`emptyStats()` 仍在每次构造时各调一次;
+     `NO_FOLLOW` 与四处原对象字面量等值,`strike` 只读 `opts`、不写它,四处调用的
+     参数顺序与数值未动。
+   - `perWinModsOf` 的映射仍是 `sword → SWORD_PER_WIN`、`slaughter → SLAUGHTER_PER_WIN`、
+     其余(含 `null` / `undefined`)`undefined`;四处调用点原样传入各自的道途值
+     (`endgame.daoPath` 或 `input.daoPath`),未加新的读取或时序。
+   - `playerCaliber(anchorTier)` 仍是「先取 `usePlayerStore()`,再用
+     `player.major / player.celestialStats.mods / anchorTier` 调 `celestialFoeCaliber`」;
+     `forecastExpedition` 后面还要用 `player` 读判定文案,该变量保留。
+   - `outcome(type, rewardDaoSource)` 的三条终局返回仍按 `type / row / rewardDaoSource /
+     finalRows / judgementLines` 字段序返回,`judgementLinesOf(world)` 仍在返回时求值;
+     `applyPactSpecials` 的 `soloArtifact` / `sealCore` 互斥分支(由 `special` 单值决定)、
+     `sealCoreMods()` 为空的空转路径、未命中时的原引用返回,均与改写前一致。
+   - `originExtras` 保持「按 `parts` 顺序求 `Math.max(0, ...)` 和 → 与总账差值 `> 1e-9`」
+     的算式与 `增伤` 在前、`减伤` 在后的顺序;`foeOriginLines` 的逐来源明细与兜底行、
+     `foeOriginRow` 的 `detail` / `三维` 拼法未改。
+   - `lowestStudyTarget` 按 `Object.entries(recipeLore)` 的原序扫描,只收 `v > 0 && v < 1`
+     且严格小于当前最低值项,并列保留先出现者;`studyEta` / `studyStepOnce` 共用同一扫描,
+     其余 `studyFrac` 差值、阈值与提示逻辑未动。
+
+3. **导出面**:仅 `core/daoDepth.ts` 新增一个导出 `perWinModsOf`(四处调用);
+   其余 7 个文件未增删导出;`deadExportAudit` / `exportReach` / `layeringAudit` /
+   `importCycles` / `singleSourceAudit` / `storeCountTruth` 全绿。
+
+4. **判据与类型**:
+   - `bun run test`(全量):**1,157 个 spec 文件 / 8,678 项全绿**,exit 0。
+   - 直接 import 本批 8 个模块的 spec:**88 个文件 / 807 项全绿**。
+   - 14 个源码 / 元判据(`assertionLiveness` / `deadExportAudit` / `exportReach` /
+     `importCycles` / `layeringAudit` / `mechanismVisibility` / `reportTestDecl` /
+     `saveSanitizeCoverage` / `singleSourceAudit` / `sourceScanTruth` /
+     `storeCountTruth` / `storeResilience` / `tautologyGuard` / `uiLayering`):
+     **565 项全绿**。
+   - `bun run type-check`:**exit 0**。
+   - 8 个文件 `vp fmt --check` 通过;`vp lint` 0 errors / 1 warning(`battleAnalysis.ts`
+     的 `void e;` 在 `HEAD` 已存在,本批未引入也未改动该行)。
+   - `rumdl check docs/verification/code-size.md` 通过。
+
+### 风险与边界
+
+- `NO_FOLLOW` 是模块级共享只读对象;若后续 `strike` 修改 `opts` 会污染调用点,但目前
+  `strike` 内只读 `opts.isSkill` / `opts.pierce` / `opts.skipCounter` / `opts.skipFollowups`。
+- `applyPactSpecials` 把「孤剑 / 逆命」两个修饰从两处调用方收成一处:
+  `previewFight` 仅在 `!run && prep?.pactId` 时调用,`forecastExpedition` 始终传入
+  `pact`;两条路径的触发条件与原来一致,`pact.special` 是单值联合,不存在同时命中两分支。
+- `forecastExpedition` 中 `player` 变量仍被末尾的 `judgementLines` 读取,保留变量;
+  一次误删曾被临时探针在 `player is not defined` 处拦下后补回。
+- 本批只改 8 个产品文件与本文件;未改测试、`package.json`、`vite.config.ts`、`src/data`
+  或任何 `.vue`;临时探针、基线 worktree 及其副本已删除。**未提交 git**。
+
+### 复现(第十四批)
+
+```bash
+cd /workspace/xian
+
+# 逐文件行数与净减
+for f in src/core/combat.ts src/core/expedition.ts src/core/battleAnalysis.ts \
+         src/core/loreService.ts src/core/daoDepth.ts src/core/challenge.ts \
+         src/core/endgameService.ts src/core/trialForecast.ts; do
+  echo "$(git show HEAD:$f | wc -l) -> $(wc -l < $f)  $f"
+done
+git diff --numstat -- src/core/combat.ts src/core/expedition.ts \
+  src/core/battleAnalysis.ts src/core/loreService.ts src/core/daoDepth.ts \
+  src/core/challenge.ts src/core/endgameService.ts src/core/trialForecast.ts
+
+# 直接 import 本批模块的判据(88 文件,807 项)
+files=$(for m in combat expedition battleAnalysis loreService daoDepth challenge \
+  endgameService trialForecast; do
+  grep -rlE "from [\"']\./${m}[\"']" src --include='*.spec.ts'
+  grep -rlE "from [\"']@/core/${m}[\"']" src --include='*.spec.ts'
+done | sort -u | tr '\n' ' ')
+bun run test -- $files
+
+# 元判据
+bun run test -- src/core/assertionLiveness.spec.ts src/core/deadExportAudit.spec.ts \
+  src/core/exportReach.spec.ts src/core/importCycles.spec.ts src/core/layeringAudit.spec.ts \
+  src/core/mechanismVisibility.spec.ts src/core/reportTestDecl.spec.ts \
+  src/core/saveSanitizeCoverage.spec.ts src/core/singleSourceAudit.spec.ts \
+  src/core/sourceScanTruth.spec.ts src/core/storeCountTruth.spec.ts \
+  src/core/storeResilience.spec.ts src/core/tautologyGuard.spec.ts \
+  src/core/uiLayering.spec.ts
+
+# 类型 / 格式 / lint / 文档
+bun run type-check
+vp fmt --check src/core/combat.ts src/core/expedition.ts src/core/battleAnalysis.ts \
+  src/core/loreService.ts src/core/daoDepth.ts src/core/challenge.ts \
+  src/core/endgameService.ts src/core/trialForecast.ts
+vp lint src/core/combat.ts src/core/expedition.ts src/core/battleAnalysis.ts \
+  src/core/loreService.ts src/core/daoDepth.ts src/core/challenge.ts \
+  src/core/endgameService.ts src/core/trialForecast.ts
+rumdl check docs/verification/code-size.md
+
+# 深序列化双路差分(临时探针,已删)
+# 在 HEAD 干净 worktree(/tmp/xian-shrink-base5)与工作区各跑一次:
+SHRINK_PROBE_OUT=/tmp/shrink5-base.json bun run test -- <临时 spec>
+SHRINK_PROBE_OUT=/tmp/shrink5-now.json bun run test -- <临时 spec>
+sha256sum /tmp/shrink5-base.json /tmp/shrink5-now.json
 ```
 
 ## 复现

@@ -70,6 +70,23 @@ function emptyStats(): CombatSideStats {
   };
 }
 
+function makeFighter(snap: CombatantSnap, hp: GNum): Fighter {
+  return {
+    snap,
+    hp,
+    shield: gnZero(),
+    stunned: false,
+    weaken: 0,
+    atkRamp: 1,
+    defSunder: 0,
+    comboUses: 0,
+    stats: emptyStats(),
+  };
+}
+
+/** 内层一击不再触发追击与反击 */
+const NO_FOLLOW = { skipFollowups: true, skipCounter: true };
+
 /**
  * 凡界敌人的加成来源 —— 与天界的判定同一条纪律:生成方写明,战后分析照读。
  *
@@ -245,28 +262,8 @@ export function resolveCombat(
   const healMult = rules?.healMult ?? 1;
   const shieldCap = rules?.shieldCapRatio ?? SHIELD_CAP_RATIO;
 
-  const p: Fighter = {
-    snap: pEff,
-    hp: mulN(pEff.maxHp, rules?.playerStartHpPct ?? 1),
-    shield: gnZero(),
-    stunned: false,
-    weaken: 0,
-    atkRamp: 1,
-    defSunder: 0,
-    comboUses: 0,
-    stats: emptyStats(),
-  };
-  const e: Fighter = {
-    snap: eEff,
-    hp: { ...eEff.maxHp },
-    shield: gnZero(),
-    stunned: false,
-    weaken: 0,
-    atkRamp: 1,
-    defSunder: 0,
-    comboUses: 0,
-    stats: emptyStats(),
-  };
+  const p = makeFighter(pEff, mulN(pEff.maxHp, rules?.playerStartHpPct ?? 1));
+  const e = makeFighter(eEff, { ...eEff.maxHp });
   const log: CombatLogEntry[] = [];
 
   const hpPct = (f: Fighter): number => Math.max(0, Math.min(1, ratio(f.hp, f.snap.maxHp)));
@@ -490,10 +487,7 @@ export function resolveCombat(
         1.8 * (1 + modOf(target.snap.mods, "counterDamage")),
         "玄罡反震",
         round,
-        {
-          skipFollowups: true,
-          skipCounter: true,
-        },
+        NO_FOLLOW,
       );
       if (isZero(attacker.hp)) return true;
     }
@@ -507,10 +501,7 @@ export function resolveCombat(
     if (!opts.skipCounter && !isZero(target.hp) && rng.chance(modOf(tMods, "counterRate"))) {
       target.stats.counters += 1;
       push("proc", target.snap.isPlayer ? "p" : "e", `${tName}顺势反击!`);
-      strike(target, attacker, 0.5 * (1 + modOf(tMods, "counterDamage")), "反击", round, {
-        skipFollowups: true,
-        skipCounter: true,
-      });
+      strike(target, attacker, 0.5 * (1 + modOf(tMods, "counterDamage")), "反击", round, NO_FOLLOW);
     }
     /*
      * 气势再盛,也轮不到死人出手。
@@ -535,18 +526,12 @@ export function resolveCombat(
       attacker.comboUses += 1;
       attacker.stats.combos += 1;
       push("proc", side, `${aName}锋芒未敛,剑势连绵——锋连诀!`);
-      strike(attacker, target, 0.7 * (1 + modOf(aMods, "comboDamage")), "锋连诀", round, {
-        skipFollowups: true,
-        skipCounter: true,
-      });
+      strike(attacker, target, 0.7 * (1 + modOf(aMods, "comboDamage")), "锋连诀", round, NO_FOLLOW);
     }
     // 连击(连环词条增幅追击威力)
     if (!isZero(target.hp) && rng.chance(modOf(aMods, "comboRate"))) {
       attacker.stats.combos += 1;
-      strike(attacker, target, 0.6 * (1 + modOf(aMods, "comboDamage")), "追击", round, {
-        skipFollowups: true,
-        skipCounter: true,
-      });
+      strike(attacker, target, 0.6 * (1 + modOf(aMods, "comboDamage")), "追击", round, NO_FOLLOW);
     }
     // 连击追打也可能被反震打死：0 血的一方不该再震慑（B77）
     if (isZero(attacker.hp)) return true;

@@ -17,6 +17,13 @@ export const SWORD_PER_WIN: StatMods = { damageBonus: 0.04, critRate: 0.02 };
 /** 杀伐远征逐胜叠层 */
 export const SLAUGHTER_PER_WIN: StatMods = { damageBonus: 0.05 };
 
+/** 逐胜叠层词条:按道途取剑 / 杀伐那一份,其余道途没有 */
+export function perWinModsOf(daoPath: string | null | undefined): StatMods | undefined {
+  if (daoPath === "sword") return SWORD_PER_WIN;
+  if (daoPath === "slaughter") return SLAUGHTER_PER_WIN;
+  return undefined;
+}
+
 /** 剑意纯度判定的各项(检查当期值该不该给这一层) */
 type PurityCheck = {
   name: string;

@@ -25,7 +25,7 @@ import { maxTierForMajor } from "@/data/regions";
 import { stoneByTier } from "./formulas";
 import { buildPlayerSnap } from "./playerSnap";
 import { detectBuild } from "./buildDetect";
-import { SWORD_PER_WIN, SLAUGHTER_PER_WIN } from "./daoDepth";
+import { perWinModsOf } from "./daoDepth";
 import { recordMilestone, trackClearRecords } from "./identity";
 import { seedOf, trialLineup } from "./trialForecast";
 import {
@@ -371,12 +371,7 @@ export function rewriteMark(mark: DaoMark): ExpeditionResult | null {
     currentDaoRules(),
     markRules({ ...mark, daoPathId: null }, world, trial),
   );
-  const perWin =
-    endgame.daoPath === "sword"
-      ? SWORD_PER_WIN
-      : endgame.daoPath === "slaughter"
-        ? SLAUGHTER_PER_WIN
-        : undefined;
+  const perWin = perWinModsOf(endgame.daoPath);
   // 重写与忆战同一个「同变数」承诺(同界同契同变数),同一个种子
   const markRng = new RandomService(mulberry32(seedOf(mark.targetId, mark.life)));
   const report = runGauntlet(

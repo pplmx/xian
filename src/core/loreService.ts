@@ -279,6 +279,15 @@ export interface StudyEta {
   nextInSec: number;
 }
 
+/** 已知未通方子里最生的那一张(studyEta / studyStepOnce 共用同一扫描) */
+function lowestStudyTarget(recipeLore: Record<string, number>): string | null {
+  let lowest = 1;
+  let target: string | null = null;
+  for (const [id, v] of Object.entries(recipeLore))
+    if (v > 0 && v < 1 && v < lowest) [lowest, target] = [v, id];
+  return target;
+}
+
 /**
  * 藏经阁此刻离「下一件事」还有多远。
  *
@@ -294,14 +303,7 @@ export function studyEta(): StudyEta | null {
   const ratePerSec = (libLv * STUDY_MASTERY_PER_HOUR) / SECS_PER_HOUR;
   if (!(ratePerSec > 0)) return null;
 
-  let lowest = 1;
-  let target: string | null = null;
-  for (const [id, v] of Object.entries(lore.recipeLore)) {
-    if (v > 0 && v < 1 && v < lowest) {
-      lowest = v;
-      target = id;
-    }
-  }
+  const target = lowestStudyTarget(lore.recipeLore);
   // studyFrac 里的余量先抵掉:还没喂出去的钻研,可以先喘口气
   const frac = lore.studyFrac;
   if (target !== null) {
@@ -395,14 +397,7 @@ function studyStepOnce(): boolean {
   if (lore.studyFrac < 0.001) return false;
 
   // 先专精:挑一张已知但未通的方子,专补最生的那张
-  let target: string | null = null;
-  let lowest = 1;
-  for (const [id, v] of Object.entries(lore.recipeLore)) {
-    if (v > 0 && v < 1 && v < lowest) {
-      lowest = v;
-      target = id;
-    }
-  }
+  const target = lowestStudyTarget(lore.recipeLore);
   if (target !== null) {
     // 贴着这张方子还差的量吃,不整袋倒光:临近完成的方子(如 0.999)吃不下全部
     // studyFrac 时,超出的部分留在 studyFrac 里,下一步继续喂下一张最生的方子,

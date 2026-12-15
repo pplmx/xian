@@ -48,7 +48,7 @@ import {
 } from "./combat";
 import { modOf } from "./statsCalc";
 import { perRoundsLine } from "@/ui/perRoundsText";
-import { SLAUGHTER_PER_WIN, SWORD_PER_WIN, slaughterSpeedBonus, stackedMods } from "./daoDepth";
+import { perWinModsOf, slaughterSpeedBonus, stackedMods } from "./daoDepth";
 import { currentDaoRules, endgameUnlocked, recordMark } from "./endgameService";
 import { recordMilestone, trackClearRecords } from "./identity";
 import { defaultHistory, generateApprovedWorld, type HistoryEntry } from "./worldGen";
@@ -80,6 +80,23 @@ function judgementLinesOf(world: CelestialWorldDef): string[] {
   return celestialJudgementLines(player.celestialStats.mods, player.major, world.anchorTier);
 }
 
+/** 玩家此刻对某界锚点的参照与判定(实战与预估同一份口径) */
+function playerCaliber(anchorTier: number) {
+  const player = usePlayerStore();
+  return celestialFoeCaliber(player.major, player.celestialStats.mods, anchorTier);
+}
+
+/** 契约对玩家快照的修饰(孤剑留一件法器 / 逆命封印主流词条) */
+function applyPactSpecials(snap: CombatantSnap, pact: PactDef | undefined): CombatantSnap {
+  if (pact?.special === "soloArtifact")
+    return { ...snap, artifacts: (snap.artifacts ?? []).slice(0, 1) };
+  if (pact?.special === "sealCore") {
+    const sealed = sealCoreMods();
+    if (sealed) return { ...snap, mods: stackedMods(snap.mods, sealed, 1) };
+  }
+  return snap;
+}
+
 function chainRules(...list: (CombatRules | undefined)[]): CombatRules | undefined {
   return list.reduce((acc, cur) => mergeRules(acc, cur), undefined);
 }
@@ -101,14 +118,6 @@ export function expeditionForecastFoes(world: CelestialWorldDef): WorldFoeShape[
   for (let i = 0; i < EXPEDITION_ROUTE_LAYERS; i += 1) shapes.push(world.routes[i]![0]!.foe);
   shapes.push(world.guardian);
   return shapes;
-}
-
-/** 道途逐胜叠层词条 */
-function perWinMods(): StatMods | undefined {
-  const dao = useEndgameStore().daoPath;
-  if (dao === "sword") return SWORD_PER_WIN;
-  if (dao === "slaughter") return SLAUGHTER_PER_WIN;
-  return undefined;
 }
 
 /** 逆命契:封印当前主流派核心词条(生成负向词条快照) */
@@ -136,7 +145,7 @@ function runSnap(run: WorldRunState): CombatantSnap {
   const pact = run.pactId ? pactDef(run.pactId) : undefined;
   let mods = snap.mods;
   if (run.sealedMods) mods = stackedMods(mods, run.sealedMods, 1);
-  const perWin = perWinMods();
+  const perWin = perWinModsOf(useEndgameStore().daoPath);
   if (perWin && run.winStacks > 0) mods = stackedMods(mods, perWin, run.winStacks);
   return {
     ...snap,
@@ -257,13 +266,8 @@ function fightStep(
   node?: WorldRouteNode,
 ): StepOutcome {
   const endgame = useEndgameStore();
-  const player = usePlayerStore();
   // 参照与加厚口径由 gauntlet 统一给出:玩家按 celestialStats 出手,敌人就必须按同一份生成
-  const { ref, judgement } = celestialFoeCaliber(
-    player.major,
-    player.celestialStats.mods,
-    world.anchorTier,
-  );
+  const { ref, judgement } = playerCaliber(world.anchorTier);
   const foe = worldFoeSnap(foeShape, ref, 1, judgement);
   const baseRules = expeditionRules(world, run, node);
   const startCap = baseRules?.playerStartHpPct ?? 1;
@@ -303,28 +307,23 @@ function fightStep(
     ),
   };
   const pact = run.pactId ? pactDef(run.pactId) : undefined;
+  const outcome = (type: StepOutcome["type"], rewardDaoSource: number): StepOutcome => ({
+    type,
+    row,
+    rewardDaoSource,
+    finalRows: next.rows,
+    judgementLines: judgementLinesOf(world),
+  });
 
   if (!result.win) {
     endgame.worldRun = next;
     settle(next, world, false, false);
-    return {
-      type: "lost",
-      row,
-      rewardDaoSource: 0,
-      finalRows: next.rows,
-      judgementLines: judgementLinesOf(world),
-    };
+    return outcome("lost", 0);
   }
   if (pact?.special === "endHp80" && result.playerHpPct < PACT_END_HP_FLOOR) {
     endgame.worldRun = next;
     settle(next, world, false, true);
-    return {
-      type: "pactBroken",
-      row,
-      rewardDaoSource: 0,
-      finalRows: next.rows,
-      judgementLines: judgementLinesOf(world),
-    };
+    return outcome("pactBroken", 0);
   }
   next.winStacks += 1;
   if (node) next.bonus += node.bonus;
@@ -333,13 +332,7 @@ function fightStep(
   if (wasGuardian) {
     endgame.worldRun = next;
     const reward = settle(next, world, true, false);
-    return {
-      type: "cleared",
-      row,
-      rewardDaoSource: reward,
-      finalRows: next.rows,
-      judgementLines: judgementLinesOf(world),
-    };
+    return outcome("cleared", reward);
   }
   next.layer = node ? run.layer + 1 : 0;
   endgame.worldRun = next;
@@ -559,12 +552,7 @@ export function previewFight(
   const run = endgame.worldRun;
   const world = run ? resolveWorld(run.worldId) : prep ? resolveWorld(prep.worldId) : undefined;
   if (!world) return null;
-  const player = usePlayerStore();
-  const { ref, judgement } = celestialFoeCaliber(
-    player.major,
-    player.celestialStats.mods,
-    world.anchorTier,
-  );
+  const { ref, judgement } = playerCaliber(world.anchorTier);
   const foe = worldFoeSnap(foeShape, ref, 1, judgement);
   const skillLines = foeShape.skills.map((sk) => {
     const tag = sk.effect ? (EFFECT_WORDS[sk.effect] ?? sk.effect) : "重击";
@@ -594,15 +582,7 @@ export function previewFight(
   let snap = run ? runSnap(run) : buildPlayerSnap(true);
   // 出发前预览要吃契约的快照修饰(逆命契封印主流词条 / 孤剑契只留一件法器),
   // 与整程预估同源 —— 同一契约两块天机面板不能一个压、一个不压,否则所窥非所打。
-  if (!run && prep?.pactId) {
-    const pact = pactDef(prep.pactId);
-    if (pact?.special === "soloArtifact")
-      snap = { ...snap, artifacts: (snap.artifacts ?? []).slice(0, 1) };
-    if (pact?.special === "sealCore") {
-      const sealed = sealCoreMods();
-      if (sealed) snap = { ...snap, mods: stackedMods(snap.mods, sealed, 1) };
-    }
-  }
+  if (!run && prep?.pactId) snap = applyPactSpecials(snap, pactDef(prep.pactId));
   const fightRules = world && run ? withCarriedHp(rules, run) : rules;
 
   /*
@@ -681,13 +661,8 @@ export function challengeMutation(mutatorIds: string[]): MutationResult | null {
     return null;
   }
   const rules = chainRules(currentDaoRules(), ...muts.map((m) => m.rules));
-  const player = usePlayerStore();
   // 变数连战不属于任何一界:它站在阶梯最深处(与变数天界的锚点同档)
-  const { ref, judgement } = celestialFoeCaliber(
-    player.major,
-    player.celestialStats.mods,
-    VOID_ANCHOR_TIER,
-  );
+  const { ref, judgement } = playerCaliber(VOID_ANCHOR_TIER);
   const foes = [];
   for (let i = 0; i < MUTATION_FIGHTS; i += 1) {
     foes.push(
@@ -700,7 +675,7 @@ export function challengeMutation(mutatorIds: string[]): MutationResult | null {
     );
   }
   const report = runGauntlet(buildPlayerSnap(true), foes, rules, 0.4, rng, {
-    perWinPlayerMods: perWinMods(),
+    perWinPlayerMods: perWinModsOf(useEndgameStore().daoPath),
   });
   let reward = 0;
   if (report.cleared) {
@@ -810,18 +785,9 @@ export function forecastExpedition(
   // 玩家构筑:含孤剑/逆命的快照修饰,敌人按玩家等比生成
   const player = usePlayerStore();
   // 预估与实战同源:同一份参照、同一个加厚系数(见 celestialFoeCaliber 的注释)
-  const { ref: pRef, judgement: pJudgement } = celestialFoeCaliber(
-    player.major,
-    player.celestialStats.mods,
-    world.anchorTier,
-  );
+  const { ref: pRef, judgement: pJudgement } = playerCaliber(world.anchorTier);
   let snap = buildPlayerSnap(true);
-  if (pact?.special === "soloArtifact")
-    snap = { ...snap, artifacts: (snap.artifacts ?? []).slice(0, 1) };
-  if (pact?.special === "sealCore") {
-    const sealed = sealCoreMods();
-    if (sealed) snap = { ...snap, mods: stackedMods(snap.mods, sealed, 1) };
-  }
+  snap = applyPactSpecials(snap, pact);
   // 实战永远是 1 进场 + EXPEDITION_ROUTE_LAYERS 条路线 + 1 位门神 = 共 1+3+1=5 场,
   // 与 fightStep 一条线同构(world.fights 是旧线性连战残留,实战路径从不读它)。
   // 故预估也按同一结构取敌,否则 6 场世界被往长了估、4 场虚界被往短了估。

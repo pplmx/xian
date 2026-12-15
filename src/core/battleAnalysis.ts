@@ -126,6 +126,18 @@ export function foeOriginPartsText(origin: FoeOrigin): string {
     .join(" · ");
 }
 
+/** 未摊进各来源 part 的增伤/减伤差额(报总账里比明细多出来的那一截) */
+function originExtras(origin: FoeOrigin): string[] {
+  const extras: string[] = [];
+  const sum = (f: (p: FoeOrigin["parts"][number]) => number | undefined): number =>
+    origin.parts.reduce((s, p) => s + Math.max(0, f(p) ?? 0), 0);
+  if (origin.damageBonus - sum((p) => p.damageBonus) > 1e-9)
+    extras.push(`增伤 +${Math.round(origin.damageBonus * 100)}%`);
+  if (origin.damageReduction - sum((p) => p.damageReduction) > 1e-9)
+    extras.push(`减伤 +${Math.round(origin.damageReduction * 100)}%`);
+  return extras;
+}
+
 /**
  * 敌人加成的账目 —— 哪几件事、各乘了多少。
  *
@@ -139,15 +151,7 @@ export function foeOriginLines(origin: FoeOrigin | undefined): string[] {
     if (p.ratio === 1) continue;
     lines.push(originPartText(p));
   }
-  const partDamageBonus = origin.parts.reduce((sum, p) => sum + Math.max(0, p.damageBonus ?? 0), 0);
-  const partDamageReduction = origin.parts.reduce(
-    (sum, p) => sum + Math.max(0, p.damageReduction ?? 0),
-    0,
-  );
-  if (origin.damageBonus - partDamageBonus > 1e-9)
-    lines.push(`${origin.label} 增伤 +${Math.round(origin.damageBonus * 100)}%`);
-  if (origin.damageReduction - partDamageReduction > 1e-9)
-    lines.push(`${origin.label} 减伤 +${Math.round(origin.damageReduction * 100)}%`);
+  for (const extra of originExtras(origin)) lines.push(`${origin.label} ${extra}`);
   if (origin.note) lines.push(origin.note);
   return lines.length > 0 ? lines : [`${origin.label} ${ratioText(origin.ratio)}`];
 }
@@ -156,16 +160,7 @@ export function foeOriginLines(origin: FoeOrigin | undefined): string[] {
 export function foeOriginRow(origin: FoeOrigin): { label: string; value: string } {
   if (!hasAccount(origin)) return { label: "敌之加成", value: "无" };
   const detail = foeOriginPartsText(origin);
-  const extras: string[] = [];
-  const partDamageBonus = origin.parts.reduce((sum, p) => sum + Math.max(0, p.damageBonus ?? 0), 0);
-  const partDamageReduction = origin.parts.reduce(
-    (sum, p) => sum + Math.max(0, p.damageReduction ?? 0),
-    0,
-  );
-  if (origin.damageBonus - partDamageBonus > 1e-9)
-    extras.push(`增伤 +${Math.round(origin.damageBonus * 100)}%`);
-  if (origin.damageReduction - partDamageReduction > 1e-9)
-    extras.push(`减伤 +${Math.round(origin.damageReduction * 100)}%`);
+  const extras = originExtras(origin);
   const head = `三维 ${ratioText(origin.ratio)}${detail ? `(${detail})` : ""}`;
   return { label: "敌之加成", value: [head, ...extras].join(" · ") };
 }

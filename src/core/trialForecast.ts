@@ -49,7 +49,7 @@ import { TRIAL_FOES, trialDef } from "@/data/endgame";
 import type { TrialDef } from "@/types";
 import { runGauntlet } from "./gauntlet";
 import { celestialJudgement, worldFoeSnap, type ReferenceStats } from "./gauntlet";
-import { SWORD_PER_WIN, SLAUGHTER_PER_WIN } from "./daoDepth";
+import { perWinModsOf } from "./daoDepth";
 
 /**
  * 一场试炼的完整输入 —— 预览与真打共用这一份。
@@ -85,12 +85,7 @@ export function trialLineup(input: {
       ),
     );
   }
-  const perWin =
-    input.daoPath === "sword"
-      ? SWORD_PER_WIN
-      : input.daoPath === "slaughter"
-        ? SLAUGHTER_PER_WIN
-        : undefined;
+  const perWin = perWinModsOf(input.daoPath);
   return { trial, foes, perWinPlayerMods: perWin, seed: seedOf(trial.id, 0) };
 }
 
