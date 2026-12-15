@@ -215,7 +215,13 @@ export function inspectImportText(text: string): ImportInspect | null {
     const playerRaw = data?.player;
     const playerPrimitive =
       playerRaw !== undefined && playerRaw !== null && typeof playerRaw !== "object";
-    const missingCritical = skipped.includes("game") || playerPrimitive;
+    /*
+     * 关键性只看**实际 data**：`skipped` 是备份自报的缺失清单，若它自相矛盾地
+     * 标了 game 而 data.game 其实是有效对象，`validateImportPayload` 仍会放行 ——
+     * 确认框不能凭元数据把一份能导入的档禁用（B11 残余）。
+     */
+    const gameMissing = typeof data?.game !== "object" || data.game === null;
+    const missingCritical = gameMissing || playerPrimitive;
     return {
       name: typeof player?.name === "string" && player.name ? player.name : "无名散修",
       realmLabel: realmLabel(major, sub),

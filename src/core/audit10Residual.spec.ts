@@ -133,6 +133,21 @@ describe("B11 残余：player 非对象原始值必须置 critical", () => {
     expect(info!.missingCritical, "确认框没有标 critical，按钮仍可点").toBe(true);
     expect(info!.skipped).toContain("player");
   });
+
+  it("skipped 自报 game 但 data.game 有效：不因元数据禁用确认框", async () => {
+    const { inspectImportText, importRejectReason } = await import("./save");
+    const text = JSON.stringify({
+      game: "xuanshu",
+      version: 1,
+      exportedAt: 1,
+      skipped: ["game"],
+      data: { player: { name: "正常人", major: 1, sub: 0 }, game: { started: true } },
+    });
+    expect(importRejectReason(text), "校验应放行").toBeNull();
+    const info = inspectImportText(text);
+    expect(info).not.toBeNull();
+    expect(info!.missingCritical, "实际 game 有效却被 skipped 元数据判死").toBe(false);
+  });
 });
 
 describe("B10 残余：构筑名/挑战名同样按码点", () => {

@@ -32,21 +32,21 @@
 > fuzz31 回归住 `src/core/fuzz/newSaveFieldsFuzz.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 46 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 47 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（265 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（276 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **265 条**：**255 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **276 条**：**266 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 265 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 276 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -80,6 +80,17 @@
   父版本（ff0d9c20）差分扫描 48 / 399 / 88 格（父违反、现满足；F86 差分恰为坏标记 96 格）。
   全部通过、**未发现新反例**；详见第四十组与 §9。fuzz31 另顺手收的 O-1（`TrialPanel`
   无题文案读 `attempts.length`）仍留在 fuzz 回归账下，不计入形式化清单。
+  **第四十一组新增 11 条**（NL-1~NL-4 / IM-1~IM-4 / CN-1~CN-3，B10/B11/B12 正式形式化）：
+  把码点裁名、导入确认框与坏片提示跨重启扩成显式命题与有限域全枚举 —— 713 条名字语料
+  （5 个 token 的 0..4 元拼接 781 序列 / 696 唯一串 + 25 条代表语料）× 22 个 max 值 =
+  15,686 格验证 `clipName` 的码点前缀、长度上界、不切代理对、幂等与 max≤0 空串；
+  `nameLength` 对 713 条语料（420 含代理对 / 576 含孤立代理 / 293 无代理对）与独立扫描器、
+  `[...s].length`、代理对折算三方一致；`player.setName` 的 44 格真 Pinia 调用验证 trim、
+  全空白保原名与码点裁剪；导入检视的 90 格 exportedAt 变体（含 1e400 溢出）+ 120 格
+  player 原始值 + 3,600 格全形状矩阵 + 9 条非对象文本 + 816 格 declared skipped 矩阵；
+  B12 的 13 组往返 / 22 格坏值与读异常 / 8 组键隔离与异常场景。全部通过、**未发现新反例**；
+  B11 残余（declared skipped 与 data.game 冲突）按 Lead 裁决纳入 IM-4（`missingCritical`
+  以实际 data 判定），不再登记为未证边界；未证边界见第四十一组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -638,6 +649,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `dailyClockLaws.spec.ts` | 今日天道无题日与跨零点翻页（DC 组）：123 日候选轨迹 × 双读、5 日冷缓存重算、60 点假时钟本地日、10 年本地日界、日钟跨月/年界与连续多日翻页 | 123 日（122 有题 / 1 无题；42 首位通过 / 80 掠过注记；56 同理由 / 24 混合；363 候选行 × 2 读）；5 冷缓存重算；3,652 日 × 5 时刻 = 18,260 点 + 60 采样；25 月/年界翻页 + 4 日序列 + 4 tick 断言 + 1 停钟 | 下限：=123 日 / ≥300 行 / ≥100 有题 / ≥30 首位 / ≥60 注记 / ≥10 同理由 / ≥10 混合 / =5 冷重算 / =3,652 日 / =60 采样 / =25 月界 |
 | `localMidnightClockLaws.spec.ts` | 本地零点日钟（LM 组）：`nextLocalMidnightMs` 的下一零点 / 次日日号 / 25h 上界；`createTodayClock` 的零点翻页、23:59:50 相位、连续 5 日、停钟幂等、B90 父版本 30s 轮询差分与翻页闭式 | 3,652 日 × 5 时刻 = 18,260 点；逐小时 87,648 点 + 3,652 日界两侧；月界 120 / 年界 10 / 闰日 2 / 闰日前夜 2；3,652 日 × 2 起钟 = 7,304；3,652 日 9s/10s；3,652 起点 × 5 日 = 14,608 次翻页；停钟 7,304 格 / 25,564 次 stop；B90 3,652 日 × 2 相位 = 7,304 对；零点整 3,652 日 × 2 次 = 7,304；闭式 3,652 日 × 5 相位 = 18,260 格（7,304 恰零点 / 10,956 clamp） | 下限：=3,652 日 / ≥18,000 点 / ≥87,000 小时点 / ≥3,600 日末点 / ≥120 月界 / ≥10 年界 / ≥7,000 起钟 / ≥3,600 逐日 / ≥14,000 翻页 / ≥25,000 stop / ≥7,300 差分对 / ≥7,300 应用 / ≥18,000 相位格 |
 | `newSaveFieldsLaws.spec.ts` | 新增落盘字段（NF 组，F85/F86/B92）：同期换期幂等与真换期基准、doneTiers 值域夹取、insightSettled 四态、heritageUses 闭合、整链 sanitize 不动点、三条父版本差分 | NF-1 240 格（良形 192 / 空 done 边界 48）；NF-2 240 格；NF-3 38×4 + 12 = 164 格；NF-4 408 格；NF-5 1,088 格；NF-6 456 格；NF-7 288 组真导入链 × 3 次修形；NF-8 48 格（同期 24 / 换期 24）；NF-9 399 格（父/现差异 96）；NF-10 88 格（父违反 25） | 下限：NF-1 ≥192 + 48；NF-2 ≥240；NF-3 ≥150 + 12；NF-4 ≥408；NF-5 ≥1,080；NF-6 ≥384 + 50 + 12 + 10；NF-7 ≥288；NF-8 ≥24 / ≥18 / ≥24；NF-9 ≥399 / ≥90；NF-10 ≥88 / =25 |
+| `nameImportNoticeLaws.spec.ts` | B10/B11/B12 形式化（NL/IM/CN 组）：码点裁名 713 语料 × 22 max、nameLength 三方一致、setName 44 格真 Pinia；导入 inspect 的 90 格 exportedAt + 120 格 player 原始值 + 3,600 格全矩阵 + 9 坏文本 + 816 格 skipped 元数据；坏片提示往返 13 / 坏值 22 / 异常与键隔离 8 | NL-1 15,686 格；NL-2 713 格；NL-3 15,686 格 + 713 默认；NL-4 44 格；IM-1 90 格；IM-2 120 格；IM-3 3,609 格；IM-4 816 格；CN-1 13 格；CN-2 22 格；CN-3 8 场景；合计 >36,000 格 | 下限：NL-1 ≥15,000 / ≥700 语料 / ≥9,500 max>0 / ≥2,500 well-formed；NL-2 ≥700 / ≥400 代理对 / ≥550 孤立代理 / ≥250 无代理对；NL-3 ≥15,000 / ≥5,600 零格 / ≥6,500 饱和；NL-4 ≥40 / ≥8 / ≥30 / ≥25 / ≥2；IM-1 ≥90 / ≥45 / ≥30 / ≥60 / ≥18；IM-2 ≥120 / ≥60 / ≥16 / ≥40；IM-3 ≥3,600 / ≥1,000 / ≥100 / ≥100 / ≥100 / ≥1,200；IM-4 ≥800 / ≥200 / ≥100 / ≥100 / ≥60 / ≥30；CN-1 ≥12 / ≥10 / ≥4 / ≥17；CN-2 ≥20 / ≥22；CN-3 ≥8 |
 
 ## 5. 证明
 
@@ -1417,6 +1429,75 @@ B59  replay.attack={m:1,e:1e308} / artifacts[0].level=1e308
 旧侧判据逐字转录自 `HEAD^`（`2a003bff`），每条注了父版本文件与行号；不执行父版本源码
 （与 B62 同一纪律）。
 
+### 5.20 P20：码点裁名、导入检视同判与坏片提示往返（B10/B11/B12，第四十一组）
+
+- **NL-1~NL-3 的码点代数**：`clipName(text, max) = [...text].slice(0, Math.max(0, Math.floor(max))).join("")`
+  （`src/utils/nameLimit.ts:34-36`）。按 ECMAScript String 迭代器语义，`[...text]` 恰把 UTF-16
+  序列按「合法高代理 + 低代理合成一个码点、孤立代理各成一个码元」切成码点数组；独立扫描器
+  `refCodePoints` 按同一规则手写（不调用 spread），两者在 713 条语料上逐条同长。设码点数 n、
+  `k = max(0, floor(max))`（NaN 时 `Math.max(0, NaN) = NaN`），`slice(0, k)` 取前
+  `min(n, k)` 个码点（k 为 NaN 时 `ToIntegerOrInfinity` 按 0），再 join 即为原串的码点前缀。
+  故输出码点数 = `min(n, k) ≤ max`（max > 0 时；k = floor(max) ≤ max），每个输出码点都是完整
+  码点，合法输入输出不含孤立代理，UTF-16 切口是码点边界、不落在高/低代理之间；max ≤ 0 时
+  k = 0 输出 `""`；max ≥ n 时 `slice` 取满，输出原串；再裁一次时已有 ≤ k 个码点，恒等。
+  默认 `NAME_MAX = 8`，`PLAYER_NAME_MAX = NAME_MAX`（`stores/player.ts:70`）。15,686 格逐格与
+  `refClip` 精确前缀比对，全部一致。
+- **NL-2 的长度等式**：`nameLength = [...text].length`（`nameLimit.ts:39-41`）。对每条语料，
+  合法代理对贡献 2 个 UTF-16 码元 / 1 个码点，孤立代理 1 码元 / 1 码点，故
+  `length = s.length − pairCount`；独立扫描器计数、`[...s].length` 与 UTF-16 折算三者逐条同值
+  （713 条，含 420 条含代理对、576 条含孤立代理、293 条无代理对）。
+- **NL-4 setName**：`setName` 先 `trim()`；`trimmed` 为空直接 return（保留原名）；否则
+  `name = clipName(trimmed, PLAYER_NAME_MAX)`（`stores/player.ts:588-593`）。44 格真 Pinia 调用
+  逐格等于 `refClip(trimmed, 8)`：8 格全空白保持基线，36 格非空满足 `nameLength ≤ 8`、为
+  trimmed 的码点前缀、不切代理对；34 格裁后无首尾空白的名字二次 `setName` 不动。边界：首裁
+  结果以空白结尾时（如 `"abcdefg hijk"` 裁 8 码点得 `"abcdefg "`），二次 `setName` 会再 trim
+  一次而改变（得 `"abcdefg"`），属既有 trim-before-clip 语义，不把它冒充幂等（见未证边界）。
+- **IM-1 exportedAt 独立性**：`exportedAt` 只经
+  `typeof parsed.exportedAt === "number" && Number.isFinite(parsed.exportedAt)` 进入展示字段
+  （`src/core/save.ts:187-190`）：缺失/字符串/布尔/对象/数组/null 均 null；原始 JSON 溢出
+  `1e400` / `-1e400` 经 `JSON.parse` 得 ±Infinity，被 `Number.isFinite` 归 null；有限数
+  （含 0、负数、小数、1e308）原样保留。`validateImportPayload` 从不读 exportedAt，`inspect`
+  的其他字段也不读它，故 90 格中除 `exportedAt` 外的 6 字段与导入裁定逐格不变；6 基线 × 15
+  变体中 45 格合法档始终不拒、缺 exportedAt 的基线均 `exportedAt = null`。
+- **IM-2 player 原始值同判**：inspect 的
+  `playerPrimitive = playerRaw !== undefined && playerRaw !== null && typeof playerRaw !== "object"`
+  （`save.ts:215-217`）与 `validateImportPayload` 的
+  `data.player !== undefined && data.player !== null && typeof data.player !== "object"`
+  （`src/utils/storage.ts:898-900`）逐字同形；校验拒绝文案为「存档缺少关键数据(player)」。
+  `inferredMissing` 在 `typeof data.player !== "object" || data.player === null` 时点名 player，
+  故缺栏/null/原始值进 `skipped`，对象/数组不进；非原始值（含数组，JS `typeof [] === "object"`）
+  两侧均放行且 `missingCritical = false`。120 格（72 原始值 / 48 非原始值；`5` 与 `"bad"` 各 8 格）
+  逐格成立 `missingCritical ⇔ importRejectReason !== null`。
+- **IM-3 无 skipped 矩阵同判**：inspect 返回 null 当且仅当顶层非对象 / game 非本作标识 /
+  version 非 number；importRejectReason 经 validate 拒绝当且仅当解析失败 / 顶层非对象 /
+  game 非本作标识 / version 非 number / version > SAVE_VERSION / data 非非空对象 /
+  data.game 非非空对象 / player 原始值。在 inspect 非空域上：`tooNew = version > SAVE_VERSION`；
+  `missingCritical`（无 declared skipped 时）= `data.game` 缺失/非对象/null 或 player 原始值
+  （data 段本身坏时 data 被折成 undefined，同样令 game 缺失）。因此 `!tooNew && !missingCritical`
+  恰好等价于 validate 的全部剩余门；3,600 格矩阵 + 9 条非对象/坏文本中
+  `importRejectReason === null ⇔ inspect 非空 && !tooNew && !missingCritical` 全部成立
+  （2,760 null / 240 tooNew / 630 critical / 150 可导；缺 exportedAt 子域 1,200 格 exportedAt
+  均 null）。
+- **IM-4 missingCritical 看实际 data**：现实现
+  `gameMissing = typeof data?.game !== "object" || data.game === null`、
+  `missingCritical = gameMissing || playerPrimitive`（`save.ts:223-224`）；`declaredSkipped`
+  只参与 `skipped` 展示清单（`save.ts:202-208`：声明的字符串项过滤后先入，再并入 inferred 的
+  player/game，`new Set` 保序去重）。816 格（12 skipped 形状 × 17 data × 2 版本 × 2 exportedAt）
+  逐格核对：missingCritical 与独立 `gameMissing || playerPrimitive` 一致（critical 576 /
+  clean 240），skipped 清单与 `declared ∪ inferred` 保序结果一致，tooNew、exportedAt 不变，
+  导入裁定满足 `reject ⇔ tooNew || critical`。其中 skipped 声明 game 而 data.game 有效 80 格
+  （含 `{game:[]}` 与 player 缺/null/数组/对象 5 种有效形状），全部 `missingCritical = false`
+  且 skipped 保留 game 展示项；合法版本 40 格导入均放行。这正是 Lead 裁决的 B11 残余修法。
+- **CN-1~CN-3 的存储代数**：key = `${SAVE_PREFIX}notice.corrupt` = `xuanshu.notice.corrupt`
+  （`src/utils/storage.ts:634`）。`remember`: `writesBlocked || ids.length === 0` 直接 return
+  （空输入不写不擦），否则 `JSON.stringify([...new Set(ids)])` 落盘 —— Set 按插入序保留首次
+  出现，重复项折叠；`recall`: 读空值返回 []，JSON.parse 失败/非数组返回 []，数组只保留
+  `typeof === "string"` 元素并保序（不去重，空串保留）；`forget`: `writesBlocked` 直接 return，
+  否则 removeItem；三个入口 try/catch 吞掉存储异常。13 组往返（含 17 分片正反/双倍/Unicode/
+  空串 id）、20 条坏原值 + 2 条读异常、8 组键隔离与写删异常全过：除提示键外其余 5 键原样
+  保留，重复 forget 幂等，setItem 抛错保留旧提示，removeItem 抛错保留旧提示，无 localStorage
+  时三入口静默且 recall 回 []。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -1923,11 +2004,24 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   旧版 `useToday` 经 `useNow` 的 `enginePaused` 冻结在零点定时器版已不再读取（仅登记
   观察，不在本组命题内）。本组未发现新反例；B90 的 30s 轮询窗口已由 a1c46216 收紧，
   父版本差分见 LM-8。
+- **第四十一组（B10/B11/B12 码点裁名 / 导入检视 / 坏片提示，NL / IM / CN 组）已结清**：
+  11 条新不变量在定义域上通过，见第四十一组；定义域与枚举规模另见 §4 的
+  `nameImportNoticeLaws.spec.ts` 行。未证边界明确划在七处：`setName` 先 trim 再 clip，
+  首裁结果以空白结尾时二次调用不是不动点（`"abcdefg hijk"` → `"abcdefg "` → `"abcdefg"`；
+  本组只证单次调用契约，幂等命题归 `clipName`）；按码点裁剪不是按 grapheme cluster 裁剪
+  （ZWJ 家庭 emoji 等字素簇可在码点边界被切开，输出仍是合法码点、不切代理对）；`max`
+  为非 number 属类型外调用（域外）；B11 只证 JSON 文本可达值（NaN/undefined 不可表示，
+  ±Infinity 仅经 `1e400` 溢出并在 exportedAt 上覆盖）；`data.game = []` / `data.player = []`
+  这类数组按 JS `typeof object` 同时被 inspect 与 `validateImportPayload` 视为对象而放行
+  （两侧同判，数组形状修形不属本组）；B12 的 `writesBlocked` 写闸属模块态、本组未调用
+  （由只读页路径与既有判据负责）；`recall` 读侧不去重（重复值只在手改存储时出现，写入侧
+  `remember` 已去重）。本组未发现新反例；B11 残余（declared skipped 与 data.game 冲突）
+  已按 Lead 裁决以「missingCritical 看实际 data」修复并纳入 IM-4，不再列为未证边界。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十一组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -4454,7 +4548,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 265 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 276 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -4904,3 +4998,122 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 `stores/player.ts`）已在 4c07b16a 入库，本组只做形式化与登记，不在本组 diff 内。新增 formal
 spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移（全量 1158 → 1159、本作
 1078 → 1079），按范围未改那两份文档（属 Lead 维护）。
+
+### 第四十一组（码点裁名 / 导入检视 / 坏片提示：NL / IM / CN 组，B10/B11/B12 正式形式化）
+
+B10（道号按码点裁剪与计数）、B11（导入确认框与导入校验同判）、B12（坏片提示跨重启保留）
+此前只有 `nameLimit.spec.ts` / `playerName.spec.ts` / `importCorruption.spec.ts` /
+`audit10Residual.spec.ts` 里的代表性回归样例。本组新增
+`src/core/formal/nameImportNoticeLaws.spec.ts`，把三组扩成显式命题 + 有限定义域全枚举，
+**NL-1~NL-4 / IM-1~IM-4 / CN-1~CN-3 共 11 条正式计入清单（265 → 276）**。本组未改产品源码、
+既有 spec；B11 残余 `inspectImportText` 的 `missingCritical` 判定改动由 Lead 负责（按
+「以实际 data 判定」落地，不在本组 diff 内）。
+
+初稿曾登记一条边界：payload 自带 `skipped: ["game"]` 但 `data.game` 是有效对象时，旧的
+`skipped.includes("game")` 会误置 critical 而导入校验放行。Lead 裁决按 B11 残余修产品
+（`const gameMissing = typeof data?.game !== "object" || data.game === null;`、
+`const missingCritical = gameMissing || playerPrimitive;`），declared skipped 仍只用于展示
+缺失清单；本组把该冲突纳入 IM-4 正式命题，不再作为未证边界。
+
+```text
+命题域一（B10 码点）  clipName 的码点前缀 / 长度上界 / 不切代理对 / 幂等 / max≤0 /
+                      饱和 / NaN 归零；nameLength 与独立扫描器同口径；setName 同口径
+命题域二（B11 导入）  缺/坏 exportedAt 不拒且 exportedAt=null；player 原始值 critical
+                      与导入拒绝同判；无 skipped 矩阵上两入口同判；declared skipped 与
+                      实际 data 冲突时 missingCritical 只看 data
+命题域三（B12 提示）  remember/recall/forget 往返、去重保序、替换、空输入不擦、
+                      recall 坏值回空、非字符串过滤、键隔离与存储异常
+```
+
+#### 不变量（NL / IM / CN）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| NL-1 | `clipName` 裁出的是原串的**码点前缀**：结果码点数恰为 `refClipCount(n, max)` 且 ≤ max（max>0）；不切合法代理对（well-formed 输入输出仍 well-formed；UTF-16 切口不落在高/低代理之间）；max≤0 与 NaN → `""` | `src/utils/nameLimit.ts:34-36`（`[...text].slice(0, Math.max(0, Math.floor(max))).join("")`） | 713 条语料（5 token 0..4 元拼接 781 序列 / 696 唯一串 + 25 条代表语料）× 22 个 max 值 = 15,686 格；下限 ≥700 语料 / ≥15,000 格 / ≥9,500 max>0 / ≥2,500 well-formed 输出 | 独立 UTF-16 扫描器 `refCodePoints` + 精确前缀参考模型全枚举；逐格核对结果 = 码点前缀、码点数 ≤ max、切口不在代理对中、well-formed 传递 | 已证 |
+| NL-2 | `nameLength` 与独立码点扫描器、`[...s].length`、`s.length − 合法代理对数` 三方一致；孤立代理逐个计 1 | `src/utils/nameLimit.ts:39-41` | 713 条语料（420 含代理对 / 576 含孤立代理 / 293 无代理对）；下限 ≥700 / ≥400 / ≥550 / ≥250 | 独立扫描器 + 两种独立折算（spread / UTF-16 长度减代理对）三方等式全枚举 | 已证 |
+| NL-3 | `clipName` 幂等；max≤0 与 NaN → `""`；max ≥ 码点数（含 Infinity）饱和为原串；默认参数 = NAME_MAX = 8；PLAYER_NAME_MAX 是别名 | `src/utils/nameLimit.ts:25,34-40`、`src/stores/player.ts:70` | 713 × 22 = 15,686 格（幂等 15,686 / 零格 5,704 / 饱和 7,089）+ 713 次默认参数；下限 ≥15,000 / ≥5,600 / ≥6,500 | 码点数组 slice 代数（floor + max(0,·) + 饱和）+ 全枚举 | 已证 |
+| NL-4 | `player.setName` 同口径：先 trim，全空白保留原名（不存空串）；否则 name = `clipName(trimmed, PLAYER_NAME_MAX)`，满足码点数 ≤ 8、为 trimmed 码点前缀、不切代理对；裁后无首尾空白的名字二次调用不动 | `src/stores/player.ts:588-593`、`src/utils/nameLimit.ts:34-36` | 22 输入 × 2 基线 = 44 格真 Pinia（8 全空白 / 36 非空 / 34 稳定幂等 / 2 空白边界）；下限 ≥40 / ≥8 / ≥30 / ≥25 / ≥2 | 真 Pinia `initCharacter → setName`；逐格核对空白保留、参考裁剪、前缀、代理对与稳定名二次不动 | 已证（单次契约；空白边界见未证边界） |
+| IM-1 | `exportedAt` 缺失/坏值不拒且 `exportedAt=null`；有限数字原样（含 0 / 负数 / 小数 / 1e308）；±1e400 溢出解析为 ±Infinity 后归 null；`exportedAt` 不改变 inspect 其他 6 字段与导入裁定 | `src/core/save.ts:172-237`（187-190 exportedAt）、`src/core/save.ts:117-131`、`src/utils/crypto.ts:41-57` | 6 个基线载荷 × 15 个 exportedAt 变体 = 90 格（缺 / null / 5 有限值 / 7 坏值 + 2 原始溢出）；下限 ≥90 / ≥45 接收 / ≥30 拒绝 / ≥60 null / ≥18 有限 | 真 `inspectImportText` + `importRejectReason`；逐格核对非空、exportedAt 映射、其余字段与裁定跨变体不变 | 已证 |
+| IM-2 | `data.player` 原始值（5 / "bad" / 0 / -1 / 1.5 / 1e308 / "" / true / false）→ `missingCritical=true`、`skipped` 含 player、`importRejectReason` 恰为「存档缺少关键数据(player)」；缺栏/null/对象/数组 → critical=false 且导入放行（缺栏/null 仍点名）；本域 `missingCritical ⇔ 导入拒绝` | `src/core/save.ts:215-224`、`src/core/save.ts:117-131`、`src/utils/storage.ts:879-902`（898-900 player 门） | 15 个 player 形状 × 2 游戏标识 × 2 版本 × 2 exportedAt = 120 格（72 原始值 / 48 非原始值；5 与 "bad" 各 8 格）；下限 ≥120 / ≥60 / ≥16 / ≥40 | 真两入口 + 独立 `playerPrimitive` 判据；逐格核对 critical、skipped 点名、精确拒绝文案与同判 | 已证 |
+| IM-3 | 无 declared skipped 的 6×10×20×3 矩阵上两入口同判：`importRejectReason === null` ⇔ `inspect` 非空且 `!tooNew` 且 `!missingCritical`；9 条非对象/坏文本两侧均拒 | `src/core/save.ts:172-237`、`src/core/save.ts:117-131`、`src/utils/storage.ts:879-902` | 6 game × 10 version × 20 data × 3 exportedAt = 3,600 格 + 9 条非对象/坏文本 = 3,609 格（null 2,760 / tooNew 240 / critical 630 / 可导 150 / 缺 exportedAt 1,200）；下限 ≥3,600 / ≥1,000 / ≥100 / ≥100 / ≥100 / ≥1,200 | 真两入口矩阵全枚举 + 可导入谓词等价；缺 exportedAt 子域 exportedAt 均 null | 已证 |
+| IM-4 | `missingCritical` 以实际 data 判定：`gameMissing` = data.game 非非空对象，`missingCritical` = `gameMissing` 或 `playerPrimitive`；declared skipped 只影响展示用 skipped 清单（声明字符串项先于推断缺失、去重保序）。skipped 声明 game 而 data.game 有效 → `missingCritical=false`、skipped 仍含 game、合法版本导入放行 | `src/core/save.ts:202-224`、`src/core/save.ts:117-131`、`src/utils/storage.ts:810-877`（declared skipped 来自导出） | 12 skipped 形状 × 17 data 形状 × 2 版本 × 2 exportedAt = 816 格（critical 576 / clean 240；tooNew 408；skipped 声明 game 且 data.game 有效 80 格，其中合法版本 40 格；声明 game 且实际缺 game 192 格）；下限 ≥800 / ≥200 / ≥100 / ≥100 / ≥60 / ≥30 | 真 inspect + 独立 missingCritical 与 skipped 参考模型（过滤 → 去重保序合并）全枚举 + 导入裁定同判 | 已证（B11 残余修法） |
+| CN-1 | remember → recall 往返：输出 = 去重保序（首次出现次序）；空输入不写不擦；再次 remember 替换不合并、重复 remember 幂等；落盘键恰为 `xuanshu.notice.corrupt` | `src/utils/storage.ts:634-663` | 12 组 ids（空表 / 单 id / 相邻与非相邻重复 / 全同 / 17 分片正反 / 双倍反序 / 混合顺序 / Unicode / 空串 id / 重复对）+ 1 次空输入不擦 = 13 格；下限 ≥12 / ≥10 非空 / ≥4 含重复 / 真实分片 ≥17 | 内存 localStorage + 真三入口 + 独立 `dedupStrings` 参考模型；核对落盘原文、去重保序、替换与幂等 | 已证 |
+| CN-2 | recall 坏值回空：缺键 / 空串 / 非法或截断 JSON / 非数组 JSON 一律 []；数组过滤非字符串、字符串保序（空串是字符串保留）；读侧不去重；`getItem` 抛错或无 localStorage 回 [] | `src/utils/storage.ts:636-645` | 20 条存储原值 + `getItem` 抛错 + 无 localStorage = 22 格；下限 ≥20 / ≥22 | 真 `recallCorruptedNotice` + 独立期望清单；坏值回 []、非字符串过滤、字符串保序与异常回空全枚举 | 已证 |
+| CN-3 | forget 只删提示键、幂等且不碰其他键；forget 后可重新 remember；`setItem` / `removeItem` 抛错不抛给调用方（保留旧提示或维持空态）；无 localStorage 时三入口不抛 | `src/utils/storage.ts:647-663` | 8 个场景：forget 清键（其余 5 键不动）/ 重复 forget / forget 后 remember / `setItem` 抛错（空盘与旧提示）/ `getItem` 抛错 / `removeItem` 抛错 / 无 localStorage；下限 ≥8 | 真三入口 + 内存 localStorage + 写删日志断言只触提示键；逐场景核对异常不抛与旧态保留 | 已证 |
+
+#### 证明要点
+
+- **NL 组的码点代数**：`clipName = [...text].slice(0, Math.max(0, Math.floor(max))).join("")`
+  （`nameLimit.ts:34-36`）。`[...text]` 按 String 迭代器把合法代理对合成一个码点、孤立代理
+  各成一个码元；独立 `refCodePoints` 手写同一规则。设码点数 n、`k = max(0, floor(max))`，
+  NaN 时 `Math.max(0, NaN)=NaN`、`slice(0, NaN)` 取 0 个 → `""`；`slice(0, k)` 取前
+  `min(n, k)` 个完整码点，故输出码点数 ≤ max（max>0）、是原串码点前缀、不切代理对；max≥n
+  饱和为原串；再裁一次恒等；`nameLength = [...text].length`，与独立扫描器及
+  `s.length − pairCount` 一致。`setName`（`player.ts:588-593`）trim 后空则返回、否则走同一
+  `clipName(trimmed, PLAYER_NAME_MAX)`；44 格真 Pinia 验证。**空白边界**：首裁结果以空白结尾时
+  （`"abcdefg hijk"` → `"abcdefg "`）二次 `setName` 会再 trim 成 `"abcdefg"`，属既有
+  trim-before-clip 语义，不算幂等反例（本组幂等只对 `clipName` 声称）。
+- **IM-1 / IM-2 的字段级同形**：`exportedAt` 只在 `save.ts:187-190` 被读，且为
+  `typeof number && Number.isFinite`；`validateImportPayload` 与 inspect 其余字段均不读它，
+  故排除它后结论逐字不变；`1e400` 经 `JSON.parse` 得 Infinity、被 `Number.isFinite` 归空。
+  inspect 的 `playerPrimitive`（`save.ts:215-217`）与 validate 的 player 门
+  （`storage.ts:898-900`）同形，拒绝文案唯一，故 5 / "bad" 等原始值同时触发
+  `missingCritical=true` 与「存档缺少关键数据(player)」；数组按 JS `typeof object` 两侧均
+  放行（非原始值）。
+- **IM-3 / IM-4 的同判与 B11 残余**：无 skipped 时，inspect 非空 ∧ !tooNew ∧ !missingCritical
+  恰好等价于 validate 的所有门（`game` / `version` / `data` / `data.game` 非空对象 /
+  player 非原始值），3,609 格全覆盖。IM-4 中缺失判定只看实际 data：
+  `gameMissing = typeof data?.game !== "object" || data.game === null`，
+  `missingCritical = gameMissing || playerPrimitive`（`save.ts:223-224`）；`declaredSkipped`
+  仅并入展示清单（字符串过滤 → 先于 inferred 去重保序）。因此 skipped 声明 game 而 data.game
+  有效时，missingCritical=false、skipped 仍显示 game、合法版本导入放行；80 格相关冲突域
+  （合法版本 40 格）逐格成立，导入裁定与 `tooNew || missingCritical` 同判。
+- **CN 组的存储代数**：`CORRUPT_NOTICE_KEY` = `xuanshu.notice.corrupt`（`storage.ts:634`）。
+  remember 空输入直接 return（不写不擦）、否则 `new Set` 去重保序后 `JSON.stringify`；
+  recall 读空/解析失败/非数组回 []，数组只留 string 并保序（不去重、保留空串）；forget
+  只 removeItem 该键；三入口 try/catch 吞存储异常。13 + 22 + 8 格覆盖往返、落盘原文、
+  替换、幂等、坏值、键隔离（其他 5 键不动）与 get/set/remove 抛错、无 localStorage。
+
+#### 未证边界与误报排除
+
+- **`setName` 的空白结尾不是幂等**：先 trim 再 clip，首裁恰落在空白上时二次调用会再 trim
+  （`"abcdefg hijk"` → `"abcdefg "` → `"abcdefg"`）。本组只证单次调用契约；不把这条当作
+  `clipName` 幂等的反例，也不声称 setName 是幂等函数。
+- **码点 ≠ grapheme cluster**：契约口径是码点；ZWJ 家庭 emoji、国旗、组合音标等字素簇
+  可在码点边界被切开（输出仍是合法码点、不切代理对）。按字素簇裁剪不在本组域内。
+- **类型外调用**：`max` 非 number（字符串/对象）、`rememberCorruptedNotice` 传入非 string
+  数组元素等属类型外输入；本组只证声明类型域。
+- **B11 载荷域**：JSON 文本可达值；NaN、undefined 不可由 JSON 表示；±Infinity 只经 `1e400`
+  这类溢出产生，已在 exportedAt 上单独覆盖。非对象/坏文本只验两侧均拒。
+- **数组形状**：`data.game = []` / `data.player = []` 按 JS `typeof object` 同时被
+  inspect 与 validate 视为对象而放行（两侧同判）；数组内形状的读档修形不属本组。
+- **B12 写闸与读侧去重**：`writesBlocked` 是模块态，本 spec 不调用 `blockSaveWrites` 以免
+  污染同文件后续用例（写闸由只读页路径与既有判据守）；`recall` 读侧不去重（重复值只在手改
+  存储时出现，写入侧 remember 已去重）。
+- **B11 残余裁决**：初稿的 `skipped:["game"]` 与 `data.game` 有效冲突已由 Lead 按
+  「missingCritical 看实际 data」修产品，本组将其纳入 IM-4 而非未证边界；本组未发现新反例。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/nameImportNoticeLaws.spec.ts  11 tests 全绿 / exit=0（3.42s）
+bun run test -- src/core/formal                               47 文件 / 375 tests 全绿 / exit=0（15.42s、17.06s 两次）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/nameImportNoticeLaws.spec.ts     Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/nameImportNoticeLaws.spec.ts  All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md              Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/nameImportNoticeLaws.spec.ts
+```
+
+本组只新增 `src/core/formal/nameImportNoticeLaws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。B11 残余的 `src/core/save.ts` 改动由 Lead
+负责，不在本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的
+spec 计数漂移，按范围未改那两份文档（属 Lead 维护）；`bun scripts/docs-check.mjs` 当前只报
+该计数漂移（全量 1163 → 1164、本作 1083 → 1084），本页自身路径引用已通过。
