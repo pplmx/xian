@@ -28,7 +28,13 @@ import { tierMajor } from "./tierScale";
 import { modOf } from "./statsCalc";
 import { biasChanceMult, biasEffectOf } from "./mortalBias";
 import { personalityEffects } from "./petPersonality";
-import { compareEvictable, keepVerdict, shouldAutoRecycle, smartKeepEnabled } from "./smartKeep";
+import {
+  compareEvictable,
+  keepVerdict,
+  shouldAutoRecycle,
+  smartKeepEnabled,
+  smartKeepFingerprint,
+} from "./smartKeep";
 import { salvageOf } from "./salvage";
 import { inscriptionFor } from "./inscription";
 import { acquirePill, checkQualityAchievement, collect, track } from "./progress";
@@ -89,6 +95,26 @@ function recordEquipmentGained(inst: EquipmentInstance): void {
 }
 
 /**
+ * 行囊腾位扫描的「同一份快照」缓存。
+ *
+ * 一次离线归来会在**同一个同步执行段**里连收上千件装备(72h × 44 处镇压实测
+ * 1200+ 件);行囊满了以后每件都要把包内 120 件筛一遍、逐件跑智能收纳裁决再排序,
+ * 而绝大多数时候行囊在这两次之间根本没变(新件被拒、旧件没被挤掉)。
+ *
+ * 失效条件取「四样输入」而不是时间:行囊数组身份(inventory 每次改动都整体换
+ * 数组,见 stores/inventory 的 `items.value =`)、已装配集合身份、智能收纳配置的
+ * **逐字段指纹**(配置会被界面就地改,见 DismantleDialog:`smartKeep.minQuality =`)、
+ * 玩家最终属性对象身份(build 那条裁决读它)。任一变化即重扫,故结果与每次现扫一致。
+ */
+let evictScan: {
+  items: readonly EquipmentInstance[];
+  equipped: ReadonlySet<string>;
+  cfg: string;
+  stats: object;
+  victim: EquipmentInstance | undefined;
+} | null = null;
+
+/**
  * 装备入账漏斗 —— **唯一的一处**(历练 / 离线 / 际遇 / 秘境 / 镇压 / 开局馈赠都走它)。
  *
  * 顺序交给库的入库层(见 packages/engine 的 intake),本作只给它四个函数:
@@ -116,9 +142,22 @@ const EQUIP_INTAKE = createIntake<EquipmentInstance, { dust: number; stone: GNum
   evictable: (items, incoming) => {
     if (!smartKeepEnabled() || !keepVerdict(incoming).keep) return undefined;
     const equipped = useInventoryStore().equippedUids;
-    return items
+    const cfg = smartKeepFingerprint();
+    const stats = usePlayerStore().finalStats;
+    if (
+      evictScan &&
+      evictScan.items === items &&
+      evictScan.equipped === equipped &&
+      evictScan.cfg === cfg &&
+      evictScan.stats === stats
+    ) {
+      return evictScan.victim;
+    }
+    const victim = items
       .filter((it) => !equipped.has(it.uid) && !it.locked && !keepVerdict(it).keep)
       .sort(compareEvictable)[0];
+    evictScan = { items, equipped, cfg, stats, victim };
+    return victim;
   },
   witness: (inst) => {
     recordEquipmentGained(inst);

@@ -69,6 +69,15 @@ export function rememberEquip(
       u: candidate.u ?? 0,
     },
   );
+  /**
+   * 没有一件比记忆里更高时,库把原 state 原样退回(见 engine 的 `rememberBest`)。
+   * 此时重建下面那份图的唯一效果就是把同样的键值再抄一遍 —— 装备图鉴是一张
+   * **全模板**表(288 条),而离线 72h 镇压一次要过上千件,逐件抄表就成了单点
+   * (实测占该段 1/3)。两个调用方(见 stores/lore 的 noteEquipSeen / noteEquipUsed)
+   * 都只在 `improved` 为真时消费 `best`,故未提升时直接返回原对象:引用相同、
+   * 内容相同,调用方拿到的东西与重建出来的那份逐字段相等。
+   */
+  if (!merged.improved) return { best, improved: false };
   // 逐字段取高的结果里,三个键一定都在(缺失的按 0 补齐),故这里可以安全地断言回本作的形状
   const out: Record<string, { q: number; t: number; u: number }> = {};
   for (const [id, row] of Object.entries(merged.state.best)) {

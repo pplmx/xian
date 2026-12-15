@@ -255,3 +255,20 @@ const EVICT_ORDER = compareBy<EquipmentInstance>(
 export function smartKeepEnabled(): boolean {
   return useSettingsStore().smartKeep.enabled;
 }
+/**
+ * 智能收纳配置的逐字段指纹 —— 配置会被界面就地改（见 DismantleDialog），
+ * 不能拿对象身份当版本。loot 的腾位扫描缓存用它判断配置是否变了。
+ */
+export function smartKeepFingerprint(): string {
+  const cfg = useSettingsStore().smartKeep;
+  return [
+    cfg.enabled ? 1 : 0,
+    cfg.minQuality,
+    cfg.minTier,
+    cfg.junkBelowLine ? 1 : 0,
+    cfg.keepCoreAffix ? 1 : 0,
+    cfg.keepComboPiece ? 1 : 0,
+    cfg.keepPerfectRolls ? 1 : 0,
+    cfg.keepSetPiece ? 1 : 0,
+  ].join("|");
+}
