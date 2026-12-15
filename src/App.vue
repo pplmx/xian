@@ -341,15 +341,20 @@ function onUpdateLater(): void {
   swHandle?.defer();
 }
 
-/** 只读页每隔 3 秒探一次写者席位是否空出；重复调用不叠表 */
+/**
+ * 只读页每隔 3 秒探一次写者席位；重复调用不叠表。
+ *
+ * 不能探到一次空出就停表：写者页刷新会在释放锁到新页取锁之间留下空窗，
+ * 只读页撞上空窗后若把横幅永久锁成「另一处已关闭」，新写者占回席位后它仍在撒谎（D3）。
+ * 每拍都按当下结论更新，只在 false→true 的翻转上提示一次。
+ */
 function startWriterWatch(): void {
   if (writerWatch !== undefined) return;
   writerWatch = window.setInterval(() => {
     void saveWriterFree().then((free) => {
-      if (!free) return;
-      writerFreed.value = true;
-      if (writerWatch !== undefined) window.clearInterval(writerWatch);
-      ui.toast("另一处已关闭 —— 刷新本页即可继续游玩", "info");
+      const was = writerFreed.value;
+      writerFreed.value = free;
+      if (free && !was) ui.toast("另一处已关闭 —— 刷新本页即可继续游玩", "info");
     });
   }, WRITER_WATCH_MS);
 }
@@ -389,7 +394,12 @@ onMounted(() => {
    * 拦下第一笔写入时当场说一声,别让他以为存上了。
    */
   unsubscribeBlockedWrite = onBlockedSaveWrite(() => {
-    ui.toast("本页只读 —— 这一步没有保存,换到另一处继续吧", "warn");
+    ui.toast(
+      writerFreed.value
+        ? "本页仍是只读快照 —— 这一步没有保存,刷新后才会成为写者"
+        : "本页只读 —— 这一步没有保存,换到另一处继续吧",
+      "warn",
+    );
   });
   // PWA 版本更新:有新版就绪再亮「刷新」(注册在 main.ts;这里取回 registration 接管监听)
   if ("serviceWorker" in navigator) {

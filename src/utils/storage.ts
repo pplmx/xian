@@ -148,17 +148,32 @@ function hasSaveKeyLeftover(): boolean {
   });
 }
 
-/** 只删除本作键域并复核;待写队列与失败状态由调用方决定何时处理 */
+/**
+ * 只删除本作键域并复核;待写队列与失败状态由调用方决定何时处理。
+ *
+ * 删除过程中任何一档没清干净，都要把已经删掉的分片按快照恢复再回报失败：
+ * 否则清档返回 false，盘上却已少了几片，玩家按提示刷新只会看到更坏的半档（D4）。
+ */
 function clearOwnedSaveKeys(): boolean {
   if (writesBlocked) return false;
+  const backup = new Map<string, string | null>();
   for (const key of scanSaveKeys().keys) {
+    try {
+      backup.set(key, localStorage.getItem(key));
+    } catch {
+      return false;
+    }
+  }
+  for (const key of backup.keys()) {
     try {
       localStorage.removeItem(key);
     } catch {
       // 单键失败不阻断其余键,残留由下面的复核如实回报
     }
   }
-  return !hasSaveKeyLeftover();
+  if (!hasSaveKeyLeftover()) return true;
+  restoreOwnedSaveKeys(backup);
+  return false;
 }
 
 /** 写入后立刻读回;吞写、写错值或读失败都按「没落盘」处理 */

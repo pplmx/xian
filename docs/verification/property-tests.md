@@ -2171,7 +2171,7 @@ F14/F15 覆盖，称号 / 成就另有 `titleLadder`、`titleProgress`、`titleR
 | F30 | 灵根 / 五行 | **真缺陷，已修复（坏档）** | `player.sanitize()` 对 `linggen.roots[*].element` 只判 string，不判是不是 `ElementId`；`bogus` 修形后原样留下，人物页的 `ELEMENTS[root.element]` 与渡劫预览的 `ELEMENT_AFFINITY[el]` 取到 undefined 当场抛错 |
 | B16 | 悬赏 / 贡器 | **已修（视图整批同一版）** | `claimAllAuto` 先记 `board = bounty.orders`，逐单前板变即 break；回执改读 `claimWithReceipt` 实际入账，不再沿用旧单 reward |
 | B17 | 悬赏 / 贡器 | **已修** | `bounty.sanitize` 对 `kind==="pill"` 且 `pillDef(kindId)` 不存在的整张丢弃（与坊市货架同口径），单号重排 |
-| B18 | 主线 / 日课 | 边界（未修） | 满级换板当天，先以非满级领完常规 8 条、再突破到 20 境圆满，满级新增的 `d_soul` 仍可结算 —— 那一天实际领到 9 条 |
+| B18 | 主线 / 日课 | **已修（52821a09）** | `quests.daily.apex` 在换期那一刻定住当日板块；同日突破到满级不切板、不额外结算 `d_soul`；新日才按满级状态选板 |
 
 ### F30：坏档五行 id 不是 `ElementId`
 
@@ -8155,3 +8155,20 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   才按当下满级状态选板，满级板正常结算 `d_soul`。
 - 旧档无 `apex` 时退回当前 `atMaxRealm`（首次换期后落盘）；`setDailyState`
   保留 `apex`；`doneTiers` 的同期保留逻辑不变。
+
+## 第五十八批：暂停/重置/只读生命周期（第九轮审计 D1~D4）
+
+`lifecycleAuditResidual.spec.ts`（4 条）收口第九轮审计四条真缺陷：
+
+- **D1 暂停所有权**：`SettingsView` 所有暂停/恢复收进 `syncEnginePause()`：
+  `resetConfirm || importConfirm || importReading` 任一为真就保持挂起；读档途中
+  卸载置 `settingsDisposed` 并 resume，迟到的 onload 不再挂起引擎；关导入框
+  不会把仍开着的重置框放行。
+- **D2 只读页跨零点**：`rolloverDailyIfNeeded` 在 `saveReader` 为真时直接返回，
+  不再改 `quests.daily`、不再被写盘闸拦下后误报「这一步没有保存」。
+- **D3 席位空出横幅**：`startWriterWatch` 不再探到一次空出就停表，每拍按
+  `saveWriterFree()` 当下结论更新 `writerFreed`，只在 false→true 翻转时提示；
+  被拦下写入的 toast 在 `writerFreed` 为真时改说「刷新后才会成为写者」。
+- **D4 清档失败回滚**：`clearOwnedSaveKeys` 先快照整个本作键域；清不干净时把
+  已删分片恢复再回报 false，`resetGame` 的「清档没有执行」不再留下半档。
+  `clearSave.spec` 的枚举失效断言同步改为「已删分片回滚保留」。

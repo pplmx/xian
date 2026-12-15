@@ -2991,7 +2991,7 @@ bun run type-check（整仓）                      exit 0（并行任务删掉�
 | 7 | 天界页签朱点（试炼册） | `CelestialView.vue:741-748` | `!!daily && dailyDoneDay !== daily.day`；无题 / 未择道不亮 | 一致 |
 | 8 | 天界先手（今日天门） | `CelestialView.vue:642-704` | ready 报界名 / 赏 / 可行 / 掠过注记；done 报再炼去向；无题日不伪装成已做或可应 | 一致（不误报） |
 | 9 | 首页门径「今日天道未做」 | `HomeView.vue:513-516`、`:436` | `major >= WORLD_BREAK_MAJOR && daoPath && !!d && dailyDoneDay !== d.day`；无题日返回 false | 一致 |
-| 10 | 今日天道跨零点后 ≤30s 的旧题按钮 / 提示 / 朱点 / 总账 | `useToday.ts:32-35`；`TrialPanel.vue` / `CelestialView.vue` | 核心 `undertakeDaily` 先校验 `daily.day === todayNumber()`，返回 null、不扣不发并 toast「今日天道已换题,旧题作废」 | 既有边界 B90 复核 |
+| 10 | 今日天道跨零点后 ≤30s 的旧题按钮 / 提示 / 朱点 / 总账 | `useToday.ts:32-35`；`TrialPanel.vue` / `CelestialView.vue` | 核心 `undertakeDaily` 先校验 `daily.day === todayNumber()`，返回 null、不扣不发并 toast「今日天道已换题,旧题作废」 | 既有边界 B90 复核（第九轮注：a1c46216 已把窗口收紧为一个 tick，见 §七十六第 6 条） |
 | 11 | 今日天道应战按钮（跨日旧题窗口内） | `TrialPanel.vue:38-43`、`:915-918` | 旧题未完成时按钮仍可点 → 被核心拒绝；旧题已完成时按钮置灰；均为显示延迟，无资源变化 | 既有边界 B90（R7） |
 | 12 | 日课「未做」叠赏格 `得 ...` | `HomeView.vue:307` | 预览取当前 `playerTier()`，完成时 `grantReward` 也用当时 `playerTier()`（`progress.ts:111`） | 一致（预览） |
 | 13 | 日课「已成」叠赏格 `得 ...` | `HomeView.vue:380` | `rewardText(t.reward)` 用**此刻**层级（`progress.ts:181-183`），不是完成那一刻的实发额 | **真缺陷 65.1** |
@@ -2999,14 +2999,14 @@ bun run type-check（整仓）                      exit 0（并行任务删掉�
 | 15 | 日课进度环 / `N/8` / 两叠行号 | `HomeView.vue:255`、`:270-276`、`:294-390`、`:706-714` | 全读 `dailyRowsOf(dailyStateOf(quests.daily), quests.counters, player.atMaxRealm)`；`ordinal` 用原始序 | 一致 |
 | 16 | 日课自动领取 / 无「待领」态 | `progress.ts:355-374`、`:370` | `checkDaily` 先 `settleDailies` 再落账、`grantReward(def.reward, true)` 并发「日课已成」toast；`track` 每次都检查 | 一致（R7/既有 DR） |
 | 17 | 日课跨零点首笔 `track` | `progress.ts:386-403`、`:398` | `rolloverDailyIfNeeded()` 在 `inc` 之前；基准停昨日结束计数，本次只计今日，昨日未完成不发赏 | 一致（DR-1~DR-5 / R8） |
-| 18 | 首页日课卡在换期前（跨零点 ≤30s） | `HomeView.vue:687-714`（无 `today` 依赖）；`engine.ts:325-329` | `dailyRowsOf` 只读 `quests.daily`；周期换期每 30s 一次，`track` 时立即换期；换期前仍按昨日账算 | **边界 66.1** |
+| 18 | 首页日课卡在换期前（跨零点 ≤30s） | `HomeView.vue:687-714`（无 `today` 依赖）；`engine.ts:325-329` | `dailyRowsOf` 只读 `quests.daily`；周期换期每 30s 一次，`track` 时立即换期；换期前仍按昨日账算 | **边界 66.1（第九轮更正：a1c46216 后 HomeView 已 `watch(today)` 换期，只读页会改内存日课并触发 D2，见 §七十四/§七十六）** |
 | 19 | 满级换板（`d_break`→`d_soul`）当天 | `engineDailies.ts:42-57`、`stores/quests.ts:354-362` | 换板按调用时 `atMaxRealm` 选板，状态 `period`/`base` 沿用；当天换板可能多领一条 | 既有边界 B18（未改判） |
 | 20 | 坊市悬赏章首 / 账格 / 市桥图零态 | `ui/marketBounty.ts:46-76`；`MarketView.vue:942-947`、`:200-208`；`MarketArcade.vue:83` | 有单全交：`openBounties = 0` → 「本榜 已交完 · 换榜后可再接」、`total = ""`、市桥图「赏 已尽」；数字真值同为 0 | 一致（有单全交；空订单见 66.2） |
 | 21 | 坊市悬赏仍有未交单 | `ui/marketBounty.ts:62-75`、`MarketView.vue:200-208` | 章首仍「可交 N / M 单」；`detail` 有可一键交时报单数；与 `marketOverview` 同源 | 一致 |
 | 22 | 器魂「两处门径」章首 fact 与账格 total | `ui/soulLedger.ts:31-47`；`SoulsView.vue:187`、`:789` | 可凝为 0 → 「散 N 缕 · 暂无可凝」，账格 `total = ""` 由 `LedgerTally` 隐藏 `/0`；可凝 >0 时 `N/M` 与 `soulOverview` 同源 | 一致（已守） |
 | 23 | 名号 / 灵兽空态与双契总览 | `ui/titlesDesk.ts:41-70`；`TitlesView.vue:94`、`:345` | 0 持有指真实入口；>0 未佩 / 未伴才指谱；`nameBeastMeter` 夹取并 `complete` 只在总数 >0 且全收时为真 | 一致（已守） |
 | 24 | 名号行三态 / 灵兽行四态 | `ui/titlesDesk.ts:74-110`；`TitlesView.vue:649-655`、`:741-748` | 灵兽先判 `owned` 再判 `active`；名号先判 `worn` 再判 `owned`；正常档由 `player.sanitize()` 清未拥有 `titleId` | **边界 66.3**（helper 不对称） |
-| 25 | 响应式日号 `useToday` / 可起停日钟 | `composables/useToday.ts:20-35` | `useNow(30s)` 走 `useGameClock`，挂载起表、卸载收表、`enginePaused` 冻结；`createTodayClock` 供测试与非常规挂载点 | 一致（窗口见 B90；暂停冻结见 67.6） |
+| 25 | 响应式日号 `useToday` / 可起停日钟 | `composables/useToday.ts`（基线 `20-35`；a1c46216 起 `23-59`） | 基线 `useNow(30s)` 走 `useGameClock`、`enginePaused` 冻结；**a1c46216 后改为零点定时器 `createTodayClock`，不再读 `enginePaused`**（第九轮更正，见 §七十四 D2 / §七十六；`invariants.md` LM 组亦记该变化） | **口径已变（第九轮更正）**：原「暂停冻结」不再成立；当前暂停入口只在设置页（不挂 `useToday`），只读页跨零点会自行换期 → 第九轮 D2（§七十四 / §七十六） |
 
 ## 六十五、真缺陷（新发现，已先报告 Lead，未擅自改产品）
 
@@ -3109,6 +3109,8 @@ TrialPanel.vue:534  !endgame.daoPath → 先择道途
 
 ### 66.1 跨零点后首页日课卡在换期前仍报昨日全清
 
+> **第九轮更正（HEAD `83a47b1e` / a1c46216 之后）**：本节「首页无 `today` 依赖」与「只读页不换期」均已被 `a1c46216` 改动。现在 `HomeView.vue:511-540` 用 `useToday()` 并 `watch(today, { immediate: true })` → `rolloverDailyIfNeeded()`：在线时跨零点即换期（B90 已在第五十二/五十五批收紧，§66.1 原「≤30 秒窗口」不再适用），只读页上该 watch 同样运行，会改内存日课并触发被拦下写入提示 → **第九轮 D2**（§七十四）。本节的 30 秒边界只作为基线 `5b51e4de` 的历史记录保留（更正见 §七十四 / §七十六）。
+
 `HomeView.vue:687-714` 的 `dailyRows` 只依赖 `quests.daily` / `quests.counters` /
 `player.atMaxRealm`，**不依赖 `today`**。在线时周期换期每 30 秒一拍
 （`engine.ts:325-329`），`track` 时先换期（`progress.ts:398`），故正常在线窗口
@@ -3181,6 +3183,8 @@ label: "未结缘" }`。真 Pinia 中 `player.setTitle(TITLES[0].id)` 也是无�
 
 ### 66.4 既有边界 B90 复核仍成立
 
+> **第九轮更正**：a1c46216 已改用零点定时器并把跨零点窗口收紧为一个 tick（第五十二/五十五批），此处「30 秒窗口」仅作基线历史记录；由此带来的只读页换期问题见第九轮 D2（§七十四/§七十六）。
+
 `useToday.ts:32-35` 走 `useNow(30s)`，跨零点后 ≤30s 内界面仍可能拿着昨日
 `daily`（显示昨日题、朱点、总账、按钮可点性都不刷新）；核心已由 F84 在
 `undertakeDaily` 入场拒绝旧题（本次 R7 复核），不扣道源、不发赏、不写完成日。
@@ -3247,11 +3251,9 @@ tallyValue 0 / total "" / tallyUnit 单可交 / detail "本期已交完 · 换�
 
 ### 67.6 `useToday` 的暂停冻结与无道途 / 无题日分支：不是缺口
 
-`useToday` 经 `useNow` 走 `useGameClock`，`enginePaused` 时冻结（`useNow` /
-`useGameClock` 的注释与 `useGameClock.spec`）；重置 / 导入确认期间不切题是设计。
-`createTodayClock` 可独立起停、默认 30s、供测试与非常规挂载点，不等同于组件日钟；
-当前无非测试消费点，不按缺陷。未择道途时 `undertakeDaily` 静默返回 null 是既有
-B91，界面不展开今日天道入口（`daily` 本身为 null），不可达。
+> **第九轮更正**：本小节原表述「`useToday` 经 `useNow` 走 `useGameClock`、`enginePaused` 冻结」只对基线 `5b51e4de` 成立。`a1c46216` 起 `useToday()` 直接用 `createTodayClock`（零点定时器 + `visibilitychange` 对齐），**不再读 `enginePaused`**；`invariants.md` LM 组已记为「暂停语义的变化（观察）」。当前暂停入口只有设置页（重置 / 导入确认框），那里不挂 `useToday`，故暂停期间观察不到切题；但只读页的 `HomeView` 会随日钟换期并触发 **第九轮 D2**（§七十四），原「暂停冻结是设计」的结论作废。
+
+后半（无道途时 `undertakeDaily` 静默返回 null 是既有 B91，界面不展开今日天道入口（`daily` 本身为 null），不可达）仍成立。
 
 ### 67.7 观察：`TrialPanel` 的「赏 N」单位省略
 
@@ -3523,5 +3525,640 @@ dailyRewardTier.spec.ts  按 v-for 片段定位未做 / 已成两叠，不再全
    - 66.1 首页日课卡可考虑依赖 `useToday()`（在线窗口与 B90 同灭）；只读页是否保快照需产品裁决。
    - 66.2 `bountyDeskFields` 若要区分空订单，应把订单张数并入它的输入（不要在视图再拼一套）。
    - 66.3 `titleEntryState` 可向 `petEntryState` 对齐先守 `owned`（F31 的 helper 侧防线）。
-4. **不改**：无题日数据事实（2027-06-26 / 2030-01-09）、`useToday` 暂停冻结、
-   `TrialPanel` 的「赏 N」单位省略、B18/B20/B91 既有边界。
+4. **不改**：无题日数据事实（2027-06-26 / 2030-01-09）、`TrialPanel` 的「赏 N」单位省略、
+   B18/B20/B91 既有边界。原列在这里的「`useToday` 暂停冻结」已随 `a1c46216` 失效，
+   见第九轮 §七十四 D2 与 §七十六。
+
+# 第九轮：暂停 / 重置 / 导入 / 切后台生命周期与回执同源审计（基线 HEAD `83a47b1e`）
+
+本轮只读审计：专查重置 / 导入确认期的引擎暂停口径（修为 / 灵气 / buff / 离线结算 / 倒计时），
+切后台 / 页面隐藏再回来（`visibilitychange` / `pagehide`）与 `enginePaused` 的交互，只读页 /
+迟到只读 / 席位空出横幅（B41 修复后），以及重置 / 导入完成后的 toast / 落盘 / 回滚。
+产品源码未改；本文件是本任务唯一仓库改动；临时探针跑完已删；不提交 git。
+
+审计期间 Lead 已在主工作区并行修复 D1~D4（工作区里的 `README.md`、`docs/development.md`、
+`docs/verification/property-tests.md`、`scripts/test-report.mjs`、`src/App.vue`、
+`src/core/progress.ts`、`src/utils/storage.ts`、`src/views/SettingsView.vue` 与未跟踪的
+`src/core/lifecycleAuditResidual.spec.ts` 均非本任务所写）。本报告的基线读数、行号与探针
+读数按 HEAD `83a47b1e`（干净基线）记录；D1~D4 已报 Lead，由 Lead 的修复提交收口。截至本报告
+写入，HEAD 仍为 `83a47b1e`（Lead 的 D1~D4 修复尚未提交，位于工作区），最终状态以修复提交后的
+HEAD 为准。
+
+## 七十一、结论摘要（第九轮 · 暂停 / 重置 / 导入 / 切后台）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（已报 Lead，由修复提交收口） | 4 | D1 暂停所有权（异步读档 / 卸载 / 叠开确认框）；D2 只读页跨零点误写与误报；D3 席位空出横幅闩锁；D4 清档失败无回滚且回执称「清档没有执行」 |
+| 边界 / 既有登记复核 | 5 | B22 暂停=时间停止（照旧）；B37 盖章异步（照旧）；B41 迟到只读收尾（已复核通过）；只读页快照钟仍走墙钟（观察）；迟到只读 fail-open 已刷出的写无法撤回（B31/B41 取舍） |
+| 误报排除 / 已守复核 | 8 类 | 暂停期间修为/灵气/buff/离线结算/倒计时口径；重置/导入确认关闭路径；导入原子回滚与共享收尾；只读页 store 闸与启动修形；B41 迟到只读三件套；B41 横幅 role/保守 `false`；写者页日钟；`useToday` 当前暂停入口无消费者 |
+
+四条真缺陷的共同形状是**「生命周期 / 所有权没有跟着异步或平台状态走」**：
+
+```text
+D1  暂停落在「一次读文件动作」上，而不是「当前有几个确认框 / 在读档状态」上
+D2  a1c46216 换了日钟口径（不再读 enginePaused），只读页的 HomeView 却继续替它换期
+D3  席位探测把一次瞬时 query 结果闩锁成终态 writerFreed，之后不再与锁状态对账
+D4  清档失败与导入失败不对称：导入有快照回滚，清档失败已经删掉的分片不恢复，回执却说没执行
+```
+
+## 七十二、口径与覆盖
+
+```text
+暂停入口    SettingsView 重置确认 openReset / closeReset / confirmReset
+            SettingsView 导入 onFilePicked（pause 在读文件之前）/ closeImport / confirmImport
+            WelcomeView 导入 onFilePicked（pause 在 onload 内）/ 失败 resume / 成功重载
+引擎暂停    engine.pause（stampActive + setEnginePaused）/ engine.resume（shiftWallClocks + setLast*）
+            tick 在 enginePaused 时只推平 lastTickAt；useNow / useGameClock / useGameNow 判 enginePaused
+            useToday 单独走 createTodayClock（a1c46216 起不再读 enginePaused）
+可见性      engine onVisibility hidden（未暂停才 stampActive）/ visible（tickSafe）
+            engine onUnload（beforeunload：stampActive + flush）
+            storage pagehide / beforeunload / visibilitychange hidden 各自 flushSaveWrites
+只读页      main.ts 先 acquireSaveWriterRole → blockSaveWrites；App：
+            saveReader 初始 true 时 repairReaderSaveShape + startWriterWatch
+            迟到只读 watch(saveReader) → onLateReadonly（B41 三件套）
+            writerFreed 3 秒轮询 saveWriterFree；横幅 / 被拦下写入 toast
+重置导入    resetGame / reloadGame / finishSaveImport；clearAllSave / applyImportPayload
+            importSaveText / inspectImportText / validateImportPayload
+时钟口径    gameNow() 冻结、pauseElapsedMs、13 项在途时限顺延、useNow 暂停冻结
+```
+
+覆盖的源码面：`src/App.vue`、`src/main.ts`、`src/views/{SettingsView,WelcomeView,HomeView,CelestialView}.vue`、
+`src/components/common/{BaseModal,ExitConfirmDialog,ToastHost}.vue`、`src/ui/modalStack.ts`、
+`src/core/{engine,enginePause,save,singleWriter,progress}.ts`、`src/composables/{useToday,useNow,useGameClock,useGameNow,useReturnSettle}.ts`、
+`src/stores/{quests,market,bounty,apprentice,game,cultivation,player,adventure}.ts`、`src/utils/storage.ts`。
+
+先查档案：`docs/verification/invariants.md` 的第十组 B21/B22、第十五组 B34–B38、第十六组
+B39–B41、LM 组（`useToday` 语义变化观察）；`docs/verification/property-tests.md` 第十组
+（平台暂停）、第十五组（启动链 / 可见性）、第二十二批（B34/B35 收尾）、第五十二批
+（B90 日钟零点定时器）；本文件第五轮 / 第六轮 / 第七轮 / 第八轮相关条目。已登记项不重报。
+
+## 七十三、审计表
+
+行号按基线 HEAD `83a47b1e` 核对。`判定` 列：真缺陷 / 边界 / 已守 / 误报排除 / 观察。
+
+| # | 界面 / 生命周期动作 | 源码位置 | 判定与结算侧 | 结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 重置确认打开时暂停 | `SettingsView.vue:805-808`；`engine.ts:354-360` | `engine.pause()` 先 `stampActive(now)` 再 `setEnginePaused(true)`；暂停期间 tick 早退（`engine.ts:191-195`） | 一致（B22 取舍） |
+| 2 | 重置取消 / 关闭 / Esc / 返回键 / 卸载 | `SettingsView.vue:810-813`、`:824-827`；`BaseModal.vue` close 栈；`ExitConfirmDialog.vue` | 可关弹窗经 `closeTopModal()` 关闭后触发 `closeReset()` → `engine.resume()`；卸载时 `resetConfirm` 为 true 也 resume | 一致 |
+| 3 | 重置失败（只读 / 存储拒绝） | `SettingsView.vue:815-821`；`save.ts:265-281`；`storage.ts:909-927` | `clearAllSave()` 返回 false → 不 stop / 不 seal / 不 reload；调用方关框 + resume + toast「清档没有执行…请刷新后重试」 | **真缺陷 D4**（失败已删分片不回滚；只读页刷新建议错） |
+| 4 | 导入选档：读文件前先暂停 | `SettingsView.vue:833-840` | `engine.pause()` 在 `reader.readAsText(file)`（864）之前；此时无确认框、无读档提示 | **真缺陷 D1**（异步读档期的暂停无主） |
+| 5 | 导入有效档 `onload` 打开确认框 | `SettingsView.vue:840-857` | 有效档只置 `importConfirm = true`，不 resume；只读确认框期间暂停 | 一致（挂载中）；卸载后 onload 写到死实例 → D1 |
+| 6 | 导入无效档 / 读失败恢复 | `SettingsView.vue:850-854`、`:860-863` | 无效档与 `reader.onerror` 都会 `engine.resume()`；无 `reader.onabort` | 一致（挂载中）；`onabort` 与卸载后回调未收口 → D1 |
+| 7 | 导入确认关闭 / 失败 / 成功 | `SettingsView.vue:870-889`；`save.ts:305-311` | 取消 / 导入失败：关框 + resume；成功：关框 + `finishSaveImport()`（toast → seal → 800ms reload），保持暂停到重载 | 一致（成功路径）；与重置框叠开时 `closeImport` 无条件 resume → D1 |
+| 8 | 导入确认框打开的暂停口径 | `SettingsView.vue:839-889`；`engine.ts:354-370` | 确认期间不结算、不写档；取消时按暂停时长顺延 13 项时限，不补离线 | 一致（B22） |
+| 9 | 导入完成后 toast / 封存 / 重载顺序 | `save.ts:305-311`；`ToastHost.vue:38-40`；`importCorruption.spec.ts:420-447` | `notify` → `sealStorageWrites()` → `setTimeout(reloadGame, 800)`；toast 层 z-70 高于弹窗 z-50，欢迎页弹窗未关也看得见 | 一致（已守） |
+| 10 | 导入失败原子回滚 | `storage.ts:859-907` | 先快照本作键域 + pending + 写盘失败状态；清不干净或写入失败都恢复旧档；失败文案分「原档已保留 / 恢复失败」 | 一致（已守，与 D4 对照） |
+| 11 | 只读页导入 / 清档 | `storage.ts:152-153`、`:352-355`；`save.ts:265-267` | `assertWritable` 拦导入并抛「本页为只读」；`clearOwnedSaveKeys` 见 `writesBlocked` 即返回 false → `resetGame` false | 一致（无破坏）；回执文案见 D4 |
+| 12 | 暂停期间的修为 / 灵气 / buff | `engine.ts:188-195`、`:354-393`；`cultivation.ts:236-239`；`player.ts:1579-1610` | 暂停时 tick 不 advance；修为 / 灵气增量为 0；buff / 卦 / 区域事件 / 突破准备 / 顿悟冷却 / 镇压 since / 区域战绩 / 历练会话 / 妖气复聚 / 待决际遇 / 两个早期窗口共 13 项一起顺延 | 一致（既有 `platformPauseFuzz` 覆盖） |
+| 13 | 暂停后的离线结算口径 | `engine.ts:362-370` | `resume()` 只顺延时限并重置 `lastTickAt` / `lastStampAt`，不调用 `settleOffline`；暂停时长不计离线 | 一致（B22 登记：暂停=时间停止，产出 0） |
+| 14 | 暂停期间的倒计时 UI | `useNow.ts:5-12`；`useGameClock.ts:22-30`；`useGameNow.ts:56-76` | `useNow` / `gameClock` / `useGameNow` 都判 `enginePaused`，暂停冻结；`gameNow()` 冻在暂停那一刻 | 一致（`enginePause.spec` / `useGameClock.spec`；本轮探针 P1 复核） |
+| 15 | `useToday` 在暂停期间的行为 | `useToday.ts:23-59`；`HomeView.vue:511`、`:533-540`；`CelestialView.vue:534` | a1c46216 起改用 `createTodayClock`，**不读 `enginePaused`**；当前暂停入口 SettingsView 不挂 `useToday`，正常重置/导入流程观察不到切题 | **口径已变**：第八轮 §67.6 / 表 #25 已更正；只读页问题见 D2 |
+| 16 | 只读页初始启动：不启引擎但跑修形 | `App.vue:418-421`；`save.ts:74-86`；`storage.ts:301-335` | `repairReaderSaveShape()` 走同一条 `sanitizeOfflineInputs()`，`withBlockedSaveNoticeMuted` 静音修形引起的拦截通报 | 一致（B34 已守） |
+| 17 | 只读页按墙钟结算的 store 闸 | `market.ts:182`、`:250`；`bounty.ts:123`；`apprentice.ts:189`、`:207` | 只读页不换货架 / 不换悬赏 / 不自售寄卖 / 不白送不收徒；`settleReturn` 照调但四道闸各拦 | 一致（`readOnlySettle.spec`） |
+| 18 | 只读页 HomeView 跨零点换期 | `HomeView.vue:533-540`；`progress.ts:382-389`；`quests.ts:370-397`；`storage.ts:337-340`；`App.vue:391-393` | `watch(today, { immediate: true })` 无条件调 `rolloverDailyIfNeeded()`；只读页仍改内存 `quests.daily`，持久化被闸拦下 → 通知 `onBlockedSaveWrite` → toast「本页只读 —— 这一步没有保存,换到另一处继续吧」 | **真缺陷 D2**（跨零点误写 + 误报「这一步」） |
+| 19 | 只读页的倒计时 / 到期读数 | `useNow.ts:5-12`；`useToday.ts:23-59`；`faceWall.ts:167-172`；`earlyGameService.ts:256-258` | 只读页 `enginePaused` 为 false，`gameNow()` = `Date.now()`；倒计时照走，`isRetreating()` / `activeDivination()` / `heartDemonSpan()` 等按墙钟到期，而 store 快照永不结算 | **边界**：只读的是「写」，钟仍走；是否冻结为快照需产品裁决（详见 §七十五） |
+| 20 | 迟到只读 B41 收尾 | `App.vue:361-369`；`singleWriter.ts:105-108`；`writerRoleFuzz.spec.ts:297-309` | `watch(saveReader)` 翻 true 后 `engine.stop()` + `repairReaderSaveShape()` + `startWriterWatch()`；写盘此前已被 `blockSaveWrites()` 封住 | 一致（B41 修复复核通过） |
+| 21 | 席位空出横幅状态与文字 | `App.vue:67-86`、`:344-355`；`singleWriter.ts:134-143` | `saveWriterFree()` 瞬时答复 true 即置 `writerFreed = true` 并清表；之后不再复查、全文件无 `writerFreed = false`；横幅/ toast 永久写「另一处已关闭 —— 刷新本页即可继续游玩」 | **真缺陷 D3**（写者刷新间隙 / 新写者占回后横幅仍闩锁） |
+| 22 | 席位空出后的被拦下写入提示 | `App.vue:391-393` | 回调固定 toast「本页只读 —— 这一步没有保存,换到另一处继续吧」，不读 `writerFreed`；席位已空出/另一处已关闭时仍叫玩家「换到另一处」 | **真缺陷 D3**（与横幅两本账） |
+| 23 | 写者刷新空隙与只读页锁轮询 | `main.ts:26-32`；`singleWriter.ts:134-143`；`App.vue:347-354` | 写者卸载释放锁 → 新页面加载后才 `acquireSaveWriterRole`；间隙内 `locks.query()` 无本锁，`saveWriterFree()` 返回 true；只读页每 3s 轮询可撞上 | 可达（桌面多标签 / Electron 双窗 / PWA + 浏览器；慢机冷重载更明显） |
+| 24 | `visibilitychange` hidden 时盖章 / 刷盘 | `engine.ts:131-141`；`storage.ts:463-467` | hidden 时 storage 先 flush；engine 若未暂停先 `stampActive` 再 flush；暂停时不盖章但 flush 已有队列 | 一致；新盖章落盘时序见 B37（已知） |
+| 25 | 暂停状态下的切后台 / 回前台 | `engine.ts:131-141`、`:191-195`、`:354-393` | 暂停时 hidden 不更新 `lastActiveAt`；回前台 `tickSafe` 仅推平 `lastTickAt`；取消暂停按完整墙钟暂停时长顺延 13 项时限 | 一致（B22 既有：暂停=时间停止） |
+| 26 | 未暂停切后台超过 120s 再回来 | `engine.ts:133-140`、`:224-234`；`offline.ts:142-171` | hidden 盖 `lastActiveAt`；回前台 dt > `OFFLINE_MIN_SECONDS` → 先换日再 `settleOffline`；离线期间不记 `totalPlaySec` | 一致（既有 `offline*` / `engineTick` 覆盖） |
+| 27 | hidden / beforeunload 盖章与同一拍 flush | `engine.ts:134-137`、`:143-146`；`storage.ts:457-462`；`startupChainFuzz.spec.ts:525-580` | persist 订阅走 Vue 调度器（异步），同一拍 sync `flushSaveWrites()` 写不到刚盖的新戳；盘上最多落后一个 `ACTIVE_STAMP_MS`（5s）；方向安全 | **边界 B37**（已登记，不重报） |
+| 28 | 迟到只读的 fail-open 写窗 | `singleWriter.ts:86-125`、`:105-108`；`storage.ts:337-344` | 500ms 超时先按写者放行；若迟到 null 前已有写入被 5s 定时器刷出，`blockSaveWrites()` 只能清队列、撤不回已写分片 | **边界**（B31/B41 fail-open 取舍；正常迟到远小于 5s） |
+| 29 | 导入确认框打开时用户切后台 | `SettingsView.vue:839`；`engine.ts:131-141`、`:354-370` | 暂停期间 hidden 不盖章；回前台暂停保持；超长隐藏后不产生离线；B22 的两难仍然成立 | 一致（B22 边界，不重报） |
+| 30 | Android 返回键 / Esc 关闭重置与导入确认框 | `BaseModal.vue:128`、`:246-260`；`ExitConfirmDialog.vue:64-77`；`SettingsView.vue:507`、`:553` | 可关顶层经 `closeTopModal()` emit close → `closeReset` / `closeImport` → resume；不可关顶层由 B40 修复挡住返回 | 一致（B40 修复复核） |
+| 31 | 欢迎页导入失败 / 成功 | `WelcomeView.vue:190-207` | `onload` 内 pause → 失败 toast + resume；成功 `finishSaveImport()` 共享重载；未监听 `reader.onerror`（SettingsView 有） | 失败路径无引擎泄漏；读失败静默 → 观察（§七十五） |
+| 32 | 重置成功收尾 | `save.ts:265-281`；`saveRoundTrip.spec.ts:396-448` | 清档成功后才 stop → seal → 内存 `started=false` → reload；失败不 stop / 不 seal / 不 reload | 一致（既有判据；失败盘面见 D4） |
+
+## 七十四、真缺陷（已报 Lead，由修复提交收口）
+
+D1~D4 均为**只读审计发现后先报 Lead**、Lead 已确认按真缺陷收口并由 Lead 在工作区修复；本任务未改产品源码。
+下列行号与读数按基线 HEAD `83a47b1e`；修复后行为以 Lead 的提交与 `lifecycleAuditResidual.spec.ts` 为准。
+
+### 74.1 D1 暂停所有权：SettingsView 异步读档与叠开的确认框
+
+**界面 / 生命周期。** 设置页导入选择文件后，`onFilePicked` 在**读文件之前**就暂停引擎：
+
+```text
+SettingsView.vue:839   engine.pause();              ← 此时没有任何确认框、没有「已暂停」提示
+SettingsView.vue:840   reader.onload = () => {
+  840-857   有效档：只置 importConfirm = true（856），不 resume
+  850-854   无效档：toast + pendingImport=null + engine.resume()（853）
+};
+SettingsView.vue:860-863  reader.onerror：toast + engine.resume()
+SettingsView.vue:864       reader.readAsText(file)
+SettingsView.vue:824-827  onUnmounted：仅 if (resetConfirm.value || importConfirm.value) engine.resume()
+```
+
+`engine.pause()` 本身无计数（`engine.ts:355-360`：`if (enginePaused.value) return`）。全仓
+`engine.resume()` 只有 8 处：`SettingsView.vue:812/819/826/853/862/873/884` 与
+`WelcomeView.vue:203`。读档途中发生下列任一情形，暂停就失去配对：
+
+```text
+① 组件在读档完成前卸载（路由切换 / 安卓返回）；
+   有效档 onload 之后才到：importConfirm 写在已卸载组件的死 ref 上，
+   不会渲染确认框、也不会走 closeImport/confirmImport 的 resume
+   → enginePaused 永远 true；无弹窗、无横幅解释；engine.tick 停在 191-195；
+     useNow / useGameClock / useGameNow 全冻；玩家仍在操作页面但修为/灵气/倒计时停摆
+② 读档期间又点开重置确认框：openReset 的 engine.pause() 因已暂停而 no-op；
+   之后无效档 onload（853）、reader.onerror（862）或 closeImport（873）任一 resume
+   → 重置确认框还开着，引擎已恢复推进
+③ FileReader.onabort 未处理；读档被中止时同样停在暂停态；组件已卸载后，
+   无效档 onload 还会在别的页面上补一条迟到 toast
+```
+
+**可达性。** 路由离场有过渡（`style.css:4199-4227` 约 0.16~0.24s；`reduce-motion` 把
+transition 压到 0.01ms）——低端 WebView / 大备份读得比离场慢，或开了减少动效后快速
+切页/按安卓返回即可撞上；安卓返回键经 `ExitConfirmDialog` 走 `router.push`，不弹确认。
+读档期间页面没有弹窗，`清空存档` 按钮可直接点开重置框，情形 ② 同理。
+
+**修复建议（供 Lead 参考）。** 暂停的所有权不应落在「一次异步读文件」上：可把暂停改为
+按当前打开的确认框 / 读档状态派生（或给 pause 加理由计数），读档成功后再进入确认框暂停；
+`onload` / `onerror` / `onabort` 都检查组件是否仍挂载；`onUnmounted` 取消在途读档并释放
+属于自己的那份暂停；不要让关闭一扇确认框无条件 resume 另一扇仍在的确认框。
+
+### 74.2 D2 只读页跨零点误写：`useToday` 口径变更 + HomeView 换期未守只读
+
+**口径变化。** `a1c46216` 把 `useToday()` 从 `useNow(30s)`（经 `useGameClock`，判
+`enginePaused`）换成 `createTodayClock` 的本地零点一次性定时器（`useToday.ts:23-59`），
+不再读 `enginePaused`，也不读 `saveReader`。`invariants.md` LM 组已把这点记为
+「暂停语义的变化（观察）」。
+
+**误写链。** `HomeView` 挂载时拿到 `today = useToday()`（`HomeView.vue:511`），并立刻挂
+一个 `watch(today, { immediate: true })`（`533-540`）：
+
+```text
+HomeView.vue:536   rolloverDailyIfNeeded();
+progress.ts:382-389  if (quests.daily.date !== today) quests.rolloverDaily(today, ...)
+quests.ts:370-397    daily.value = { ...next, doneTiers: ..., apex: ... }（改内存）
+```
+
+这条链**没有任何 `saveReader` / `engine` 判断**。在只读页（多标签的后来者）上：
+
+```text
+跨零点 / 从后台恢复可见 / 挂在首页跨过零点
+  → HomeView watch(today) 调 rolloverDailyIfNeeded()
+  → 只读页内存里的日课板翻到今日（本页永远写不回去）
+  → persist 订阅把 quests 排进 THROTTLED_STORAGE.setItem
+  → writesBlocked=true 拦下 → announceBlockedWrite（storage.ts:301-307）
+  → App.vue:391-393 toast「本页只读 —— 这一步没有保存,换到另一处继续吧」
+```
+
+玩家并没有做任何操作，却被提示「这一步没有保存」；而且这次后台写入会占用
+`BLOCKED_NOTICE_WINDOW_MS`（5s）窗口，紧接着的真操作可能被静默压掉提示。此外只读页
+的 `HomeView` 挂载时若存档里的 `daily.date` 落后（次日打开）也会跑 `immediate` 那次
+换期；是否弹 toast 取决于异步路由分块加载与 `withBlockedSaveNoticeMuted` 的 0ms 窗口
+先后，跨零点那次则稳定在窗口之外。
+
+**实测。** 探针 P2（真 Pinia + 真持久化插件 + `saveReader=true` + `blockSaveWrites()`）：
+先把日课板种到 `2000-01-01`，再调 `rolloverDailyIfNeeded()` —— 日课板变今日，订阅者
+收到 `xuanshu.quests` 被拦下的通报；探针 P5：`engine.pause()` 期间用假时钟跨本地零点，
+`createTodayClock` 的日号照翻（`enginePaused` 仍为 true）。
+
+**可达性。** 正常多标签：只读页停在首页过夜，或隐藏跨零点后回前台。无需坏档，也不依赖
+用户操作。当前其它页面（如 `CelestialView`）只把 `today` 用于派生今日题，不会改 store；
+`SettingsView` 的暂停期间不挂 `useToday`，所以这一条目前实际落在只读页，而非重置/导入
+确认框期间。
+
+**修复建议（供 Lead 参考）。** 让 `HomeView` 的自动换期/日钟对只读页不生效（或只读页
+保持快照语义，按第八轮 §66.1 的建议）；若要保留「跨零点只读页也显示今日板」，至少不应
+触发「这一步没有保存」的玩家操作通报，并明确暂停时 `useToday` 的冻结口径（`invariants`
+LM 组已留待产品裁决）。
+
+### 74.3 D3 席位空出横幅闩锁
+
+`startWriterWatch()`（`App.vue:344-355`）的逻辑是：
+
+```text
+每 3s: saveWriterFree().then((free) => {
+  if (!free) return;
+  writerFreed.value = true;                  ← 终态闩锁
+  clearInterval(writerWatch);                ← 停表，之后永不复查
+  ui.toast("另一处已关闭 —— 刷新本页即可继续游玩", "info");
+});
+```
+
+`saveWriterFree()`（`singleWriter.ts:134-143`）只回答「这一刻 `locks.query()` 的 held +
+pending 里有没有本锁」，**没有记忆、没有身份**。正常时序：
+
+```text
+写者持锁                         → false
+写者关闭 / 刷新（锁释放，新页尚未取锁） → true  → App 置 writerFreed=true 并停表
+另一个标签页刷新 / 新开一页取锁   → false → 但 App 已不再轮询，横幅仍是「另一处已关闭」
+```
+
+写者页刷新冷重载（HTML 解析 + 模块执行 + `main.ts` 顶部 await）在慢机/移动端可持续数百
+毫秒到数秒，而只读页每 3s 探一次，有实际概率撞上这个空窗；另一种更简单的复现是写者
+关闭后只读页横幅已显示「另一处已关闭」，玩家在别处重新打开游戏成为新写者，旧只读页
+仍永久声称席位空着。此时点「刷新本页」只会再次变成只读页（与 `singleWriter.ts:128-133`
+「宁可不提示，也不要让玩家以为刷新就能写」的注释相悖）。
+
+`writerFreed` 在全文件只有 `= true` 一处（`App.vue:350`），没有任何回拨。与此同时
+`onBlockedSaveWrite` 的提示（`App.vue:391-393`）也不看 `writerFreed`，席位已空出后仍说
+「换到另一处继续吧」——横幅说刷新，toast 说去另一处，两处回执对不上实际锁状态。
+
+**实测。** 探针 P3：用真 `saveWriterFree()` 对一套假 `LockLike` 走 `held → [] → held`，
+结果为 `false → true → false`；源码检查确认 `App.vue` 无 `writerFreed.value = false` 路径，
+被拦下 toast 文案不含 `writerFreed` 分叉。
+
+**修复建议（供 Lead 参考）。** `writerFreed` 不应是终态闩锁：至少在写者席位重新被占时
+能回到「已在另一处打开」，或在 `visibilitychange` 恢复可见 / 刷新前重新查询；探测表
+不必只探到第一次 true 就停掉。被拦下提示应与横幅同源（席位空出后改为指「刷新本页」）。
+
+### 74.4 D4 清档失败无回滚，回执称「清档没有执行」
+
+清档与导入是同一页的两种不可逆动作，但失败时的处理不对称：
+
+```text
+storage.ts:152-162  clearOwnedSaveKeys()
+  for (key of scanSaveKeys().keys) try { localStorage.removeItem(key) } catch {}
+  return !hasSaveKeyLeftover();
+  ← 单键失败不阻断其余键；可能已删掉一部分，最后的复核才返回 false
+
+storage.ts:909-927  clearAllSave()
+  if (!clearOwnedSaveKeys()) return false;   ← 已经删掉的分片不恢复
+  dropPendingWrites(); ...
+
+save.ts:265-281     resetGame()
+  if (!clearAllSave()) return false;         ← 一样不回滚
+
+SettingsView.vue:815-821 confirmReset()
+  if (resetGame()) return;
+  resetConfirm.value = false;
+  engine.resume();
+  ui.toast("清档没有执行 —— 本页可能只读,或浏览器拒绝改动存档。请刷新后重试。", "warn");
+```
+
+对比导入：`applyImportPayload`（`storage.ts:859-907`）在清空前 `snapshotOwnedSaveKeys()`，
+失败时 `restoreOwnedSaveKeys(backup)` 并恢复 pending / 写盘失败状态，文案区分
+「原档已保留」与「恢复失败」。清档失败则只回报 false。
+
+**实测（探针 P4，真 `resetGame` / `clearAllSave` + 内存 localStorage 桩）。**
+
+```text
+① 两个分片：player 删除成功、game 的 removeItem 被 WebView 静默吞掉（不移除）
+  → resetGame() = false；reload 未调用；disk 上 player 已消失、game 仍在
+② Storage 枚举失效（key() 在 length 内返回 null，另有无关 blog.draft 撑住 length）
+  → 已知分片 player/game 全被删掉；但 resetGame() = false（枚举不完整按失败回报）；
+    disk 上 player/game 均不存在；reload 未调用
+```
+
+**后果与文案。** 玩家按 toast 的「请刷新后重试」刷新时，已经被删掉的分片不会恢复；
+若页面不刷新，`resetGame` 失败后 `engine.resume()` 会让心跳继续，但**只有发生变更的
+store 会重新落盘**——被删且之后没再变更的分片（如未动的 `inventory` / `settings` /
+`lore`）会静默缺失，下次启动读到半档。第二行「分片全清掉了却回报 false」更直接地
+让回执与盘面相反。只读页上同一句 toast 还建议「请刷新后重试」，但只读页刷新不会变成
+写者（与顶部横幅的「另一处已关闭才刷新」相矛盾）；三种失败原因（只读 / 拒绝删除 /
+枚举不完整）共用同一句「可能只读，或浏览器拒绝」，也无法让玩家采取正确动作。
+
+**修复建议（供 Lead 参考）。** 清档失败应像导入一样在破坏性删除前留下快照并在失败时
+恢复（或把 `clearOwnedSaveKeys` 的删除也做成先快照、删不干净就回滚）；回执需区分
+只读 / 存储拒绝 / 枚举不完整，只读页不应建议「刷新后重试」。既有
+`src/utils/clearSave.spec.ts` 的「Storage 枚举失效时，已知分片仍应尽力删除」钉的是旧
+「尽力删除不回滚」口径，随 D4 修复需同步改判据（本轮在并行修复工作区跑该 spec 时
+该断言已因 `clearOwnedSaveKeys` 改动而变红，见 §七十八）。
+
+## 七十五、边界与既有登记
+
+### 75.1 B22（既有，不重报）：暂停 = 时间停止，离线产出为 0
+
+`engine.pause()` 期间修为 / 灵气不增、tick 不写档；取消时 13 项在途时限全部按暂停时长顺延，
+buff 保留；同一段墙钟若不暂停、页面冻结超过 120s 则走离线结算（`platformPauseFuzz.spec.ts`
+的 B22 两条；本轮复跑全绿）。设置页重置 / 导入确认打开时切后台两小时，回来的口径仍是
+「时间停止」：buff 还剩原来的量、修为 +0 —— 这是已登记的产品取舍，不按缺陷重报。
+
+### 75.2 B37（既有，不重报）：hidden / beforeunload 的盖章异步落盘
+
+`engine.ts:131-146` 注释写「盖完时间戳再刷盘」，但 persist 订阅经 Vue 调度器异步执行：
+同一拍同步 `flushSaveWrites()` 只写已入队分片，新 `stampActive` 最多落后一个
+`ACTIVE_STAMP_MS`（5s）才落盘（`startupChainFuzz.spec.ts:525-580` 的 B37 两条钉住）。
+方向安全：下次归来把这 ≤5s 算离线（略多给挂机收益），不会把缺席算进 `totalPlaySec`。
+本轮复核未改判；注意它叠加 B22 时，长时间暂停后页面被系统丢弃的最后一次盖章仍可能
+落在磁盘旧值（`lastActiveAt` 还是暂停起点），下次启动把这段算作离线的具体幅度取决于
+页面是否触发 pagehide / 后台冻结时机，[INFERENCE] 未另立探针测量，仍归 B22/B37 边界。
+
+### 75.3 B41（已修复，复核通过）
+
+`App.vue:357-369` 的 `watch(saveReader)` + `onLateReadonly()`（`App.vue:361-365`）已补齐
+引擎停机、内存修形与 3 秒席位探测；旧路径 `blockSaveWrites()` 仍在 `singleWriter.ts:105-108`
+封住写盘。初始只读页的 `repairReaderSaveShape()`（`App.vue:418-420`）与写作页 `engine.start()`
+并存，写盘闸与静音通报见 `B34`。`writerRoleFuzz.spec.ts:297-309` 源码判据与既有测试均绿。
+仅余 D3 的横幅状态对账与 D1 的确认框暂停所有权问题。
+
+### 75.4 只读页快照钟仍走墙钟（观察，待产品裁决）
+
+只读页不启引擎，但 `enginePaused` 为 false，`gameNow()` 返回 `Date.now()`；`useNow` /
+`useToday` / `useGameNow` 照常 tick。于是只读页上的倒计时 / 到期派生读数会随墙钟变化：
+例如 `faceWall.ts:167-172` 的 `heartDemonSpan()` 直接用 `Date.now()`，`earlyGameService.ts:256-258`
+的 `getRetreatRemainingSec()` 默认 `gameNow()`（只读页=墙钟），`player.ts:355` 的
+`activeDivination` 也判 `gameNow()`；倒计时能走到 0、`isRetreating()` 变 false、心魔 / 卦象
+在界面上过期，而内存里的 store 快照（buff / divination / session）从未被引擎 prune / 结算。
+这条不是 D2 的专属问题，而是「只读页只读写、不冻结读」的总体口径；第八轮 §66.1 曾建议
+只读页维持快照语义，当前实现只对日课板被 D2 打破，其余到期读数仍走墙钟。是否冻结
+`useNow` / `useToday` / 到期判定，需产品裁决；本任务不按真缺陷扩修，登记在此。
+
+### 75.5 迟到只读的 fail-open 写窗（既有取舍）
+
+`singleWriter.ts:86-125` 在 Web Locks 回调超过 500ms 时先按写者放行；若回调在 5s
+`SAVE_FLUSH_MS` 之后才回 null，期间排队的写入可能已被刷出，`blockSaveWrites()` 只能
+丢弃剩余队列、无法撤回已落盘分片（B31/B41 的 fail-open 取舍；正常迟到远小于刷盘间隔）。
+
+### 75.6 欢迎页导入读失败无回执（小缺口）
+
+`WelcomeView.vue:190-207` 的 `onFilePicked` 没有 `reader.onerror`（SettingsView 有
+`SettingsView.vue:860-863` 的 toast + resume）。欢迎页读文件失败时没有暂停，所以不会
+泄漏引擎，但玩家点完「选择存档文件」后看不到任何失败说明；属低危观察，未列为 D1~D4。
+
+## 七十六、误报排除 / 已守复核
+
+1. **暂停期间的修为 / 灵气 / buff / 离线结算口径一致**：`engine.ts:188-195` 暂停时
+   `tick` 早退；`engine.ts:362-393` 恢复时只顺延 13 项时限（buff、问卦、区域事件、突破
+   准备、顿悟冷却、镇压 since、区域战绩 lastUpdateAt、历练会话 endsAt/nextBattleAt、
+   妖气复聚 clearedAt、待决际遇 pendingEventSince、顿悟窗口、巡游窗口），不调用
+   `settleOffline`；既有 `platformPauseFuzz.spec.ts` + `pauseShiftsAllClocks.spec.ts`
+   全绿；本轮探针 P1 复核 `gameClock` 暂停 60s 零回调、`gameNow()` 冻结。
+2. **重置 / 导入确认框关闭路径均恢复引擎**：取消按钮 / 右上合 / 背景点击 / Esc 都经
+   `BaseModal` emit close → `closeReset` / `closeImport` → `engine.resume()`；Android 返回
+   键在可关顶层经 `closeTopModal()` 同样走宿主 close（B40 对不可关顶层的拦截不影响
+   可关确认框）；`onUnmounted` 对 `resetConfirm || importConfirm` 的兜底 resume 正确。
+   只有 D1 的在途读档 / 叠开情形不在这些路径覆盖内。
+3. **导入成功与失败的落盘 / 回滚 / 收尾**：`finishSaveImport` 只在一处（`save.ts:305-311`），
+   欢迎页与设置页都调用它且不各自封存 / 重排重载（`importCorruption.spec.ts:420-447`）；
+   顺序 toast → `sealStorageWrites()` → 800ms reload 正确；`applyImportPayload` 的
+   快照 / 恢复 / pending 回滚见 `storage.ts:859-907`，失败文案区分「原档已保留」与
+   「恢复失败」；只读页导入被 `assertWritable` 拦下，不会改动盘；toast 层 z-70 压在
+   弹窗 z-50 之上，欢迎页导入弹窗未关也不挡回执。D4 只涉及清档失败侧。
+4. **只读页启动修形与 store 闸**：初始只读页跑 `repairReaderSaveShape()` 并通过
+   `withBlockedSaveNoticeMuted` 静音修形引起的写入通报；`market.sync / collectConsign`、
+   `bounty.sync`、`apprentice.sync / collectFinished` 四处按 `saveReader` 闸拦下，
+   `settleReturn` 在只读页无副作用（`readOnlySettle.spec.ts` 全绿）。唯一漏网的是
+   `rolloverDailyIfNeeded`（D2）。
+5. **B41 迟到只读本身收口完整**：`watch(saveReader)` + `onLateReadonly` 三件套存在并接上；
+   `singleWriter` 迟到 null 分支会 `blockSaveWrites()`；`writerRoleFuzz.spec.ts` 的 B41
+   源码判据与迟到只读行为用例全绿；`onMounted` 初始只读分支也调用 `startWriterWatch()`。
+   不把 D3 的横幅状态问题误归到 B41「未停机」上。
+6. **`useToday` 的零点定时器语义本身正确**：`createTodayClock` 的 `visibilitychange`
+   恢复对齐、`stop` 幂等、零点翻页在 `dailyChallengeRollover` / `localMidnightClockLaws`
+   中已证；B90 窗口已收紧为一个 tick。问题只在它与 `enginePaused` / `saveReader` 的
+   口径不再同步（D2 + 第八轮旧表述）。
+7. **暂停入口与 `useToday` 消费者当前不重叠**：全仓 `engine.pause()` 仅
+   `SettingsView.vue:807` 与 `:839`（以及 `WelcomeView.vue:199`），`useToday()` 仅
+   `HomeView.vue:511` 与 `CelestialView.vue:534`，设置页不挂日钟 —— 故「重置 / 导入
+   确认期间切题」在当前路由结构下正常流程观察不到；不要把 D2 误说成「确认框开着就换题」。
+   但一旦 D1 的暂停泄漏把用户带回首页，日钟与暂停就会分叉（P1/P5 可叠加复现）。
+8. **写者页暂停 / hidden 路径与既有测试**：`engine.onVisibility` hidden 未暂停才盖章、
+   `onUnload` 盖章 + flush 的先后关系由 `startupChainFuzz.spec.ts` 两条可见性用例钉住；
+   暂停时 hidden 不盖章、回前台只推平 tick 基准与 `platformPauseFuzz` 的 B22 一致；
+   未发现新的可见性暂停泄漏（除 D1 的确认框所有权）。
+
+## 七十七、可执行最小复现
+
+以下探针在基线 HEAD `83a47b1e` 的干净工作区（Lead 并行修复前）以真 Pinia / 真 engine /
+真 `saveWriterFree` / 真 `resetGame` 运行；三个临时 spec 全部通过（`bunx vp test run`
+退出码 0），跑完已删除。命令模板：
+
+```bash
+cd /workspace/xian
+bunx vp test run src/core/tmpAudit9.spec.ts src/core/tmpAudit9b.spec.ts src/core/tmpAudit9c.spec.ts
+```
+
+### P1（D1）：异步读档期暂停无主 + 叠开确认框提前 resume
+
+```ts
+import { resetPinia } from "@/test/specKit";
+import { readSource } from "@/test/readSource";
+import { engine } from "@/core/engine";
+import { enginePaused, gameNow } from "@/core/enginePause";
+import { gameClock } from "@/composables/useGameClock";
+
+resetPinia();
+const src = readSource("src/views/SettingsView.vue");
+const fn = src.slice(src.indexOf("function onFilePicked"), src.indexOf("// ---- 导入确认流程"));
+expect(fn.indexOf("engine.pause()")).toBeGreaterThan(0);
+expect(fn.indexOf("reader.readAsText(file)")).toBeGreaterThan(fn.indexOf("engine.pause()"));
+expect(src.slice(src.indexOf("onUnmounted(() => {"), src.indexOf("function triggerImport")))
+  .toContain("if (resetConfirm.value || importConfirm.value) engine.resume()");
+// 有效档 onload 分支（importConfirm.value = true 到 reader.onerror 之间）没有 engine.resume()
+
+engine.pause();                       // onFilePicked 在读之前暂停
+const frozenAt = gameNow();
+const tick = vi.fn();
+const stop = gameClock(tick, 1000);
+vi.advanceTimersByTime(60_000);       // 读档途中卸载 + 有效档 onload 都没有 resume
+expect(enginePaused.value).toBe(true);
+expect(gameNow()).toBe(frozenAt);
+expect(tick).not.toHaveBeenCalled();
+stop();
+
+engine.resume();
+engine.pause(); engine.pause();       // 选档暂停 + 读档期间又开重置框（pause 幂等）
+engine.resume();                      // closeImport / closeReset 任一关闭即无条件 resume
+expect(enginePaused.value).toBe(false); // 另一扇确认框还开着，引擎已放行
+```
+
+实测读数：
+
+```text
+P1 { enginePausedAfterUnmountValidOnload: true, gameNowFrozen: true,
+     gameClockCalls: 0, oneResumeAfterTwoPauses: false }
+```
+
+### P2（D2）：只读页跨零点换期触发「这一步没有保存」通报
+
+```ts
+import { nextTick } from "vue";
+import { bootStores, installStorage } from "@/test/specKit";
+import { resetSaveReader, saveReader } from "@/core/singleWriter";
+import { blockSaveWrites, onBlockedSaveWrite, storageKey } from "@/utils/storage";
+import { rolloverDailyIfNeeded } from "@/core/progress";
+import { useQuestsStore } from "@/stores/quests";
+import { usePlayerStore } from "@/stores/player";
+import { todayStr } from "@/utils/time";
+
+installStorage();
+bootStores();
+const quests = useQuestsStore();
+usePlayerStore();
+quests.rolloverDaily("2000-01-01", false); // 先种一份昨日账（尚未封写）
+await nextTick();
+saveReader.value = true;
+blockSaveWrites();
+const notices: string[] = [];
+onBlockedSaveWrite((key) => notices.push(key));
+rolloverDailyIfNeeded();                   // HomeView 的 watch(today) 调的就是这一句
+await nextTick();
+expect(quests.daily.date).toBe(todayStr());
+expect(notices).toContain(storageKey("quests"));
+```
+
+实测读数：
+
+```text
+P2 { saveReader: true, dailyDate: "2026-12-15", blockedNotices: ["xuanshu.quests"] }
+```
+
+### P3（D3）：`saveWriterFree` 瞬时 free 被 App 闩锁成终态
+
+```ts
+import { readSource } from "@/test/readSource";
+import { SAVE_WRITER_LOCK, saveWriterFree, type LockLike } from "@/core/singleWriter";
+
+let held = [{ name: SAVE_WRITER_LOCK }];
+const locks: LockLike = {
+  request: async () => null,
+  query: async () => ({ held, pending: [] }),
+};
+expect(await saveWriterFree(locks)).toBe(false); // 写者在席
+held = [];                                       // 写者关页 / 刷新空隙
+expect(await saveWriterFree(locks)).toBe(true);  // App 会置 writerFreed=true 并清表
+held = [{ name: SAVE_WRITER_LOCK }];             // 新写者占回 / 只读页刷新
+expect(await saveWriterFree(locks)).toBe(false);
+
+const app = readSource("src/App.vue");
+const watch = app.slice(app.indexOf("function startWriterWatch"), app.indexOf("function onLateReadonly"));
+expect(watch).toContain("writerFreed.value = true");
+expect(watch).toContain("window.clearInterval(writerWatch)");
+expect(app).not.toContain("writerFreed.value = false");
+expect(app).toContain("换到另一处继续吧");
+```
+
+实测读数：
+
+```text
+P3 { free: false -> true -> false, appHasWriterFreedReset: false,
+     blockedToast: "本页只读 —— 这一步没有保存,换到另一处继续吧" }
+```
+
+### P4（D4）：清档失败无回滚 / 枚举失效误报「清档没有执行」
+
+```ts
+import { resetGame } from "@/core/save";
+import { dropPendingWrites, storageKey } from "@/utils/storage";
+
+// 公共桩：FakeStorage + window.location.reload spy + document + localStorage
+// 用例 ①：removeItem 对 game 静默失败，player 正常删除
+const disk1 = new Map([[storageKey("player"), "player-save"], [storageKey("game"), "game-save"]]);
+stubEnv(disk1, (key) => { if (key !== storageKey("game")) disk1.delete(key); });
+expect(resetGame()).toBe(false);
+expect(disk1.has(storageKey("player"))).toBe(false); // 原档已被删掉一片
+expect(disk1.has(storageKey("game"))).toBe(true);
+
+// 用例 ②：Storage 枚举失效（key() 返回 null），另放无关键撑住 length
+const disk2 = new Map([[storageKey("player"), "p"], [storageKey("game"), "g"], ["blog.draft", "keep-me"]]);
+stubEnv(disk2, (key) => void disk2.delete(key), () => null);
+expect(resetGame()).toBe(false);                      // 回报失败
+expect(disk2.has(storageKey("player"))).toBe(false);  // 但已知分片全被删
+expect(disk2.has(storageKey("game"))).toBe(false);
+```
+
+实测读数：
+
+```text
+P4 ① { resetGame: false, reloadCalls: 0, playerShard: false, gameShard: true }
+P4 ② { resetGame: false, reloadCalls: 0, playerShard: false, gameShard: false, blogDraft: "keep-me" }
+```
+
+### P5（D2 配套）：暂停期间日钟照翻（第八轮 §67.6 已过时）
+
+```ts
+import { engine } from "@/core/engine";
+import { enginePaused } from "@/core/enginePause";
+import { createTodayClock } from "@/composables/useToday";
+
+vi.useFakeTimers();
+vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50, 0));
+engine.pause();
+const clock = createTodayClock(Date.now());
+const before = clock.day.value;
+vi.advanceTimersByTime(11_000);
+expect(enginePaused.value).toBe(true);
+expect(clock.day.value).not.toBe(before);
+clock.stop();
+```
+
+实测读数：
+
+```text
+P5 { enginePaused: true, dayFlippedAcrossMidnight: true }
+```
+
+## 七十八、运行结果与范围证据
+
+### 78.1 本轮实际跑过的
+
+```text
+基线临时探针（真 Pinia / 真 engine / 真 saveWriterFree / 真 resetGame）
+  src/core/tmpAudit9.spec.ts / tmpAudit9b.spec.ts / tmpAudit9c.spec.ts
+  Test Files  3 passed (3)；Tests  8 passed (8)；Duration 1.78s；exit=0；跑完已删除
+相关既有 spec 批（27 文件；在 Lead 并行修复中途的工作区运行；截至写入 HEAD 仍为 `83a47b1e`，修复未提交）
+  enginePause / pauseShiftsAllClocks / fuzz:platformPauseFuzz /
+  fuzz:retreatEnlightenmentFuzz / fuzz:writerRoleFuzz / fuzz:startupChainFuzz /
+  singleWriter / startupOrder / saveRoundTrip / importCorruption / engineTick /
+  offlineClockSkew / saveFailureNotice / saveMigration / mainWiring / settingsWiring /
+  dailyChallengeRollover / dailyRewardTier / formal:dailyRolloverLaws /
+  formal:localMidnightClockLaws / stores:readOnlySettle / ui:resetConfirmGuard /
+  ui:resetShowsLoss / ui:modalStack / utils:clearSave / utils:savePersistence / utils:storage
+  Test Files  25 passed | 2 failed (27)；Tests  226 passed | 2 failed (228)
+  失败项：
+    src/utils/clearSave.spec.ts
+      「Storage 枚举失效时…已知分片仍应尽力删除」在并行 D4 修复改掉
+      clearOwnedSaveKeys 行为（先快照、失败回滚）后变红；该断言钉的是旧口径，待
+      Lead 修 D4 时同步改判据（非本任务改动）。
+    src/core/singleWriter.spec.ts
+      批内「没有 Web Locks 的老内核」偶发 expected true got false；单独复跑
+      `bunx vp test run src/core/singleWriter.spec.ts src/utils/clearSave.spec.ts`
+      该文件 9 passed（clearSave 仍为上述旧断言红）。
+bun run type-check（vue-tsc -b）
+  exit=0（当前含 Lead 修复在工作区，type-check 通过）
+```
+
+### 78.2 没跑的
+
+全量 `vp test`、真浏览器门（`layout-check` / `ui-smoke`）、真机 `visibilitychange` /
+`pagehide` / 安卓返回键验证、git 提交与推送不在本轮范围；本轮未改产品，故未对产品做
+故障注入；D1~D4 的探针在基线 HEAD `83a47b1e` 上得到读数（详见 §七十七）。
+
+### 78.3 范围证据
+
+- 本任务只追加 / 更正 `docs/verification/copy-vs-settlement.md`；临时探针已删除；
+  未提交 git；未修改任何产品源码。
+- 读过的源码面见 §七十二；已复核的既有结论：本文件第五轮（B90 / 倒计时）、第六轮
+  （空闲 / B18）、第七轮（B15/B16/B17/B20）、第八轮（B90/B91/§66.1/§67.6）、
+  `docs/verification/invariants.md` 第十 / 十五 / 十六 / LM 组、
+  `docs/verification/property-tests.md` 第十 / 十五 / 二十二 / 五十二 / 五十五批。
+- 并行走查（非本任务改动，勿混入本任务 diff）：截至报告写入，工作区另有 Lead 为
+  D1~D4 做的 `M README.md`、`M docs/development.md`、`M docs/verification/property-tests.md`、
+  `M scripts/test-report.mjs`、`M src/App.vue`、`M src/core/progress.ts`、
+  `M src/utils/storage.ts`、`M src/views/SettingsView.vue` 与未跟踪
+  `src/core/lifecycleAuditResidual.spec.ts`。本报告基线读数与行号按 HEAD `83a47b1e`；
+  修复状态以 Lead 的提交为准。
+- 第八轮过期表述已在本文件就地注明更正：表 #10 / #18 / #25、§66.1、§66.4、§67.6、
+  §70.4，均指向本轮 §七十四 D2 与 §七十六（`useToday` 不再随 `enginePaused` 冻结；
+  `HomeView` 已 `watch(today)`，只读页会换期并触发 D2）。
+
+## 七十九、判据建议与遗留
+
+1. **D1（暂停所有权）**：判据应锁「确认框 / 在途读档与 `enginePaused` 的配对」而不是
+   锁函数名：读档中卸载后 onload 有效档不改变暂停态或不再泄漏；`onabort` 也恢复；
+   两扇确认框叠开时关闭一扇不得放行另一扇。可把暂停改为引用计数 / 按打开中的暂停方
+   派生，再由源码或状态机判据守住。
+2. **D2（只读页换期）**：补「`saveReader=true` 时 HomeView 的 `watch(today)` 不产生
+   `quests.daily` 变更 / 不触发被拦下写入通报」；若产品决定只读页保留快照，则
+   `useToday` / `rolloverDailyIfNeeded` 的只读边界也要由判据守住；同时更新第八轮
+   §67.6 / 表 #25 / §66.1 / §66.4 的旧断言（已在本报告更正）。
+3. **D3（席位空出闩锁）**：补「写者释放 → 席位空出 → 新写者占回」三态转换，断言横幅
+   回到「已在另一处打开」而非永久「另一处已关闭」；被拦下写入文案应与横幅同源读
+   `writerFreed`。既有 `writerRoleFuzz.spec.ts` 的 B41 源码判据只查函数存在，抓不住
+   这个状态闩锁。
+4. **D4（清档失败回滚）**：若 `clearAllSave` 改成失败即恢复快照，现有
+   `clearSave.spec.ts` 的「枚举失效仍尽力删除」须改为「失败回滚、原档仍在」；另补
+   `resetGame()` 失败时盘面分片不变、不 reload、不误报「清档没有执行」与只读页
+   toast 不再建议刷新重试。`confirmReset` 的三类失败（只读 / 删不掉 / 枚举不完整）
+   文案应可行动。
+5. **边界待裁决（不擅自扩修）**：
+   - §75.4 只读页快照钟（`useNow` / `useToday` / 到期派生读数）是否随只读/暂停冻结；
+     `invariants.md` LM 组已留「暂停期是否翻日」的产品裁决。
+   - §75.5 迟到只读 fail-open 已刷出的写无法撤回（B31/B41 取舍）。
+   - §75.6 欢迎页 `reader.onerror` 缺回执；可顺手对齐设置页的 toast。
+   - B22（暂停=时间停止）与 B37（盖章异步）的既有取舍不改判；B41 迟到只读收尾保持。

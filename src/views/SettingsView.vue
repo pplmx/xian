@@ -616,6 +616,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useGameStore } from "@/stores/game";
 import { useUiStore } from "@/stores/ui";
 import { engine } from "@/core/engine";
+import { saveReader } from "@/core/singleWriter";
 import {
   finishSaveImport,
   importSaveText,
@@ -782,6 +783,20 @@ function setBattleSpeed(value: string): void {
 const resetConfirm = ref(false);
 const importConfirm = ref(false);
 const pendingImport = ref<string | null>(null);
+/** 正在读文件但尚未打开确认框；读档期间同样必须挂起引擎 */
+const importReading = ref(false);
+let settingsDisposed = false;
+
+/**
+ * 暂停的所有权归本页一处：只要还有任一确认框/读档阶段没结束就保持挂起，
+ * 全部结束后才 resume。不能各自 pause/resume —— 两个框叠着时先关一个会把
+ * 另一个还开着的引擎放行（D1）。
+ */
+function syncEnginePause(): void {
+  if (settingsDisposed) return;
+  if (resetConfirm.value || importConfirm.value || importReading.value) engine.pause();
+  else engine.resume();
+}
 /** 这份待导入备份的身份与版本(确认前摊开):是谁的档、什么版本、何时导出、是否高于当前 */
 const importInspect = ref<ReturnType<typeof inspectImportText> | null>(null);
 const privacyOpen = ref(false);
@@ -804,26 +819,32 @@ function onExport(): void {
 // ---- 重置流程:弹窗期间暂停心跳,取消则恢复 ----
 function openReset(): void {
   resetConfirm.value = true;
-  engine.pause();
+  syncEnginePause();
 }
 
 function closeReset(): void {
   resetConfirm.value = false;
-  engine.resume();
+  syncEnginePause();
 }
 
 function confirmReset(): void {
   // 只读页(多标签后来者)清不了档:别让玩家以为点了没反应
   if (resetGame()) return; // 成功时页面立刻就重载了,收尾交给重载
   resetConfirm.value = false;
-  engine.resume();
-  ui.toast("清档没有执行 —— 本页可能只读,或浏览器拒绝改动存档。请刷新后重试。", "warn");
+  syncEnginePause();
+  ui.toast(
+    saveReader.value
+      ? "本页只读 —— 清档没有执行,请回到另一处操作。"
+      : "清档没有执行 —— 浏览器拒绝改动存档。请刷新后重试。",
+    "warn",
+  );
 }
 
-// 弹窗开着就离开页面时兜底恢复
+// 弹窗/读档途中离开页面时：标记已卸载并兜底恢复，迟到的读档回调不得再挂起引擎
 onUnmounted(() => {
+  settingsDisposed = true;
   unsubscribeSaveFailure();
-  if (resetConfirm.value || importConfirm.value) engine.resume();
+  engine.resume();
 });
 
 function triggerImport(): void {
@@ -836,8 +857,13 @@ function onFilePicked(e: Event): void {
   const reader = new FileReader();
   // 先暂停引擎,防止 Pinia persist 插件在导入后覆盖数据(与重置确认同款):
   // 读到文本就挂起,先把「这份备份会整体替换当前进度」摆给玩家确认,确认后才落库。
-  engine.pause();
+  importReading.value = true;
+  syncEnginePause();
   reader.onload = () => {
+    if (settingsDisposed) {
+      engine.resume();
+      return;
+    }
     pendingImport.value = String(reader.result ?? "");
     importInspect.value = inspectImportText(pendingImport.value);
     /**
@@ -850,16 +876,21 @@ function onFilePicked(e: Event): void {
     if (!importInspect.value) {
       ui.toast(importRejectReason(pendingImport.value) ?? "这份存档无法导入", "warn");
       pendingImport.value = null;
-      engine.resume();
+      importReading.value = false;
+      syncEnginePause();
       return;
     }
     importConfirm.value = true;
+    importReading.value = false;
+    syncEnginePause();
   };
   // 读文件本身也可能失败(权限/磁盘)—— 静默就等于「点了没反应」;打开确认框前
   // 引擎还是暂停态,读失败要立刻恢复
   reader.onerror = () => {
+    if (settingsDisposed) return;
     ui.toast("这个文件读不出来,换一个再试", "warn");
-    engine.resume();
+    importReading.value = false;
+    syncEnginePause();
   };
   reader.readAsText(file);
   // 清空 input,允许重复选择同一文件
@@ -870,7 +901,7 @@ function onFilePicked(e: Event): void {
 function closeImport(): void {
   importConfirm.value = false;
   pendingImport.value = null;
-  engine.resume();
+  syncEnginePause();
 }
 
 function confirmImport(): void {
@@ -881,7 +912,7 @@ function confirmImport(): void {
     ui.toast(err, "warn");
     importConfirm.value = false;
     pendingImport.value = null;
-    engine.resume(); // 导入失败时恢复引擎
+    syncEnginePause();
     return;
   }
   importConfirm.value = false;

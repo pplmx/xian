@@ -21,6 +21,7 @@ import { qualityDef } from "@/data/qualities";
 import { pillDef } from "@/data/pills";
 import { stoneByTier } from "./formulas";
 import { dailyShapeOf, dailyStateOf, dailyTaskDef, settleDailies } from "./engineDailies";
+import { saveReader } from "./singleWriter";
 import { advanceMainChain, mainQuestDefById } from "./engineChain";
 import {
   achievementIdsOf,
@@ -380,6 +381,8 @@ function checkDaily(): void {
 
 /** 每日重置(引擎在日期变化时调用) */
 export function rolloverDailyIfNeeded(): void {
+  // 只读页不写档：跨零点改 quests.daily 会被写盘闸拦下，还会误报「这一步没有保存」（D2）
+  if (saveReader.value) return;
   const quests = useQuestsStore();
   const today = todayStr();
   if (quests.daily.date !== today) {

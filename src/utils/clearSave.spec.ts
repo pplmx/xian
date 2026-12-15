@@ -75,7 +75,9 @@ describe("清档 · 只清本作键域", () => {
     });
 
     expect(clearAllSave(), "枚举结果不可信时,清档结果也不能回报成功").toBe(false);
-    expect(disk.has(storageKey("player")), "已知分片仍应尽力删除").toBe(false);
+    expect(disk.get(storageKey("player")), "清档失败后已删分片应回滚，不能留下半档（D4）").toBe(
+      "current",
+    );
     expect(disk.get("blog.draft"), "枚举失效也不许误删同源其他数据").toBe("keep-me");
   });
 });
