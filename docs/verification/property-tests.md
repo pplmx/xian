@@ -116,11 +116,16 @@ F82 藏经阁离线钻研余数越界后被读档截断），另登记 **5 条�
 第四十五批不搜新反例，把 B84/B85/B86 与 TL-6a/b/c 六条离线时间线从固定样例 /
 现状断言转成种子化属性（6 个 spec），见
 「第四十五批：B84–B86 / TL-6 离线时间线属性化」。
-反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 84 个。
+第四十七批也不搜历史 Bug：验证 4cd26468 新增的两条性能缓存（行囊腾位扫描的
+「同一份快照」缓存、图鉴 `rememberEquip` 的未提升早退）**在产品的写入口下**
+与未缓存 / 旧逻辑逐次等价，并登记「写入口纪律被直接破坏」时的 stale 反例与
+最小复现（2 个 property spec + 1 个 formal spec），见
+「第四十七批：腾位缓存与图鉴早退的等价性（EV / CE 组）」。
+反例搜猎的 spec 仍住 `src/core/fuzz/`，不并入本目录的 86 个。
 
 ## 结论
 
-- 本目录共 **84 个 spec + 1 个装置**；其中 **112 条历史问题在旧实现上会红**
+- 本目录共 **86 个 spec + 1 个装置**；其中 **112 条历史问题在旧实现上会红**
   （首批 22 + 第二轮 15 + 第三批 8 + 第四批 5 + 第十三批 13 + 第十八批 8 +
   第二十五批 6 + 第二十九批 6 + 第三十三批 12 + 第三十八批 6；
   第三十八批是 F77–F79 三条缺陷与 B73–B75 三条坏档边界；第四十一批再补 5 条，
@@ -634,11 +639,11 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 ## 文件统计（只记文件数，不记用例条数）
 
 仓库规范只把 spec **文件数**写进文档：用例条数每次随加删变化，
-真实数由 `bun run test:report` 每次自己打出来。当前目录共 **78 个 spec**（14863 行）
+真实数由 `bun run test:report` 每次自己打出来。当前目录共 **86 个 spec**（17070 行）
 与 1 个 145 行的装置。
 
 > 本节只统计 `src/core/property/`。反例搜猎用的 `src/core/fuzz/` 是另一批、
-> 另一套输入空间（见下一节），不并入这里的 78 个。
+> 另一套输入空间（见下一节），不并入这里的 86 个。
 
 | 文件 | 批次 | 行数 |
 | --- | --- | ---: |
@@ -664,6 +669,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/buffFiniteEndsAtResidual.spec.ts` | 第二十九批 | 264 |
 | `src/core/property/celestialRuleParity.spec.ts` | 第四批 | 204 |
 | `src/core/property/challengeFeeOrder.spec.ts` | 第二轮 | 68 |
+| `src/core/property/codexEarlyReturnEquivalence.spec.ts` | 第四十七批 | 269 |
 | `src/core/property/combatComboRules.spec.ts` | 第二轮 | 174 |
 | `src/core/property/combatDeathTerminalResidual.spec.ts` | 第二十九批 | 266 |
 | `src/core/property/combatDodgeAndSpeed.spec.ts` | 第二轮 | 166 |
@@ -681,6 +687,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/equipSetPromiseHonestyResidual.spec.ts` | 第三十八批 | 284 |
 | `src/core/property/eventGateCostResidual.spec.ts` | 第十八批 | 120 |
 | `src/core/property/eventGiftPool.spec.ts` | 第二轮 | 111 |
+| `src/core/property/evictScanCacheEquivalence.spec.ts` | 第四十七批 | 584 |
 | `src/core/property/forgeUpgradeEndReasonResidual.spec.ts` | 第四十一批 | 278 |
 | `src/core/property/gongfaSeatCategoryResidual.spec.ts` | 第二十九批 | 225 |
 | `src/core/property/imeEscapeResidual.spec.ts` | 第二十五批 | 167 |
@@ -694,9 +701,13 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/marketHerbs.spec.ts` | 首批 | 126 |
 | `src/core/property/marketPriceResidual.spec.ts` | 第十三批 | 118 |
 | `src/core/property/marketResidual.spec.ts` | 第三批 | 157 |
+| `src/core/property/offlineExploreExpTimelineResidual.spec.ts` | 第四十五批 | 280 |
+| `src/core/property/offlineLifespanCutResidual.spec.ts` | 第四十五批 | 247 |
+| `src/core/property/offlineProsperityCrossResidual.spec.ts` | 第四十五批 | 184 |
+| `src/core/property/offlineQiRichCrossResidual.spec.ts` | 第四十五批 | 212 |
 | `src/core/property/offlineResidual.spec.ts` | 第三批 | 74 |
 | `src/core/property/offlineRewardFactors.spec.ts` | 第四批 | 314 |
-| `src/core/property/offlineTime.spec.ts` | 首批 | 152 |
+| `src/core/property/offlineTime.spec.ts` | 首批 | 164 |
 | `src/core/property/pactRules.spec.ts` | 第二轮 | 95 |
 | `src/core/property/petLadderBalance.spec.ts` | 第二轮 | 76 |
 | `src/core/property/petSetOwnershipResidual.spec.ts` | 第四十一批 | 195 |
@@ -714,6 +725,8 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/settingsBoolResidual.spec.ts` | 第十八批 | 162 |
 | `src/core/property/soulGradeResidual.spec.ts` | 第二十五批 | 247 |
 | `src/core/property/starFavorResidual.spec.ts` | 第十三批 | 157 |
+| `src/core/property/suppressCultTimelineResidual.spec.ts` | 第四十五批 | 207 |
+| `src/core/property/suppressTenureLuckResidual.spec.ts` | 第四十五批 | 212 |
 | `src/core/property/titleOwnership.spec.ts` | 第二轮 | 72 |
 | `src/core/property/titleOwnershipOrderResidual.spec.ts` | 第十八批 | 177 |
 | `src/core/property/trialResidual.spec.ts` | 第三批 | 168 |
@@ -721,7 +734,7 @@ bunx vp fmt --check src/core/property       # All matched files use the correct 
 | `src/core/property/tribulationTopTargetResidual.spec.ts` | 第四十一批 | 169 |
 | `src/core/property/voidWorldShapeResidual.spec.ts` | 第十八批 | 193 |
 | `src/core/property/weatherTribulation.spec.ts` | 首批 | 125 |
-| **spec 合计** | | **14863** |
+| **spec 合计** | | **17070** |
 
 ## 反例搜猎（`src/core/fuzz/`，四个高风险模块）
 
@@ -7257,3 +7270,189 @@ M docs/verification/invariants.md               第三十三组 TL-7 / TL-8
 
 `src/core/property/` 未新增文件（本批不新增 spec），页首「84 个 spec / 129 条登记」
 等统计不变；第四十五批新增的 6 个 property spec 由那一批自己维护。
+
+## 第四十七批：腾位缓存与图鉴早退的等价性（EV / CE 组）
+
+4cd26468 加的两条性能缓存都没有改结算口径，改的是「同一份输入」的复用：`core/loot`
+的腾位扫描按四样输入的身份缓存 victim，`core/engineCodex.rememberEquip` 在库未提升时
+直接返回入参 `best`（省掉 288 条模板的逐字段重抄）。本批不搜历史 Bug，只回答两件事：
+
+```text
+一 在产品的写入口下，缓存版 victim 是否**每一次**都等于现扫版（以及入包/折算/尘/石
+  是否等于按现扫版推出的同一份期望）；
+二 两条优化各自的等价前提是什么：把前提直接打破（测试里就地改数组/字段/集合/属性对象）
+  时缓存会不会 stale —— 会，最小反例见下；这些写入口在产品里不可达，登记为边界。
+```
+
+### 两个被测对象
+
+| 对象 | 复用/早退条件 | 判据文件 | 结论 |
+| --- | --- | --- | --- |
+| 行囊腾位扫描 victim（`core/loot` 的 `evictable`） | 四键全等：行囊数组身份、已装配集合身份、智能收纳逐字段指纹、`player.finalStats` 对象身份 | `src/core/property/evictScanCacheEquivalence.spec.ts` | 产品写入口下 E1~E5 全绿；前提被直接打破时 stale（EV-B1/EV-B2） |
+| 装备图鉴 `rememberEquip`（`core/engineCodex`） | 库的 `rememberBest` 返回 `improved=false` 时直接返回入参 `best` | `src/core/property/codexEarlyReturnEquivalence.spec.ts` | store 可达域内 C1~C4 全绿；C-B1 是行形状前提（store 域外） |
+| 配置指纹本身（`core/smartKeep` 的 `smartKeepFingerprint`） | 8 字段逐值拼接 | `src/core/formal/evictCacheLaws.spec.ts` | EV-1 单射（19,008 格）与 EV-2 只认值均成立 |
+
+### 输入空间
+
+```text
+行囊      0~120 件 · 模板 b_qingyun（无套、无固定词条）· 9 档品质 × 层级 1~32 × 0~2 条词条
+          （含罡盾流核心 shd1/gs1、近满 roll）
+已装配    equip/unequip（body 槽）；另含「在佩件不占行囊位」的 119/120 边界与重复 uid 入口
+配置      8 个字段逐一就地改（enabled / minQuality / minTier / junkBelowLine /
+          keepCoreAffix / keepComboPiece / keepPerfectRolls / keepSetPiece）
+属性      buff_gangdun 加/清（detectBuild 由「道途未成」变罡盾流）、player.major 改
+写入口    addEquipment / removeEquipment / replaceItem（上锁、改品质/层级/词条/强化）/
+          equip / unequip / sanitize；外加 reincarnation 式的 items = [] / equipped = {}
+图鉴      5 个模板 × q∈[0,8] / t∈[0,32] / u∈[0,1]；候选另有 NaN / 负数 / 小数 / 1e9 坏形状
+随机源    固定种子 mulberry32：腾位 8 种子 × 90 步；图鉴函数层 6 × 120、store 层 6 × 200
+参照实现  腾位：逐字复刻缓存引入前的 evictable 主体；图鉴：库自己的 rememberBest +
+          旧实现的「无条件重建」（不是另写一份算法）
+```
+
+### 判据（不变量）
+
+```text
+E1 每次入账后，被移出行囊的那一件 == 现扫版 victim（用对象身份比对，抗 uid 复用）
+E2 入包与否 / 折算条数 / 器灵尘 / 退灵石 == 按现扫版 victim 推出的同一份期望
+E3 缓存命中（四键与上次扫描写入时完全相同）时现扫版 victim 必须为空 ——
+   有 victim 的扫描一定会改行囊，所以「命中」只可能落在空 victim 上
+E4 四个键各自可被单独改动并要求重扫（配置就地改、buff、replaceItem、equip）
+E5 配置指纹：8 个字段任一变化都换指纹；对象换新而字段相同不换指纹（不误伤）
+E6 前提边界：直接就地改非在佩件字段 / Set / 属性对象 → stale；就地改行囊数组反而
+   不 stale —— finalStats 的依赖链（equipMods ← equippedItems ← items 迭代）会先失效
+C1 improved 逐次相同；best 在 store 可达域内逐字段相同（行恒为 {q,t,u}）
+C2 未提升时产品返回入参引用，旧实现返回重建的新对象 —— 内容相同
+C3 store 序列：每次 noteEquip* 之后 equipLore 与「旧实现 + 同一守卫」逐字段相同；
+   未提升时 store 引用不变，提升时换新
+C4 未提升的调用占多数（离线热路径）—— 早退分支真的被走到，C2/C3 不是空判
+C5 行带额外键（store 域外）时未提升返回值保留额外键而旧实现剥掉；store 层仍等价
+```
+
+### 结论：产品写入口下逐次等价，未发现 stale
+
+```text
+腾位   8 种子 × 90 步 = 720 次入账探针；现扫版有 victim 的 274 次全部按现扫版腾位
+       （被移出件逐次相同、入包/折算/尘/退灵石逐项相同）；50 次四键与上次扫描相同
+       —— 全部命中且 victim 为空（E3），没有一次「命中却该腾位」。
+图鉴   函数层 720 次：146 次提升（30 次首次照面）/ 574 次早退，improved 与 best 逐次相同；
+       store 层 6 种子 × 200 = 1,200 次调用：194 次落库 / 1,006 次未提升不落库，
+       每一步 equipLore 与「旧实现 + 同一守卫」深等，行恒为 {q,t,u}。
+指纹   19,008 个配置组合（2 × 9 × 33 × 2^5）→ 19,008 个互不相同的指纹；8 个字段各改一次
+       全部换指纹；同字段换新对象不换指纹（EV-1 / EV-2）。
+```
+
+**一个附带发现（不是缺陷，但注释可以更准）**：注释写四把键「任一变化重扫」是成立的，
+但当前真正承重的是 `cfg` 与 `stats` 两把 —— `finalStats` 的依赖链经过
+`inventory.equipMods ← equippedItems ← items 数组迭代`，所以任何走 `items.value =`
+的写入都会让 `finalStats` 重算；`equipped` 变化同理（在佩件进 `equippedItems`）。
+故障注入里只删 `items` / `equipped` 两个条件，12 条判据**全绿**；删 `cfg` 或 `stats`
+则立刻红。四把键都留着仍是对的（显式、便宜、不依赖 computed 的内部依赖），只是
+「谁是判据的载荷」该心里有数。
+
+### 反例与边界登记（写入口纪律被直接破坏）
+
+```text
+EV-B1（登记）非在佩件字段就地改 → 同一数组身份、finalStats 不重算 → 缓存 stale
+  最小反例：满包 120 件灵品（minQuality=3 全部保留）→ 入账一件神品，缓存空 victim；
+  再 `items[0].quality = "mortal"`（就地改，数组与 finalStats 都不变）；
+  现扫版已看见这件纹理（凡品化尘 1），下一次入账本应「收纳规则腾位:风林道袍」，实际
+  仍报「行囊已满,化作器灵尘×256」（神品 incoming 自己化尘）—— 该挤掉的废料留在包里。
+  复现：evictScanCacheEquivalence.spec.ts 的 EV-B1。
+EV-B2（登记）同形三处：在佩废料就地解锁 / computed Set（equippedUids）就地 delete /
+  finalStats.mods 就地清零 —— 身份不变、内容变了，缓存不重扫（EV-B2/B3/B4）。
+EV-B5（反向）行囊数组就地 push/splice **不 stale**：finalStats 依赖链先失效，
+  下一次入账仍按现扫版腾位（EV-B5）—— 这层保护是无意的、不可依赖。
+EV-B3b（反向）集合原地 add 与 victim 无关（排除只会让 victim 更少），但 Set 同时是
+  bagFull 的占位口径：加一个 uid 会让「满包」变「未满」，走的是入包路径。
+```
+
+**就地写形态 × 缓存行为（本批逐格量过）**：
+
+| 就地写形态 | 缓存是否 stale | 原因 |
+| --- | --- | --- |
+| 行囊数组 `push` / `splice` | 否 | 数组迭代在 `finalStats` 依赖链上游，`stats` 键先失效（无意保护，不可依赖） |
+| 非在佩件对象改 `quality` / `locked` / 词条 | 是 | 数组与 `finalStats` 都不变（EV-B1/B2 最小反例） |
+| 智能收纳配置逐字段改 | 否 | 逐字段指纹覆盖 8 字段（formal EV-1 单射 19,008 格） |
+| `equippedUids`（computed Set）`add` | 无 victim 相关差 | 排除只会让 victim 更少；但 Set 同时是 `bagFull` 的占位口径，「满」变「未满」，走的是入包路径 |
+| `equippedUids` `delete` | 是 | 把在佩废料变回候选，缓存仍报空（EV-B3） |
+| `finalStats.mods` 就地改 | 是 | 对象身份不变，build 裁决变但缓存不重扫（EV-B4） |
+
+**可达性**：产品里没有任何调用点这样就地写。`stores/inventory` 的 add/remove/replace
+每次整体换数组（`items.value =`），上锁也走 `replaceItem({ ...inst, locked })`
+（`EquipmentDetailDialog.vue:662`），配置就地改由逐字段指纹覆盖
+（`DismantleDialog.vue:94/313`），`equippedUids` 是 computed、每次换新 Set，
+`finalStats` 是 computed、每次换新对象。故 EV-B1/B2 是**缓存的写入口前提**，不是产品
+路径上的缺陷；产品侧的上锁走 `replaceItem({ ...inst, locked })`（`EquipmentDetailDialog.vue:662`），
+只要保持这个写法，缓存键的身份检查就能看见它；T-items 用 `replaceItem` 的定向用例钉住
+「换对象/换数组 ⇒ 必重扫」。
+
+### 故障注入（证明判据有判别力）
+
+| 注入 | 结果 |
+| --- | --- |
+| `loot.ts` 去掉 `evictScan.cfg === cfg` | 配置键两条定向用例红：`被移出的件必须是现扫版 victim: expected [ 'ev1' ] to deeply equal []`（原被保留件已变 victim，缓存仍报空） |
+| `loot.ts` 去掉 `evictScan.stats === stats` | 属性键定向用例红：`expected [] to deeply equal [ 'ev1' ]`（buff 清掉后流派消失、件全成 victim，缓存不重扫） |
+| 只去掉 `items` / `equipped` 两个身份条件 | **12/12 全绿** —— 见上「附带发现」，两把键与 `stats` 依赖链重叠 |
+| `engineCodex.ts` 早退条件改成 `if (merged.improved)` | 4 条红：C1/C3/C4/C5。例：`seed 1 step 0 store: expected {} to deeply equal { eq_a: { q: +0, t: +0, u: 1 } }`（提升时返回旧 best、store 不更新） |
+| `engineCodex.ts` 整行删掉早退（回到旧实现） | C1/C5 的**引用契约**红、C3 的 store 等价仍绿（2 红 2 绿）—— 本 spec 同时钉住「等价」与「早退的引用语义」 |
+
+以上注入均在主工作区直接改产品文件、跑完即 `git checkout --` 复原；复原后
+`git status` 只余本批 3 个新文件（见下）。
+
+### 运行与范围
+
+```text
+npx vp test run src/core/property                         86 文件 / 163 tests 全绿（3.38s / 3.43s 两次）
+npx vp test run src/core/fuzz                             78 文件 / 692 tests 全绿（31.83s）
+npx vp test run src/core/formal                           42 文件 / 322 tests 全绿（7.32s）
+npx vp test run <本批 3 spec>                             3 文件 / 20 tests 全绿
+npx vp test run <loot / lootSim / petLuck / winnableLoot / smartKeep / codex 系 /
+                settings / inventory 共 13 个相关 spec>   13 文件 / 107 tests 全绿
+npx vp test run（全仓）                                   1,146 文件 / 8,608 tests 全绿（68.60s / 79.96s 两次，exit=0）
+bun run test:report                                       8,608 过 / 0 败；未分类 0
+npx vue-tsc -b                                            exit=0
+npx vp lint <本批 3 spec>                                 0 warning / 0 error
+npx vp fmt --check <本批 3 spec>                           All matched files use the correct format
+bun run check                                             exit=0（type-check + oxlint 0 error / 12 个既有 warning +
+                                                          rumdl 全仓 + docs-check；本批 3 个文件 0 warning）
+```
+
+范围证据（未提交 git，未改产品源码）：
+
+```text
+$ git status --short
+?? src/core/formal/evictCacheLaws.spec.ts
+?? src/core/property/codexEarlyReturnEquivalence.spec.ts
+?? src/core/property/evictScanCacheEquivalence.spec.ts
+ M README.md
+ M docs/development.md
+ M docs/verification/invariants.md
+ M docs/verification/property-tests.md
+```
+
+本批新增 3 个 spec 文件把全量 spec 数从 1143 推到 **1146**（本作自己那部分 1063 → 1066），
+`README.md` 与 `docs/development.md` 的规模数已按 `docs-check` 的口径同步（否则
+`bun run check` 红）；用例条数仍不写进文档。
+
+### 与既有判据的分工 / 未覆盖
+
+```text
+core/loot.spec.ts             上锁豁免、满包腾位、forceKeep、自动回收的固定样例
+core/smartKeep.spec.ts        裁决链规则本身（品质线 / 阶级线 / 套件 / 词条 / 流派）
+engineCodexParity / codex*    图鉴档位与各维度取高的库侧规则
+本批                           同一状态序列下「缓存版 ≡ 现扫版」、四个键的覆盖、
+                              早退前后等价与边界、指纹单射（formal）
+```
+
+- **缓存内部不可见**：`evictScan` 是 `loot.ts` 的模块私有状态，判据不读它，只从
+  「行囊前后差集 / 回执 / 折算条数 / 尘」反推它给出的 victim；「是否命中缓存」也只用
+  四键的相等性复算（与产品同一组输入、同一指纹函数），不另造一份缓存实现。
+- **性能读数不在本批**：1.70x 等数字属于 `docs/verification/performance.md` 与
+  提交记录；本批只验「快出来的那一段与慢路径逐次等价」。
+- **EV-B1/B2 是登记而非修复**：若将来把缓存加固成内容指纹/版本号，这两条会从
+  「stale」变成「等价」，届时改判据并更新本页；反过来，若哪天产品里出现就地写入口，
+  这两条会作证缓存已 stale，必须先修缓存。
+- **顺带补齐本页文件表漂移**：文件统计表停在第四十五批之前（缺 6 行：第四十五批的
+  `offline*Timeline` / `suppress*Timeline` 六件），且 `offlineTime.spec.ts` 行数过期
+  （152 → 164）。本批按当前 `wc -l` 补齐 8 行（含本批 2 件）并把合计从 14,863 改为
+  17,070、页首「84 个」改为「86 个」；行数与文件数都是可复算的。

@@ -19,21 +19,21 @@
 > 回执面（SY-11 / SY-12，只登记）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 41 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 42 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（221 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（223 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **221 条**：**211 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **223 条**：**213 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 221 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 223 条**。
   **第十四轮新增 11 条**（OT-1~OT-11）：把六条离线时间线（B84 充盈 / B85 兴衰 /
   B86 寿元 / TL-6a 道韵 / TL-6b 历练修为 / TL-6c 任期运气）从「代表性样例的回归」
   提升为显式分段命题 —— 充盈两截闭式 90 格 + 末境 24h（86,400 × 1s 在线拍）；
@@ -580,6 +580,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `cleanupDiffLaws.spec.ts` | B77/B80/B81/B82/B83 五条父版本差分（父判据逐字转录 × 最小反例） | 5 组：B77 1 格、B80 3 值、B81 40 日、B82 4 格、B83 2 格 | ≥5 标签 |
 | `suppressYieldCarryLaws.spec.ts` | 单步代数域（速率 × 时长 × 倍率 × 余数）、144 条分帧序列、44 地界同时镇压的在线/离线差分、兴衰 10 组、分段 10 组、reset 行为、44 键隔离、零时长、4 万拍长序列、132 格容差带与 132 条速率行 | 1,680 + 12；158,868 次纯函数调用；158,400 次地界-拍；10 + 10；40,000 拍；132 + 132 格 | ≥1,680 / =12 / ≥150,000 / ≥158,400 / =10+10 / =44 / =100 拍 / =40,000 / =132 / =132 |
 | `offlineTimelineLaws.spec.ts` | 离线时间线（OT 组）：充盈两截、寿元截断、兴衰分段与合成、道韵复合时间线、复聚截断、历练修为两截、任期运气、早退分支 | 充盈 90 + 15 格；寿元 20 格；兴衰 960 格 + 18 个门槛边界；合成倍率 90 + 12 格；道韵 54 格 + 12,625 拍；复聚 3 组；历练 24 + 16 格；任期 189 格 + 4/3 件；充盈探测失败域 210 格 / 2,075 点 | 下限：≥90 / ≥15 / =20 / ≥900 / ≥12 / ≥90 / ≥12 / ≥50 / ≥12 / ≥150 / ≥100 / ≥1,000 |
+| `evictCacheLaws.spec.ts` | 腾位缓存失效键：智能收纳指纹的 8 字段笛卡尔积、逐字段变动与对象身份无关性 | 2 × 9 × 33 × 2^5 = 19,008 组合 × 1 次指纹读取；8 个字段各改一次（8 次）＋ 2 次「同字段换新对象」 | =19,008 / =8 / =2 |
 
 ## 5. 证明
 
@@ -4175,3 +4176,56 @@ $ git status --short src/core/formal docs/verification/invariants.md
 `src/core/offline.ts`、`src/core/suppress.ts` 与 `src/core/property/*Residual.spec.ts`
 （task-78，未提交），不属于本组；本组的 `bun run test -- src/core/formal` 读数包含
 那些产品改动后的工作区状态。
+
+### 第三十五组（腾位缓存失效键：EV 组）
+
+4cd26468 给 `core/loot` 的腾位扫描加了「同一份快照」缓存，四把键里有一把是智能收纳配置的
+**逐字段指纹**（`core/smartKeep.smartKeepFingerprint`）。配置会被界面就地改
+（`DismantleDialog`：`minQuality =` / `minTier +=`），所以不能拿对象身份当版本；
+而指纹若发生碰撞，缓存就会在配置已变时沿用旧裁决 —— 一种不会报错的错。
+本组只回答指纹这一半的有限域问题；「缓存版 ≡ 现扫版」的状态序列判据住
+`src/core/property/evictScanCacheEquivalence.spec.ts`，它的对照记录见
+`docs/verification/property-tests.md` 的第四十七批。
+
+| 判据 | 命题 | 依据 | 输入域 | 方法 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| EV-1 | 指纹在配置全域上**单射**：19,008 个配置 → 19,008 个不同的指纹，任一字段变化必然换指纹 | `src/core/smartKeep.ts` 的 `smartKeepFingerprint`；`src/stores/settings.ts` 的 `sanitize` 夹取域（品质 0~8、阶级 0~32、5 个布尔 + enabled） | 2 × 9 × 33 × 2^5 = **19,008** 组合，逐格读指纹；分母守卫 = 每个字段全值域都出现过 | 真 Pinia 就地改配置 + 指纹映射去重 | 已证 |
+| EV-2 | 指纹只由 8 个字段的值决定：同字段、换新对象 / 属性顺序不同 → 指纹相同（换 `$patch`、读档水合不会误伤成重扫） | `smartKeepFingerprint` 的固定字段序与 `join("\|")` | 1 个基准 + 1 次字段乱序的新对象 + 复原 | 真 Pinia 对象替换 + 逐字段改动对照 | 已证 |
+
+**为什么单射就够了**：`SmartKeepConfig` 只有这 8 个字段（类型系统保证没有第 9 个），
+取值域由 `settings.sanitize()` 的夹取决定；单射 ⇒ 两个不同配置不可能共用一把缓存键，
+因此「配置改了但指纹没变」的漏重扫在这条链上不存在。裁决函数是否读了配置之外的
+设置（如 `decomposeRanks`）是**代码事实**：`TRIAGE` 的五条裁决只读
+`useSettingsStore().smartKeep` 与 `player.finalStats`（见 `core/smartKeep.ts`）。
+
+**本组不覆盖**：缓存命中时「键相同 ⇒ 内容相同」的另一半前提（身份不变而内容就地改），
+它不是配置指纹的问题，而是写入口纪律的问题；产品路径上不成立的那条边界与最小反例
+登记在 property-tests.md 第四十七批（EV-B1 / EV-B2），本页只记「指纹没有碰撞」。
+
+#### 运行与范围
+
+```text
+npx vp test run src/core/formal/evictCacheLaws.spec.ts   3 tests 全绿（176ms）
+npx vp test run src/core/formal                          42 文件 / 322 tests 全绿（8.04s / 7.32s 两次）
+npx vue-tsc -b                                           exit=0
+npx vp lint src/core/formal/evictCacheLaws.spec.ts       0 warning / 0 error
+npx vp fmt --check src/core/formal/evictCacheLaws.spec.ts  All matched files use the correct format
+```
+
+范围证据：
+
+```text
+$ git status --short
+?? src/core/formal/evictCacheLaws.spec.ts
+?? src/core/property/codexEarlyReturnEquivalence.spec.ts
+?? src/core/property/evictScanCacheEquivalence.spec.ts
+ M README.md
+ M docs/development.md
+ M docs/verification/invariants.md
+ M docs/verification/property-tests.md
+```
+
+本组只新增 `src/core/formal/evictCacheLaws.spec.ts` 并更新本页（另因本批新增 3 个
+spec 文件，`README.md` / `docs/development.md` 的 spec 规模数按 `docs-check` 口径从
+1143 / 1063 同步到 1146 / 1066）；未改产品源码、既有 spec、`package.json` /
+`vite.config.ts`；未提交 git。
