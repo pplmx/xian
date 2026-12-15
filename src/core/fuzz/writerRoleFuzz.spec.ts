@@ -34,6 +34,7 @@
  * - `query()` 返回 `{held: undefined}` 时代码用 `?? []` 兜住，不抛 —— 已覆盖。
  */
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { readSource } from "@/test/readSource";
 import {
   SAVE_WRITER_LOCK,
   acquireSaveWriterRole,
@@ -288,5 +289,19 @@ describe("迟到只读的收尾 · 必须连写盘一起封住（不只是翻一
     expect(blocked.length, "拦下写入却没通报 —— 玩家不知道这一步没保存").toBeGreaterThan(0);
     expect(storage.clearAllSave(), "只读页清档返回了成功").toBe(false);
     expect(() => storage.applyImportPayload({} as ExportPayload)).toThrow(/只读/);
+  });
+});
+
+describe("B41：迟到只读在 App 侧补收尾", () => {
+  it("watch(saveReader) 翻只读后停引擎、补修形并起席位探测", () => {
+    const app = readSource("src/App.vue");
+    expect(app, "App 仍只读一次 saveReader").toContain("watch(saveReader");
+    const at = app.indexOf("function onLateReadonly");
+    expect(at, "找不到迟到只读的收尾函数").toBeGreaterThan(0);
+    const body = app.slice(at, at + 400);
+    expect(body).toContain("engine.stop()");
+    expect(body).toContain("repairReaderSaveShape()");
+    expect(body).toContain("startWriterWatch()");
+    expect(app, "只读页未起席位探测").toContain("startWriterWatch()");
   });
 });

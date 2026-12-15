@@ -341,6 +341,33 @@ function onUpdateLater(): void {
   swHandle?.defer();
 }
 
+/** 只读页每隔 3 秒探一次写者席位是否空出；重复调用不叠表 */
+function startWriterWatch(): void {
+  if (writerWatch !== undefined) return;
+  writerWatch = window.setInterval(() => {
+    void saveWriterFree().then((free) => {
+      if (!free) return;
+      writerFreed.value = true;
+      if (writerWatch !== undefined) window.clearInterval(writerWatch);
+      ui.toast("另一处已关闭 —— 刷新本页即可继续游玩", "info");
+    });
+  }, WRITER_WATCH_MS);
+}
+
+/**
+ * 锁服务迟到时才答「只读」：`main.ts` 已封住写盘，但本页可能已按写者跑完启动；
+ * 这里补上引擎停机、内存修形与「席位空出」探测，不能只翻一个 ref（B41）。
+ */
+function onLateReadonly(): void {
+  engine.stop();
+  repairReaderSaveShape();
+  startWriterWatch();
+}
+
+watch(saveReader, (reader, was) => {
+  if (reader && !was) onLateReadonly();
+});
+
 onMounted(() => {
   unsubscribeTheme = initTheme(() => settings.theme);
   /*
@@ -443,16 +470,7 @@ onMounted(() => {
    * 早就不跑了 —— 不主动探一下,横幅会一辈子写着「已在另一处打开」,玩家只能猜。
    * 探到就停表并换文案;不做自动重载:刷新是玩家的动作,自己跳走会让人以为页面崩了。
    */
-  if (saveReader.value) {
-    writerWatch = window.setInterval(() => {
-      void saveWriterFree().then((free) => {
-        if (!free) return;
-        writerFreed.value = true;
-        if (writerWatch !== undefined) window.clearInterval(writerWatch);
-        ui.toast("另一处已关闭 —— 刷新本页即可继续游玩", "info");
-      });
-    }, WRITER_WATCH_MS);
-  }
+  if (saveReader.value) startWriterWatch();
   window.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("keydown", onGlobalKeydown);
   /*
