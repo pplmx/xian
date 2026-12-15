@@ -34,23 +34,27 @@
 > 旧账缺时刻条目计入「早年所得」、`apexOfDaily` 当日板块三态、旧档补录不编当前道历
 > （PR-1~PR-2 / PM-1~PM-3 / NT-1 / LC-1~LC-2 / AX-1~AX-3 / BK-1~BK-5，共 16 条；
 > 判据住 `src/core/formal/audit11Laws.spec.ts`）。
+> 第十三轮审计修复：D1 场间回血不乘 `healMult`、D3/D4 整趟产出按期望胜场与区域事件
+> `rewardTotal`、D5 失败弹窗的准备态条件、D6 远征推演逐胜叠层、D8 劫日按日 `reliefOf`、
+> D9 择日 `day` 不压缩、B1 区域事件 `eventMult` 进入际遇率（AR-1~AR-10，共 10 条；
+> 判据住 `src/core/formal/audit13Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 48 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 49 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（292 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（302 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **292 条**：**282 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **302 条**：**292 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 292 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 302 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -105,6 +109,17 @@
   两处旧档错位结算 / 源码同源；`collect` 42 + 14 格、`ownTitle` 174 格、
   `progress.collect` 126 格、`syncLearnedGongfa`/`seedLoreIfNeeded` 272 格、
   称号回填与新发 61 格。全部通过、**未发现新反例**；未证边界见第四十二组与 §8。
+  **第四十三组新增 10 条**（AR-1~AR-10，第十三轮审计修复 D1/D3/D4/D5/D6/D8/D9/B1 正式
+  形式化）：把 81b50a8d / cea9eb84 / 05236dd7 的八条修复扩成显式命题与有限域 ——
+  D8 逐日 `reliefOf` 756 组 / 4,536 逐日格（另有 4,536 缺省格与 530 格旧口径差异）；
+  D9 日序 1,370 条序列 / 6,159 行（今日跳过 1,601 次、旧过滤会压早 827 条）；B1
+  `exploreEventChance` 44 区域 × 4 词条 × 6 时刻 × 7 倍率 = 7,392 格；D3 整趟产出
+  256 格 / 1,536 字段核对；D4 `rewardTotal` 80 格（48 格三处 per-battle 期望同时改变）
+  与三处装配点；D1 `carriedHpPct` 1,728 格模型 + 5 界 × 5 契约 × 9 血量 = 225 格真
+  Pinia（旧口径差异 123 格）；D5 失败弹窗 18 格真 `attemptBreakthrough`；D6 玩家 opts /
+  流派 baseOpts 源判据 + 12 个道途值；D8/D9 BreakthroughCard 源判据 + 8 目标境 × 30 日
+  = 240 窗口 / 1,094 行真天时表；B1 三处装配源码与 4 个区域事件 × 44 区域 = 176 格倍率
+  核对。全部通过、**未发现新反例**；未证边界见第四十三组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -665,6 +680,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `newSaveFieldsLaws.spec.ts` | 新增落盘字段（NF 组，F85/F86/B92）：同期换期幂等与真换期基准、doneTiers 值域夹取、insightSettled 四态、heritageUses 闭合、整链 sanitize 不动点、三条父版本差分 | NF-1 240 格（良形 192 / 空 done 边界 48）；NF-2 240 格；NF-3 38×4 + 12 = 164 格；NF-4 408 格；NF-5 1,088 格；NF-6 456 格；NF-7 288 组真导入链 × 3 次修形；NF-8 48 格（同期 24 / 换期 24）；NF-9 399 格（父/现差异 96）；NF-10 88 格（父违反 25） | 下限：NF-1 ≥192 + 48；NF-2 ≥240；NF-3 ≥150 + 12；NF-4 ≥408；NF-5 ≥1,080；NF-6 ≥384 + 50 + 12 + 10；NF-7 ≥288；NF-8 ≥24 / ≥18 / ≥24；NF-9 ≥399 / ≥90；NF-10 ≥88 / =25 |
 | `nameImportNoticeLaws.spec.ts` | B10/B11/B12 形式化（NL/IM/CN 组）：码点裁名 713 语料 × 22 max、nameLength 三方一致、setName 44 格真 Pinia；导入 inspect 的 90 格 exportedAt + 120 格 player 原始值 + 3,600 格全矩阵 + 9 坏文本 + 816 格 skipped 元数据；坏片提示往返 13 / 坏值 22 / 异常与键隔离 8 | NL-1 15,686 格；NL-2 713 格；NL-3 15,686 格 + 713 默认；NL-4 44 格；IM-1 90 格；IM-2 120 格；IM-3 3,609 格；IM-4 816 格；CN-1 13 格；CN-2 22 格；CN-3 8 场景；合计 >36,000 格 | 下限：NL-1 ≥15,000 / ≥700 语料 / ≥9,500 max>0 / ≥2,500 well-formed；NL-2 ≥700 / ≥400 代理对 / ≥550 孤立代理 / ≥250 无代理对；NL-3 ≥15,000 / ≥5,600 零格 / ≥6,500 饱和；NL-4 ≥40 / ≥8 / ≥30 / ≥25 / ≥2；IM-1 ≥90 / ≥45 / ≥30 / ≥60 / ≥18；IM-2 ≥120 / ≥60 / ≥16 / ≥40；IM-3 ≥3,600 / ≥1,000 / ≥100 / ≥100 / ≥100 / ≥1,200；IM-4 ≥800 / ≥200 / ≥100 / ≥100 / ≥60 / ≥30；CN-1 ≥12 / ≥10 / ≥4 / ≥17；CN-2 ≥20 / ≥22；CN-3 ≥8 |
 | `audit11Laws.spec.ts` | 第十一轮审计修复形式化（PR/PM/NT/LC/AX/BK 组）：转世灵兽清零与旧兽拒绝、结缘时刻同源与 sanitize 双向补齐、转世天赋记新世、旧账缺时刻计数与年谱分区、`apexOfDaily` 三态与列表/结算同源、`collect`/`ownTitle`/`progress.collect` 的 legacy 语义与三条旧档补录入口 | PR-1 49 格；PR-2 44 格；PM-1 132 格；PM-2 132 格；PM-3 584 格；NT-1 32 格；LC-1 2,231 格；LC-2 2,187 格；AX-1 3,072 格；AX-2 80 格；AX-3 1,028 格；BK-1 56 格；BK-2 174 格；BK-3 126 格；BK-4 272 格；BK-5 61 格；合计 10,260 格 / 检查 | 下限：PR-1 ≥49；PR-2 ≥44；PM-1 ≥132；PM-2 ≥132；PM-3 ≥584；NT-1 ≥32 + ≥32 天赋；LC-1 ≥2,231（2,187 + 42 + 2）；LC-2 ≥2,187 + 4 接线；AX-1 ≥3,072（显式 1,024 + 1,024；旧档反推 ≥512 + ≥256 + ≥256；回退 ≥128 + ≥128）；AX-2 ≥80；AX-3 ≥1,028；BK-1 ≥56；BK-2 ≥174；BK-3 ≥126；BK-4 ≥270（实际 272 = 92 + 99 + 77 + 4）；BK-5 ≥61 + ≥25 有主称号 |
+| `audit13Laws.spec.ts` | 第十三轮审计修复形式化（AR 组）：D8 逐日 `reliefOf` 与缺省固定 relief、D9 重复天时不压缩 `day`、B1 `exploreEventChance` 第 4 参倍率、D3 `exploreModeRow` 整趟产出按 `expectedWins`、D4 `rewardTotal` 进三处 expected* 与模式行、D1 `carriedHpPct` 不乘 `healMult`、D5 失败弹窗 `prepUsed` 多态、D6 推演玩家 opts / 流派 baseOpts、D8/D9 BreakthroughCard 调用源、B1 三处装配同源 | AR-1 4,536 逐日格 + 4,536 缺省格 + 530 旧口径差异格；AR-2 1,370 序列 / 6,159 行 + 72 格 / 180 行；AR-3 1,056 基准 + 7,392 倍率格；AR-4 256 格 / 1,536 字段核对；AR-5 80 格（48 格三处齐变）；AR-6 1,728 格模型 + 25 组 / 225 格真 Pinia（旧口径差异 123 格）；AR-7 18 格真 `attemptBreakthrough`；AR-8 12 个道途值；AR-9 240 窗口 / 1,094 行真天时表；AR-10 16 事件格 + 176 倍率格；合计约 19,000 格 / 检查 | 下限：AR-1 ≥4,500 / ≥4,500 / ≥500 / ≥4,500 / =756；AR-2 ≥1,350 / ≥6,000 / ≥1,500 / ≥800 / =72 格 / =180 行 / =108 重复；AR-3 ≥1,000 / ≥1,000 / ≥7,000 / ≥1,000 / =7,392；AR-4 ≥192 / ≥1,000 / ≥16 / ≥32 / ≥32 / ≥64；AR-5 =80 / ≥80 / ≥48 / ≥48；AR-6 =1,728 / ≥450 / ≥25 / ≥225 / ≥120；AR-7 =18 / =3 / =15 / =3 / =3 / =3；AR-8 ≥12；AR-9 =240 / ≥1,050 / ≥150 / ≥70；AR-10 ≥16 / ≥176 |
 
 ## 5. 证明
 
@@ -1599,6 +1615,106 @@ B59  replay.attack={m:1,e:1e308} / artifacts[0].level=1e308
   已入册缺时刻称号 + 29 次 `grantReward` 新发称号 = 61 格验证「回填不写、旧时刻不动、
   新发仍写当前道历」。
 
+### 5.22 P22：第十三轮审计修复（D1/D3/D4/D5/D6/D8/D9/B1，第四十三组）
+
+本组把 81b50a8d（D1~D6）、cea9eb84（D8/D9）与 05236dd7（B1）的八条修复从
+`audit13Residual.spec.ts` 的代表性回归扩成显式命题 + 有限域全枚举；判据住
+`src/core/formal/audit13Laws.spec.ts`，不改产品源码。
+
+- **D8（AR-1）逐日 `reliefOf`**：`bestDayToBreakThrough`（`heavenInsightPreview.ts:167-238`）
+  新增可选回调 `reliefOf?: (weatherId: string) => TribulationRelief`（`:175`），`planOn`
+  的 `relief` 实参是 `reliefOf ? reliefOf(weatherId) : relief`（`:188`），而 `kind` 仍由
+  `tribulationKindFor(targetMajor, weatherId)` 逐日派生。故给定 (境, 词条, 今天, 未来列表)
+  时，今天行与每个未来行的把握/档位必须等于用**当日天时**算出的
+  `buildTribulationPlan(targetMajor, mods, kindFor(wid), reliefOf(wid), weatherDef(wid).tribulationMult, stat)`；
+  不传 `reliefOf` 时全部行沿用调用方给的固定 `relief`；传恒等回调 `() => fixed` 与不传
+  逐字段相等。AR-1 在 21 境 × 18 天时 × 2 灵根（火 / 木，真实 `tribulationRelief`）上
+  展开 756 组：记录 `reliefOf` 调用序列（恰为 `[today, ...future]`，共 4,536 次）、逐行
+  与独立 `buildTribulationPlan` 比对 4,536 格、缺省固定 relief 另比 4,536 格；其中 530 格
+  的「今日 relief 套未来日」旧口径与现实现不同，证明判据不是恒真。
+- **D9（AR-2）日序不压缩**：`bestDayToBreakThrough` 以
+  `for (const [i, wid] of upcomingWeatherIds.entries())` 取原始下标（`:216-234`），跳过
+  与今天同天时（`:218`）或无效/缺定义项，但 `day` 始终写 `i + 1`（`:220`），
+  `horizonDays = 1 + upcomingWeatherIds.length`（`:237`）。AR-2 用 4 符号（今日 + 3 个
+  非今日）长度 1..5 的全部 1,364 条序列 + 6 条含空串/未知天时序列 = 1,370 条，共 6,159
+  行；逐行核对 `days[0].day = 0`、非今日行 `day = 输入下标 + 1`、`weatherId` 与输入一致、
+  独立 `buildTribulationPlan` 的 rate/verdict 同值、`bestDay` 指向真实 day、
+  `horizonDays = 1 + seq.length`；今日重复项被跳过 1,601 次但不压后续日，旧「按 id 整体
+  过滤」会把这些序列压早 827 条。另在 18 种今日天时 × 4 组重复序列 = 72 格（180 行、
+  108 次今日重复）上复核。
+- **B1（AR-3 / AR-10）`eventMult`**：`exploreEventChance`（`exploration.ts:616-627`）第 4 参
+  声明 `eventMult = 1`（`:621`），公式为
+  `EXPLORE_EVENT_CHANCE × (1 + modOf(eventLuck) + mansionEventLuck) × eventMult`（`:623-626`）。
+  AR-3 在 44 区域 × 4 词条（eventLuck 0 / 0.3 / 0.55 / -0.1）× 6 时刻（含星象值日周期）
+  上先与公式比 1,056 格，再在 7 个倍率（0 / 0.25 / 0.5 / 1 / 1.5 / 2 / 3）上比 7,392 格：
+  显式倍率恒等于基准 × 倍率、显式 1 与缺省相等、0 倍率为 0、1.5 倍为基准 ×1.5。
+  AR-10 核对 4 个 `REGION_EVENTS` 的 `eventMult` 有限为正、界域覆盖不改倍率（16 格）、
+  古墓为 1.5、4 事件 × 44 区域 = 176 格倍率生效；并逐处检查三处装配源码：在线
+  `tickExploration` 从 `player.currentRegionEvent(region.id)` 取 `activeEv` 传入
+  `regionEventDef(activeEv.eventId, player.major)?.eventMult ?? 1` 与第 4 参
+  （`exploration.ts:713-718`）；离线从 `regEvent` 取 `regionEventDef(regEvent.eventId)?.eventMult ?? 1`
+  （`offline.ts:513-521`）；出行窗从 `regionEv` 取同式并用 `player.major`
+  （`AdventureView.vue:1622-1632`）。
+- **D3（AR-4）整趟产出按 `expectedWins`**：`exploreModeRow`（`exploreModeText.ts:146-217`）
+  先算 `tripBattles = Math.max(0, input.expectedWins ?? plan.battles)`（`:191`），材料
+  （`:202`）、装备（`:203`）、装备溢出（`:204-209`）与丹药（`:211`）全部只用这一个
+  `tripBattles`，`battles` / `events` / `materialsPerBattle` 保持计划值；`AdventureView`
+  的 `modeRows` 传 `expectedWins: viability?.expectedWins ?? plan.battles`（`:1717`）。
+  AR-4 在 8 个计划（4 档 × 无/有历练速度与际遇率）× 8 个 expectedWins
+  （undefined / 0 / 1 / 3.3 / 10 / 73.6 / -1 / -3.7）× 4 组每场参数 = 256 格上，与独立
+  参考模型逐字段比对 1,536 次：0→四字段全 0、10→恰按 10、缺省→按 plan.battles、
+  负数→夹 0；并验证 expectedWins=10 的输出与 plan.battles 口径不同。
+- **D4（AR-5）区域事件 `rewardTotal`**：`AdventureView.rewardLineFor` 由
+  `EXPLORE_MODES[mode].rewardMult × (event rewardMult)` 折算并 `toFixed(2)`
+  （`AdventureView.vue:1556-1567`）；`modeRows` 先算 `rewardTotal`（`:1665`），再把
+  `rewardMult: rewardTotal` 分别传给 `expectedMaterialsPerBattle` / `expectedEquipmentBattlesPerPiece`
+  / `expectedPillBattlesPerPiece`（`:1671/1677/1682`），并把 `rewardTotal` 传进
+  `exploreModeRow` 展示（`:1716`）。AR-5 在 4 档 × 5 事件态（无 + 4 事件）× 4 界域 = 80 格
+  上用真实三个 expected* 函数与 `exploreModeRow` 复算：48 格 rewardTotal 改变，且这 48
+  格的材料/装备/丹药整趟读数同时改变；源码断言三处 `rewardMult: rewardTotal` 恰为 3 次、
+  `rewardLineFor` 的公式与顺序一致。
+- **D1（AR-6）`carriedHpPct` 不乘 `healMult`**：`fightStep`（`expedition.ts:304`）现为
+  `Math.min(startCap, result.playerHpPct + world.healBetweenPct)`；`fightStep` 源码段内
+  不再出现 `healMult`，也不再出现 `healBetweenPct * (baseRules?.healMult...)`。AR-6 先在
+  12 血量 × 6 场间回血 × 3 开局上限 × 8 healMult = 1,728 格模型上验证
+  `carried = min(startCap, hp + heal)` 与旧公式 `min(startCap, hp + heal × healMult)`
+  有 450 格不同；再用 `resolveCombat` 受控战果（胜 / 指定血量，其余真规则合并与状态转移）
+  在全部 5 个 `CELESTIAL_WORLDS` × 5 个契约态（无 / 血 / 断源 / 天残 / 疾战）× 9 个血量
+  值 = 25 组 225 格上调用 `startWorldExpedition`，逐格核对
+  `endgame.worldRun.carriedHpPct = min(startCap, hp + world.healBetweenPct)`；其中 123 格
+  的 `healMult` 旧口径会给出不同值（真实规则组合 healMult 0 / 0.15 / 0.3 / 0.325 / 0.375 /
+  0.5 / 0.65 / 0.75），证明修复在真状态转移上可观察。
+- **D5（AR-7）`prepUsed` 的实际 `ready`**：`attemptBreakthrough`（`breakthrough.ts:362-496`）
+  把 `prepUsed` 初始化为 `false`（`:365`），只在无劫分支 `else` 里写
+  `prepUsed = breakthroughPrepState().ready`（`:382`），随后照旧消费准备；失败弹窗仅在
+  `if (prepUsed)` 时拼「下一次突破仍需重新准备」（`:495`）。旧写法
+  `const prepUsed = !breakthroughPrepState().ready` 已不存在。AR-7 在 3 个小境
+  （major 0 / 1 / 2）× 2 分支（小境无劫 / 大关渡劫）× 3 准备态（无 / 静坐中 / 就绪）
+  = 18 格真 `attemptBreakthrough`（固定掷点 0.999 走失败）上验证：3 格「无劫且就绪」
+  印出该句并被消费清空、15 格不印；渡劫分支的就绪准备保留原态（3 格），未就绪静坐
+  不被消费（3 格）。
+- **D6（AR-8）推演玩家 opts / 流派 baseOpts**：`forecastExpedition`（`expedition.ts:754-835`）
+  的 `baseOpts` 只含 `endHp80` 的 `minHpAfterFight`（`:764`），`opts` 在其上叠
+  `perWinPlayerMods: perWinModsOf(useEndgameStore().daoPath)`（`:766-769`）；玩家 8 次
+  推演传 `opts`（`:805`），六流派 5 次标准模拟传 `baseOpts`（`:828`）。AR-8 用源码
+  断言核对 `baseOpts` 无 `perWin`、`opts` 含该字段、`perWinPlayerMods` 在函数体恰出现
+  一次、`runGauntlet(` 恰两次且实参分别为 `playerRng, opts` 与 `styleRng, baseOpts`、
+  无交叉；另对 8 条 `DAO_PATHS` + null / undefined / 空串 / 未知 = 12 个值验证
+  `perWinModsOf` 返回剑道 / 杀伐的叠层对象或 `undefined`（与 `SWORD_PER_WIN` /
+  `SLAUGHTER_PER_WIN` 同值）。
+- **D8/D9（AR-9）BreakthroughCard 调用源**：`waitPayoff`（`BreakthroughCard.vue:480-512`）
+  以 `tribulationTargetMajor(player)` 取目标境、`todayWeather(targetMajor).id` 取今天、
+  `upcomingWeather(6, targetMajor).map(w => w.id).slice(1)` 取未来列表（`:498-500`，
+  不再按 id 过滤重复天时）、`rollTribulation(targetMajor)` 取今日劫型，并把
+  `(weatherId) => currentTribulationRelief(player, tribulationKindFor(targetMajor, weatherId))`
+  作为 `reliefOf` 传入 `bestDayToBreakThrough`（`:502-511`）。AR-9 在 8 个目标境
+  （1 / 4 / 9 / 10 / 14 / 17 / 18 / 20）× 30 个游戏日 = 240 个真实天时窗口上按这段调用
+  源复算：共 1,094 行，行 `day` 恰对应 `upcomingWeather(6)` 的日历下标、`weatherId` 与
+  日历一致、rate/verdict 等于当日 `buildTribulationPlan`；186 个窗口含与今天重复的未来
+  天时；75 行在「今日 relief 套未来日」旧口径下会给出不同把握/档位。
+
+全部 10 条在定义域上通过，**未发现新反例**。未证边界见 §8 与第四十三组。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2130,11 +2246,23 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   按固定次序判满级板、显式布尔压过一切；B-backfill 的补录仍写 `collectedAt`（「新得」界）
   且 `lore.seeded=true` 才隔离入门方子播种，新档播种与 `grantReward` 新发称号仍记当前
   道历。本组未发现新反例。
+- **第四十三组（第十三轮审计修复，AR 组）已结清**：10 条新不变量在定义域上通过，
+  见第四十三组；定义域与枚举规模另见 §4 的 `audit13Laws.spec.ts` 行。未证边界明确划在
+  七处：D1 的真实路径用受控 `resolveCombat` 固定战果，只证 `fightStep` 从战果到
+  `carriedHpPct` 的公式与规则合并，战斗数值本身不在本组，且真实状态转移只覆盖 5 个
+  `CELESTIAL_WORLDS`（试炼与程序化虚界不另枚举）；D3/D4 与 AR-8 的视图装配是源码断言 +
+  独立公式模型，不执行 DOM 渲染（layout-check / ui-smoke 负责），D6 的 `opts` /
+  `baseOpts` 不是导出对象，只做源判据与 `perWinModsOf` 值域，不复制推演；D5 只证无劫
+  与渡劫的失败分支（固定掷点 0.999），成功路径与概率分布由既有判据负责；D8 的逐日
+  `reliefOf` 在纯函数域覆盖 21 境 × 18 天时 × 2 灵根，AR-9 的真天时表只扫 8 目标境 ×
+  30 日 = 240 窗口（不是 10 年日历全集）；B1 只证 `exploreEventChance` 公式与三处装配
+  源码，不在真实 tick 上采样事件数，且倍率域取非负（0..3），负倍率与 `eventLuck < -1`
+  使基率变负的域外形状不在本组。本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十二组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十三组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -4661,7 +4789,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 292 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 302 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -5394,3 +5522,143 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数
 漂移，按范围未改那两份文档（属 Lead 维护），`bun scripts/docs-check.mjs` 当前只报该漂移
 （全量 1165 → 1166、本作 1085 → 1086）；本页自身路径引用与枚举记号已通过 rumdl。
+
+### 第四十三组（第十三轮审计修复：D1/D3/D4/D5/D6/D8/D9/B1，AR 组）
+
+第十三轮 UI 同源审计（`docs/verification/copy-vs-settlement.md` §一百零九~§一百一十三）
+发现并修复九条真缺陷与一条边界；其中 D1/D3/D4/D5/D6/D8/D9/B1 的修复分别落在
+`81b50a8d`（D1~D6）、`cea9eb84`（D8/D9）与 `05236dd7`（B1）。此前
+`src/core/audit13Residual.spec.ts` 只有代表性源码 / 行为回归；本组新增
+`src/core/formal/audit13Laws.spec.ts`，把八条修复扩成显式命题 + 有限定义域全枚举，
+**AR-1~AR-10 共 10 条正式计入清单（292 → 302）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git（D2 首领位置、D7 逆旅契敌阶与 B2~B4 不在
+本组选题内）。
+
+```text
+命题域一（D8 / AR-1）  bestDayToBreakThrough 对今天与每个未来日按 weatherId 调 reliefOf，
+                       kind 由 tribulationKindFor(targetMajor, weatherId) 逐日派生；
+                       不传 reliefOf 时沿用固定 relief，恒等回调与不传逐字段相等
+命题域二（D9 / AR-2）  与今天同天时/无效项被跳过，但 day 恒为输入下标 + 1，
+                       horizonDays = 1 + 输入长度；bestDay 指向真实 day
+命题域三（B1 / AR-3/10）exploreEventChance 第 4 参缺省 1 且与原公式相等，显式倍率线性放大；
+                       在线 tick / 离线 / 出行窗三处均从 regionEventDef(...).eventMult 取值
+命题域四（D3 / AR-4）  exploreModeRow 的 tripBattles = max(0, expectedWins ?? plan.battles)；
+                       材料/装备/丹药/溢出同源，0→0、10→按 10、缺省→plan.battles、负数→0
+命题域五（D4 / AR-5）  rewardLineFor = round2(档位倍率 × 事件 rewardMult)；三处 expected*
+                       与模式行都吃 rewardTotal，源码装配点恰好三处 rewardMult: rewardTotal
+命题域六（D1 / AR-6）  fightStep 的 carriedHpPct = min(startCap, hpLeft + healBetweenPct)，
+                       不乘 healMult；模型、源码与真 Pinia 写入三路一致
+命题域七（D5 / AR-7）  attemptBreakthrough 仅在无劫分支把 prepUsed 置为实际 ready；
+                       失败弹窗只在 prepUsed 时拼「下一次突破仍需重新准备」
+命题域八（D6 / AR-8）  forecastExpedition 玩家 opts 带 perWinPlayerMods（按道途取），
+                       六流派标准模拟仍用 baseOpts；perWinModsOf 值域
+命题域九（D8/D9 / AR-9）BreakthroughCard 只 slice(1) 去今天第一条、不按 id 过滤重复天时，
+                       并把按日劫型的 reliefOf 回调传进 bestDayToBreakThrough
+```
+
+#### 不变量（AR）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| AR-1 | D8 逐日 `reliefOf`：today 与每个未来日分别调用 `reliefOf(weatherId)`；每行（含今日）rate/verdict 等于以 `tribulationKindFor(targetMajor, weatherId)` 为劫型、`reliefOf(weatherId)` 为解法、`weatherDef(weatherId).tribulationMult` 为天时乘数的 `buildTribulationPlan`；不传 `reliefOf` 时全部行沿用固定 `relief`，传恒等回调与不传逐字段相等；`reliefOf` 调用序列恰为 `[today, ...future]` | `src/ui/heavenInsightPreview.ts:167-238`（175/188/220/237）、`src/core/tribulationDecision.ts:640`、`cea9eb84`（D8） | 21 境 × 18 天时 × 2 灵根 = 756 组；4,536 逐日格 + 4,536 缺省格 + 4,536 次调用记录；旧「今日 relief 套未来日」差异 530 格；下限 ≥4,500 / ≥4,500 / ≥500 / ≥4,500 / =756 | 全枚举 + 独立 `buildTribulationPlan` 逐格比对 + 调用序列记录 + 恒等回调对照 | 已证 |
+| AR-2 | D9 日序：`bestDayToBreakThrough` 跳过与今天同天时（及空串/未定义天时）但不压缩后续 `day`；每条非今日行 `day = 输入下标 + 1`、`weatherId = 对应输入`，今日行 `day=0`；`horizonDays = 1 + 输入长度`；`bestDay` 取真实 `day`；同一序列 outcome 满足 `worthWaiting = bestVerdict !== todayVerdict` | `src/ui/heavenInsightPreview.ts:211-237`、`cea9eb84`（D9） | 4 符号长度 1..5 全部 1,364 条 + 6 条坏项 = 1,370 条序列；6,159 行、今日跳过 1,601 次、旧过滤会压早 827 条；另 18 种今日天时 × 4 组 = 72 格（180 行、108 次今日重复）；下限 ≥1,350 / ≥6,000 / ≥1,500 / ≥800 / =72 格 / =180 行 / =108 重复 | 长度 1..5 穷举 + 独立参考行表 + 独立 plan 速率 + 旧过滤压缩对照 | 已证 |
+| AR-3 | B1 `exploreEventChance` 第 4 参 `eventMult` 缺省 1：基准 = `EXPLORE_EVENT_CHANCE × (1 + modOf(eventLuck) + mansionEventLuck(regionId, totalPlaySec))`；显式 1 与缺省相等；任意倍率 `m` 下结果 = 基准 × m（含 0 / 0.25 / 0.5 / 1.5 / 2 / 3） | `src/core/exploration.ts:616-627`、`05236dd7`（B1） | 44 区域 × 4 词条（0 / 0.3 / 0.55 / -0.1）× 6 时刻（0/2/7/13/27/29 日）= 1,056 基准格；另 × 7 倍率 = 7,392 格、1,056 缺省格、1,056 个 1.5 倍格；下限 ≥1,000 / ≥1,000 / ≥7,000 / ≥1,000 | 公式独立复算 + 线性缩放代数 + 星象值日全周期时刻 | 已证 |
+| AR-4 | D3 `exploreModeRow` 以 `tripBattles = max(0, expectedWins ?? plan.battles)` 为唯一整趟场次：材料 `countText(mat × tripBattles)`、装备 `perTrip(equip, tripBattles)`、丹药 `perTrip(pill, tripBattles)`、溢出 `max(0, round(tripBattles/equip - max(0, bagFree)))`；`battles`/`events`/`materialsPerBattle` 保留计划与每场读数；`expectedWins=0→"0"/0`、`10→按 10`、缺省→按 `plan.battles`、负数→夹 0；AdventureView 传 `expectedWins: viability?.expectedWins ?? plan.battles` | `src/ui/exploreModeText.ts:146-217`（191/202-211）、`src/views/AdventureView.vue:1717`、`81b50a8d`（D3） | 4 档 × 2 计划形态 = 8 计划 × 8 个 expectedWins（undefined/0/1/3.3/10/73.6/-1/-3.7）× 4 组每场参数 = 256 格、1,536 次字段核对（0 格 16、10 格 32、缺省 32、负数 64）；下限 ≥192 / ≥1,000 / ≥16 / ≥32 / ≥32 / ≥64 | 独立 `countText`/`perTrip`/溢出参考模型逐格比对 + 源码传参断言 | 已证（源码装配） |
+| AR-5 | D4 `rewardLineFor = Number((EXPLORE_MODES[mode].rewardMult × evMult).toFixed(2))`（`evMult = regionEventDef(ev.eventId, player.major)?.rewardMult ?? 1`）；`modeRows` 先算 `rewardTotal`，再对材料/装备/丹药三处 `expected*` 传 `rewardMult: rewardTotal`（恰 3 次），并把 `rewardTotal` 传进模式行；事件收益倍率 ≠1 时三处整趟读数同时改变 | `src/views/AdventureView.vue:1556-1567,1665-1717`、`81b50a8d`（D4） | 模型：4 档 × 5 事件态（无 + 4 事件）× 4 界域 = 80 格，48 格 `rewardTotal` 改变、48 格三处 per-battle 期望同时改变；源码：rewardLineFor 6 条公式断言 + modeRows 3 处 `rewardMult: rewardTotal` / 行 `rewardTotal` / `expectedWins` 断言；下限 =80 / ≥80 / ≥48 / ≥48 | 真实三个 `expected*` 与 `exploreModeRow` 复算 + 独立事件倍率模型 + 源码装配扫描 | 已证（视图局部函数按源码模型） |
+| AR-6 | D1 `fightStep` 的 `carriedHpPct = min(startCap, result.playerHpPct + world.healBetweenPct)`，不乘 `healMult`；`fightStep` 源码段内 `healMult` 0 次、`healBetweenPct` 恰 1 次；真实 `startWorldExpedition` 后 `endgame.worldRun.carriedHpPct` 与公式逐格相等，且与旧 `hp + heal × healMult` 在 healMult ≠1 的格上可区分 | `src/core/expedition.ts:304`、`src/core/combat.ts:262,369`（`healMult` 唯一消费域）、`81b50a8d`（D1） | 模型：12 血量 × 6 回血 × 3 开局上限 × 8 healMult = 1,728 格（旧口径差异 450 格）；真 Pinia：5 个 `CELESTIAL_WORLDS` × 5 契约态（无/血/断源/天残/疾战）× 9 血量 = 25 组 225 格（旧口径差异 123 格）；源码断言 4 条；下限 =1,728 / ≥450 / ≥25 / ≥225 / ≥120 | 模型全枚举 + 受控 `resolveCombat`（固定胜/血量）真 `startWorldExpedition` 状态转移 + 源码段扫描 | 已证（战斗数值见边界） |
+| AR-7 | D5 `attemptBreakthrough` 的 `prepUsed` 初始为 `false`，只在无劫 `else` 分支写 `prepUsed = breakthroughPrepState().ready`；失败弹窗的「下一次突破仍需重新准备」当且仅当 `prepUsed` 为真；无劫就绪失败后准备被消费清空，无劫静坐中失败不消费，渡劫分支不消费已就绪准备 | `src/core/breakthrough.ts:362-496`（365/382/495）、`src/core/earlyGameService.ts:325-341`、`81b50a8d`（D5） | 3 小境（major 0/1/2）× 2 分支（无劫/渡劫）× 3 准备态（无/静坐/就绪）= 18 格真 `attemptBreakthrough`（固定 0.999 失败）：3 格印句、15 格不印、渡劫保留就绪 3 格、无劫消费就绪 3 格、静坐保留 3 格；源码断言 6 条；下限 =18 / =3 / =15 / =3 / =3 / =3 | 真 Pinia 全枚举状态转移 + 准备态前后快照 + 固定随机流 + 源码段条件断言 | 已证 |
+| AR-8 | D6 `forecastExpedition`：`baseOpts` 只在 `endHp80` 时含 `minHpAfterFight`（不含 `perWin`）；`opts = { ...baseOpts, perWinPlayerMods: perWinModsOf(useEndgameStore().daoPath) }`；玩家 8 次推演传 `opts`，六流派 5 次标准模拟传 `baseOpts`；`perWinPlayerMods` 在函数体恰出现 1 次、`runGauntlet(` 恰 2 次；`perWinModsOf` 对 8 道途 + null/undefined/空串/未知返回剑道/杀伐叠层或 `undefined` | `src/core/expedition.ts:754-835`（764/766-768/805/828）、`src/core/daoDepth.ts:16-25`、`81b50a8d`（D6） | 源码判据 12 条（含 opts/baseOpts 交叉、调用次数、循环次数）；`perWinModsOf` 12 个输入（8 个 `DAO_PATHS` + 4 个空/未知值）；下限 ≥12 值 + ≥10 源码断言 | 源码装配点逐项断言 + 道途值域枚举 + 叠层常量值核对 | 已证（源判据） |
+| AR-9 | D8/D9 `BreakthroughCard.waitPayoff`：`targetMajor = tribulationTargetMajor(player)`、`todayId = todayWeather(targetMajor).id`、`future = upcomingWeather(6, targetMajor).map(w => w.id).slice(1)`（无 `.filter(id => id !== todayId)`）、`kind = rollTribulation(targetMajor)`；`bestDayToBreakThrough` 收到 `currentStatGuard(player)` 与按日回调 `(weatherId) => currentTribulationRelief(player, tribulationKindFor(targetMajor, weatherId))`；真天时表上每行 `day` 对应 `upcomingWeather(6)` 日历下标，rate/verdict 等于当日 `buildTribulationPlan` | `src/components/cultivation/BreakthroughCard.vue:480-512`（498-511）、`cea9eb84`（D8/D9） | 源码：waitPayoff 段 10 项断言（含 slice(1)、无旧 filter、按日回调、唯一调用）；真天时表：8 目标境（1/4/9/10/14/17/18/20）× 30 日 = 240 窗口、1,094 行、186 个含今日重复天时窗口、旧 relief 口径差异 75 行；下限 =240 / ≥1,050 / ≥150 / ≥70 | 源码调用源扫描 + 真 Pinia `useGameStore.totalPlaySec` 30 日 × 8 境天时表 + 逐行独立 plan/日历参考 | 已证（视图渲染见边界） |
+| AR-10 | B1 三处装配：在线 `tickExploration` 从 `player.currentRegionEvent(region.id)` 取 `activeEv`，`eventMult = regionEventDef(activeEv.eventId, player.major)?.eventMult ?? 1` 并传入 `exploreEventChance(..., eventMult)`；离线从 `regEvent` 取 `regionEventDef(regEvent.eventId)?.eventMult ?? 1`；出行窗从 `regionEv` 取 `regionEventDef(regionEv.eventId, player.major)?.eventMult ?? 1`；4 区域事件 `eventMult` 有限为正、界域覆盖不改倍率、古墓 =1.5，倍率对 44 区域的际遇率生效 | `src/core/exploration.ts:713-718`、`src/core/offline.ts:513-521`、`src/views/AdventureView.vue:1622-1632`、`src/core/regionEvent.ts:40-71`、`05236dd7`（B1） | 4 事件 × 4 界域 = 16 格倍率一致；4 事件 × 44 区域 = 176 格倍率生效；源码：在线 3 条正则 + 离线 2 条 + 出行窗 2 条；下限 ≥16 / ≥176 | 区域事件数据枚举 + 真 `exploreEventChance` 缩放 + 三处源码装配正则 | 已证（装配源码） |
+
+#### 证明要点
+
+- **AR-1 / AR-2 的日序与解法**：`planOn(wid)` 的 `kind` 来自
+  `tribulationKindFor(targetMajor, wid)`，`relief` 是 `reliefOf ? reliefOf(wid) : relief`；
+  因此逐日比对等价于验证 (a) 回调在每个不同天时上被调用且参数正确，(b) 未传回调时
+  回退到固定 relief。21 境 × 18 天时 × 2 灵根覆盖全部目标境与天时池；火 / 木灵根分别
+  打开裂魂（`burstTierBonus`）与逆流（`healRestore`）通道，且 `INVESTED` 带足够爆发
+  词条使解法真的改变 `expectedRate`，530 格旧口径差异证明判据有判别力。AR-2 的
+  `bestDay` 参考按「首行严格大于才替换」复刻 `row.rate > best.rate` 的平手规则；
+  1,601 次今日跳过与 827 条会被旧 `filter` 压早的序列共同覆盖了重复天时边界。
+- **AR-3 / AR-10 的倍率代数**：基准由 `EXPLORE_EVENT_CHANCE`、`modOf(eventLuck)` 与
+  `mansionEventLuck` 独立复算；显式倍率恒等于 `基准 × m`（浮点误差在 12 位内）；
+  6 个时刻横跨值日星象 28 日周期的多个相位，保证 `mansionEventLuck` 既出现 0 也出现
+  非 0 的格子（`REGIONS` 覆盖四界域）。AR-10 的三个调用点都保留 `?? 1` 兜底，且在线
+  与出行窗按 `player.major` 取事件名 / 倍率，离线按无参 `regionEventDef`（倍率与文案
+  界域无关）取；4 个 `REGION_EVENTS` 的倍率表（1.2 / 1 / 1.5 / 1.25）与古墓 1.5 均核对。
+- **AR-4 / AR-5 的产出口径**：`tripBattles` 是整趟产出唯一的场次来源，独立参考模型
+  逐字段复算 1,536 次；`expectedWins=10` 与 `plan.battles` 口径不同的断言确保没有退回
+  「恒乘计划场次」。D4 的模型用真实 `expectedMaterialsPerBattle` /
+  `expectedEquipmentBattlesPerPiece` / `expectedPillBattlesPerPiece`
+  与 `exploreModeRow` 复算，再核对 48 格事件倍率非 1 时三处读数同时变化；源码侧
+  `rewardLineFor` 的 6 条公式断言与 `modeRows` 的 3 处 `rewardMult: rewardTotal`
+  把装配点钉死，避免模型自证。
+- **AR-6 的双路验证**：模型域只检验公式本身，并明确旧公式在 450 格不同；真 Pinia 路把
+  `resolveCombat` 替换成受控胜/血量结果，仍走 `startWorldExpedition` → `fightStep` →
+  `expeditionRules` → `endgame.worldRun` 的真状态转移与规则合并，逐格核对
+  `carriedHpPct = min(startCap, hp + healBetweenPct)`。源码 `fightStep` 段内无
+  `healMult`、仅一处 `healBetweenPct`，与 `combat.ts` 中 `healMult` 只乘 `healSelf`
+  的既有口径一致。
+- **AR-7 的多态失败**：固定掷点 0.999 让无劫 `rng.chance(rate)` 为假、渡劫
+  `runTribulation` 取最大伤害；三境界 × 两分支 × 三准备态覆盖「无准备 / 静坐中 /
+  就绪」与「无劫 / 渡劫」的全部组合。`nextStep` 的句子与 `prepUsed` 同值，且渡劫
+  分支保留就绪准备、无劫就绪失败后清空，证明 `prepUsed` 来自实际消费而非恒真取反。
+- **AR-8 的源判据**：`forecastExpedition` 的玩家循环（8 次）与流派循环（6 × 5 次）
+  分别只出现一次 `runGauntlet` 调用；`opts` 由 `baseOpts` 展开并只追加
+  `perWinPlayerMods`，`baseOpts` 自身不含该字段，源码断言排除了玩家 / 流派互串；
+  `perWinModsOf` 的 12 个值覆盖剑道、杀伐、其余 6 道途与空/未知 id。
+- **AR-9 的调用源**：组件侧只做 `slice(1)` 而不按 id 过滤，故未来列表保留重复天时；
+  模型用 `useGameStore.totalPlaySec` 驱动真实 `todayWeather` / `upcomingWeather`，
+  逐行验证 `row.day` 等价于 `upcomingAll` 的日历下标、当日劫型解法与 `buildTribulationPlan`
+  同值；186 个窗口内确实出现重复天时（含今日），75 行旧 relief 口径会给出不同档位/把握。
+
+#### 未证边界与误报排除
+
+- **D1 的战斗数值**：AR-6 为隔离 `fightStep` 公式把 `resolveCombat` 固定为受控结果，
+  不重证战斗伤害/治疗数学（既有 `combat.spec` / `combatMachineLaws.spec` 负责），
+  也不在程序化虚界或试炼上枚举（`CELESTIAL_WORLDS` 共 5 界；试炼走 `runGauntlet`）。
+  `healMult` 全仓唯一消费点是 `combat.ts` 的 `healSelf`，D1 只证 `fightStep` 不读它。
+- **D3/D4 的视图渲染**：AR-4 / AR-5 的视图侧是源码装配断言 + 独立模型，不执行 DOM /
+  浏览器渲染；`rewardLineFor` 是 `AdventureView.vue` 的局部函数，本组按源码转录
+  `toFixed(2)` 公式复核其调用点（真渲染与 390px 布局由 layout-check / ui-smoke 守）。
+- **D5 的失败概率与成功分支**：AR-7 固定 0.999 只证失败弹窗的 `prepUsed` 多态与准备
+  消费，不证 `rng.chance` 概率分布、渡劫成功路径或 `BreakthroughResultDialog` 的
+  渲染；`prepUsed` 源码断言中 `nextStep` 仅在 `if (prepUsed)` 拼句。
+- **D6 的推演输出**：AR-8 是任务约定的源判据：`forecastExpedition` 的 `opts` /
+  `baseOpts` 不是导出对象，不另造一份推演副本；逐胜叠层在 `runGauntlet` 内的数值
+  行为由既有 `phase21` / `gauntlet` 判据覆盖，本组只证玩家带、流派不带。
+- **D8/D9 的真天时表范围**：AR-1 在纯函数域覆盖全部 21 境 × 18 天时 × 2 灵根；
+  AR-9 用真实天时日程只扫 8 目标境 × 30 日 = 240 窗口（不是 10 年日历全集）；
+  `reliefOf` 的随机解算（`runTribulation` 的 ±15% 波动）与 UI 的 `waitPayoff` 渲染
+  不在本组。AR-2 的输入域限定为有效天气 id、空串与未知 id；非字符串项属类型外调用。
+- **B1 的采样与域外倍率**：AR-3 只证公式与 3 处装配源码，不在真实 tick 上采样事件数；
+  倍率域取非负（0..3），`eventMult < 0` 或 `eventLuck < -1` 使际遇率变负的域外形状
+  未写入命题。`regionEventDef(eventId, major)` 的界域覆盖只改名字/描述，本组核对其
+  `eventMult` 与基础定义一致（4 事件 × 4 界域）。
+- 本组**未发现新反例**；第十三轮已由 Lead 修复的 D1/D3/D4/D5/D6/D8/D9/B1 八条均由
+  上述 10 条有限域 / 源码组合命题覆盖，没有把已修缺陷改写成反例或反之。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit13Laws.spec.ts  19 tests 全绿 / exit=0（0.88s~1.53s）
+bun run test -- src/core/formal                               49 文件 / 410 tests 全绿 / exit=0（15.52s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit13Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit13Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit13Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit13Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。deps 无新增；并行任务若改动其他文件不在
+本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数
+漂移，按范围未改那两份文档（属 Lead 维护）。
