@@ -8363,3 +8363,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   relief 套给未来日。
 - **D9 择日日序**：`BreakthroughCard` 只 `slice(1)` 去掉今天第一条，不再按
   `id !== todayId` 过滤所有重复天时；后面的日子不再被报早。
+
+## 第七十六批：第十三轮边界 B3 超长战报回放
+
+- `CombatPanel` 的 `displayed` 只留最近 100 行；此前 `playbackDone` 与「N/100 行」
+  都读 `displayed.length`，超过 100 行的战斗会在第 100 行提前判播完、隐藏「跳过」、
+  计数停在 100/100，而回放仍在继续。
+- 新增 `playedCount` 跟踪实际播到第几条：`playbackDone = playedCount >= total`
+  （total 为完整日志长度）；计数读 `Math.min(playedCount, battleLogTotal)`；
+  instant/reset 同步置为 entries.length / 0。
+- `audit13Residual.spec` 补源判据。

@@ -131,3 +131,17 @@ describe("D7/D8/D9 逆旅契敌阶、劫日 relief 与日序", () => {
     expect(card, "重复天时仍被按 id 整体滤掉").not.toContain(".filter((id) => id !== todayId)");
   });
 });
+
+describe("B3 超长战报的播放完成与计数", () => {
+  it("playedCount 跟踪进度，playbackDone 不再用 displayed.length", () => {
+    const panel = readSource("src/components/adventure/CombatPanel.vue");
+    expect(panel).toContain("const playedCount = ref(0)");
+    expect(panel).toContain("playedCount.value >= total");
+    expect(panel, "仍用截断后的 displayed.length 判播完").not.toContain(
+      "displayed.value.length >= Math.min(total, BATTLE_LOG_MAX)",
+    );
+    expect(panel).toContain("Math.min(playedCount, battleLogTotal)");
+    expect(panel).toContain("playedCount.value = entries.length");
+    expect(panel).toContain("playedCount.value = idx");
+  });
+});

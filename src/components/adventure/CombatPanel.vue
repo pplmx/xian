@@ -254,7 +254,7 @@
             <div>
               <span>战报</span>
               <small v-if="battleLogTotal > 0" class="tabular">
-                {{ Math.min(displayed.length, battleLogTotal) }} / {{ battleLogTotal }} 行
+                {{ Math.min(playedCount, battleLogTotal) }} / {{ battleLogTotal }} 行
               </small>
               <small v-else>山风掠过,四下无声</small>
             </div>
@@ -416,6 +416,8 @@ const settings = useSettingsStore();
 const now = useNow();
 
 const displayed = ref<CombatLogEntry[]>([]);
+/** 已播到第几条（displayed 只留最近 100 行，不能用它的长度判断播完） */
+const playedCount = ref(0);
 
 /**
  * 回放是否已经播完 —— 战报框的「高度」由它决定。
@@ -429,8 +431,8 @@ const displayed = ref<CombatLogEntry[]>([]);
  */
 const playbackDone = computed(() => {
   const total = battle.value?.result.log.length ?? 0;
-  // displayed 只留最近 100 行,长战斗的 total 会更大 —— 取两者的小值比较
-  return total > 0 && displayed.value.length >= Math.min(total, BATTLE_LOG_MAX);
+  // displayed 只留最近 100 行：超长战斗不能靠 displayed.length 判播完（B3）
+  return total > 0 && playedCount.value >= total;
 });
 /**
  * 战报**最多留几行** —— 一个数决定三件事:截断到几行、报「共几行」、判「是否读完」。
@@ -743,6 +745,7 @@ function playBattle(instant = false): void {
   const entries = b.result.log;
   if (instant) {
     displayed.value = entries.slice(-BATTLE_LOG_MAX);
+    playedCount.value = entries.length;
     const last = entries[entries.length - 1];
     php.value = last?.php ?? 1;
     ehp.value = last?.ehp ?? 1;
@@ -750,6 +753,7 @@ function playBattle(instant = false): void {
     return;
   }
   displayed.value = [];
+  playedCount.value = 0;
   php.value = 1;
   ehp.value = 1;
   let idx = 0;
@@ -797,6 +801,7 @@ function playBattle(instant = false): void {
       logBox.value?.scrollTo({ top: logBox.value.scrollHeight });
     });
     idx += 1;
+    playedCount.value = idx;
   }, interval);
 }
 
