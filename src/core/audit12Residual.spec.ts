@@ -1,9 +1,10 @@
 /**
  * 第十二轮审计（设置/主题/音频/键盘/导航）残留 D1~D7 的源判据与纯函数回归。
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { reducedMotionActive } from "@/ui/motionPrefs";
+import { safeAudioVolume } from "@/core/audio";
 
 describe("D1/D2 减少动效覆盖浮层与 JS 演出", () => {
   it("App 把 reduce-motion 挂到 html 上，覆盖 Teleport 浮层", () => {
@@ -68,5 +69,46 @@ describe("D5/D6/D7 设置与导航文案/指针", () => {
     expect(spine).toContain('useMediaQuery("(pointer: fine)")');
     expect(spine).toContain('v-if="finePointer"');
     expect(spine).toContain("finePointer ? `打开玄枢图寻册(${shortcutHint})`");
+  });
+});
+
+describe("第十二轮边界收口：B1 设备偏好键 / B7 音量 NaN", () => {
+  it("safeAudioVolume：NaN/Infinity/非数字落 0，超界夹到 [0,1]", () => {
+    expect(safeAudioVolume(Number.NaN)).toBe(0);
+    expect(safeAudioVolume(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(safeAudioVolume("0.5")).toBe(0);
+    expect(safeAudioVolume(-1)).toBe(0);
+    expect(safeAudioVolume(2)).toBe(1);
+    expect(safeAudioVolume(0.4)).toBe(0.4);
+  });
+
+  it("boot-theme 与 swSeenVersion 不属存档键域", async () => {
+    const storage = await import("@/utils/storage");
+    const disk = new Map<string, string>([
+      ["xuanshu.boot-theme", "dark"],
+      ["xuanshu.swSeenVersion", "v2"],
+      [storage.storageKey("player"), "player-old"],
+      ["blog.draft", "keep"],
+    ]);
+    const removeItem = (k: string) => void disk.delete(k);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => void disk.set(k, v),
+      removeItem,
+      key: (i: number) => [...disk.keys()][i] ?? null,
+      get length() {
+        return disk.size;
+      },
+      clear: () => disk.clear(),
+    });
+    try {
+      expect(storage.clearAllSave()).toBe(true);
+      expect(disk.get("xuanshu.boot-theme"), "清档把首帧主题锁也清了").toBe("dark");
+      expect(disk.get("xuanshu.swSeenVersion"), "清档把更新提示记账也清了").toBe("v2");
+      expect(disk.has(storage.storageKey("player"))).toBe(false);
+      expect(disk.get("blog.draft")).toBe("keep");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

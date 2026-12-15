@@ -96,8 +96,16 @@ export function storageKey(storeId: string): string {
 
 const SAVE_KEY_PREFIXES = [SAVE_PREFIX, LEGACY_SAVE_PREFIX] as const;
 
+/**
+ * 同前缀但不是存档分片的「设备偏好」：首帧主题锁与更新提示记账。
+ * 它们不该被导入/清档的键域扫描带走——导入一份存档不该让首帧主题闪回，
+ * 也不该让已提示过的版本重新弹一遍（B1）。
+ */
+const APP_PREFERENCE_KEYS = new Set(["xuanshu.boot-theme", "xuanshu.swSeenVersion"]);
+
 /** 本作存储键:当前/改名前的分片,以及由它们派生的坏档备份 */
 function isSaveOwnedKey(key: string): boolean {
+  if (APP_PREFERENCE_KEYS.has(key)) return false;
   return SAVE_KEY_PREFIXES.some(
     (prefix) => key.startsWith(prefix) || key.startsWith(`corrupt.${prefix}`),
   );

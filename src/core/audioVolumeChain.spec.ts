@@ -81,7 +81,8 @@ describe("音量 · 0-100 与 0-1 之间的那道换算", () => {
      */
     expect(
       src,
-      "configureAudio 没有把音量夹在 0-1 —— 绕过 App.vue 的调用方会把增益放大几十倍",
-    ).toMatch(/prefs\.musicVol\s*=\s*Math\.max\(0,\s*Math\.min\(1,/);
+      "configureAudio 没有把音量交给 safeAudioVolume —— 绕过 App.vue 的调用方会把增益放大几十倍",
+    ).toMatch(/prefs\.musicVol\s*=\s*safeAudioVolume\(/);
+    expect(src, "safeAudioVolume 丢了夹制").toContain("function safeAudioVolume");
   });
 });

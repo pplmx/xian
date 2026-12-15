@@ -8318,3 +8318,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D5**：触感主读数在减少动效时写「开 · 减少动效中，触感暂关」，不与下方说明打架；
 - **D6**：`FolioPageHeader` 的 `backLabel === "返回"` 时 aria-label 只写「返回」；
 - **D7**：`DesktopSpine` 按 `(pointer: fine)` 决定是否显示 Ctrl K 提示与 aria-label。
+
+## 第七十三批：第十二轮边界收口（B1/B7）
+
+- **B1 设备偏好不入存档键域**：`xuanshu.boot-theme`（首帧主题锁）与
+  `xuanshu.swSeenVersion`（更新提示记账）从 `isSaveOwnedKey` 排除；导入/清档
+  不再把它们一并清掉，首帧不闪亮、已提示版本不重复弹。
+- **B7 音量 NaN**：`safeAudioVolume` 对非数字/NaN/Infinity 落 0，超界夹 `[0, 1]`；
+  `configureAudio` 改走它，NaN 不再穿过 `Math.min/max` 让音量链失效。
+- `audit12Residual.spec` 补 `safeAudioVolume` 六档与「清档保留设备偏好键」回归。

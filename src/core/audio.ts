@@ -433,11 +433,18 @@ function reportAudioFailure(info: string, err: unknown): void {
   notify("音频未能加载，本次没有声音；下次交互会再试", "warn");
 }
 
+/** 音量归一：非有限值/非数字落 0，免得 NaN 穿过 Math.min/max 让整条音量链失效（B7） */
+export function safeAudioVolume(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(1, value))
+    : fallback;
+}
+
 export function configureAudio(p: AudioPrefs): void {
   prefs.musicOn = p.musicOn;
   prefs.sfxOn = p.sfxOn;
-  prefs.musicVol = Math.max(0, Math.min(1, p.musicVol));
-  prefs.sfxVol = Math.max(0, Math.min(1, p.sfxVol));
+  prefs.musicVol = safeAudioVolume(p.musicVol);
+  prefs.sfxVol = safeAudioVolume(p.sfxVol);
   applyPrefs();
 }
 
