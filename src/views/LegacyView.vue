@@ -504,7 +504,8 @@
             <p class="legacy-spread__head">
               <span class="legacy-spread__label">历世灵根</span>
               <span v-if="linggenSpread.state === 'spread'" class="legacy-spread__delta tabular">
-                第一世 {{ linggenSpread.first?.average.toFixed(0) }} → 这一路
+                第 {{ linggenSpread.first?.index }} 世
+                {{ linggenSpread.first?.average.toFixed(0) }} → 这一路
                 {{ linggenSpread.last?.average.toFixed(0) }}
                 <strong :class="linggenSpread.delta! >= 0 ? 'is-up' : 'is-down'">
                   {{ linggenSpread.delta! >= 0 ? "+" : "" }}{{ linggenSpread.delta!.toFixed(0) }}

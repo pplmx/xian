@@ -103,7 +103,7 @@ export function lifeLinggenSpread(lives: readonly LifeRecord[]): LifeLinggenSpre
     points.push({ index, grade: row.grade, roots: row.roots, average });
   }
   if (points.length === 0) return EMPTY;
-  // 世序升序 —— 履历本身是倒排的,这里要「从第一世到最后一世」的顺序
+  // 世序升序 —— 履历本身是倒排的,这里要「从最早可测那一世到最后一世」的顺序
   points.sort((a, b) => a.index - b.index);
 
   const first = points[0]!;

@@ -4,8 +4,8 @@
  * ## 它答的是第三个走向
  *
  * ```text
- *   境界走向   比首世深 2 境
- *   终寿走向   比首世多活了 120 载
+ *   境界走向   比起点深 2 境
+ *   终寿走向   比起点多活了 120 载
  *   世数节奏   ？                        ← 此前没人答
  * ```
  *
@@ -82,15 +82,15 @@ describe("世数节奏 · 每一世用了多久", () => {
   it("⑤ 快慢方向与打平口径", () => {
     const faster = lifePace([rec(1, HOUR), rec(2, HOUR * 11), rec(3, HOUR * 13)]);
     expect(faster.trend, "后一世更短就是快了").toBe("faster");
-    expect(faster.trendText).toBe("末世比首世快了 8 时");
+    expect(faster.trendText).toBe("末世比起点快了 8 时");
 
     const slower = lifePace([rec(1, HOUR), rec(2, HOUR * 3), rec(3, HOUR * 13)]);
     expect(slower.trend).toBe("slower");
-    expect(slower.trendText).toBe("末世比首世慢了 8 时");
+    expect(slower.trendText).toBe("末世比起点慢了 8 时");
 
     const even = lifePace([rec(1, HOUR), rec(2, HOUR * 5), rec(3, HOUR * 9)]);
     expect(even.trend).toBe("even");
-    expect(even.trendText).toBe("与首世同速");
+    expect(even.trendText).toBe("与起点同速");
 
     /* 打平取更早 */
     const tie = lifePace([rec(1, HOUR), rec(2, HOUR * 4), rec(3, HOUR * 7), rec(4, HOUR * 10)]);

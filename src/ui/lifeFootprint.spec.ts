@@ -88,25 +88,25 @@ describe("历世足迹 · 纯函数", () => {
     expect(fp.points.map((p) => p.index)).toEqual([1, 2, 3]);
   });
 
-  it("终点境界的走向:最近一世比首世更深就是 up", () => {
+  it("终点境界的走向:最近一世比起点更深就是 up", () => {
     const fp = lifeFootprint([life(1, 3, 120, 10), life(2, 5, 200, 20)]);
     expect(fp.majorDelta, "末世 5 减首世 3").toBe(2);
     expect(fp.trend, "一路在变深").toBe("up");
-    expect(fp.trendText, "走向要有一句人话").toBe("比首世深 2 境");
+    expect(fp.trendText, "走向要有一句人话").toBe("比起点深 2 境");
   });
 
   it("走向也可以是 down —— 后来的世走得更浅是合法结果,不夹成 up", () => {
     const fp = lifeFootprint([life(1, 7, 300, 10), life(2, 4, 150, 5)]);
     expect(fp.majorDelta).toBe(-3);
     expect(fp.trend).toBe("down");
-    expect(fp.trendText).toBe("比首世浅 3 境");
+    expect(fp.trendText).toBe("比起点浅 3 境");
   });
 
   it("持平就是 flat,不是 up", () => {
     const fp = lifeFootprint([life(1, 5, 200, 10), life(2, 5, 210, 12)]);
     expect(fp.trend).toBe("flat");
     // 持平说「同一境」而不说「深 0 境」—— 后者像是没读到数
-    expect(fp.trendText).toBe("与首世同一境");
+    expect(fp.trendText).toBe("与起点同一境");
   });
 
   it("只有一世时没有「走向」可言 —— trend 为 null", () => {
@@ -173,7 +173,7 @@ describe("历世足迹 · 纯函数", () => {
       },
     ]);
     expect(up.ageDelta, "活得更久却没算出来").toBe(120);
-    expect(up.ageTrendText, "走向没成句").toBe("比首世多活了 120 载");
+    expect(up.ageTrendText, "走向没成句").toBe("比起点多活了 120 载");
 
     const down = lifeFootprint([
       {
@@ -198,7 +198,7 @@ describe("历世足迹 · 纯函数", () => {
       },
     ]);
     expect(down.ageDelta, "活得更短却没算出来 —— 短也是合法结果").toBe(-210);
-    expect(down.ageTrendText).toBe("比首世少活 210 载");
+    expect(down.ageTrendText).toBe("比起点少活 210 载");
 
     /* 首端缺值 → 不给走向，而不是拿 0 去减 */
     const missing = lifeFootprint([

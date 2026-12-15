@@ -113,6 +113,18 @@ describe("D4 旧档无时刻的账也计入「早年」", () => {
     expect(n, "缺时刻的 4 笔未计入").toBe(4);
   });
 
+  it("旧档缺早期记录时，灵根/足迹写最早可测世，不冒称第一世/首世", () => {
+    const legacy = readSource("src/views/LegacyView.vue");
+    expect(legacy).toContain("第 {{ linggenSpread.first?.index }} 世");
+    expect(legacy).not.toContain("第一世 {{ linggenSpread.first?.average");
+    const footprint = readSource("src/ui/lifeFootprint.ts");
+    expect(footprint).not.toContain("比首世");
+    expect(footprint).toContain("比起点深");
+    const pace = readSource("src/ui/lifePace.ts");
+    expect(pace).not.toContain("比首世");
+    expect(pace).toContain("比起点");
+  });
+
   it("LegacyView 把三份 owned 清单交给 chronicleLegacyCount", () => {
     const src = readSource("src/views/LegacyView.vue");
     expect(src).toContain("collections: quests.collections");

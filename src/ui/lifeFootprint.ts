@@ -67,7 +67,7 @@ export interface LifeFootprint {
   /** 走向:up / down / flat;不足两世或任一端读不出时为 null */
   trend: LifeFootprintTrend;
   /**
-   * 走向的一句人话(如「比首世深 2 境」);没有走向时为空串。
+   * 走向的一句人话(如「比起点深 2 境」);没有走向时为空串。
    *
    * 放在这里而不是模板里拼:同一句话若在视图里写,它会与 `trend` / `majorDelta`
    * 各算一遍,改口径时必有一处先撒谎。
@@ -114,7 +114,7 @@ export interface LifeFootprint {
   trialLives: number;
   ageDelta: number | null;
   /**
-   * 终寿走向的一句人话(如「比首世多活了 120 载」);没有走向时为空串。
+   * 终寿走向的一句人话(如「比起点多活了 120 载」);没有走向时为空串。
    *
    * 为什么单列一份而不复用 `averageAge`:均寿答的是「这些年大概活多久」,
    * 走向答的是「越活越久还是越来越短」。后者是十世回望时真正会看的那一眼 ——
@@ -230,16 +230,16 @@ export function lifeFootprint(lives: readonly LifeRecord[]): LifeFootprint {
 
   /*
    * 走向的一句人话 —— 与 `trend` 同一个 `majorDelta`,不另算一遍。
-   * 持平说「与首世同一境」而不说「深 0 境」:后者像是没读到数。
+   * 持平说「与起点同一境」而不说「深 0 境」:后者像是没读到数。
    */
   const trendText =
     majorDelta === null
       ? ""
       : majorDelta > 0
-        ? `比首世深 ${majorDelta} 境`
+        ? `比起点深 ${majorDelta} 境`
         : majorDelta < 0
-          ? `比首世浅 ${-majorDelta} 境`
-          : "与首世同一境";
+          ? `比起点浅 ${-majorDelta} 境`
+          : "与起点同一境";
 
   /*
    * 终寿走向 —— 与 `majorDelta` 同一条口径:任一端读不出就不给走向。
@@ -253,10 +253,10 @@ export function lifeFootprint(lives: readonly LifeRecord[]): LifeFootprint {
     ageDelta === null
       ? ""
       : ageDelta > 0
-        ? `比首世多活了 ${ageDelta} 载`
+        ? `比起点多活了 ${ageDelta} 载`
         : ageDelta < 0
-          ? `比首世少活 ${-ageDelta} 载`
-          : "与首世同寿";
+          ? `比起点少活 ${-ageDelta} 载`
+          : "与起点同寿";
 
   return {
     state: points.length >= 2 ? "ready" : "single",

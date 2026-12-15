@@ -6,8 +6,8 @@
  * 历世足迹已经答了两个走向:
  *
  * ```text
- *   境界走向   比首世深 2 境
- *   终寿走向   比首世多活了 120 载
+ *   境界走向   比起点深 2 境
+ *   终寿走向   比起点多活了 120 载
  * ```
  *
  * 而玩家真正在意的第三个走向没人答:**「我越玩越快了吗」**。
@@ -116,10 +116,10 @@ export function lifePace(lives: readonly LifeRecord[]): LifePace {
     deltaMs === null
       ? ""
       : trend === "faster"
-        ? `末世比首世快了 ${spanText(-deltaMs)}`
+        ? `末世比起点快了 ${spanText(-deltaMs)}`
         : trend === "slower"
-          ? `末世比首世慢了 ${spanText(deltaMs)}`
-          : "与首世同速";
+          ? `末世比起点慢了 ${spanText(deltaMs)}`
+          : "与起点同速";
 
   /* 最快的一世:严格小于才替换，故打平留下更早的那一世 */
   let fastest: LifePaceSpan | null = null;

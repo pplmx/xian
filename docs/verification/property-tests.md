@@ -8297,3 +8297,10 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - `progress.collect` 增加 `legacy` 参数；`syncLearnedGongfa`、`seedLoreIfNeeded` 的
   旧丹/旧方补录、`checkStateAchievements` 的称号回填都传 legacy/null；新获得仍记当前道历。
 - `audit11Residual.spec` 补「旧功法补录但不写 collectedMoment」回归。
+
+## 第七十一批：旧档最早可测世（B-linggen）
+
+- 旧档缺早期履历时，灵根对照写「第一世」、足迹/节奏写「首世」，会把最早可测的那一世
+  冒称第一世。灵根对照改为「第 {{ first.index }} 世」；足迹/节奏的「首世」改为「起点」
+  （比起点深/浅/同境、多活/少活、快/慢、同速），不再暗示从第一世起算。
+- `audit11Residual.spec` 补源码判据；`lifeFootprint.spec`/`lifePace.spec` 同步措辞。
