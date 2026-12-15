@@ -167,6 +167,127 @@ localStorage 与 AES）；绝对值含模块加载与 Vue 挂载的固定成本�
 `TrialPanel` 打开时用 `requestIdleCallback` 先算一次当前草稿，使首次点击
 「验约」通常命中缓存；预热本身仍花 26ms，只是从点击时挪到读面板时。
 
+## 第四条路径：首页「今日天道待办」空闲求值（首屏 1.43~1.47x）
+
+`43d84785` 把 `HomeView` 的 `dailyPending` 从渲染期 `computed` 改为
+`requestIdleCallback(..., { timeout: 600 })` 里求值。对比基线 `43d84785^`（`cde3bdfb`）
+与 HEAD `d91f436c`（`d91f436c` 只改测试/文档/注释与图片，不改产品运行逻辑），
+真浏览器生产构建、同机同条件各两批 × 9 次。结论：**首页首屏与归来卷轴都提前约 155~170ms，
+中位倍率本文按 1.43~1.47x 记；提示出现晚约 45~57ms，但从未缺失，不需要回退。**
+
+### 前后读数（390×844 · 生产构建 · 固定日期 2026-12-15 · n=9/批）
+
+终局档夹具口径：`major=20`、`endgame.daoPath="sword"`、无在途（`adventure.session=null`、
+`player.secretRealm=null`、`endgame.worldRun=null`）、44 处地界镇压、300 件行囊装备、
+60 道痕、图鉴/功法全收录；`game.lastActiveAt=NOW-2h`（「2h 归来」）或 `NOW`（「0h 直接开」），
+`NOW=2026-12-15T12:00:00+08:00`。当日 `todayChallenge(20261215)` 有题（当日 6 个候选），
+`endgame.dailyDoneDay=null`，故提示应当出现。
+
+表中「首帧」= 元素插入 DOM 后第一帧 `requestAnimationFrame` 回调的时刻；每格为
+**中位 / P95**（ms），倍率为「改前中位 ÷ 改后中位 / 改前 P95 ÷ 改后 P95」。
+
+| 场景 · 指标 | 改前 `cde3bdfb`（中位 / P95） | 改后 `d91f436c`（中位 / P95） | 倍率（中位 / P95） |
+| --- | ---: | ---: | ---: |
+| 2h 归来 · FCP | 32.0 / 44.0 | 36.0 / 40.0 | —（同量级，不变） |
+| 2h 归来 · 首页可见（`[data-home-hero]` 首帧） | 530.0 / 585.2 | 359.4 / 371.2 | **1.47x / 1.58x** |
+| 2h 归来 · 卷轴可见（`[role="dialog"][aria-label="离线归来结算"]` 首帧） | 561.1 / 617.6 | 393.3 / 403.7 | **1.43x / 1.53x** |
+| 2h 归来 · 「今日天道未做」提示出现（`.home-passage__notice` 首帧） | 530.0 / 585.2 | 587.1 / 602.2 | 0.90x / 0.97x（改后晚 57.1ms 中位） |
+| 0h 直接开 · FCP | 36.0 / 72.0 | 36.0 / 44.0 | —（同量级，不变；改前那一次 72ms 是单次抖动） |
+| 0h 直接开 · 首页可见 | 494.6 / 517.7 | 339.3 / 367.6 | **1.46x / 1.41x** |
+| 0h 直接开 · 「今日天道未做」提示出现 | 494.6 / 517.7 | 540.2 / 577.8 | 0.92x / 0.90x（改后晚 45.6ms 中位） |
+
+复核批（同机、同夹具、隔轮再跑 n=9）：2h 归来首页可见中位 528.7 → 361.3（1.46x），
+卷轴可见 564.0 → 395.0（1.43x），提示出现 528.7 → 583.5；0h 首页可见 494.2 → 336.7（1.47x），
+提示出现 494.2 → 544.0。两批方向与倍率一致。
+
+### `todayChallenge` 段是否在首屏前
+
+用同夹具、仅把 `endgame.daoPath` 置为 `null` 的消融组（`dailyPendingNow` 在
+`todayChallenge` 之前早退）对照首帧中位：
+
+| 场景 · 指标（中位，ms） | 改前 dao | 改前 无道途 | 差值 | 改后 dao | 改后 无道途 | 差值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2h 归来 · 首页可见 | 530.0 | 369.4 | +160.6 | 359.4 | 363.6 | −4.2（噪声） |
+| 2h 归来 · 卷轴可见 | 561.1 | 402.1 | +159.0 | 393.3 | 395.6 | −2.3（噪声） |
+| 0h 直接开 · 首页可见 | 494.6 | 328.9 | +165.7 | 339.3 | 333.5 | +5.8（噪声） |
+
+改前 `todayChallenge` 与 `HomeView` 的同步渲染同在一段主线程任务里，首屏前多付约 159~166ms；
+改后这 159~166ms 的消融差消失。改后页面内的 `requestIdleCallback` 探针进一步显示：
+
+- **2h 归来**：HomeView 的 idle 回调（`timeout=600`）9/9 次都发生在首页首帧**之后**
+  （中位 +46.2ms）和卷轴首帧**之后**（中位 +13.4ms，范围 8.6~17.8ms）；
+  回调自身耗时中位 175.7ms（P95 186.6ms，范围 168.4~186.6ms）。
+- **0h 直接开**：同一回调 9/9 次发生在首页首帧之后（中位 +30.8ms，范围 23.6~35.7ms），
+  耗时中位 168.1ms（P95 181.3ms）。改前只有 `kaiLateFaces` 的 `timeout=2000` 短回调
+  （≤0.2ms），没有 `timeout=600` 回调。
+
+因此：**改前 `todayChallenge` 段在首屏前；改后它不再在首页首屏或卷轴首屏之前，
+而是首屏之后的一段 idle 长任务。** 卷轴场景下它落在卷轴首帧后 8.6~17.8ms 才开跑，
+并未把卷轴首帧往后推（两批 9/9 次均如此）。
+
+### 「首屏可见」与「提示出现」是两件事
+
+- 改前提示与首页在同一渲染任务里出现（`提示首帧 − 首页首帧 = 0ms`，9/9 次）；
+  改后提示在 idle 回调之后出现：2h 归来晚于首页首帧中位 226.6ms（P95 242.8ms，
+  范围 214.6~242.8ms），0h 直接开晚于首页首帧中位 201.7ms（P95 212.4ms，范围 190.2~212.4ms）。
+  idle 回调结束到提示首帧中位只差 1.8~2.0ms。
+- 这个提示在 390×844 下本来就不在首屏：`.home-passage__notice` 的包围盒顶部
+  y≈1534~1596px，远在 844px 视口之下（改前改后都判为「offscreen」）；
+  2h 归来时还叠着一层必须作答的归来卷轴。**「提示出现」指标量的是 DOM/首帧可用时刻，
+  不是首屏可见。** 两批里 2h 归来与 0h 直接开的改后样本（各 18 次）全部量到提示，
+  最终文本均为「今日天道未做」，
+  页面零 `pageerror` / `console.error`，无长期缺失。
+
+### 复现命令与夹具/探针口径
+
+两版生产产物：
+
+```sh
+git archive cde3bdfb | tar -x -C /tmp/xian-perf-home/base
+git archive d91f436c | tar -x -C /tmp/xian-perf-home/head
+ln -s "$PWD/node_modules" /tmp/xian-perf-home/base/node_modules
+ln -s "$PWD/node_modules" /tmp/xian-perf-home/head/node_modules
+(cd /tmp/xian-perf-home/base && vp build)
+(cd /tmp/xian-perf-home/head && vp build)
+```
+
+夹具由 `scripts/lib/saveFixture.mjs` 的 `lateSlices` / `showcaseSlices` /
+`makeFullMarks` 与 `scripts/lib/fullCollectionFixture.ts`、`scripts/lib/fullArtifactFixture.ts`、
+`scripts/lib/bigBagFixture.ts` 合成，经真 Pinia + persistedstate 水合后写出 17 个加密分片
+（加密格式与线上同一份 `xuanshu.*`）；再设上面「终局档夹具口径」列出的字段，
+另外生成 `daoPath=null` 的 2h/0h 消融存档，共 4 份。
+
+浏览器探针为一次性 Playwright 脚本（交付前删除），口径如下：
+Playwright 1.64.0 + Chromium 156.0.8078.4 headless，390×844，`timezoneId=Asia/Shanghai`，
+`addInitScript` 把 `Date` 固定到 `NOW`（不使用 fake timers）、把加密分片写入 `localStorage`；
+每个样本独立 context（冷缓存），base/head 交替顺序各跑 9 次，共两批；
+`PerformanceObserver` 取 FCP；`MutationObserver` + 单层 `requestAnimationFrame` 记录
+`[data-home-hero]`、`.home-passage__notice`（文本匹配「今日天道未做」）、
+`[role="dialog"][aria-label="离线归来结算"]` 的入 DOM 与首帧时刻；包装
+`window.requestIdleCallback` 记录 `timeout=600` 回调的 `ranAt`/`endedAt`。
+本机：AMD EPYC 7742（128 逻辑核）· Linux x64 · Bun 1.4.5 · Node 26.15.0，
+采样时 128 核 load average 约 12~16，base/head 交替取数。
+
+### 范围证据与边界
+
+- **产物差异只在 HomeView**：`d91f436c` 相对 `cde3bdfb` 的产品代码改动只有
+  `src/views/HomeView.vue`（另加 `src/core/dailyChallenge.ts` 一行注释）；两版生产构建的
+  `assets/` 里只有 `HomeView-*.js` 与入口 `index-*.js` 哈希不同（`index.html` 与 `sw.js`
+  的清单随之更新）；其余同名 JS 逐字节相同，无其他运行时代码差异。
+- **消融证明来源**：`daoPath=null` 时改前改后的首页/卷轴首帧差都在噪声内（约 1.0x），
+  只有 `daoPath` 非空的终局档才出现 1.43~1.47x 的差；这说明收益来自 `todayChallenge`
+  从渲染路径移出，不是构建差异或机器漂移。
+- **生效范围**：只影响 `major >= WORLD_BREAK_MAJOR` 且 `endgame.daoPath` 非空的终局玩家；
+  未择道途（`daoPath=null`）实测无变化；`major < 9` 走同一早退分支、本次未单独取样。
+  FCP 不在这条路径上（两版同为 32~44ms）。
+- **代价**：首屏后多了一段约 168~186ms 的 idle 长任务；本夹具 9/9 次都排在首页/卷轴首帧之后，
+  但它是首屏后立即执行的，若以后在首屏空闲窗口插入更重的工作，需重新量。
+  提示绝对出现时间比改前晚 45~57ms（中位），仍远低于 `requestIdleCallback` 的 600ms 上限，
+  且它本就在首屏下方；本次不触发「首屏倍率 <1.1x 或提示长期缺失」的回退条件，建议保留该优化。
+- **未覆盖**：只测了固定日 2026-12-15（6 个候选）的终局档和 390×844 单视口；
+  其他日期候选数（1~16，见 `src/core/dailyChallenge.ts`）的 `todayChallenge` 耗时不同，
+  非终局档不享受这条收益；未测真实手机 WebView 与低端 CPU。
+
 ## 边界与诚实说明
 
 - **行为差异**：旧实现按「从随机起点找第一个过审且够新的候选」；池化实现从预计算池里
