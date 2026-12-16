@@ -47,3 +47,31 @@ describe("D7 导入不删坏档备份与坏片提示", () => {
     expect(src).toContain("hasSaveKeyLeftover(keepCorrupt)");
   });
 });
+
+describe("D1/D2 离线材料倍率与首领掉落账", () => {
+  it("离线灵草/玄铁按命中率×均量×模式×区域事件×福缘，与在线常量同源", () => {
+    const loot = readSource("src/core/loot.ts");
+    expect(loot).toContain("export const HERB_DROP_CHANCE = 0.5");
+    expect(loot).toContain("export const ORE_DROP_CHANCE = 0.35");
+    expect(loot).toContain("HERB_DROP_CHANCE * rewardMult");
+    expect(loot).toContain("ORE_DROP_CHANCE * rewardMult");
+    const offline = readSource("src/core/offline.ts");
+    expect(offline).toContain("HERB_DROP_CHANCE *");
+    expect(offline).toContain("ORE_DROP_CHANCE *");
+    expect(offline).toContain("HERB_COUNT_MEAN");
+    expect(offline).toContain("ORE_COUNT_MEAN");
+    expect(offline).toContain("modeDef.rewardMult *\n            regionEventReward");
+  });
+
+  it("首领 afterWin 的装备/回收进归来账", () => {
+    const loot = readSource("src/core/loot.ts");
+    expect(loot).toContain(
+      "equipment?: { name: string; quality: QualityId; recycled: boolean; inscription?: string }[]",
+    );
+    expect(loot).toContain("recycledEquipment += acquired.recycled");
+    const offline = readSource("src/core/offline.ts");
+    expect(offline).toContain("for (const g of drops.equipment ?? []) equipmentGained.push(g)");
+    expect(offline).toContain("recycled.dust += drops.recycledDust ?? 0");
+    expect(offline).toContain("recycled.equipment += drops.recycledEquipment ?? 0");
+  });
+});

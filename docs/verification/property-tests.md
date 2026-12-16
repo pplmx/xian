@@ -8403,3 +8403,14 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D7 导入保留坏档**：`clearOwnedSaveKeys(true)` 保留 `corrupt.*` 与
   `xuanshu.notice.corrupt`；`hasSaveKeyLeftover(keepCorrupt)` 同步跳过保留键，避免
   「有坏档备份时导入永远判残留失败」；重置仍全清。
+
+## 第八十批：第十四轮审计 D1/D2 离线材料倍率与首领掉落账
+
+- **D1 离线灵草/玄铁**：`loot` 导出 `HERB_DROP_CHANCE`/`ORE_DROP_CHANCE`/
+  `HERB_COUNT_MEAN`/`ORE_COUNT_MEAN`，掉落表与离线共用；离线普通战按
+  「命中率 × 平均份数 × 模式倍率 × 区域事件倍率 × 福缘期望」结算，玄铁基数
+  0.525 与在线 0.35×1.5 对齐，模式/妖潮不再只放大灵石与修为。
+- **D2 离线首领掉落**：`DropSummary` 增 `equipment`/`recycledEquipment`/`recycledDust`
+  回执；离线首领胜利把装备明细、回收件数与回收尘并入 `equipmentGained`/`recycled`，
+  归来账不再漏首领那件。
+- `audit14Residual.spec` 补两条源判据。

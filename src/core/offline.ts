@@ -39,6 +39,10 @@ import { buildPlayerSnap } from "./playerSnap";
 import { generateEquipment } from "./equipGen";
 import { inscriptionFor } from "./inscription";
 import {
+  HERB_COUNT_MEAN,
+  HERB_DROP_CHANCE,
+  ORE_COUNT_MEAN,
+  ORE_DROP_CHANCE,
   acquireArtifact,
   acquireEquipment,
   afterWin,
@@ -641,8 +645,25 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         trip.stone = add(trip.stone, stoneGain);
         trip.exp = add(trip.exp, expGain);
         // 材料 —— 离线也会撞见新灵材,只是次数封顶,免得回来一屏 toast
-        const herbGain = Math.round(wins * 1.0 * doubleMult * biasChanceMult(bias, "herb"));
-        const oreGain = Math.round(wins * 0.5 * doubleMult * biasChanceMult(bias, "ore"));
+        // 与在线掉落表同源：命中率 × 平均份数 × 模式/区域事件倍率 × 福缘期望（D1）
+        const herbGain = Math.round(
+          wins *
+            HERB_DROP_CHANCE *
+            HERB_COUNT_MEAN *
+            modeDef.rewardMult *
+            regionEventReward *
+            doubleMult *
+            biasChanceMult(bias, "herb"),
+        );
+        const oreGain = Math.round(
+          wins *
+            ORE_DROP_CHANCE *
+            ORE_COUNT_MEAN *
+            modeDef.rewardMult *
+            regionEventReward *
+            doubleMult *
+            biasChanceMult(bias, "ore"),
+        );
         // 灵草与在线同源按**产地**(region.tier)定品:addSmall 会落到玩家当前境界那档,
         // 越阶/低阶开采会与在线打架 —— 故显式 grantHerbs(数量, 产地品阶)。
         resources.grantHerbs(herbGain, herbGradeOfMajor(tierMajor(region.tier)));
@@ -822,6 +843,10 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
             trip.items += drops.items;
             trip.wudao += drops.wudao;
             trip.dust += drops.dust;
+            // 首领掉落的装备/回收也要进归来账（D2）
+            for (const g of drops.equipment ?? []) equipmentGained.push(g);
+            recycled.dust += drops.recycledDust ?? 0;
+            recycled.equipment += drops.recycledEquipment ?? 0;
             track("kills");
             track("bossKills");
             // 首领胜也是会话里的一场胜(与在线 runBattle 同口径)

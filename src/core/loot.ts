@@ -45,6 +45,11 @@ import { useInventoryStore } from "@/stores/inventory";
 import { useLoreStore } from "@/stores/lore";
 import { notify } from "./notify";
 
+export const HERB_DROP_CHANCE = 0.5;
+export const ORE_DROP_CHANCE = 0.35;
+export const HERB_COUNT_MEAN = 2;
+export const ORE_COUNT_MEAN = 1.5;
+
 export interface DropSummary {
   /** 战报文案(含「战利品翻倍」这类提示) */
   lines: string[];
@@ -70,6 +75,11 @@ export interface DropSummary {
    * 结算里发生的事,总结要报。
    */
   dust: number;
+  /** 本场掉出的装备（名称/是否入包/器铭）与回收计数 —— 离线首领账按同一份回执归集（D2） */
+  equipment?: { name: string; quality: QualityId; recycled: boolean; inscription?: string }[];
+  /** 本场被回收的装备件数与回收尘（与 dust 同一笔，供 summary 对账） */
+  recycledEquipment?: number;
+  recycledDust?: number;
 }
 
 export interface AcquireResult {
@@ -451,12 +461,12 @@ export function dropEntriesFor(input: {
      */
     herb: {
       key: "herb",
-      chance: 0.5 * rewardMult * biasChanceMult(bias, "herb"),
+      chance: HERB_DROP_CHANCE * rewardMult * biasChanceMult(bias, "herb"),
       count: [1, 3] as const,
     },
     ore: {
       key: "ore",
-      chance: 0.35 * rewardMult * biasChanceMult(bias, "ore"),
+      chance: ORE_DROP_CHANCE * rewardMult * biasChanceMult(bias, "ore"),
       count: [1, 2] as const,
     },
     page: {
@@ -513,6 +523,10 @@ export function afterWin(
   let wudao = 0;
   /** 自动折算掉的装备换来的器灵尘(见 DropSummary.dust) */
   let dust = 0;
+  let recycledEquipment = 0;
+  let recycledDust = 0;
+  const equipment: { name: string; quality: QualityId; recycled: boolean; inscription?: string }[] =
+    [];
   const tier = region.tier;
   const bossMult = isBoss ? 4 : 1;
   // 福缘的翻倍判定同样先归一:倍率叠出 1 以上时,"翻倍"不该变成"必翻"
@@ -606,6 +620,14 @@ export function afterWin(
           lines.push(acquired.line);
           // 被自动折算的那件,尘要报出来(见 DropSummary.dust)
           dust += acquired.dust;
+          recycledDust += acquired.dust;
+          recycledEquipment += acquired.recycled;
+          equipment.push({
+            name: equipmentTemplate(inst.templateId)?.name ?? "未知",
+            quality: inst.quality,
+            recycled: !acquired.bagged,
+            inscription: inscriptionFor(inst)?.title,
+          });
           items += 1;
           break;
         }
@@ -641,7 +663,17 @@ export function afterWin(
 
   // 「所钟」应验了才写:文案与乘区同源(core/mortalBias 的 label),不是另一处手写
   if (biasHit && biasEffect) lines.push(`所钟 · ${biasEffect.label}`);
-  return { lines, stone: stoneGained, exp, wudao, items, dust };
+  return {
+    lines,
+    stone: stoneGained,
+    exp,
+    wudao,
+    items,
+    dust,
+    equipment,
+    recycledEquipment,
+    recycledDust,
+  };
 }
 
 /**
