@@ -186,7 +186,7 @@
             <span class="celestial-trial-seal__record tabular">
               {{
                 endgame.trialRecords[trial.id]
-                  ? `最佳 ${endgame.trialRecords[trial.id]!.bestRounds} 回`
+                  ? trialBestText(endgame.trialRecords[trial.id]!.bestRounds, "回")
                   : "未破"
               }}
             </span>
@@ -236,7 +236,7 @@
               <span class="celestial-trial-dossier__record tabular">
                 {{
                   endgame.trialRecords[selectedTrial.id]
-                    ? `最佳 ${endgame.trialRecords[selectedTrial.id]!.bestRounds} 回合`
+                    ? trialBestText(endgame.trialRecords[selectedTrial.id]!.bestRounds, "回合")
                     : "尚无战绩"
                 }}
               </span>
@@ -688,13 +688,18 @@ function goTrial(id: string): void {
   }
 }
 
+/** 最佳回合读数：0 是修形留下的「无可用最好成绩」哨兵，不显示成「最佳 0 回合」（B2） */
+function trialBestText(bestRounds: number, unit: string): string {
+  return bestRounds > 0 ? `最佳 ${bestRounds} ${unit}` : `已破 · 暂无最佳${unit}数`;
+}
+
 function selectTrial(id: string): void {
   selectedTrialId.value = id;
 }
 
 function trialSealLabel(trial: (typeof TRIALS)[number]): string {
   const record = endgame.trialRecords[trial.id];
-  const state = record ? `最佳 ${record.bestRounds} 回合` : "未破";
+  const state = record ? trialBestText(record.bestRounds, "回合") : "未破";
   return `${trial.name} · ${state}`;
 }
 

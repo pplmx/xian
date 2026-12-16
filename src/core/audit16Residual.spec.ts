@@ -120,3 +120,14 @@ describe("第十六轮边界 B4/B5 器魂口径与取舍弹窗", () => {
     expect(view).toContain("三席已满,先在此卸下一席:");
   });
 });
+
+describe("第十六轮边界 B2 坏档试炼记录", () => {
+  it("未知试炼 id 被 sanitize 丢弃；bestRounds=0 不印「最佳 0 回/回合」", () => {
+    const store = readSource("src/stores/endgame.ts");
+    expect(store).toContain("if (!trialDef(id)) continue;");
+    const panel = readSource("src/components/celestial/TrialPanel.vue");
+    expect(panel).toContain("function trialBestText(");
+    expect(panel).toContain("已破 · 暂无最佳${unit}数");
+    expect(panel).not.toContain("最佳 ${endgame.trialRecords[trial.id]!.bestRounds} 回");
+  });
+});

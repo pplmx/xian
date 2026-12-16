@@ -199,11 +199,11 @@ describe("终局试炼记录 · B11 已修", () => {
     eg.$patch({
       trialRecords: {
         qisha: { clears: 0, bestRounds: 5 },
-        pojun: { clears: 2, bestRounds: 7 },
+        yixian: { clears: 2, bestRounds: 7 },
       } as never,
     });
     eg.sanitize();
     expect(eg.trialRecords.qisha, "clears=0 的坏记录仍在").toBeUndefined();
-    expect(eg.trialRecords.pojun).toEqual({ clears: 2, bestRounds: 7 });
+    expect(eg.trialRecords.yixian).toEqual({ clears: 2, bestRounds: 7 });
   });
 });

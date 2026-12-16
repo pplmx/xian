@@ -8550,3 +8550,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   （`data-soul-idle-swap` / `data-soul-idle-unequip`），可直接在此腾出席位再装新的，
   不必退回主屏按席上「卸下」。
 - `audit16Residual.spec` 补源判据。
+
+## 第九十五批：坏档试炼记录（第十六轮边界 B2）
+
+- `endgame.sanitize` 丢弃认不出的试炼 id：LegacyView / ApexSeal 按 `clears > 0` 计数，
+  原先会把改名残留的未知 id 算进「已破门数」。
+- `TrialPanel` 新增 `trialBestText`：`bestRounds = 0`（修形哨兵）不再印成「最佳 0 回 /
+  最佳 0 回合」，改写「已破 · 暂无最佳回合数」；三处显示统一走它。
+- `audit16Residual.spec` 补源判据。

@@ -1,4 +1,5 @@
 /** 真仙终局状态 —— 道途 / 道源 / 战绩 / 道痕 / 远征进行时 */
+import { trialDef } from "@/data/endgame";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import type {
@@ -395,6 +396,8 @@ export const useEndgameStore = defineStore(
       const fixedTrialRecords: Record<string, TrialRecord> = {};
       for (const [id, raw] of Object.entries(asRecord<unknown>(trialRecords.value))) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+        // 认不出的试炼 id（改名/手改档）整条丢弃，别让它计入已破门数（B2）
+        if (!trialDef(id)) continue;
         const r = raw as Partial<TrialRecord>;
         if (!Number.isFinite(r.clears)) continue;
         const clears = asNonNegInt(r.clears, 0);
