@@ -65,23 +65,30 @@
 > `detailId` + computed 新鲜度、D1 灵草坊 `top` 层与打开前清 `detailId` 的层级模型，
 > 并复核 B1 批量 `count<=1`（既有 B26）与 B2 未定主脉单脉上限 30（A18-1~A18-5，共 5 条；
 > 判据住 `src/core/formal/audit18Laws.spec.ts`）。
+> 第十九轮审计修复：D19-1 卦画自下而上、视图翻转后首行上爻（泰首阴末阳）、D19-2
+> `CODEX_CHAPTERS` classics/xiang/qimen 说明与关键词去残页/九星/天时且寻册旧词空新词命中、
+> D19-3 星象 `goAdventure` 带 `world` 且历练页按可进入/未行至两路、D19-4 紫微文案
+> 「命格之力取主星全量」「命盘随转世重排」与 `fateMods` 12 世 × 4 灵根同值、
+> B19-1 `changingAt` 1..6 且唯一校验、B19-2 秒级 `heartbeat` 让 `activeDivination`
+> 按拍过期且暂停不敲、B19-3 伤门 desc 写明残血按实际与 `playerStartHpPct=0.85`
+> （A19-1~A19-7，共 7 条；判据住 `src/core/formal/audit19Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 54 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 55 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（343 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（350 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **343 条**：**333 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **350 条**：**340 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 343 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 350 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -214,6 +221,14 @@
   视觉顶层≠栈顶层、新流程 0 态 + 真 `modalStack` 顶层关闭验证；B1 真 Pinia `count` -3/0/1
   各开 1 炉、5 开 5 炉；B2 7 脉 × 2 阶段 = 14 格真 Pinia 上限 30/70 + 1 格灵石不足不认主。
   全部在定义域上通过，**未发现新反例**；未证边界见第四十八组与 §8。
+  **第四十九组新增 7 条**（A19-1~A19-7，第十九轮审计修复 D19-1~D19-4 与 B19-1~B19-3）：
+  64 卦 × 64 动爻 = 4,096 格翻转后逐行一致（直画 4,032 格错位 / 56 基卦，8 对称卦），
+  泰首阴末阳；3 分册描述/关键词 15 词寻册全中、旧三词中两空一归首页；真 Pinia 4 界 ×
+  5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）；4 真实灵根 × 12 世 = 48 格 13 词条
+  逐键与全星 merge 等值（最大 6.94e-18）、39 布局 / 14 命主；合法 256 格仍成卦 / 非法
+  280 格全 null（旧式 280 全非空）；心跳每拍 +1、过期一拍即散、未开局/暂停不敲；伤门
+  6 基准 × 21 携带 = 126 格 min 全等。全部在定义域上通过，**未发现新反例**；未证边界见
+  第四十九组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -780,6 +795,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit16Laws.spec.ts` | 第十六轮审计修复形式化（A16 组）：D1 法宝节拍去重与图鉴、D2 凝炼台 `investedCost` 仅 level>0、D3 诸天局面五界、D4 旧筑对照天界快照含器魂、D5 `buildSources` 六类来源、D6 六路主导词条、D7 回补封顶 `healCapped`、D8 先手判定文案、D9 只补不脱守卫与既有 fuzz 守卫 | A16-1 49 件法宝（30/18/1 节拍；48 判重 / 1 不判重）+ 196 条图鉴（4 带节拍行 / 192 无）；A16-2 52 格（48 投入 / 3 记录说明 / 1 无；旧 3 格报 0/0）+ 12 格补算 + 1 账本；A16-3 547 生产源文件全扫（0 命中）+ 5 界 + 真 whatIfEquip 5 界 + compareSnaps 5 行；A16-4 36 真 Pinia 格（102 词条格 = 90 递减 + 12 非递减；72 快照等值；36 次 recordMark × 8 字段 = 288 复原检查）；A16-5 2,364 格（174 + 24 + 264 + 1,194 + 702 + 6；命中 112）+ 117 词条产出核对；A16-6 6 类 / 18 judgeKeys + 117 词条格（46 / 71）+ 25 非主导唯一键 + soulOverview 46；A16-7 441 格（45 heal：36 / 3 / 6；旧 36 格印 100% → 100%）；A16-8 87 条规则文本 + 4 条 speed 规则 + 49 格真 resolveCombat（7 平手；旧 16 错）；A16-9 512 子集 × 9 槽 = 4,608 核对 + 缺件/错槽 18 格 × 9 = 162 保留；合计约 9,400 格 / 核对 + 源码断言 | 下限：A16-1 ≥44 / =49 / =48 / =1 / =196 / =4 / =192；A16-2 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行；A16-3 ≥500 源 / =5 界 / =0 命中；A16-4 =36 / =102 / =90 / =12 / =72 / =36 / =288；A16-5 =2,364 / =112 / =117 词条 / =13 源码 / =9 push；A16-6 =6 / =18 / =117 / =46 / =71 / =25 / =46；A16-7 =441 / =45 / =36 / =3 / =6 / =36 旧；A16-8 =87 / =4 / =49 / =7 / =16 旧；A16-9 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 |
 | `audit17Laws.spec.ts` | 第十七轮审计修复形式化（A17 组）：D1 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按 `doneCount===ACHIEVEMENTS.length`、D3 名号谱提示三态、D4 `/legacy` 统一三生录且旧称只留 keywords、D5 人物页与画像流派同读 `permanentMods`、D6 `FolioPageHeader` `backText` 与落点同源、D7 道途数文案「诸道」、B2 重置确认 `lifeText` = `count+1` | A17-1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档：null 75 / steady 210 / gamble 170；explores=0 gamble 0；破境影响 0；旧式 114 格分歧）；A17-2 135 个达成集合（空 / 全 66 / 仅 62 / 66 缺一 / 66 仅一；allAchieved 仅 1 格真；候追为空未全成 5 格；旧事实 5 格 / 旧空态 134 格分歧）+ 4 custom；A17-3 29 顶名号 59 合法格（佩印 29 / 已得 29 / 未得 1）+ `titleEntryState` 4 组原始态；A17-4 17 册导航 + 3 词寻册命中 1 + 548 生产源剥注释扫描（轮回录 1 / 修仙录 1 均只在 keywords 行）+ 源码判据；A17-5 1,610 格真 Pinia（35 基座 × 46 buff；画像与 `permanentMods` 1,610 同值；`finalStats` 138 格分歧，permanent 非空 184 / final 非空 311 / 127 格 null→非空）；A17-6 408 格模型（17 背页 × 3 backLabel × 8 history；238 返回 / 170 backLabel；旧式 102 格分歧；aria 0 违规）+ 408 次真 `goBack`（204 back / 204 push）+ 真 `router.resolve` 17 个 href；A17-7 8 条 `DAO_PATHS` + 9 格真 Pinia 目标 + 寻册 2 词 + 548 源「七道」仅 events「第七道雷」1 处；A17-8 2,002 格模型（started × count 0..1000；未开局 1,001 null；旧式 1,001 格不一致）+ 1,001 格 `codexMoment`；合计约 5,800 格 / 核对 + 源码判据 | 下限：A17-1 =455 / =75 / =210 / =170 / =0 / =114 旧 / =25（样本 4）/ =30（样本 5）；A17-2 =66 / =62 / =4 custom / =135 / =1 / =5 / =5 旧 / =134 旧；A17-3 =29 / =59 / =29 / =29 / =1；A17-4 ≥500 源 / =17 册 / =1 + =1 旧称 / =3 寻册；A17-5 =1,610 / =0 分歧 / =138 / =184 / =311 / =127；A17-6 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由；A17-7 =8 / =9 目标 / =0 道途数口径 / =1「第七道雷」；A17-8 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment |
 | `audit18Laws.spec.ts` | 第十八轮审计修复形式化（A18 组）：D3 `keptHerbOnFail` 同式 / 取整 / [0, 投入] 夹取，D2 `detailId` + computed 新鲜度，D1 灵草坊 `top` 层与 `openHerbShop` 清 `detailId`，B1 批量 `count<=1`（既有 B26），B2 未定主脉单脉上限 30（复核） | A18-1 4,352,442 格网格（herb 0..600 × 102 skill × 71 mod；整数 0 值、越界 0 值、上夹 415,842 / 下夹 706,505；旧引擎式 612,000 格 / 旧界面式 612,479 格 / 两旧式 490 格分歧）+ 4,468,233 格实际配方域（77 配方 × 2,001 exp × 29 mod；旧引擎 0 分歧 / 旧界面 1,739 分歧）+ 真 Pinia 真 `useBrewing` 真 `runCraft` 31=31；A18-2 40 格模型（4 配方 × 5 初始 × 2 补草；旧快照 16 格 stale）+ 真 Pinia 8 格 + 548 源扫描；A18-3 5 状态/14 转移存活模型（旧 1 态视觉顶层≠栈顶层、新 0 态）+ 真 `modalStack` + 548 源扫描；A18-4 真 Pinia count -3/0/1 各 1 炉、5 开 5 炉 + 548 源扫描；A18-5 7 脉 × 2 阶段 = 14 格真 Pinia（49 格 30 / 7 格 70 / 42 格 30）+ 1 格灵石不足不认主 + 548 源扫描 | 下限：A18-1 =4,352,442 / =0 越界 / =415,842 / =706,505 / =612,000 旧引擎 / =612,479 旧界面 / =490 旧两式 / =4,468,233 / =1,739 旧界面 / 真 Pinia 31=31；A18-2 =40 / =16 旧 / =8 真 / =548 源 / =5 清 `detailId`；A18-3 =5 状态 / =14 转移 / =1 旧失配 / =0 新失配 / =548 源；A18-4 =3 边界 / =1 炉 / =5 炉 / =548 源；A18-5 =14 / =49 / =7 / =42 / =1 门 / =548 源 |
+| `audit19Laws.spec.ts` | 第十九轮审计修复形式化（A19 组）：D19-1 卦画翻转、D19-2 分册说明与寻册、D19-3 星象 world 跳转与历练页两路、D19-4 命格之力文案与 48 格 fateMods 同值、B19-1 changingAt 1..6 唯一校验、B19-2 秒级心跳与暂停不敲、B19-3 伤门文案与 withCarriedHp min | A19-1 64 卦 × 64 动爻 = 4,096 格（翻转后 0 错位；直画 4,032 格错位 / 56 基卦；8 对称卦 / 8 对称动爻集）+ 泰首阴末阳 + 549 源扫描；A19-2 3 分册精确描述/关键词 + 旧三词（残页/九星空、天时归 home）+ 15 词寻册 15 中 + 549 源扫描；A19-3 真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）+ 28 日四界各 7 日 + 549 源扫描；A19-4 4 真实灵根 × 12 世 = 48 格（12 宫 / 14 星 / 13 词条，最大差 6.94e-18，39 布局 / 14 命主 / 38 份不同 JSON；真 Pinia 48 格一致）+ 549 源扫描；A19-5 合法 4 × 64 = 256 格（4 静卦 / 252 之卦）+ 非法 40 + 204 + 36 = 280 格全 null（旧式 280 全非空）+ readingFromState 三例 + 549 源扫描；A19-6 心跳序列 0/4/0/1 + 真 Pinia 过期一拍即散 / 未过期保留 / totalPlaySec 兜底 + 引擎未开局 / 暂停不敲 + 549 源扫描；A19-7 8 门唯伤门 0.85 + 6 基准 × 21 携带 = 126 格 0 分歧（伤门 3 上限 / 17 残血 / 1 相等）+ 549 源扫描 | 下限：A19-1 =4,096 / =0 新错 / =4,032 旧 / =56 旧基 / =8 对称 / =549 源；A19-2 =15 / =15 中 / =0 旧描述 / =549 源；A19-3 =80 / =20 / =60 / =7×4 / =549 源；A19-4 =48 / =39 / =14 / =6.94e-18 / =549 源；A19-5 =256 / =280 / =280 旧 / =51 非法对 / =549 源；A19-6 =4 / =0 / =10 / =1 / =5 秒 / =549 源；A19-7 =126 / =0 分歧 / =3 / =17 / =1 / =549 源 |
 
 ## 5. 证明
 
@@ -2207,6 +2223,73 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 5 条在定义域上通过，**未发现新反例**；未证边界见第四十八组与 §8。
 
+### 5.28 P28：第十九轮审计修复（D19-1~D19-4 与 B19-1~B19-3，第四十九组）
+
+- **A19-1（D19-1）卦画翻转**：`drawLines` 仍按 `lines` 自下而上返回（index 0 = 初爻）。
+  64 个 `HEXAGRAMS` 各取 `lower.lines ++ upper.lines` 重读 `readingOfLines(lines, [])`
+  核卦名/上下卦一致，再乘 64 个动爻子集（0..63 位掩码）= 4,096 格：`[...drawLines].reverse()`
+  逐行等于 `lines[5-i]` 的阳/阴条并带对应 `○ 动` 标记，0 错位；未翻转的直画在 4,032 格
+  错位（56 个非对称基卦 × 64 + 对称卦中 8 个非对称动爻集）。泰（上坤下乾，
+  `[1,1,1,0,0,0]`）：`drawLines` = `[阳,阳,阳,阴,阴,阴]`，翻转后首行阴、末行阳；
+  `RealmCodexView` 用 `[...drawLines(currentReading.value)].reverse()`、模板
+  `v-for="(bar, i) in drawnLines"` 自上而下、无 `column-reverse`；549 生产源（剥注释）
+  `drawLines(` 2（定义 + 视图）、翻转式 1、`column-reverse` 0。
+- **A19-2（D19-2）分册说明**：`CODEX_CHAPTERS` 的 classics/xiang/qimen 描述与关键词精确
+  为「境界原典与出处 / 典籍·原典·出处·古籍」「值日之宿与所利界域 / 星象·值日·星图·所利」
+  「八门、九宫与择门 / 奇门·八门·九宫·择门」；三章文本不含残页/九星/天时，数据表
+  `CLASSICS`(11) / `GATES`(8) / `MANSIONS`(28) 的 JSON 也不含三词；真 `atlasSearchResults`
+  对「残页」「九星」返回空、对「天时」只命中 home「今日天时、主线与日课」；15 个
+  description/keyword 查询全部恰 1 条落到 `/codex?tab=<章>`；549 源扫描旧三句描述 0 次、
+  新三句各 1 次，navigation.ts 中残页/九星 0 次、天时仅首页 description 1 次。
+- **A19-3（D19-3）星象跳转**：`RealmCodexView.goAdventure` 为
+  `router.push({ path: "/adventure", query: { world: favoredWorldId.value } })`，
+  `favoredWorldId = favoredWorld(todayMansion(game.totalPlaySec))`；`AdventureView`
+  的 `onMounted` 读 `route.query.world`，在 `REGIONS` 里按
+  `worldOf(r.minRealm).id === world && canEnterRegion(r.id) && !suppressed` 找首处可进地界
+  并 `chooseMode(hit)`，否则若 `WORLDS` 含该 id 则 toast「今日所利 X 尚未行至,先去别处历练」。
+  真 Pinia 模型（`mortalWorld=null`，`canEnterRegion` 即 `unlocked`）4 界 × 5 解锁 ×
+  4 镇压 = 80 格：20 格命中首处可进地界且属该界、60 格无命中落 toast；28 日值宿四界各 7 日；
+  549 源扫描 `query: { world: favoredWorldId.value }` 1、`route.query.world` 1、
+  `chooseMode(hit)` 1、toast 文案 1、`push({ path: "/adventure"` 2（本处 + 地界 go 参数）、
+  旧无参 `router.push("/adventure")` 0。
+- **A19-4（D19-4）命格之力**：4 个真实 `rollLinggen` 灵根（种子 1/2/3/5：天灵根 / 真灵根 /
+  变异灵根 / 杂灵根）× 12 世 = 48 格：每盘 12 宫、14 主星不重不漏，`fateMods(chart)`
+  13 个词条键与 `mergeMods(STARS.map(s => s.mods))` 逐键差 ≤1e-12（实测最大
+  6.938893903907228e-18），同格真 Pinia `player.fateMods` 与直算 JSON 全等；48 格产生
+  39 种宫位布局、14 个命主、38 份不同 JSON；文案「命格之力取主星全量」「命盘随转世重排」
+  各 1 次、旧「转世重算,力薄为底色」0 次；`fateMods` 唯一式
+  `mergeMods(chart.palaces.flatMap(...))` 1 处。
+- **A19-5（B19-1）changingAt 校验**：`readingOfLines` 先判
+  `changingAt.some((at) => !Number.isInteger(at) || at < 1 || at > 6)` 与
+  `new Set(changingAt).size !== changingAt.length` 返回 null。合法域 4 个爻形 × 64 个
+  动爻子集 = 256 格全部成卦、`changing = changingAt.length`、`changingAt`/`lines` 原样、
+  4 静卦 `changed=null`、252 格之卦与独立反转参考一致。非法域 4 × (10 单值 + 51 非法
+  -1..7 对 + 9 多值/重复/长度 3·4·7 数组) = 280 格全部 null；旧无校验转录在 280 格全部
+  非空（40 + 204 + 36）。`readingFromState` 三例：[7] null、[1,1,1] null、[1] → 泰之升；
+  另 `state.changing=3, changingAt=[1]` 输出 `changing=1`（只校验 changingAt，changing 从
+  其长度派生，无生产消费者读 DivinationState.changing）。
+- **A19-6（B19-2）秒级心跳**：`heartbeat.ts` 的 `tick` 是 Vue `ref(0)`，`beatHeartbeat()`
+  执行 `tick.value += 1`，`heartbeatSeq()` 返回 `tick.value`；`engine.tick()` 在
+  paused / not-started / `dt<=0` 早退之后调用 `beatHeartbeat()`；`activeDivination` 读
+  `void heartbeatSeq()` 与 `void useGameStore().totalPlaySec`。真 Pinia：限时 1s 的卦，
+  到期且未敲拍卖不重算（缓存仍非空），敲一拍后立即 null、`divinationMods = {}`；未到期时
+  敲拍仍非空且 2 个 mods；不敲拍但 `game.addPlayTime(1)` 仍能触发失效（旧通道保留）。
+  真引擎（假 Date + 手调 interval 回调）：未开局 3 拍 0 次、开局 4 拍 +4、`engine.pause()`
+  后 10 拍 +0、`engine.resume()` 后 1 拍 +1，`totalPlaySec = 5`。549 源扫描 `beatHeartbeat();`
+  1（engine 调用）、`void heartbeatSeq();` 1（player）、`tick.value += 1;` 1、
+  `return tick.value;` 1、两处 import 各 1、`heartbeatSeq` 3（含定义）、`beatHeartbeat` 3。
+- **A19-7（B19-3）伤门残血**：8 门中唯 `shang` 带 `playerStartHpPct: 0.85`，desc 含
+  「残血时按实际气血」；`gateRuleSummary` 输出「攻势 +15% · 以 85% 气血开战」。真正
+  远征规则 `withCarriedHp = { ...rules, playerStartHpPct: Math.min(startCap, carriedHpPct) }`，
+  `startCap = rules?.playerStartHpPct ?? 1`。6 个基准形状（undefined / 伤门 / 0.3 / 0 / 1 /
+  0.85+atk）× 21 个携带值 0..1 步长 0.05 = 126 格全部等于 `min(cap, carried)`，0 分歧；
+  伤门行 3 格撞 0.85 上限（0.9/0.95/1）、17 格残血、1 格相等；0.4→0.4、0.85→0.85、
+  1→0.85；`expedition.ts` 的 `withCarriedHp(baseRules, run)` 与预览
+  `world && run ? withCarriedHp(rules, run) : rules` 各 1 处，549 源扫描 `withCarriedHp(` 3、
+  `残血时按实际气血` 1、`playerStartHpPct: 0.85` 1、`Math.min(startCap, run.carriedHpPct)` 1。
+
+全部 7 条在定义域上通过，**未发现新反例**；未证边界见第四十九组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2812,11 +2895,27 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   任意点击序列，视觉顶层按 z 类与模板顺序判定，真 `modalStack` 只证栈序不证渲染；B1/B2
   为既有边界复核，B1 的 `count<=1` 行为未改，B2 未定主脉 30 是引擎 `capOf` 语义而非
   首投前 70 的承诺，未做真浏览器巡游。本组未发现新反例。
+- **第四十九组（第十九轮审计修复，A19 组）已结清**：7 条新不变量在定义域上通过，
+  见第四十九组；定义域与枚举规模另见 §4 的 `audit19Laws.spec.ts` 行。未证边界明确划在
+  七处：A19-1 只证视图翻转表达式与模板顺序（不挂载 Vue 组件、不执行 DOM/CSS），且不枚举
+  8 个真实单卦爻形以外的 lines；A19-2 是 3 章 × 3 旧词 × 15 查询的有限检查 + 源码文本
+  扫描（剥注释），不证关键词的语义相关性，只证旧三词在三章与数据表中缺席、新描述/关键词
+  可回到真实 `?tab=` 路由；A19-3 模型固定 `mortalWorld=null`（`canEnterRegion` 即解锁
+  列表），5 解锁 × 4 镇压 × 4 界 = 80 格，不枚举任意路由/生命周期时序、不挂载
+  AdventureView、不执行 `chooseMode`/DOM，`chooseMode` 的闭关守卫仅源码钉住；A19-4 只取
+  4 个真实生成灵根 × 12 世，非全部灵根组合，容差 1e-12（实测 6.94e-18），「同值」是浮点
+  结合顺序意义下，非按 JSON 键序逐位相等；A19-5 非法对网格为 -1..7² 中的非法对 + 9 个
+  多值数组，非全部 JS 值类型，`readingFromState` 不校验 `state.changing`（只校验
+  `changingAt`，返回值 `changing` 由其长度派生，无生产消费者读 `DivinationState.changing`），
+  合法 lines 只取 4 个向量非全部 2^6；A19-6 用假 `Date.now` + 手调 stub interval 回调，
+  不证真实墙钟抖动/visibilitychange（后者有既有 engineTick.spec）；A19-7 网格为 6 基准 ×
+  21 携带值，携带值域外（[0,1] 外 / 非有限）不在域内，预览/实战两调用点仅源码钉住，非完整
+  战斗模拟。本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十六组；形式化清单另见 §3/§4/§5 与第四十七/四十八组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十六组；形式化清单另见 §3/§4/§5 与第四十七/四十八/四十九组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -5343,7 +5442,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 343 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 350 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -6946,6 +7045,136 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 ```
 
 本组只新增 `src/core/formal/audit18Laws.spec.ts` 并更新本页（338 → 343 条，53 → 54 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
+新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围
+未改那两份文档（属 Lead 维护）。
+
+### 第四十九组（第十九轮审计修复：D19-1~D19-4 与 B19-1~B19-3，A19 组）
+
+第十九轮「界域志术数四门（界域 / 典籍 / 周易 / 紫微 / 星象 / 奇门）与两册读数」审计
+（`docs/verification/copy-vs-settlement.md` §一百六十三）发现 D19-1 卦画上下倒置、
+D19-2 玄枢图分册说明与册内内容不符、D19-3 星象「去 X 历练」无跳转参数、D19-4 紫微
+「命格之力」口径不清四条真缺陷与 B19-1~B19-3 三条边界，产品修复落在 `d9f3643f`。
+本组新增 `src/core/formal/audit19Laws.spec.ts`，把三条缺陷修复与三条边界复核扩成显式
+命题 + 有限定义域全枚举（含真 `drawLines` / `readingOfLines` / `readingFromState` /
+`atlasSearchResults` / `fateChart` / `fateMods` / `withCarriedHp` / `heartbeatSeq` /
+引擎 `tick`、真 Pinia `canEnterRegion` / `activeDivination` / `fateMods`），
+**A19-1~A19-7 共 7 条正式计入清单（343 → 350）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+```text
+命题域一（D19-1 / A19-1）  64 卦 × 64 动爻子集 = 4,096 格真 readingOfLines + drawLines：
+                           翻转后 0 错位；直画 4,032 格错位 / 56 基卦；
+                           8 对称卦 / 8 对称动爻集；泰首行阴、末行阳；
+                           549 源扫描：drawLines( 2 / 翻转式 1 / column-reverse 0
+命题域二（D19-2 / A19-2）  3 分册描述与 12 关键词精确；旧三词在 3 章与
+                           CLASSICS(11)/GATES(8)/MANSIONS(28) 中缺席；
+                           真 atlasSearchResults：残页/九星空、天时只归 home；
+                           15 个描述/关键词查询 15 中；549 源扫描：旧三句 0、
+                           新三句各 1、navigation 残页/九星 0、天时 1
+命题域三（D19-3 / A19-3）  真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格：
+                           20 格命中首处可进地界、60 格落「尚未行至」；
+                           28 日值宿四界各 7 日；549 源扫描：world 参数 1 /
+                           route.query.world 1 / chooseMode(hit) 1 / toast 1 /
+                           无参 push 0
+命题域四（D19-4 / A19-4）  4 个真实 rollLinggen 灵根 × 12 世 = 48 格：
+                           12 宫 / 14 星 / 13 词条，逐键与全星 merge 差 ≤1e-12
+                           （最大 6.94e-18）；39 布局 / 14 命主 / 38 JSON；
+                           真 Pinia 48 格一致；549 源扫描两句文案各 1、旧句 0
+命题域五（B19-1 / A19-5）  合法 4 爻形 × 64 动爻集 = 256 格全部成卦；
+                           非法 40 单值 + 204 非法对 + 36 多值/长数组 = 280 格
+                           全 null（旧式 280 全非空）；readingFromState 三例；
+                           549 源扫描校验行各 1
+命题域六（B19-2 / A19-6）  心跳 +1/拍；真 Pinia 过期一拍即散 / 未过期保留 /
+                           totalPlaySec 兜底；真引擎未开局 3 拍 0、开局 4 拍 +4、
+                           暂停 10 拍 +0、恢复 1 拍 +1；549 源扫描接线精确计数
+命题域七（B19-3 / A19-7）  8 门唯伤门带 0.85；6 基准 × 21 携带值 = 126 格
+                           min 全等（伤门 3 上限 / 17 残血 / 1 相等）；
+                           0.4→0.4、0.85→0.85、1→0.85；549 源扫描 withCarriedHp( 3
+```
+
+#### 不变量（A19）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A19-1 | D19-1 `drawLines` 自下而上（index 0 = 初爻），视图 `[...drawLines(currentReading.value)].reverse()` 后自上而下渲染：任意卦的显示行 i 等于 `lines[5-i]` 的阳/阴条并带对应 `○ 动`；泰（上坤下乾）首行阴、末行阳；直画在非对称卦/非对称动爻集错位 | `src/core/divination.ts:171-176`、`src/views/RealmCodexView.vue:761-763,362`、`d9f3643f`（D19-1） | 64 卦 × 64 动爻子集 = 4,096 格：新 0 错位、旧 4,032 格错位（56 基卦 × 64 + 8 对称卦 × 非对称动爻集）；8 对称卦 / 8 对称动爻集；泰反转首阴末阳；549 源扫描：drawLines( 2 / 翻转式 1 / column-reverse 0；下限 =4,096 / =0 / =4,032 / =56 / =8 / =549 | 真 `readingOfLines` + `drawLines` 全网格逐行 + 参考 lines 序 + 模板/源扫描 | 已证（视图表达式与模板顺序，不挂载组件、不执行 DOM/CSS；不枚举 8 单卦以外的 lines） |
+| A19-2 | D19-2 `CODEX_CHAPTERS` 的 classics/xiang/qimen description/keywords 为「境界原典与出处 / 典籍·原典·出处·古籍」「值日之宿与所利界域 / 星象·值日·星图·所利」「八门、九宫与择门 / 奇门·八门·九宫·择门」；三章与数据表不含残页/九星/天时；`atlasSearchResults` 对残页/九星空、天时只命中 home；15 个新描述/关键词全部落到对应 `?tab=` | `src/ui/navigation.ts:98-129`、`src/ui/atlas.ts:70-111`、`src/data/classics.ts`、`src/data/qimen.ts`、`src/data/xiangxiu.ts`、`d9f3643f`（D19-2） | 3 章精确描述/12 关键词；旧三词在 3 章与 CLASSICS(11)/GATES(8)/QIMEN_PALACE_COUNT(9)/MANSIONS(28) 缺席；真 `atlasSearchResults` 3 旧词 + 15 新词（15 中）；549 源扫描旧三句 0、新三句各 1、navigation 残页/九星 0、天时 1；下限 =15 / =549 / =0 | 数据/表逐项断言 + 真寻册函数 + 549 生产源剥注释扫描 | 已证（有限 3 章/3 旧词/15 查询；不证关键词语义相关性，不执行 DOM） |
+| A19-3 | D19-3 `RealmCodexView.goAdventure` 推动 `router.push({ path: "/adventure", query: { world: favoredWorldId.value } })`；`AdventureView` onMounted 读 `route.query.world`：找首处 `worldOf(minRealm).id === world && canEnterRegion && !suppressed` 的 REGIONS 并 `chooseMode(hit)`，无命中且 WORLDS 含该 id 时 toast「今日所利 X 尚未行至,先去别处历练」；旧无参 push 不存在 | `src/views/RealmCodexView.vue:835-836,989`、`src/views/AdventureView.vue:1243-1265`、`src/core/mortalWorldService.ts:265-270`、`d9f3643f`（D19-3） | 真 Pinia（mortalWorld=null）4 界 × 5 解锁 × 4 镇压 = 80 格：20 格命中首处可进地界属该界、60 格落 toast；28 日值宿四界各 7 日；549 源扫描：world 参数 1 / route.query.world 1 / chooseMode(hit) 1 / toast 1 / `push({ path: "/adventure"` 2 / 旧无参 push 0；下限 =80 / =20 / =60 / =7×4 / =549 | 真 Pinia `canEnterRegion` / `suppressedRegions` 模型 + 真 `favoredWorld` / `todayMansion` + 549 源扫描 + 模板源码 | 已证（模型固定 mortalWorld=null、5 解锁 × 4 镇压；不挂载视图/不执行 chooseMode/DOM） |
+| A19-4 | D19-4 `RealmCodexView` 文案「命格之力取主星全量」「命盘随转世重排」且旧「转世重算,力薄为底色」不在；`fateMods(chart)` 仍是 `mergeMods(chart.palaces.flatMap((p) => p.stars.map((s) => s.mods)))`，即 14 主星全量合成，在 4 真实灵根 × 12 世 48 格下 13 词条与全星 merge 逐键差 ≤1e-12（最大 6.94e-18），盘面 39 布局 / 14 命主变化而力不变 | `src/views/RealmCodexView.vue:488,519,824`、`src/core/fate.ts:34-73`、`src/data/ziwei.ts`、`d9f3643f`（D19-4） | 4 真实 `rollLinggen`（种子 1/2/3/5：天灵根/真灵根/变异灵根/杂灵根）× 12 世 = 48 格：12 宫 / 14 星不重不漏 / 13 词条键 / 最大差 6.94e-18 / 39 布局 / 14 命主 / 38 JSON；真 Pinia `player.fateMods` 48 格与直算全等；549 源扫描两句各 1、旧句 0、fateMods 式 1；下限 =48 / =39 / =14 / =6.94e-18 / =549 | 真 `rollLinggen` / `fateChart` / `fateMods` / `mergeMods` 全网格 + 真 Pinia + 549 生产源剥注释扫描 + 模板源码 | 已证（4 真实灵根 × 12 世非全部灵根；容差 1e-12 为浮点结合顺序，非逐位 JSON 键序） |
+| A19-5 | B19-1 `readingOfLines` 拒绝非整数/`<1`/`>6`/重复的 `changingAt`（返回 null），合法域仍成卦且 `changing = changingAt.length`、`changingAt`/`lines` 原样、静卦 `changed = null`、之卦为翻转爻；`readingFromState` 同门；`state.changing` 不参与校验、返回值 `changing` 从 `changingAt.length` 派生 | `src/core/divination.ts:76-96,157-168`、`src/stores/player.ts:1069-1071`、`d9f3643f`（B19-1） | 合法 4 爻形 × 64 动爻集 = 256 格（4 静卦 / 252 之卦与参考反转一致）；非法 4 × (10 单值 + 51 非法 -1..7 对 + 9 多值数组) = 280 格全 null；旧无校验转录 280 格全非空；549 源扫描校验行各 1；下限 =256 / =280 / =280 旧 / =51 / =549 | 真 `readingOfLines` 全网格 + 旧判据转录差分 + `readingFromState` 三例 + 549 生产源扫描 | 已证（非法对网格 -1..7² 非法对 + 9 多值数组，非全部 JS 值；合法 lines 4 向量；`state.changing` 未校验但无生产消费） |
+| A19-6 | B19-2 `core/heartbeat`：`beatHeartbeat()` 每拍 `tick.value += 1`、`heartbeatSeq()` 返回该值；`engine.tick()` 在 paused/未开局/`dt<=0` 早退后 `beatHeartbeat()`；`activeDivination` 读 `heartbeatSeq()` 与 `totalPlaySec`，过期后下一拍即 null 且 `divinationMods = {}`，暂停/未开局不敲 | `src/core/heartbeat.ts:13-23`、`src/core/engine.ts:189-264`、`src/stores/player.ts:352-360`、`d9f3643f`（B19-2） | 心跳拍序列 +1；真 Pinia（假时钟）过期未敲拍缓存仍真、敲一拍即 null / mods {}、未过期敲拍仍非空 2 mods、不敲拍但 `addPlayTime(1)` 仍失效；真引擎（手调 interval + 假 Date）未开局 3 拍 0、开局 4 拍 +4、暂停 10 拍 0、恢复 1 拍 +1、totalPlaySec=5；549 源扫描接线 9 项；下限 =4 / =0 / =10 / =1 / =5 / =549 | 真引擎 tick + 真 Pinia computed 反应性 + 549 生产源剥注释扫描 | 已证（假 Date + 手调 stub interval，不证真实墙钟抖动 / visibilitychange / DOM） |
+| A19-7 | B19-3 伤门 `desc` 含「残血时按实际气血」且 `rules.playerStartHpPct = 0.85`（8 门唯一）；`withCarriedHp(rules, run) = { ...rules, playerStartHpPct: Math.min(rules?.playerStartHpPct ?? 1, run.carriedHpPct) }`，预览与实战同式，`gateRuleSummary` 印「攻势 +15% · 以 85% 气血开战」 | `src/data/qimen.ts:75-83`、`src/core/expedition.ts:191-194,274,583`、`src/core/gateRuleText.ts:29-57`、`d9f3643f`（B19-3） | 8 门唯伤门带 0.85；6 基准形状 × 21 携带值 0..1/0.05 = 126 格 min 全等（0 分歧）；伤门 3 上限 / 17 残血 / 1 相等；0.4→0.4、0.85→0.85、1→0.85；549 源扫描 withCarriedHp( 3 / desc 1 / 0.85 1 / min 1；下限 =126 / =0 / =3 / =17 / =1 / =549 | 真 `withCarriedHp` 全网格 + 真 `GATES` / `gateRuleSummary` + 549 生产源剥注释扫描 | 已证（携带值域 [0,1] 步长 0.05；两调用点源码钉住，非完整战斗模拟） |
+
+#### 证明要点
+
+- **A19-1 的「卦画翻转」**：64 个 `HEXAGRAMS` 由 `lower.lines ++ upper.lines` 重读
+  `readingOfLines(lines, [])` 核卦名/上下卦一致，再乘 64 个动爻子集 = 4,096 格：
+  `[...drawLines].reverse()` 逐行等于 `lines[5-i]` 的阳/阴条并带对应 `○ 动`，0 错位；
+  未翻转直画 4,032 格错位（56 个非对称基卦 × 64 + 8 个对称卦中的非对称动爻集）。
+  泰（上坤下乾，`[1,1,1,0,0,0]`）：`drawLines` 自下而上，翻转后首行阴、末行阳；
+  `RealmCodexView` 用 `[...drawLines(currentReading.value)].reverse()`、模板
+  `v-for="(bar, i) in drawnLines"` 自上而下、无 `column-reverse`；549 生产源（剥注释）
+  `drawLines(` 2、翻转式 1、`column-reverse` 0。
+- **A19-2 的「分册说明」**：三章 description/keywords 精确断言，三章与数据表 JSON
+  不含残页/九星/天时；真 `atlasSearchResults` 残页/九星空、天时只命中 home；
+  15 个新描述/关键词查询全部恰 1 条落 `/codex?tab=<章>`；549 源扫描旧三句 0、新三句各 1。
+- **A19-3 的「世界跳转」**：源码钉住 world 参数与 onMounted 两路；真 Pinia
+  `mortalWorld=null` 模型 4 界 × 5 解锁 × 4 镇压 = 80 格：20 格命中首处可进地界且属
+  该界、60 格落 toast；28 日值宿四界各 7 日；549 源扫描旧无参 push 0。
+- **A19-4 的「命格之力同值」**：4 个真实 `rollLinggen` 灵根 × 12 世 = 48 格，每盘 12 宫、
+  14 星不重不漏，13 词条与 `mergeMods(STARS.mods)` 逐键差 ≤1e-12（最大 6.94e-18），
+  真 Pinia `player.fateMods` 与直算 JSON 全等；39 布局 / 14 命主证明盘面变化而力不变。
+- **A19-5 的「changingAt 校验」**：合法 256 格仍成卦并与独立反转参考一致；非法 280 格
+  （40 单值 + 204 非法对 + 36 多值数组）全部 null，旧无校验转录 280 格全部非空；
+  `readingFromState` 三例；`state.changing` 不校验（返回值从 `changingAt.length` 派生）。
+- **A19-6 的「秒级心跳」**：真 Pinia 过期未敲拍缓存仍真、敲一拍即 null / mods {}，
+  未过期敲拍仍非空；不敲拍时 `addPlayTime(1)` 仍失效；真引擎 未开局 0 / 开局 4 / 暂停 0 /
+  恢复 1 拍，`totalPlaySec=5`。
+- **A19-7 的「伤门残血」**：8 门唯伤门带 0.85，desc 含「残血时按实际气血」；
+  `withCarriedHp` 在 6 基准 × 21 携带值 = 126 格全等 `min(cap, carried)`，伤门 3 上限 /
+  17 残血 / 1 相等；0.4→0.4、1→0.85；两处调用点源码钉住。
+
+全部 7 条在定义域上通过，**未发现新反例**；未证边界见第四十九组与 §8。
+
+#### 未证边界与误报排除
+
+- **A19-1 的视图与 lines 域**：不挂载 Vue 组件、不执行 DOM/CSS，只证 `drawLines` 输出
+  与视图翻转表达式、模板顺序；不枚举 8 个真实单卦爻形以外的 lines。
+- **A19-2 的关键词域**：3 章 × 3 旧词 × 15 查询的有限检查 + 源码文本扫描（剥注释），
+  不证关键词与册内内容的语义相关性，只证旧三词在三章/数据表中缺席及新词可回 `?tab=`。
+- **A19-3 的模型域**：固定 `mortalWorld=null`（`canEnterRegion` 即解锁列表），5 解锁 ×
+  4 镇压 × 4 界 = 80 格；不枚举任意路由/生命周期时序，不挂载 AdventureView、不执行
+  `chooseMode`/DOM，`chooseMode` 的闭关守卫仅源码钉住。
+- **A19-4 的灵根域**：4 个真实生成灵根 × 12 世，非全部灵根组合；容差 1e-12（实测最大
+  6.94e-18），「同值」是浮点结合顺序意义下，非按 JSON 键序逐位相等；Vue 文案源码钉住不挂载。
+- **A19-5 的坏值域**：非法对网格为 -1..7² 中的非法对 + 9 个多值数组，非全部 JS 值/对象；
+  `readingFromState` 不校验 `state.changing`（只校验 `changingAt`，返回值 `changing` 由
+  其长度派生，且无生产消费者读 `DivinationState.changing`）；合法 lines 只取 4 个向量。
+- **A19-6 的时钟域**：假 `Date.now` + 手调 stub interval 回调，不证真实墙钟抖动、
+  visibilitychange 或浏览器 timer 延迟（既有 `engineTick.spec` 覆盖后者）。
+- **A19-7 的携带值域**：6 基准 × 21 携带值 0..1 步长 0.05；域外/非有限不在内；预览与
+  实战两调用点源码钉住，非完整战斗模拟。
+- 本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit19Laws.spec.ts  7 tests 全绿 / exit=0（2.43s）
+bun run test -- src/core/formal                        55 文件 / 498 tests 全绿 / exit=0
+bun run type-check                                     exit=0
+bunx vp lint src/core/formal/audit19Laws.spec.ts       0 warnings / 0 errors
+bunx vp fmt --check src/core/formal/audit19Laws.spec.ts  All matched files use the correct format
+```
+
+范围证据（未提交 git，HEAD `d9f3643f`）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit19Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit19Laws.spec.ts` 并更新本页（343 → 350 条，54 → 55 个
 formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
 新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围
 未改那两份文档（属 Lead 维护）。
