@@ -5,6 +5,7 @@
  * 成败由认知与技艺决定(见 core/craftability.ts),失手要赔料,但也长本事。
  */
 import { gn } from "@/utils/gnum";
+import { routeCultGain } from "@/stores/apexCultivation";
 import { rng } from "@/utils/random";
 import { pillDef } from "@/data/pills";
 import { buffDef } from "@/data/buffs";
@@ -107,12 +108,20 @@ export function usePill(id: string, quiet = false): boolean {
         player.cultPerSec,
         INSTANT_EXP_LAYER_CAP,
       );
-      player.gainExp(gain);
-      lines.push(`修为 +${formatGN(gain)}(约抵闭关 ${formatDuration(def.instant.expSecs)})`);
+      routeCultGain(gain);
+      lines.push(
+        player.atMaxRealm
+          ? `余修尽数入炉(约抵闭关 ${formatDuration(def.instant.expSecs)})`
+          : `修为 +${formatGN(gain)}(约抵闭关 ${formatDuration(def.instant.expSecs)})`,
+      );
     }
     if (def.instant.expFixed) {
-      player.gainExp(gn(def.instant.expFixed));
-      lines.push(`修为 +${formatNum(def.instant.expFixed)} 点`);
+      routeCultGain(gn(def.instant.expFixed));
+      lines.push(
+        player.atMaxRealm
+          ? `余修尽数入炉(原 ${formatNum(def.instant.expFixed)} 点)`
+          : `修为 +${formatNum(def.instant.expFixed)} 点`,
+      );
     }
     if (def.instant.qiPct) {
       const cap = player.qiCapValue;

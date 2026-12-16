@@ -82,6 +82,24 @@ export function modOf(mods: StatMods, key: AnyStatKey): number {
 }
 
 /** 有效道果:超过一定数量后收益递减,避免多周目变成无限加速器 */
+/**
+ * 在**已折算过软阈值**的修炼速度上再加一份（闭关 +150% 之类）—— 结果仍按同一软阈值折算。
+ *
+ * 只按 `current + extra` 直接加会绕过软阈值：界面据此估的「闭关后每秒」会比
+ * 实际结算高（实测 daoFruit 250 + 现倍率 4.47 时前瞻 9.1/秒、真实 8.4/秒）。
+ * 反推未折算值（软阈值以上按 1/diminish 还原）、相加、再折算。
+ */
+export function cultSpeedAfterExtra(current: number, extra: number): number {
+  const base =
+    current > CULT_SPEED_SOFT_CAP_T
+      ? CULT_SPEED_SOFT_CAP_T + (current - CULT_SPEED_SOFT_CAP_T) / CULT_SPEED_SOFT_CAP_DIMINISH
+      : current;
+  const total = base + extra;
+  return total > CULT_SPEED_SOFT_CAP_T
+    ? CULT_SPEED_SOFT_CAP_T + (total - CULT_SPEED_SOFT_CAP_T) * CULT_SPEED_SOFT_CAP_DIMINISH
+    : total;
+}
+
 export function effectiveDaoFruit(fruit: number): number {
   if (fruit <= 0) return 0;
   return Math.pow(fruit, DAO_FRUIT_SOFT_EXP);

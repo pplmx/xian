@@ -119,6 +119,10 @@ export function formatNum(n: number): string {
 
 /** 速率:xx/秒 */
 export function formatRate(v: GNum | number): string {
+  // 与 formatPercent/formatDuration 同一口径:非有限值给占位,不静默印成「0/秒」
+  const finite =
+    typeof v === "number" ? Number.isFinite(v) : Number.isFinite(v.m) && Number.isFinite(v.e);
+  if (!finite) return NOT_AVAILABLE;
   return `${formatGN(v)}/秒`;
 }
 

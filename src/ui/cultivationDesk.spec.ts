@@ -139,7 +139,7 @@ describe("修炼案 · 四章收成一册行功续卷", () => {
     expect(view, "旧的自绘印章章首不再保留").not.toContain("cultivation-ledger__seal");
     expect(view, "修为主值要有独立落点").toContain("data-cultivation-primary");
     expect(view, "灵气与速度要有次读数区").toContain("data-cultivation-meters");
-    expect(view, "进度条仍读同一条修为进度").toContain(':value="player.expProgress"');
+    expect(view, "进度条仍读同一条修为进度").toContain(':value="expBarValue"');
     expect(view, "修为主值仍点开同一份详情").toContain(':rows="expDetailRows"');
     expect(view, "灵气仍点开同一份详情").toContain(':rows="qiDetailRows"');
     expect(view, "主进度属信息层,与行速、灵气同用石青").toContain(

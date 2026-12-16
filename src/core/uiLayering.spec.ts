@@ -2710,7 +2710,7 @@ describe("界面分层 · 浮层只有一个出处", () => {
     expect(retreatCard?.src, "要摊闭关后的速率").toMatch(
       /闭关后[^\n]{0,12}formatRate\(retreatPerSec\)/,
     );
-    expect(retreatCard?.src, "按现倍率折算,不手写常数").toContain("mult + r");
+    expect(retreatCard?.src, "按现倍率折算,不手写常数").toContain("cultSpeedAfterExtra");
     // 那一笔「约多收」是五分钟的**总量**,不许借 formatRate 的速率单位报数
     expect(retreatCard?.src, "多收的总量要走 formatGN,不走速率口径").toMatch(
       /约多收\s*\{\{\s*formatGN\(retreatExtra\)/,

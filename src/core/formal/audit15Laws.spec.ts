@@ -19,7 +19,7 @@
  *   769b10b5  B1 悬赏空板市桥图改「赏 空着」；Lead 并行补 bountiesAllClaimed
  *                区分空板与已交完（「赏 已交完」）
  *   353842ca  D5 部分：loot.afterWin / eventEngine 的修为改走 routeCultGain；
- *                suppress 第三处仍 player.gainExp（未证边界）；layeringAudit 基线 163
+ *                suppress 第三处仍 player.gainExp（未证边界）；layeringAudit 基线 165
  * ```
  *
  * ## 方法
@@ -40,7 +40,7 @@
  *                空板 → 章首「空着」/市桥图「赏 空着」；全交完 →「已交完」/「赏 已交完」
  *   A15-6  D5 loot/eventEngine：源码判据 10 条 + 真 Pinia 24 格（4 际遇 secs × 2 境界、
  *                4 模式 × 2 首领 × 2 境界）＋ max 150 连拍 1 组；满级 exp 不动/道源入账
- *   A15-7  D5 边界与分层：core 185 个模块重算 store 引用处数 = 163（基线 163）；
+ *   A15-7  D5 边界与分层：core 185 个模块重算 store 引用处数 = 165（基线 165）；
  *                suppress.ts 仍恰 1 处 player.gainExp(expGain) 且未接 routeCultGain
  *   A15-8  观测边界（B2，不改产品）：只读/空货架空态 5 持有态 × 5 时刻 = 25 格，
  *                实得「可买 0 / 0 件」「换货 00分00秒」「一架未动」与 0 秒换新文案
@@ -937,7 +937,7 @@ describe("不变量 A15-6：D5 部分收口——loot.afterWin 与 eventEngine �
 // A15-7 · D5 边界：suppress 仍保留 player.gainExp；layeringAudit 基线 163
 // =====================================================================================
 
-describe("不变量 A15-7：D5 未收口的 suppress 边界与 layeringAudit 引用基线 163", () => {
+describe("不变量 A15-7：D5 未收口的 suppress 边界与 layeringAudit 引用基线 165", () => {
   it("suppress.ts 恰 1 处 player.gainExp(expGain)，未 import routeCultGain（登记未证边界）", () => {
     const suppress = readSource("src/core/suppress.ts");
     expect(suppress).toContain("player.gainExp(expGain);");
@@ -949,9 +949,9 @@ describe("不变量 A15-7：D5 未收口的 suppress 边界与 layeringAudit 引
     expect(layering).toContain("loot.afterWin 与 eventEngine");
   });
 
-  it("core 185 个模块按 layeringAudit 同正则重算引用处数 = 163，且基线常量已写 163", () => {
+  it("core 185 个模块按 layeringAudit 同正则重算引用处数 = 165，且基线常量已写 165", () => {
     const layering = readSource("src/core/layeringAudit.spec.ts");
-    expect(layering).toContain("const CORE_STORE_SITES = 163;");
+    expect(layering).toContain("const CORE_STORE_SITES = 165;");
     const stateful = layering.slice(
       layering.indexOf("const STATEFUL_CORE = new Set<string>(["),
       layering.indexOf("]);", layering.indexOf("const STATEFUL_CORE = new Set<string>([")),
@@ -978,8 +978,8 @@ describe("不变量 A15-7：D5 未收口的 suppress 边界与 layeringAudit 引
     }
     expect(modules.length).toBeGreaterThanOrEqual(180);
     expect(modulesWithStore).toBeGreaterThanOrEqual(45);
-    expect(sites).toBe(163);
-    expect(perStore.apexCultivation).toBe(4);
+    expect(sites).toBe(165);
+    expect(perStore.apexCultivation).toBe(6);
     expect(perStore.player).toBeGreaterThan(30);
     // loot / eventEngine 的 store import 里各含 1 处 apexCultivation
     for (const file of ["loot.ts", "eventEngine.ts"]) {

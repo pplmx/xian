@@ -65,7 +65,11 @@
         <div class="cultivation-masthead__readout-cell">
           <span class="cultivation-masthead__readout-label">本境</span>
           <strong class="cultivation-masthead__readout-value">
-            {{ player.expFull ? `${player.subName} · 圆满` : player.subName }}
+            {{
+              player.expFull && player.subName !== "圆满"
+                ? `${player.subName} · 圆满`
+                : player.subName
+            }}
           </strong>
           <span class="cultivation-masthead__readout-note">{{ stage.hint }}</span>
         </div>
@@ -109,18 +113,16 @@
             充盈后的加成是「值不值得等」的答案,那两处都没说,正好由这一格给。
           -->
           <!--
-            满级之后这一格也换口:灵气充盈的「修炼 +15%」对满级玩家毫无意义
-            (修为走熔真了,加成落在一条已经封顶的线上)。此时该说的是
-            「存满之后溢出的那部分去了哪」——与修为那一格同一条口径。
+            满级之后灵气仍吃充盈加成（statsCalc 的 qiRich 不按满级关闭）：
+            cultPerSec 变高 → 熔真产量随之变高。故这一格不能把充盈藏掉；
+            满级只多补一句「存满后溢出也入炉」的去处。
           -->
           <span class="cultivation-masthead__readout-note tabular">
+            <template v-if="qiRichInfo.on">充盈 · 修炼加成</template>
+            <template v-else>{{ `充盈后修炼 +${formatPercent(QI_RICH_BONUS)}` }}</template>
             <template v-if="player.atMaxRealm">
-              <template v-if="qiAtBankCap">已存满 · 满溢炼作道源</template>
-              <template v-else>未存满 · 存满后溢出入炉</template>
+              {{ qiAtBankCap ? " · 已存满,满溢炼作道源" : " · 存满后溢出入炉" }}
             </template>
-            <template v-else>{{
-              qiRichInfo.on ? "充盈 · 修炼加成" : `充盈后修炼 +${formatPercent(QI_RICH_BONUS)}`
-            }}</template>
           </span>
         </div>
       </div>
@@ -189,10 +191,11 @@
                 详见 utils/format 的 formatFollowing（99.99% 的时间都在跨量级，不是边界情况）。
               -->
               <span class="text-ink-faint">/ {{ formatFollowing(player.expReq, player.exp) }}</span>
-              <span v-if="player.expFull" class="text-qing">· 圆满</span>
+              <span v-if="player.expFull && !player.atMaxRealm" class="text-qing">· 圆满</span>
+              <span v-if="player.atMaxRealm" class="text-qing">· 大道已尽</span>
             </div>
-            <div :class="player.expFull ? 'bar-charged' : ''">
-              <ProgressBar :value="player.expProgress" color="var(--color-qing)" :height="10" />
+            <div :class="player.expFull && !player.atMaxRealm ? 'bar-charged' : ''">
+              <ProgressBar :value="expBarValue" color="var(--color-qing)" :height="10" />
             </div>
             <div class="cultivation-ledger__remainder">
               <!--
@@ -204,7 +207,9 @@
                 另见 ui/expProgressNote：两头都要收口（刚起步 / 将要圆满）。
               -->
               <span class="text-ink-soft tabular">{{
-                expProgressNote(player.expProgress, expEtaText)
+                player.atMaxRealm
+                  ? "已至大道尽头 · 余修尽数入炉炼作道源"
+                  : expProgressNote(player.expProgress, expEtaText)
               }}</span>
               <button
                 class="tap-row -mx-1.5 -my-1 min-w-[28px] justify-center px-1.5 py-1.5 text-center text-note text-ink-faint active:opacity-60"
@@ -665,6 +670,7 @@ const skyStyle = computed(() => ({
   "--sky-brightness": String(sky.value.brightness),
 }));
 
+const expBarValue = computed(() => (player.atMaxRealm ? 1 : player.expProgress));
 const stage = computed(() =>
   cultivationStageOf({
     expFull: player.expFull,
@@ -704,7 +710,7 @@ const {
 } = useProgressEta({
   cap: () => player.expReq,
   rate: () => player.cultPerSec,
-  isFull: () => player.expFull,
+  isFull: () => player.expFull || player.atMaxRealm,
   gap: () => toNum(subClamp(player.expReq, player.exp)),
   remain: () => subClamp(player.expReq, player.exp),
   capRow: { label: "所需", hint: "当前这一层的需求" },
@@ -716,7 +722,10 @@ const {
   banked: {
     value: () => player.expOverflow,
     label: "积余",
-    hint: "越过本境需求的部分;突破时随境界带走,不白攒",
+    hint: () =>
+      player.atMaxRealm
+        ? "越过本境需求的部分;满级后修为走大道熔真,不再累积"
+        : "越过本境需求的部分;突破时随境界带走,不白攒",
   },
   remainRow: {
     label: "还需",
@@ -725,7 +734,11 @@ const {
      * 会在浮层里印成「每秒 2.355亿/秒」。
      */
     hint: () =>
-      player.expFull ? "已至圆满,可尝试突破" : `按 ${formatRate(player.cultPerSec)} 累积`,
+      player.atMaxRealm
+        ? "满级修为走大道熔真,不进本境修为条"
+        : player.expFull
+          ? "已至圆满,可尝试突破"
+          : `按 ${formatRate(player.cultPerSec)} 累积`,
   },
   /**
    * 玩家点名要的那一行:绝对值到「京」以后看不出涨落,**"还要多久"才看得见变化** ——
@@ -781,7 +794,7 @@ const longEtaHint = computed(() => {
   return "久等 —— 点「来路」看这一速由哪几处撑着,补一处就快一分";
 });
 
-/** 灵气同理:回满还要多久 —— 突破、疗伤、炼丹都在等这条线 */
+/** 灵气同理:回满还要多久 —— 突破、引气静养、面壁都在等这条线 */
 const qiOverCap = computed(() => resources.qi > player.qiCapValue);
 /** 灵气充盈(≥50% 标称容量 → 修炼 +QI_RICH_BONUS):把阈值与 off 态摊开,不让机制藏在结算里 */
 const qiRichInfo = computed(() => {
@@ -814,7 +827,7 @@ const { rows: qiDetailRows, note: qiDetailNote } = useProgressEta({
   formatEta: (sec) => `约 ${formatDuration(sec)}`,
   note: () => {
     if (resources.qi >= player.qiBankCapValue) {
-      return `灵气已积到上限(${formatNum(player.qiBankCapValue)} = 容量的 ${QI_BANK_MULT} 倍)——不会再涨;突破、疗伤与炼丹会消耗它。`;
+      return `灵气已积到上限(${formatNum(player.qiBankCapValue)} = 容量的 ${QI_BANK_MULT} 倍)——不会再涨;突破、引气静养与面壁会消耗它。`;
     }
     if (player.qiCapValue - resources.qi <= 0) return "灵气已满(标称容量),继续积余到上限为止。";
     return undefined;

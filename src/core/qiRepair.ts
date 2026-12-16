@@ -24,7 +24,8 @@ export function qiRepairCost(): number {
 /** 是否处于可修复状态(身负伤势/心魔) */
 export function isInjured(): boolean {
   const cultivation = useCultivationStore();
-  return cultivation.buffs.some((b) => b.defId === "injury" || b.defId === "curse_xinmo");
+  // 与 hasBuff/结算同一判据：只认此刻仍生效的，过期未 prune 的不算。
+  return cultivation.activeBuffs.some((v) => v.def.id === "injury" || v.def.id === "curse_xinmo");
 }
 
 export interface QiRepairView {

@@ -117,7 +117,7 @@ import {
   getRetreatRemainingSec,
   retreatEnlightenChance,
 } from "@/core/earlyGameService";
-import { modOf } from "@/core/statsCalc";
+import { cultSpeedAfterExtra, modOf } from "@/core/statsCalc";
 import { buffDef } from "@/data/buffs";
 import { formatPercent, formatSignedPercent } from "@/utils/format";
 import { formatCountdown, formatGN, formatRate } from "@/utils/format";
@@ -157,8 +157,12 @@ const retreatPct = retreatDef?.mods.cultivationSpeed ?? 0;
  */
 const retreatPerSec = computed(() => {
   const r = retreatDef?.mods.cultivationSpeed ?? 0;
-  const mult = 1 + modOf(player.finalStats.mods, "cultivationSpeed");
-  return mult > 0 ? (player.cultPerSec * (mult + r)) / mult : player.cultPerSec;
+  const mod = modOf(player.finalStats.mods, "cultivationSpeed");
+  const mult = 1 + mod;
+  if (!(mult > 0)) return player.cultPerSec;
+  // 走与结算同一道软阈值折算（core/statsCalc）：不能只写 mult + r，
+  // 那样会绕过 CULT_SPEED_SOFT_CAP_T，前瞻比真实多 7% 左右。
+  return (player.cultPerSec * (1 + cultSpeedAfterExtra(mod, r))) / mult;
 });
 /** 躺这 5 分钟,比照常多收多少修为 */
 const retreatExtra = computed(

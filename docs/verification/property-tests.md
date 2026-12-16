@@ -8651,3 +8651,18 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   到期后不再最多多挂 5 秒卦力。
 - **B19-3 伤门祈文**：desc 注明「残血时按实际气血」。
 - `audit19Residual.spec`（7 条）守上述回归。
+
+## 第一百零四批：修行页与内观台（第二十轮审计 D20-1~D20-8）
+
+- **D20-1 满级阶段**：`cultivationStageOf` 先判 `atMaxRealm` 再判 `expFull`；满级修为条
+  不读 0/需求，写明「已至大道尽头 · 余修尽数入炉炼作道源」，积余/还需提示换口。
+- **D20-2 满级修为熔真**：`pillService` 两处与 `earlyGameService` 洞府巡游改走
+  `routeCultGain`；满级服丹回执改口「余修尽数入炉」。`suppress` 暂留既有 A15-7 边界。
+- **D20-3 本境字样**：`subName` 为「圆满」时不再拼「圆满 · 圆满」。
+- **D20-4 灵气消耗方**：去掉「炼丹」，改为「突破、引气静养与面壁」。
+- **D20-5 满级充盈**：卷首恢复报充盈加成（满级仍生效），另补「满溢炼作道源」去处。
+- **D20-6 闭关前瞻**：新增 `cultSpeedAfterExtra`（statsCalc），前瞻走与结算同一软阈值折算。
+- **D20-7 过期心魔/伤势**：`hasHeartDemon`/`heartDemonSpan`/`isInjured` 改读 `activeBuffs`；
+  倒计时改用 `gameNow()`。
+- **D20-8 formatRate**：非有限值给「--」（与 formatPercent/formatDuration 一致）。
+- `audit20Residual.spec`（8 条）守上述回归；`layeringAudit` 基线 163→165（两处新 store 入口）。

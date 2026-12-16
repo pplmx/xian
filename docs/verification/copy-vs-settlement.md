@@ -11088,3 +11088,125 @@ D19-1~D19-4 已先报 Lead（消息），均未改产品源码；**未提交 git
 6. **B19-2**：`activeDivination` 依赖 `nowMs`（或把过期刷新挂到 1s 心跳），或在注释改为「最多 5 秒」。
 7. **B19-3**：伤门 desc 注明「以八五成为上限，携带气血更低时以残血开战」或改 `withCarriedHp` 口径（需产品取舍）。
 8. **遗留**：D19-1~D19-4 交 Lead 裁决/修复；B19-1~B19-3 只登记；真浏览器与全量门禁待修复后复核。**未提交 git。**
+
+## 一百六十四、第二十轮 UI 同源审计：修行页与内观台读数
+
+本轮只读审计：审计开始 HEAD 为 `3d329f10`，本人未改任何产品源码、未提交 git，本人写入仅本追加节（临时探针已删）。收尾时工作区另见并发改动 `src/core/{pillService,earlyGameService,suppress}.ts`（把 `gainExp` 换成 `routeCultGain`，属 Lead/他人对 D20-2 的修复，非本人改动）。
+范围：`src/views/CultivationView.vue`、`src/components/cultivation/{RetreatCard,BreakthroughCard,ApexSeal,CultivationDial,QiShortfallNote}.vue`、`src/stores/{player,resources,cultivation,apexCultivation}.ts`、`src/core/{apexCultivation,apexEta,cultivationStage,qiRepair,faceWall,earlyGameService,formulas,statsCalc,breakthrough,pillService}.ts`、`src/composables/useProgressEta.ts`、`src/ui/expProgressNote.ts`、`src/utils/format.ts`。
+
+### 164.1 审计表
+
+| # | 读数/机制 | 位置 | 口径 | 结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 卷首「本境」格 | `CultivationView.vue:65-71` | 未满级 `subName`；满级时 `subName + 圆满` | **D20-3**：末层 `subName` 已是「圆满」→「圆满 · 圆满」 |
+| 2 | 卷首「此刻行速 / 大道熔真」 | `:84-97`、`core/apexCultivation.ts:144-154` | `formatRate(cultPerSec)`；满级 `apexFurnaceEta(cultPerSec, toNum(expReq))` | 速率与熔真 ETA 同源；但 **D20-5** 满级仍吃充盈 +15% 却改口 |
+| 3 | 周天盘 | `CultivationDial.vue:18-23` | `player.expProgress`；正进度不进 0% | 一致 |
+| 4 | 修为条主行 | `:178-196` | `exp` / `formatFollowing(expReq, exp)` / `expProgress` | 一致；满级 `expFull=false` 时照条显示（**D20-1**） |
+| 5 | 修为进度话术 | `:206-208`、`ui/expProgressNote.ts` | `expProgressNote(expProgress, expEtaText)` | 两头收口已守；满级不给满态（**D20-1**） |
+| 6 | 修为详情（上限/积余/还需/预计） | `:700-753`、`useProgressEta.ts` | `subClamp(expReq, exp)`、`cultPerSec` | 公式同源；满级 hint/积余承诺失真（**D20-1**） |
+| 7 | 长 ETA 提示 | `:766-782` | `subClamp(expReq, exp) / cultPerSec`、`qiRichInfo.gap / qiRegenPerSec` | 同源；满级 expFull 假时同样给出「久等」加速提示 |
+| 8 | 灵气条主行/进度 | `:231-264`、`:785-795` | `qiCapValue`、`qiFillRatio=clamp(qi/cap)`、`qiBankCapValue` | 一致 |
+| 9 | 灵气详情 | `:797-822` | 标称容量/积余/还差/预计回满 | 数值一致；**D20-4** 「炼丹会消耗它」失实 |
+| 10 | 充盈加成 | `:265-290`、`statsCalc.ts:103-155`、`player.ts:387` | 阈值 `qiCapValue × QI_RICH_THRESHOLD_RATIO`；真值 `statsCalc` 加 `QI_RICH_BONUS` | 真生效；**D20-5** 满级卷首称无意义但正文与结算仍生效 |
+| 11 | 引气静养 | `core/qiRepair.ts`、`:291-303` | `qiRepairView` 与 `repairWithQi` 共用 `isInjured`/`qiRepairCost`；差额/ETA 现算 | 同源；**D20-7** `isInjured` 读原始 `buffs` 不判过期 |
+| 12 | 面壁破执 | `core/faceWall.ts`、`:314-348` | `faceWallView`/`faceWallWithQi` 共用 `faceWallCost`；`faceWallRewardFor(heartDemonSpan())` | 同源；**D20-7** 过期心魔仍可面壁；`heartDemonSpan` 用墙钟 |
+| 13 | 突破卡入口 | `CultivationView.vue:380-416`、`BreakthroughCard.vue` | `btInfo = breakthroughInfo()`；满级走 `ApexSeal` 不挂破境卡 | 入口与 `atMaxRealm` 同源；`btInfo.reason` 满级「已至大道尽头」 |
+| 14 | 闭关卡 | `RetreatCard.vue` | `buffDef("retreat")` 时长/加成；`isRetreating`/`getRetreatRemainingSec`；`retreatEnlightenChance`；`enlightenmentCooldownMs(gameNowMs)` | 时长/概率/冷却同源；**D20-6** 前瞻公式绕过软阈值 |
+| 15 | 状态胶囊 | `:881-891` | `cultivation.activeBuffs`（已判过期）+ `buffStackSize` | 一致 |
+| 16 | 快捷丹药 | `:897-941`、`core/pillService.ts` | buff 走 `buffOverflowOf`；回气走 `qiPillOverflow`；品阶文字 + 颜色 | 溢出提示同源；**D20-2** 满级修为丹仍走 `gainExp` |
+| 17 | 终局印记 | `ApexSeal.vue` | `apexRecord`/`apexPursuits`/`apexFurnaceEta(cultPerSec, expReq)`/`endgame.daoSource` | 读数同源 |
+| 18 | 数值格式化 | `utils/format.ts` | `formatRate`/`formatPercent`/`formatDuration`/`formatCountdown` | 边界 **D20-8** |
+
+### 164.2 真缺陷（D20-1 … D20-6）与边界（D20-7、D20-8）
+
+- **D20-1 满级修为条与阶段不同源（真缺陷，先报 Lead）。** `advanceRealm()` 在进入末境时 `exp = subClamp(exp, spent)`；若刚修满末层需求就突破到「混沌道祖·圆满」，`exp` 归 0、`expFull=false`，而 `atMaxRealm=true`（`player.ts:305-311`）。`cultivationStageOf`（`cultivationStage.ts:47-72`）只在 `expFull` 分支里看 `atMaxRealm`，于是同屏：卷首「吐纳中 · 修为正按此刻行速持续入账」，修为条 `0 / 1.10e20`、进度 `0`、`刚起步 · 约 21天5小时`，详情「还需 … / 预计 约 21天5小时 / 按 60.05兆/秒 累积」；而 `routeCultGain` 每拍把修为入炉（exp 不变），且该格同时显示「大道熔真 · 余修尽数入炉」。若 `expFull` 被丹/事件顶满，详情 hint 又印「已至圆满,可尝试突破」（满级不能突破）；积余行仍承诺「突破时随境界带走,不白攒」。
+- **D20-2 满级修为仍有多条路径绕过 `routeCultGain`（真缺陷，D5 同类；基线实测，收尾时工作区已见并发改为 `routeCultGain`）。收尾复验：满级服聚气散后 `exp` 不变、`daoSource` 仍 0（余数累积中，非立即出枚），熔真已生效；但 `pillService.ts:112/116` 回执仍印「修为 +N」而实际不进修为，属并发修复后的文案残留（已另报 Lead）。** `pillService.ts:110/114`（expSecs/expFixed 修为丹）、`earlyGameService.ts:502`（洞府巡游 exp 选项）、`suppress.ts:473`（镇压道韵修为）直接 `player.gainExp`。满级实测：聚气散 +30 只涨 `exp`，玄元丹 +5.40e16 只涨 `exp`，`daoSource` 仍 0；快捷栏仍标「服用」。
+- **D20-3 卷首「本境」格重复「圆满」（真缺陷，文案）。** `CultivationView.vue:68` 用 `` `${player.subName} · 圆满` ``，而末层 `subName` 即「圆满」→「圆满 · 圆满」。
+- **D20-4 灵气详情谎报消耗方（真缺陷，文案）。** `CultivationView.vue:784` 注释与 `:817` 注称「突破、疗伤与炼丹会消耗它」；全仓耗 qi 只有突破、引气静养、面壁，`craftPill` 不触碰 `resources.qi`（探针 1000→1000）。满级时该句仍写「突破…会消耗它」，而满级已不能突破。
+- **D20-5 满级灵气充盈口径自相矛盾（真缺陷）。** 卷首 `atMaxRealm` 时改口「满溢炼作道源/未存满」并注释「充盈 +15% 对满级无意义」；但 `statsCalc` 的 `qiRich` 不按满级关闭，满级过充盈线 `cultPerSec` 仍 ×1.14（探针 60.05兆→68.63兆/秒，`apexFurnaceEta` 28分→24分），正文灵气条仍显示「灵气充盈 —— 修炼速度 +15%」。结算里该加成生效于熔真产量，卷首却把它藏掉。
+- **D20-6 闭关前瞻绕过修炼速度软阈值（真缺陷）。** `RetreatCard.vue:158-166` 手写 `(mult + r) / mult`，未走 `statsCalc` 的 `CULT_SPEED_SOFT_CAP_T=5` 折算；探针 daoFruit=250（curMod 4.47）时前瞻 9.1/秒、真实 8.4/秒，虚高 7.46%，「约多收」同步虚高。
+- **D20-7（边界）过期未剪的心魔/伤势仍可面壁/静养。** `faceWall.ts:157` 与 `qiRepair.ts:25` 读原始 `cultivation.buffs` 而非 `activeBuffs`；探针：心魔 `endsAt` 过期 100s 未 prune → `hasHeartDemon()=true`、`faceWallView.canFace=true`、报酬 `enlighten_cult`（缓档），付 56 灵气清一条已过期心魔并得 buff。阶段判定却用 `cultivation.hasBuff("injury")`（activeBuffs），同屏可自相矛盾。与第 75 节只读页同类。
+- **D20-8（边界）`formatRate` 非有限值静默「0/秒」。** `formatGN(Infinity|NaN)` 经 `gn()` 归零输出 `0`，`formatRate` 得「0/秒」，与 `formatPercent` 的「--」、`formatDuration` 的「--」不一致。`heartDemonSpan`（`faceWall.ts:167-172`）用 `Date.now()` 而非 `gameNow()`，暂停时心魔倒计时照走（既有 B75 类）。
+
+### 164.3 误报排除 / 已守复核
+
+- 修为条分子/分母：`exp` + `formatFollowing(expReq, exp)` 同源 `player.expReq`；`expProgress` 与 `ProgressBar` 用 `unitRatio` 脏值归零。
+- `cultPerSec` 与「来路」：`baseCultPerSec(major, sub) × max(0.05, 1 + modOf(finalStats.mods, "cultivationSpeed"))`，来源逐条取 `finalStats.breakdown`，与人物页同源。
+- 灵气充盈阈值：`player.qiRich` 与视图 `qiRichInfo` 同读 `qiCapValue × QI_RICH_THRESHOLD_RATIO`；`qiFillRatio` 夹 [0,1]；`qiOverCap` 主行只挂「+」精确值进浮层。
+- `apexFurnaceEta` 与 `apexCultivationTick` 同读 `APEX_CULT_TO_DAO_RATIO = 1100`，分母同为 `toNum(expReq)`；`expReq <= 0/非有限` 返回空串不印假时长。
+- 闭关：时长与加成取自 `buffDef("retreat")`；`startRetreat` 幂等且历练在途拒绝；剩余秒数用 `gameNow()`；出关顿悟概率 `retreatEnlightenChance(major)` 与结算同源（`earlyEventDecay`）；冷却 `enlightenmentCooldownMs(gameNowMs)` 不再乘 1000。
+- 引气静养/面壁代价：静养 `ceil(qiCapValue × 0.35)`；面壁 `ceil(静养 × 1.6)` 同源；差额分别现算 `Math.ceil(cost - qi)`；档位 `faceWallRewardFor` 与 `faceWallWithQi` 同源；`FACE_WALL_SHALLOW_RATIO=0.5`。
+- 快捷丹 overflow：buff 走 `buffOverflowOf(cultivation.buffs, buffId, now)`，回气走 `qiPillOverflow(resources.qi, qiCapValue, qiPct)`（实收 `qiPillGain`）；`full` 置灰、`partial` 标「续时」。
+- 突破卡：`btInfo = breakthroughInfo()` 与 `attemptBreakthrough` 共用同一份；`qiEta` 抽出供首页/突破卡两处共读；到顶 `targetLabel=null`、`tribPlan=null`、`nextTribSummary=null`，满级只渲染 `ApexSeal`。
+- `formatDuration` 非法值「--」、整分钟去尾段；`formatPercent` 非有限上溢「--」；`formatCountdown` 补零定宽；`expProgressNote` 两头收口（刚起步/将要圆满）均已有判据。
+
+### 164.4 可执行最小复现（临时探针，已删）
+
+```ts
+// P20-1 满级刚破入末境：expFull=false、阶段「吐纳中」、修为条仍报 ETA
+resetPinia(); resetApexCultRemainder();
+const player = usePlayerStore();
+player.major = MAX_MAJOR; player.sub = SUB_LEVELS - 2;
+player.exp = expRequirement(MAX_MAJOR, SUB_LEVELS - 2);
+player.advanceRealm();
+expect(player.atMaxRealm).toBe(true);
+expect(player.expFull).toBe(false);
+const bt = breakthroughInfo();
+expect(bt.reason).toBe("已至大道尽头");
+expect(cultivationStageOf({ expFull: player.expFull, breakthroughReady: bt.ready,
+  breakthroughReason: bt.reason, atMaxRealm: true, retreating: false, injured: false }).key)
+  .toBe("flow"); // "吐纳中"
+// 修为条 ETA 仍为 "约 21天5小时"；routeCultGain({m:cultPerSec,e:0}) 后 exp 不变、daoSource 仍 0
+```
+
+```ts
+// P20-2 卷首本境格重复：subName 已是「圆满」
+player.major = 0; player.sub = SUB_LEVELS - 1;
+player.exp = expRequirement(0, SUB_LEVELS - 1);
+expect(player.subName).toBe("圆满"); expect(player.expFull).toBe(true);
+expect(`${player.subName} · 圆满`).toBe("圆满 · 圆满");
+
+// P20-3 满级服修为丹不走熔真
+const inv = useInventoryStore(); inv.addPill("p_jvqidan", 1);
+expect(usePill("p_jvqidan")).toBe(true);
+expect(useEndgameStore().daoSource).toBe(0); // exp 增加、道源 0
+
+// P20-4 炼丹不耗灵气
+resources.setQi(123456, player.qiCapValue); craftPill("p_huichun");
+expect(resources.qi).toBe(123456);
+
+// P20-5 闭关前瞻漏软阈值：daoFruit=250，curMod≈4.4678
+const mult = 1 + modOf(player.finalStats.mods, "cultivationSpeed");
+const forecast = player.cultPerSec * (mult + 1.5) / mult; // 9.1/秒
+useCultivationStore().addBuff("retreat", Date.now());
+expect(forecast).toBeGreaterThan(player.cultPerSec); // 真实 8.4/秒，虚高 7.46%
+
+// P20-6 满级过充盈线仍 ×1.14：60.05兆 → 68.63兆/秒，apex ETA 28分→24分
+resources.qi = 0; const low = player.cultPerSec;
+resources.qi = player.qiCapValue; expect(player.cultPerSec / low)
+  .toBeCloseTo(1.142857, 5);
+
+// P20-7 过期未剪的心魔仍可面壁：endsAt 已过 100s，hasHeartDemon()=true、canFace=true、缓档
+cultivation.addBuff("curse_xinmo", Date.now() - 700_000);
+expect(hasHeartDemon()).toBe(true);
+expect(faceWallView({ hasHeartDemon: hasHeartDemon(),
+  qi: faceWallCost(), cost: faceWallCost() }).canFace).toBe(true);
+```
+
+### 164.5 运行结果与范围证据
+
+- 基线：`git rev-parse --short HEAD` → `3d329f10`；`git status --short` 起初为空，结束时见本报告与并发修复 `core/{pillService,earlyGameService,suppress}.ts`（非本人改动）；临时探针已删。
+- 临时探针（已删）：首轮 5 passed / 2 failed（两处断言阈值是我探针写错：`curMod` 2.88 未让「加成 +1.5」跨过软阈 5.0；充盈比实为 1.20/1.05=1.142857 而非 1.15），修正探针阈值后 **7 passed**；探针已删，未留任何临时文件。
+- 相关既有 spec（全绿）：16 files / 165 tests passed —— `core/{apexCultivation 23, apexEtaVisibility 5, cultivationStage 5, qiRepair 5, faceWall 5, retreatEnlightenment 5, enlightenCooldown 7, pillService 17, pillBatch 14, statBreakdown 8}`、`ui/{cultivationDesk 9, expProgressNote 7, quickPillQuality 3, apexDesk 16, rateUnit 2}`、`utils/format 34`；另 `ui/expBankedCarries 3`、`core/fuzz/pillOverflowFuzz 5` 全绿（共 18 files / 173 tests）。
+- 类型检查：`vp run type-check`（`vue-tsc -b`）→ 退出码 0。
+- 未做：按只读纪律未起 dev server、未跑真浏览器 `layout-check`/`ui-smoke`/全量 `vp run verify`；本轮数值缺陷由真 Pinia/纯函数探针复现，视觉字样（D20-3）由模板 + `subName` 真值确认。
+
+### 164.6 判据建议与遗留
+
+1. **D20-1**：`cultivationStageOf` 在 `atMaxRealm` 优先于 `expFull`（或 `CultivationView` 的 exp/ETA 区按 `atMaxRealm` 改口为「熔真中」）；修为详情在满级时把「还需/预计/按 X/秒 累积」换成熔真口径，删除「可尝试突破」与「突破时随境界带走」；补真 Pinia 判据：末境圆满（刚破入、exp=0）+ `atMaxRealm=true` 时阶段不为 flow、不出现「可尝试突破」。
+2. **D20-2**：`pillService` 两处、`earlyGameService.chooseCaveOption`、`suppress.ts` 统一换 `routeCultGain`（或给满级修为丹改口并禁服）；补判据：满级服 expSecs/expFixed 丹、巡游 exp、镇压修为只进道源不进 exp；同时修正 `layeringAudit` 基线。
+3. **D20-3**：`expFull` 时不再拼「 · 圆满」（满层已含「圆满」）→ `` `{{ player.subName }}` `` 或满层单独「修为圆满」；补模板/纯函数判据。
+4. **D20-4**：删去「炼丹会消耗它」（注释同步），满级时不再提「突破」；或若设计确要炼丹耗灵气则补结算。
+5. **D20-5**：先定产品口径——若满级充盈仍给熔真 +15%，卷首满级不该藏起它、注释「毫无意义」须改；若要关闭，`statsCalc.qiRich` 需读 atMaxRealm/传入开关，补满级 `cultPerSec` 判据。
+6. **D20-6**：`RetreatCard` 前瞻改为直接调 `computeFinalStats`（把 retreat mods 并入再取 cultPerSec），或抽 `cultSpeedMultAfter(mods, extra)` 与 `statsCalc` 同一软阈公式；补软阈夹具判据。
+7. **D20-7/8**：`hasHeartDemon`/`isInjured` 改读 `activeBuffs`（或传入 now 判 `endsAt > gameNow()`）；`heartDemonSpan` 用 `gameNow()`；`formatRate` 对非有限值给「--/秒」或「--」。均交 Lead 裁决，未改产品源码、未提交 git。

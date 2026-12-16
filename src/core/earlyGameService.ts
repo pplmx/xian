@@ -2,6 +2,7 @@
  * Phase 28 前期玩法服务 —— 悟道顿悟/突破准备/闭关/历练路线/连胜/洞府巡游/灵兽陪行
  */
 import { usePlayerStore } from "@/stores/player";
+import { routeCultGain } from "@/stores/apexCultivation";
 import { useGameStore } from "@/stores/game";
 import { useCultivationStore } from "@/stores/cultivation";
 import { useResourcesStore } from "@/stores/resources";
@@ -499,7 +500,7 @@ export function chooseCaveOption(optionIndex: number): void {
   if (opt.reward) {
     switch (opt.reward.type) {
       case "exp":
-        player.gainExp(gn(opt.reward.value as number));
+        routeCultGain(gn(opt.reward.value as number));
         break;
       case "stone":
         resources.addStone(gn(opt.reward.value as number));

@@ -31,6 +31,18 @@ function stage(key: CultivationStage["key"], label: string, hint: string): Culti
  * 闭关加速 > 普通吐纳。闭关与伤势可能同时存在，但修为圆满时再讲加速没有意义。
  */
 export function cultivationStageOf(input: CultivationStageInput): CultivationStage {
+  /*
+   * 先判到顶:满级时 `advanceRealm` 扣掉了本境需求 → exp=0、expFull=false，
+   * 而 atMaxRealm=true。若先判 expFull，满级玩家会掉回「吐纳中」（修为正持续入账），
+   * 实际每一拍走的是大道熔真、exp 永远不涨。到顶必须先于一切。
+   */
+  if (input.atMaxRealm) {
+    return {
+      key: "full",
+      label: "大道已尽",
+      hint: "本境已是大道尽头，再无可破之境 —— 而天界与道途、远征与转世，都在这一境之后才真正展开。",
+    };
+  }
   if (input.expFull && input.breakthroughReady) {
     return stage("gate", "关隘已开", "修为圆满，破境条件已齐 —— 下一步就在下方。");
   }
@@ -40,20 +52,6 @@ export function cultivationStageOf(input: CultivationStageInput): CultivationSta
      * 但它说的是**为什么不能破**,不是「还差哪一道门」。原先不区分,终局玩家会读到
      * 「还需过「已至大道尽头」这一关」—— 把终点当关卡。
      */
-    if (input.atMaxRealm) {
-      return {
-        key: "full",
-        label: "大道已尽",
-        /*
-         * 「这一世的修行到此为止」说的是**本境**到头了，那是对的。
-         * 而它读起来像「可以收工了」—— 本作在终点之后才展开最大的那几块:
-         * 天界与道途（major ≥ 9 就解锁）、远征、奇缘后三条、逆旅契、转世。
-         *
-         * 故补一句去处。判据见 core/apexNextStep.spec。
-         */
-        hint: "本境已是大道尽头，再无可破之境 —— 而天界与道途、远征与转世，都在这一境之后才真正展开。",
-      };
-    }
     const reason = input.breakthroughReason.trim();
     return {
       key: "full",

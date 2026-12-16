@@ -137,7 +137,10 @@ const STATEFUL_CORE = new Set<string>([
 // 它们原本直接 player.gainExp，满级余修会白涨而不熔道源；统一入口是 apexCultivation.ts
 // 唯一接 store 的地方。suppress.ts 的第三处因离线镇守道韵形式化不变量仍守 exp 口径，
 // 留待后续连同 OT-7/TL-6a 判据一起收口。
-const CORE_STORE_SITES = 163;
+//
+// 163 → 165:第二十轮 D20-2，pillService 与 earlyGameService 的即时修为 / 洞府巡游修为
+// 同样改走 routeCultGain（满级只进熔真、不再涨 exp）；两处各多一行 store 入口导入。
+const CORE_STORE_SITES = 165;
 /**
  * core 用例里需要 Pinia 的文件数基线(只许减)—— 「core 逻辑绑在 Pinia 上」的硬读数
  *

@@ -38,6 +38,7 @@
  * 面壁是**多出来的一条路**，不是替换 —— 玩家赶时间时仍然可以静养了事。
  */
 import { usePlayerStore } from "@/stores/player";
+import { gameNow } from "./enginePause";
 import { useResourcesStore } from "@/stores/resources";
 import { useCultivationStore } from "@/stores/cultivation";
 import { notify } from "./notify";
@@ -155,7 +156,9 @@ export function faceWallView(input: {
 
 /** 玩家身上有心魔吗 */
 export function hasHeartDemon(): boolean {
-  return useCultivationStore().buffs.some((b) => b.defId === HEART_DEMON_ID);
+  // 只认此刻仍生效的（activeBuffs 与 hasBuff/结算同一判据）：过期未 prune 的心魔
+  // 不该还能面壁，否则玩家付灵气清一条早已到期的状态。
+  return useCultivationStore().activeBuffs.some((view) => view.def.id === HEART_DEMON_ID);
 }
 
 /**
@@ -165,10 +168,10 @@ export function hasHeartDemon(): boolean {
  * 而不是拿 0 去算比例（0/600 会被判成"执念已深"，那是在编一个不存在的状态）。
  */
 export function heartDemonSpan(): { remainSec: number; totalSec: number } | null {
-  const buff = useCultivationStore().buffs.find((b) => b.defId === HEART_DEMON_ID);
-  if (!buff) return null;
+  const view = useCultivationStore().activeBuffs.find((v) => v.def.id === HEART_DEMON_ID);
+  if (!view) return null;
   const totalSec = buffDef(HEART_DEMON_ID)?.durationSec ?? 0;
-  const remainSec = Math.max(0, (buff.endsAt - Date.now()) / 1000);
+  const remainSec = Math.max(0, (view.instance.endsAt - gameNow()) / 1000);
   return { remainSec, totalSec };
 }
 
