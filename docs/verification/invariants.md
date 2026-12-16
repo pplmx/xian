@@ -49,23 +49,28 @@
 > （`loot` / `eventEngine` 满级修为走 `routeCultGain`，`suppress` 第三处留作未证边界，
 > `layeringAudit` 基线 163）（A15-1~A15-8，共 8 条，A15-8 覆盖 B2 只读空货架（已修）；
 > 判据住 `src/core/formal/audit15Laws.spec.ts`）。
+> 第十六轮审计修复：D1 法宝节拍按 `artifactBeatIsRedundant` 去重且无相念珠不省图鉴、
+> D2 凝炼台 `investedCost` 仅 level>0（重铸/封存另说）、D3 旧筑对照/换装推演「诸天局面」、
+> D4 旧筑对照今侧 `buildPlayerSnap(true)` 与道痕同基准、D5 `buildSources` 六类补充来源、
+> D6 凝炼台六路主导词条文案、D7 回补封顶走 `healCapped`、D8 先手判定文案、D9 只补不脱
+> 守卫与文案（A16-1~A16-9，共 9 条；判据住 `src/core/formal/audit16Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 51 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 52 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（321 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（330 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **321 条**：**311 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **330 条**：**320 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 321 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 330 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -160,6 +165,19 @@
   1 处 `player.gainExp(expGain)` 留作未证边界；A15-8 为 B2 只读/空货架 25 格（只读
   分支已修）。全部在定义域上通过；A15-8 只读分支已修，**未发现新反例**；
   未证边界见第四十五组与 §8。
+  **第四十六组新增 9 条**（A16-1~A16-9，第十六轮审计修复 D1~D9 正式形式化）：
+  D1 49 件法宝全枚举（48 判重 / 1 无相念珠不判重；图鉴 196 条中 4 条带节拍行 / 192 条
+  不带）；D2 52 格（48 报投入且尘/石 >0、3 只走重铸/封存说明、1 无投入；旧写法 3 格
+  报 0/0）；D3 五界同名同序 + 547 个生产源文件无「四天局面」+ 真 whatIfEquip/compareSnaps
+  各 5 界；D4 6 类 × 6 品阶 = 36 格真 Pinia（102 个器魂词条格；72 次快照等值；36 次真
+  recordMark 经 snapFromReplay 复原 288 字段一致）；D5 2,364 格真 Pinia（称号 174 /
+  师承 24 / 灵兽 264 / 悟道分支 1,194 / 装备词条 702 / 命盘 6；112 格命中、0 错配）；
+  D6 6 类器魂 18 judgeKeys 两两不交 + 117 条词条全枚举（46 主导 / 71 非主导）+
+  soulOverview 可凝 46；D7 441 格（45 格 heal：36 已封顶 / 3 首次触顶 / 6 未封顶；
+  旧文案 36 格印 100% → 100%）；D8 87 条规则文本无「速度」+ 4 条先手规则同值同侧 +
+  真 resolveCombat 49 格（7 平手全玩家先；旧口径 16 格错报）；D9 512 个快照子集 × 9 槽
+  = 4,608 槽核对 + 缺件/错槽 18 格 + 文案/源/既有 fuzz 守卫在位。全部在定义域上通过，
+  **未发现新反例**；未证边界见第四十六组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -723,6 +741,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit13Laws.spec.ts` | 第十三轮审计修复形式化（AR 组）：D8 逐日 `reliefOf` 与缺省固定 relief、D9 重复天时不压缩 `day`、B1 `exploreEventChance` 第 4 参倍率、D3 `exploreModeRow` 整趟产出按 `expectedWins`、D4 `rewardTotal` 进三处 expected* 与模式行、D1 `carriedHpPct` 不乘 `healMult`、D5 失败弹窗 `prepUsed` 多态、D6 推演玩家 opts / 流派 baseOpts、D8/D9 BreakthroughCard 调用源、B1 三处装配同源 | AR-1 4,536 逐日格 + 4,536 缺省格 + 530 旧口径差异格；AR-2 1,370 序列 / 6,159 行 + 72 格 / 180 行；AR-3 1,056 基准 + 7,392 倍率格；AR-4 256 格 / 1,536 字段核对；AR-5 80 格（48 格三处齐变）；AR-6 1,728 格模型 + 25 组 / 225 格真 Pinia（旧口径差异 123 格）；AR-7 18 格真 `attemptBreakthrough`；AR-8 12 个道途值；AR-9 240 窗口 / 1,094 行真天时表；AR-10 16 事件格 + 176 倍率格；合计约 19,000 格 / 检查 | 下限：AR-1 ≥4,500 / ≥4,500 / ≥500 / ≥4,500 / =756；AR-2 ≥1,350 / ≥6,000 / ≥1,500 / ≥800 / =72 格 / =180 行 / =108 重复；AR-3 ≥1,000 / ≥1,000 / ≥7,000 / ≥1,000 / =7,392；AR-4 ≥192 / ≥1,000 / ≥16 / ≥32 / ≥32 / ≥64；AR-5 =80 / ≥80 / ≥48 / ≥48；AR-6 =1,728 / ≥450 / ≥25 / ≥225 / ≥120；AR-7 =18 / =3 / =15 / =3 / =3 / =3；AR-8 ≥12；AR-9 =240 / ≥1,050 / ≥150 / ≥70；AR-10 ≥16 / ≥176 |
 | `audit14Laws.spec.ts` | 第十四轮审计修复形式化（A14 组）：D1 离线灵草/玄铁常量·倍率·钳制同源、D2 首领 `afterWin` 回执与离线归集、D3 会话尘账、D4 走满先合并再 `stopExploration('complete')`、D6 首领 `battles` 计数、D7 导入保留坏档与 `hasSaveKeyLeftover(keepCorrupt)`、B3 导入后 `boot-theme` 同步、B1 重置披露、B2 只读置灰、B4 镇压免折披露 | A14-1 在线 120 格 + 离线 128 格（旧公式差异 108/120；钳制撞顶 51 灵草 / 13 玄铁）；A14-2 回执 48 格；A14-3 离线首领 16 局 + 8 基线；A14-4 48 局；A14-5 8 局（4 对孪生）+ 在线 1 局；A14-6 离线 8 局 + 在线 8 局；A14-7 73 键 × 2 = 146 格 + 删除失败 73 键 × 2 = 146 格 + 多键/回滚/枚举 4 场景；A14-8 96 格 + 失败路径 19 格；A14-9 ~8 项；A14-10 14 项源码判据；A14-11 3 次镇压结算；合计约 950 格 / 断言 | 下限：A14-1 在线 =120、离线 =120、双倍 =8、旧差 =108/=120、钳制 =51/=13；A14-2 回执 =48、首领 24 格、有装备 ≥30、全拒有装备 ≥12；A14-3 首领局 =16、胜 =8、负 =8、回收尘差 =4、入包胜 =4；A14-4 局 =48、超额 =48、全拒 =24、首领尘 =12；A14-5 档 =4、完整 =4、未满 =4、pending 清 =4/留 =4；A14-6 离线 =8（4/4）、在线 =8（4/4）；A14-7 键 =73、矩阵 =146、删除失败 =146、重置失败 =69、导入拒绝 =34、导入接受 =39；A14-8 格 =96、有效 =18、无效 =78、auto 清 =6、覆盖 =4、异常 =19；A14-10 判据 =14 |
 | `audit15Laws.spec.ts` | 第十五轮审计修复与 D5 部分形式化（A15 组）：B6 `mentorAffinityBand`/`mentorAffinityText` 同一次两位小数舍入、`mentorVerdict` 评语与 MentorDialog 数值/aria/判色同源；D1 令面与存底同写「存量 · 水位 N」且无裸斜杠；D2 市集摊签 `bagShort` 读 `bagItems`，行囊满/双缺必报差额或灵石短差；B1 悬赏空板/已交完/未交完与章首同词；第十四轮 D5 部分（loot/eventEngine 走 `routeCultGain`、suppress 边界、layeringAudit 基线 163）；A15-8 覆盖 B2 只读/空货架（只读分支已修） | A15-1 201 个两位小数落点（80/41/80）+ 5,001 点稠密网格（1988/1025/1988）+ 14 边界 + 61,740 个可达分数格（46773/1194/13773，clamp 后含重复）全枚举；A15-2 真 `mentorVerdict` 4 师承 × 10 值 = 22,000 格（12623/7792/1585；旧裸阈值分歧 166 格）+ 21 项源码判据；A15-3 15^4 = 50,625 库存态（47,882 唯一目标 / 2,743 同分 / 18,590 灵石兜底 / 29,292 非灵石目标；202,500 行核对）；A15-4 真 Pinia 32 格（4 装备数 × 8 超载）+ 216 格摊签模型（108 已售 / 18 行囊满 / 45 尚差 / 45 购入）+ 真 `market.buy` 8 格；A15-5 31 种订单形状 × 2 持有态 = 62 格（空板 2 / 全交完 8 / 未交完 52）；A15-6 源码 10 条 + 真 Pinia 24 格 + 满级 afterWin 150 连拍；A15-7 core 185 模块重算 store 引用 163 处 + suppress 源判据；A15-8 5 持有态 × 5 时刻 = 25 格 + 10 项源码判据；合计约 14.0 万格（含 61,740 可达值）+ 202,500 行核对 / 源码断言 | 下限：A15-1 =201 / =5,001 / =14 / =61,740；A15-2 =22,000 / =166 / ≥21 源码；A15-3 =50,625 / =47,882 / =2,743 / =18,590 / =29,292 / =202,500 / =0 斜杠；A15-4 =32 / =24 满包 / =18 旧式高估 / =216 / =18 行囊满 / =8 真 buy；A15-5 =62 / =2 / =8 / =52；A15-6 =10 源码 / =8 际遇格 / =16 afterWin 格 / =150 连拍 / =3 maxPositive；A15-7 ≥180 模块 / =163 引用 / =1 suppress；A15-8 =25 / =10 源码 |
+| `audit16Laws.spec.ts` | 第十六轮审计修复形式化（A16 组）：D1 法宝节拍去重与图鉴、D2 凝炼台 `investedCost` 仅 level>0、D3 诸天局面五界、D4 旧筑对照天界快照含器魂、D5 `buildSources` 六类来源、D6 六路主导词条、D7 回补封顶 `healCapped`、D8 先手判定文案、D9 只补不脱守卫与既有 fuzz 守卫 | A16-1 49 件法宝（30/18/1 节拍；48 判重 / 1 不判重）+ 196 条图鉴（4 带节拍行 / 192 无）；A16-2 52 格（48 投入 / 3 记录说明 / 1 无；旧 3 格报 0/0）+ 12 格补算 + 1 账本；A16-3 547 生产源文件全扫（0 命中）+ 5 界 + 真 whatIfEquip 5 界 + compareSnaps 5 行；A16-4 36 真 Pinia 格（102 词条格 = 90 递减 + 12 非递减；72 快照等值；36 次 recordMark × 8 字段 = 288 复原检查）；A16-5 2,364 格（174 + 24 + 264 + 1,194 + 702 + 6；命中 112）+ 117 词条产出核对；A16-6 6 类 / 18 judgeKeys + 117 词条格（46 / 71）+ 25 非主导唯一键 + soulOverview 46；A16-7 441 格（45 heal：36 / 3 / 6；旧 36 格印 100% → 100%）；A16-8 87 条规则文本 + 4 条 speed 规则 + 49 格真 resolveCombat（7 平手；旧 16 错）；A16-9 512 子集 × 9 槽 = 4,608 核对 + 缺件/错槽 18 格 × 9 = 162 保留；合计约 9,400 格 / 核对 + 源码断言 | 下限：A16-1 ≥44 / =49 / =48 / =1 / =196 / =4 / =192；A16-2 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行；A16-3 ≥500 源 / =5 界 / =0 命中；A16-4 =36 / =102 / =90 / =12 / =72 / =36 / =288；A16-5 =2,364 / =112 / =117 词条 / =13 源码 / =9 push；A16-6 =6 / =18 / =117 / =46 / =71 / =25 / =46；A16-7 =441 / =45 / =36 / =3 / =6 / =36 旧；A16-8 =87 / =4 / =49 / =7 / =16 旧；A16-9 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 |
 
 ## 5. 证明
 
@@ -1963,6 +1982,71 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 并已通过。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，
 按范围未改那两份文档（属 Lead 维护）。
 
+### 5.25 P25：第十六轮审计修复（D1–D9，第四十六组）
+
+- **A16-1（D1）节拍去重与无相念珠**：`artifactBeatIsRedundant` 的判定式是
+  `desc.includes(beat) || (artifactBeatIsAlways(def) && desc.includes("常在"))`。
+  49 件数据中 30 件「每 4 回合」、18 件「每 3 回合」、1 件「随身常在」（无相念珠）；
+  48 件 `active.desc` 已含自身节拍 → 判重复，无相念珠 desc 不含「常在」→ 不判重复。
+  图鉴 `describeArtifact` 在 49 件 × 2 祭炼档 × 2 收录态 = 196 条上逐条检查节拍行：
+  仅 4 条无相念珠条目带「节拍 · 随身常在」，其余 192 条不带节拍行；法宝谱模板的
+  `v-if="!artifactBeatIsRedundant(row.def)"` 与图鉴三元式同一判据，不再以
+  `artifactBeatIsAlways` 单独省图鉴。审计报告写「44/44」是当时件数；数据后来补到 49 件，
+  本组按当前 49 件全枚举，不变量对全部 49 件成立。
+- **A16-2（D2）投入读数只在 level>0**：`hasInvestment` 三条件（level / reforge / sealed）
+  的 13×2×2 = 52 格上，`investedCost = invested && level>0 ? enhanceInvested(inst) : null`
+  在 level>0 的 48 格给数且该夹具下尘、灵石均 >0；level=0 的 3 个重铸/封存格走
+  `v-else-if="row.invested"` 的「此器已重铸或封存,入炉将一并失去这些记录。」（不夹带数字）；
+  1 格无投入两行都不出。旧式 `invested ? enhanceInvested(inst)` 在这 3 格会得 0 尘 0 石。
+  源码判据钉住三元式、模板分支顺序与 `smartKeep.hasInvestment` 定义；真
+  `enhanceInvested` 另证 12 个 level 的无账补算两笔均 >0 与有账原样返回。
+- **A16-3（D3）诸天局面**：`CELESTIAL_WORLDS` 5 界（赤炎天 / 星陨天 / 万刃天 / 无生天 /
+  无相天）；547 个生产源文件（`isSourceFile`）全扫「四天局面」0 命中，三处目标文案
+  （BuildView hint / EquipWhatIfPanel 按钮 / lab 注释）均写「诸天局面」；真 `whatIfEquip`
+  返回 5 界同名同序、真 `compareSnaps` 返回 5 行同名同序。
+- **A16-4（D4）旧筑对照同基准**：`recordMarkInternal` 用 `buildPlayerSnap(true)` 冻结
+  replay；`pickCompare` 今侧也用 `buildPlayerSnap(true)`。真 Pinia 6 器魂类型 × 6 品阶
+  = 36 格：天界快照 mods = 凡界快照 mods 加上器魂（非递减词条 12 格精确加和；递减词条
+  90 格按 `DIMINISH_KEYS` 阶梯严格上升且 ≤器魂贡献——`mergeMods` 对递减键按来源打折，
+  不是简单加法）；36×2 次 `buildPlayerSnap(true/false)` 与 `celestialStats`/`finalStats`
+  逐字相等；36 次真 `recordMark` 的 replay 经 `snapFromReplay` 复原后 8 字段（attack /
+  defense / maxHp / speed / mods / skills / artifacts / comboArt）与天界快照逐格一致，
+  且与凡界快照不同。
+- **A16-5（D5）buildSources 六类补充来源**：29 称号 × 6 流派、4 师承 × 6、44 灵兽 × 6、
+  199 悟道分支 × 6、117 词条装备 × 6、6 流派命盘 = 2,364 格真 Pinia 全枚举；每格用
+  `hasCore` 独立预期与 `buildSources` 的类别前缀标签比对，0 错配；命中 112 格
+  （称号 2 / 师承 3 / 灵兽 6 / 悟道 66 / 装备 34 / 命盘 1）。装备格先证 117 条词条各
+  在 `resolveEquipStats` 产出该键正值；命盘在所有流派上的命中分布与 `fateMods` 常量
+  （只有风芒流 core 的 critRate 相交）一致。
+- **A16-6（D6）六路主导词条**：`SOUL_TYPES` 6 类（锋 / 盾 / 棘 / 连 / 泽 / 背）与
+  `BUILD_STYLES` 六流派 id/seal 同集合；18 个 `judgeKeys` 两两不交。117 条 `AFFIXES`
+  单条合成装备 → 46 条主导词条凝出对应类、71 条非主导词条 `previewSoul.type === null`
+  且 `canRefine === false`；25 个非主导唯一键另逐键复核；`soulOverview` 在该 117 件池上
+  refinable = 46 且覆盖 6 类。SoulsView 三处「六路主导词条 / 六路形意」与无「任何词条」
+  文案判据、`soulOverview` 的 `canRefine` 过滤与 `soulForge` 的 `judgeKeys` 源判据。
+- **A16-7（D7）回补封顶**：49 件 × 祭炼 0..8 = 441 格 `artifactNextLevelGain`，45 格带
+  heal（5 件吸命法宝 × 9 档）：36 格 `from == to == ARTIFACT_DRAIN_HEAL_CAP` 已封顶
+  （`healCapped` 真）、3 格首次触顶（to > from 且 capped）、6 格未封顶。`capped` 与
+  `to >= ARTIFACT_DRAIN_HEAL_CAP - 1e-9` 逐格一致；已封顶格的旧模板会打印
+  「回补 100% → 100%(已至上限)」共 36 格，新模板改「回补已至上限(100%),祭炼只涨被动」
+  且不含箭头；未封顶/首次触顶走箭头分支并保留「(已至上限)」后缀。源码判据钉住
+  `healCapped` 定义与三元式，旧「回补 from → to」仅存于 else 一处。
+- **A16-8（D8）先手判定**：87 条规则文本（道途 24 + 试炼 30 + 契约 13 + 变数 20）无
+  「速度」；4 条含 speed 词条的规则（连珠道 +8% 己方 / 追云 +20% 敌方 / 追风契 +20%
+  敌方 / 逐影之势 +25% 敌人）逐条核对「先手判定 +N%」、侧别与数值；`STAT_NAMES.speed`
+  = 「先手判定」。真 `resolveCombat` 在 7×7=49 个速度对子上验证 `firstMove` 的两侧
+  读数 = 基础速度 × (1+词条)、`playerFirst = 1×(1+p) >= 1×(1+e)`、7 个平手全为玩家先；
+  旧「敌方词条不进阈值」口径在同一网格会错 16 格。
+- **A16-9（D9）只补不脱**：9 个有装备模板槽位的 2^9=512 个快照子集，每个子集重置当前
+  9 槽已穿后真 `applyLoadout`：在集槽换成快照件 2,304 次、缺槽保留当前 2,304 次，
+  4,608 次逐槽核对零失败；另 9 格快照引用行囊外 uid 与 9 格模板槽位错配，18 次 apply
+  共 162 次逐槽核对全部保留当前。源码无 `wantedSlots` / `inventory.unequip` /
+  直接改 `inventory.equipped`，仅 `inventory.equip(itemUid, slot)` 一处补装；BuildView
+  工具条文案写明「旧快照缺的装备槽不会剥下当前已穿」；既有 fuzz 守卫测试与两条断言
+  仍在位（另真跑 `loadoutSeatFuzz.spec.ts` 10 tests 全绿）。
+
+全部 9 条在定义域上通过，**未发现新反例**；未证边界见第四十六组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2533,11 +2617,25 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   市桥图转录三态；D5 的 `suppress` 满级镇守修为与 OT-7 / TL-6a 的 exp 口径未重证、core
   其余 `player.gainExp`（`earlyGameService.ts` 1 处、`pillService.ts` 2 处）不在 D5 三处
   范围；A15-8 不证 DOM / 真浏览器渲染。本组未发现新反例。
+- **第四十六组（第十六轮审计修复，A16 组）已结清**：9 条新不变量在定义域上通过，
+  见第四十六组；定义域与枚举规模另见 §4 的 `audit16Laws.spec.ts` 行。未证边界明确划在
+  八处：D1 的审计报告写 44/44 而当前数据 49 件（48 判重 / 1 无相念珠不判重，按 49 件
+  证），且图鉴只调真 `describeArtifact`、不执行 DOM；D2 的 52 格固定凡品 tier 3 夹具、
+  SFC 内 computed 用等价模型 + 源码分支；D3 只扫生产源（不含 docs/spec，不执行 DOM），
+  「四天」普通词仍见内部注释；D4 固定 major=9、空灵根、无装备/法宝/天赋，`DIMINISH_KEYS`
+  按来源打折不是简单相加，故递减词条只证严格上升且不超贡献；D5 直接设置来源状态
+  （不走归属/境界/满级解锁流程），命盘 `fateMods` 全星合成只与风芒流 core 相交；D6 用
+  单模板合成装备（117 条词条 1 格/条），不枚举 288 模板与随机 roll；D7 只覆盖祭炼
+  0..8（满重 9 的 null 不在本组），heal 文案为 SFC 内 heal 段的等价模型、不含 active
+  封顶分支；D8 规则文本仅 `ruleText` + `MUTATORS.text`（不含叙事 desc），49 格为 7 个
+  代表速度值而非连续域；D9 只覆盖 9 个有装备模板槽位（`artifact` 槽由法宝另管），
+  功法/法宝两段不在只补不脱域；既有 fuzz 守卫在本组只验在位与断言文本。本组未发现
+  新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十五组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十六组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -5064,7 +5162,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 321 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 330 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -6226,4 +6324,160 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 `src/core/mentorService.ts`、`src/core/audit15Residual.spec.ts` 的未提交改动是 Lead
 并行收口 D2/B6/B1 三处残留（HEAD 仍为 `8db5f011`），不属于本组 diff；本组按该修复后的
 行为验证并已通过。deps 无新增；新增 formal spec 会触发 `README.md` /
+`docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。
+
+### 第四十六组（第十六轮审计修复：D1–D9，A16 组）
+
+第十六轮「构筑与器魂同源审计」（`docs/verification/copy-vs-settlement.md`
+§一百三十九）发现 D1~D9 九条真缺陷；其中 D1/D2/D3/D6/D7/D8 落在 `4fd47143`，D4/D9 落在
+`209a6712`，D5 落在 `eadd63a9`。此前 `src/core/audit16Residual.spec.ts` 只有源码子串与
+代表性回归；本组新增 `src/core/formal/audit16Laws.spec.ts`，把九条修复扩成显式命题 +
+有限定义域全枚举（含真 Pinia、真 `describeArtifact` / `artifactNextLevelGain` /
+`buildSources` / `applyLoadout` / `recordMark` / `resolveCombat` 调用），
+**A16-1~A16-9 共 9 条正式计入清单（321 → 330）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+```text
+命题域一（D1 / A16-1）   49 件 ARTIFACTS（≥44；30 每 4 回合 / 18 每 3 回合 / 1 随身常在）；
+                        artifactBeatIsRedundant = desc 含节拍或（always 且 desc 含「常在」）；
+                        48 判重、无相念珠不判重；图鉴 49×2×2 = 196 条真 describeArtifact 中
+                        4 条带「节拍 · 随身常在」、192 条不带节拍行
+命题域二（D2 / A16-2）   level 0..12 × 重铸 0/1 × 封存 0/1 = 52 格模型：
+                        investedCost 仅 level>0 给（48 格尘、石均 >0）；3 格 level=0 的
+                        重铸/封存走「此器已重铸或封存…」说明；1 格无投入；旧写法在 3 格
+                        报 0 尘 0 石；真 enhanceInvested 12 格补算 + 1 格账本
+命题域三（D3 / A16-3）   CELESTIAL_WORLDS 5 界同名同序；547 个生产源文件全扫
+                        「四天局面」= 0；BuildView / EquipWhatIfPanel / lab 三处「诸天局面」；
+                        真 whatIfEquip 5 界、真 compareSnaps 5 行
+命题域四（D4 / A16-4）   6 器魂类型 × 6 品阶 = 36 格真 Pinia；102 个器魂词条格
+                        （90 递减词条严格上升且 ≤贡献 / 12 非递减词条精确加和）；
+                        36×2 快照等值；36 次真 recordMark 的 replay 经 snapFromReplay
+                        复原 36×8 = 288 字段与 buildPlayerSnap(true) 一致、与凡界不同
+命题域五（D5 / A16-5）   29 称号 × 6 流派 + 4 师承 × 6 + 44 灵兽 × 6 +
+                        199 悟道分支 × 6 + 117 词条装备 × 6 + 6 流派命盘 = 2,364 格真 Pinia；
+                        命中 112（2/3/6/66/34/1）、0 错配；13 个来源 needle + 9 处 names.push
+命题域六（D6 / A16-6）   6 类器魂（锋/盾/棘/连/泽/背）18 judgeKeys 两两不交且与六流派
+                        同集合；117 条 AFFIXES 合成装备：46 主导 / 71 非主导；25 非主导唯一
+                        键逐键复核；soulOverview refinable = 46 且覆盖 6 类；SoulsView 三处
+                        「六路主导词条 / 六路形意」、无「任何词条」
+命题域七（D7 / A16-7）   49 件 × 祭炼 0..8 = 441 格 artifactNextLevelGain；45 格 heal
+                        （5 吸命法宝 × 9 档）：36 已封顶 / 3 首次触顶 / 6 未封顶；
+                        capped 与 ARTIFACT_DRAIN_HEAL_CAP 逐格同源；旧文案 36 格印
+                        「100% → 100%」，新分支「回补已至上限(100%),祭炼只涨被动」无箭头
+命题域八（D8 / A16-8）   87 条规则文本（道途 24 / 试炼 30 / 契约 13 / 变数 20）无「速度」；
+                        4 条含 speed 词条的规则同值同侧（己方 +8% / 敌方 +20% / 敌方 +20% /
+                        敌人 +25%）；STAT_NAMES.speed = 先手判定；真 resolveCombat 49 格
+                        （7×7）：firstMove 两侧读数 = 基础速度×(1+词条)、7 平手全玩家先；
+                        旧忽略敌方词条口径错 16 格
+命题域九（D9 / A16-9）   9 个有装备模板槽位的 2^9=512 个快照子集 × 9 槽 = 4,608 次
+                        真 applyLoadout 逐槽核对（2,304 换装 / 2,304 保留 / 0 丢失）；
+                        缺件 9 格 + 槽位错配 9 格 = 18 次 apply × 9 = 162 保留核对；源码无
+                        unequip/wantedSlots；BuildView 写明只补不脱；既有 fuzz 守卫在位
+```
+
+#### 不变量（A16）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A16-1 | D1 法宝节拍去重：49 件 `ARTIFACTS`（≥44；30 每 4 回合 / 18 每 3 回合 / 1 随身常在）；`artifactBeatIsRedundant(def)` 当且仅当 `desc.includes(beat)` 或（`artifactBeatIsAlways(def) && desc.includes("常在")`）；48 件 desc 已含节拍 → 判重；无相念珠 desc 不含「常在」→ 不判重；图鉴 `describeArtifact` 仅无相念珠条目带「节拍 · 随身常在」，其余不印节拍行；法宝谱 `v-if="!artifactBeatIsRedundant(row.def)"`、图鉴同一判据，无 `artifactBeatIsAlways` 单独省图鉴 | `src/ui/artifactBeat.ts:53-70`、`src/components/inventory/ArtifactPanel.vue:179-184`、`src/ui/codex.ts:448`、`src/data/artifacts.ts:79-...`、`4fd47143`（D1） | 49 件（下限 44）：30/18/1 节拍分布，48 desc 已含节拍 / 48 判重 / 1 不判重；49 × 2 祭炼档（0/9）× 2 收录态 = 196 条真 `describeArtifact`（4 带节拍行 / 192 不带）；源码判据 ≥5 项；下限 ≥44 / =49 / =48 / =1 / =196 / =4 / =192 | 全枚举 + 真 `describeArtifact` 调用 + 源码判据 | 已证（当前数据 49 件；审计报告 44/44 为当时计数；DOM 渲染不在域内） |
+| A16-2 | D2 凝炼台投入行：`hasInvestment = level>0 || reforgeCount>0 || sealedAffixIds.length>0`；`investedCost = invested && inst.level > 0 ? enhanceInvested(inst) : null`；模板 `v-if="row.invested && row.investedCost"` 报尘/石，`v-else-if="row.invested"` 报「此器已重铸或封存,入炉将一并失去这些记录。」且不夹带数字；level=0 的已重铸/封存不再报「器灵尘×0 · 灵石 0」 | `src/views/SoulsView.vue:568-574,943-948`、`src/core/smartKeep.ts:208-210`、`src/core/salvage.ts:25-38`、`4fd47143`（D2） | 52 格模型 = level 0..12 × reforge 0/1 × sealed 0/1（48 level>0 报投入且尘、石均 >0 / 3 level=0 记录说明 / 1 无投入）；旧写法在 3 格得 0/0；12 个 level 无账补算 + 1 有账返回；源码判据 ≥8 项；下限 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行 | 模型全枚举 + 真 `hasInvestment`/`enhanceInvested` + 源码判据 | 已证（固定凡品 tier 3 夹具；SFC computed 用等价模型 + 源码分支；DOM 不在域内） |
+| A16-3 | D3 诸天局面：`CELESTIAL_WORLDS` 5 界同名同序（赤炎天/星陨天/万刃天/无生天/无相天）；BuildView 旧筑对照 hint 写「看诸天局面各有何异」、EquipWhatIfPanel 按钮写「诸天局面如何?」、lab 注释写「诸天局面各会怎样」；生产源无「四天局面」；真 `whatIfEquip` 返回 5 界、`compareSnaps` 返回 5 行同名同序 | `src/views/BuildView.vue:336`、`src/components/equipment/EquipWhatIfPanel.vue:52`、`src/core/lab.ts:70,145-160`、`src/core/compare.ts:99,116-131`、`src/data/endgame.ts`、`4fd47143`（D3） | 547 个生产源文件全扫（下限 ≥500；「四天局面」0 命中）；5 界数据；3 处目标文案；真 `whatIfEquip` 1 次 + `compareSnaps(snap, snap, 1)` 1 次（各 5 界/行）；下限 ≥500 源 / =5 界 / =0 命中 | 数据枚举 + 全生产源扫描 + 真 `whatIfEquip`/`compareSnaps` | 已证（不执行 DOM；未扫文档/测试语料；「四天」普通词仍见内部注释） |
+| A16-4 | D4 旧筑对照同基准：`recordMarkInternal` 冻结侧用 `buildPlayerSnap(true)` 并复制 replay 八字段；BuildView `pickCompare` 今侧也 `buildPlayerSnap(true)`；两侧同用 `celestialStats`（含 `endgame.activeSouls` 的 `endgame.soulMods`）；36 格真 Pinia 上天界快照 mods > 凡界（12 个非递减词条格精确加和、90 个递减词条格严格上升且 ≤器魂贡献）；36×2 快照等值；36 次真 `recordMark` 的 replay 经 `snapFromReplay` 复原 8 字段与天界快照一致、与凡界快照不同 | `src/views/BuildView.vue:623-631`、`src/core/endgameService.ts:185,198-233`、`src/core/playerSnap.ts:22-27`、`src/stores/player.ts:455-490`、`209a6712`（D4） | 6 器魂类型 × 6 品阶 = 36 格真 Pinia；102 个器魂词条格（90 递减 / 12 非递减）；72 次快照等值；36 次 `recordMark` × 8 字段 = 288 复原检查；36 次今侧与凡界不同；源码判据 ≥13 项；下限 =36 / =102 / =90 / =12 / =72 / =36 / =288 | 真 Pinia + 真 `buildPlayerSnap` / `recordMark` / `snapFromReplay` + 源码判据 | 已证（固定 major=9、空灵根、无装备/法宝/天赋；不证 DOM/胜率；递减键非简单相加） |
+| A16-5 | D5 `buildSources` 六类补充来源：逐件装备 `resolveEquipStats(item).mods` → `装备·名`；`cultivation.gongfaBranch` + `gongfaBranchDef(bid)` → `悟道·功法名`；`titleDef(player.titleId)` → `称号·名`；`mentorDef(player.mentor)` → `师承·名`；`COMPANION_SYSTEM.modsOf(player.petId)` → `灵兽·名`；`hasCore(player.fateMods)` → `命盘`；每类标签有/无与 `hasCore` 命中逐格一致；`names.push` 共 9 处（原 3 + 新 6） | `src/core/buildDetect.ts:13-22,184-247`、`eadd63a9`（D5） | 29 称号 × 6 流派 + 4 师承 × 6 + 44 灵兽 × 6 + 199 悟道分支 × 6 + 117 词条装备 × 6 + 6 流派命盘 = 2,364 格真 Pinia（命中 112：2/3/6/66/34/1）；117 条词条各证 `resolveEquipStats` 产出该键正值；源码 13 needle + 9 处 `names.push`；下限 =2,364 / =112 / =117 词条 / =13 源码 / =9 push | 真 Pinia 全枚举 + 独立 `hasCore` 预期 + 源码判据 | 已证（直接设状态，不证解锁/归属前置；命盘为全星常量；DOM 不在域内） |
+| A16-6 | D6 六路主导词条：`SOUL_TYPES` 6 类（锋/盾/棘/连/泽/背）与 `BUILD_STYLES` 六流派 id/seal 同集合；18 个 `judgeKeys` 两两不交；117 条词条全枚举：46 条主导词条凝出对应类且 `canRefine=true`，71 条非主导词条 `previewSoul.type=null` 且 `canRefine=false`；25 个非主导唯一键逐键复核；`soulOverview` 该 117 件池 refinable=46 覆盖 6 类；SoulsView 空态与章法写「没有六路主导词条的法器都入不得炉」「挑一件带六路主导词条的法器入炉」「锋、盾、棘、连、泽、背六路形意，按主导词条凝成」且无「任何词条」 | `src/data/souls.ts:41-108,142-183`、`src/core/soulForge.ts:20-57,78-80`、`src/core/soulOverview.ts:62-68`、`src/views/SoulsView.vue:624,901-906`、`4fd47143`（D6） | 6 类 × 18 judgeKeys（两两不交）；117 条 `AFFIXES` = 46 主导 + 71 非主导；43 唯一键 = 18 + 25；真 `soulOverview` 1 次（117 件池 → 46 可凝 / 6 类）；源码判据 ≥8 项；下限 =6 / =18 / =117 / =46 / =71 / =25 / =46 | 数据全枚举 + 真 `previewSoul`/`canRefine`/`soulOverview` + 源码判据 | 已证（单模板合成装备；不枚举 288 模板/随机 roll；DOM 不在域内） |
+| A16-7 | D7 回补封顶：49 件 × 祭炼 0..8 = 441 格 `artifactNextLevelGain`；45 格带 heal（5 件吸命法宝 × 9 档）：36 已封顶（from==to==上限、`healCapped` 真）、3 首次触顶（to>from 且 capped）、6 未封顶；`capped` 与 `to >= ARTIFACT_DRAIN_HEAL_CAP - 1e-9` 逐格一致；已封顶旧文案会印「回补 100% → 100%(已至上限)」共 36 格，新分支「回补已至上限(100%),祭炼只涨被动」且无箭头；未封顶/首次触顶走箭头分支并保留「(已至上限)」；源码钉住 `healCapped` 定义与三元式、旧箭头句式仅在 else 一处 | `src/data/artifacts.ts:1000-1030`、`src/components/inventory/ArtifactPanel.vue:619-628`、`4fd47143`（D7） | 49 × 9 = 441 格；45 heal 格（36 / 3 / 6；capped 39）；旧两同形 36 格；源码判据 ≥5 项；下限 =441 / =45 / =36 / =3 / =6 / =36 旧 | 真 `artifactNextLevelGain` 全枚举 + 文案分支模型 + 源码判据 | 已证（满重 level=9 返回 null 不在本组；active 封顶分支与 DOM 不在 D7 域内） |
+| A16-8 | D8 先手判定：87 条规则文本（道途 24 / 试炼 30 / 契约 13 / 变数 20）无「速度」；4 条含 speed 词条的规则（连珠道己方 +8% / 追云敌方 +20% / 追风契敌方 +20% / 逐影之势敌人 +25%）逐条「先手判定 +N%」且数值、侧别同源；`STAT_NAMES.speed = 先手判定`；`combat.ts` 两侧 `speed` 词条同口径进阈值且平手 `≥`；真 `resolveCombat` 49 格（7×7）`playerFirst = 1×(1+p) ≥ 1×(1+e)`、7 个平手全玩家先；旧忽略敌方词条口径错 16 格 | `src/data/endgame.ts:162-176,995-999`、`src/data/pacts.ts:147-151`、`src/data/mutators.ts:74`、`src/data/statNames.ts:25-30`、`src/core/combat.ts:707-726`、`4fd47143`（D8） | 87 条规则文本全扫（0 命中）；4 条 speed 规则；7×7 = 49 格真 `resolveCombat`（7 平手；旧 16 错）；源码判据 5 项；下限 =87 / =4 / =49 / =7 / =16 旧 | 数据全枚举 + 真 `resolveCombat` 网格 + 源码判据 | 已证（规则文本域仅 `ruleText` + `MUTATORS.text`，不含叙事 desc；7 个代表速度值非连续域） |
+| A16-9 | D9 只补不脱：`applyLoadout` 对快照 `equipment` 只逐槽补装（有效 uid 且模板槽位匹配），快照缺的槽不剥当前已穿，缺件/错槽跳过；9 个有装备模板槽位的 2^9=512 个快照子集 × 9 槽 = 4,608 次真 `applyLoadout` 逐槽核对（2,304 换装 / 2,304 保留 / 0 丢失）；缺件 9 格 + 槽位错配 9 格 = 18 次 apply × 9 = 162 保留核对；源码无 `wantedSlots` / `inventory.unequip` / 直接改 `inventory.equipped`，仅 `inventory.equip(itemUid, slot)` 一处补装；BuildView 工具条写明「旧快照缺的装备槽不会剥下当前已穿」；既有 fuzz 守卫测试与两条断言在位 | `src/core/loadoutService.ts:66-98`、`src/views/BuildView.vue:278`、`src/core/fuzz/loadoutSeatFuzz.spec.ts:214-235`、`209a6712`（D9） | 512 子集 × 9 槽 = 4,608 逐槽核对（2,304 + 2,304）；缺件/错槽 18 次 apply × 9 = 162 保留核对；源码判据 ≥6 项；既有 fuzz 守卫 1 用例 + 2 断言在位；下限 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 | 真 Pinia + 真 `applyLoadout` 全子集枚举 + 缺件/错槽格子 + 源码/既有 fuzz 判据 | 已证（9 个有装备模板槽位；artifact 槽由法宝另管；功法/法宝两段不在只补不脱域；DOM 不在域内） |
+
+#### 证明要点
+
+- **A16-1 / A16-2 的「数据到界面」两端**：D1 先用 49 件数据的 `active.desc` 与
+  `artifactBeatText` 逐件独立算预期，再调真 `describeArtifact` 196 次检查图鉴行；D2 的
+  52 格模型固定 `w_zhuqing`/凡品/tier 3，逐格调真 `hasInvestment`、`enhanceInvested`，
+  并用旧表达式在 3 个 level=0 的重铸/封存格上得 0/0 作为判别力证据。两者的界面侧均以
+  源码块判据（分支顺序与三元式）钉住，不执行 Vue 渲染。
+- **A16-3 / A16-4 的「五界与同基准」**：D3 以 `CELESTIAL_WORLDS` 同名同序 + 547 个
+  生产源文件扫描 + 真 `whatIfEquip`/`compareSnaps` 5 界/行，证明「诸天局面」不是只改
+  文案而是与五界数据同数。D4 的 36 个真 Pinia 状态覆盖六类器魂 × 六品阶；因
+  `DIMINISH_KEYS` 的合并按来源递减打折，`celestial - final` 不做简单等值断言，而分
+  12 个非递减词条格（精确加和）与 90 个递减词条格（严格上升且不超过器魂值）；再以
+  真 `recordMark` 36 次 + `snapFromReplay` 的 288 字段核对证明道痕冻结侧与今侧同基准。
+- **A16-5 的六类来源全矩阵**：2,364 格把六类来源的**全部**数据条目（29 称号 / 4 师承 /
+  44 灵兽 / 199 悟道分支 / 117 词条 / 命盘 6 流派）摊在六流派上，每格独立算 `hasCore`
+  预期，与 `buildSources` 的类别前缀标签比对（不依赖源码里的同一判断）；112 个正例
+  覆盖全部六类，0 个错配；117 条词条在 `resolveEquipStats` 的产出正值先单独核对。
+- **A16-6 / A16-7 的「枚举词条与封顶」**：D6 以 117 条词条合成单条装备，46/71 分流
+  零误分；25 个非主导唯一键再逐键复核 `previewSoul.type === null`；`soulOverview` 的
+  46 件可凝池与 6 类覆盖交叉验证。D7 在 441 格上把 `capped` 与 `ARTIFACT_DRAIN_HEAL_CAP`
+  同源、把 `healCapped` 三态（36 / 3 / 6）与旧模板 36 个「100% → 100%」同时计数，
+  文案模型与源分支逐字对应。
+- **A16-8 的「规则文本与阈值」**：87 条规则文本全扫无「速度」；4 条 speed 规则按
+  `Math.round(speed*100)` 与侧别逐条比对；真 `resolveCombat` 49 格把两侧 `firstMove`
+  读数独立算成 `1*(1+词条)`，并统计 7 个平手与旧口径 16 格错报，证明术语改名与阈值
+  语义同形。
+- **A16-9 的「只补不脱」**：以 9 槽 2^9 全子集真 `applyLoadout`（530 次调用）直接
+  观察 `inventory.equipped` 逐槽终态：在集槽换成快照件（2,304）、缺槽保留当前
+  （2,304）、零槽丢失；缺件（行囊外 uid）与槽位错配（模板 slot 不等于目标槽）各 9 格
+  共 162 次逐槽核对全部保留。源码无 `unequip`/`wantedSlots`，界面文案与既有 fuzz 守卫
+  同在；既有 fuzz 守卫另真跑 10 tests 全绿。
+
+#### 未证边界与误报排除
+
+- **D1 的计数口径**：审计报告写「44/44」是当时件数，当前 `ARTIFACTS` 为 49 件
+  （`docs/development.md` 记载补到 49）；本组按 49 件全枚举，不变量对全部 49 件成立，
+  未把 44 写成当前断言。`artifactBeatText` 的坏 interval 域、图鉴/法宝谱的 DOM 渲染
+  不在本组；图鉴只调真 `describeArtifact`。
+- **D2 的夹具与渲染**：52 格固定凡品 tier 3，其他品质/层级的强化造价不逐格重算；
+  `refinableCards` 是 SFC 内 computed，本组用等价模型 + 源码分支判据，不执行 DOM；
+  `invested` 账本分支只证 1 格原样返回、12 格无账补算。
+- **D3 的扫描边界**：只扫生产源（`isSourceFile`，不含 spec / `.d.ts` / docs）；
+  「四天」在内部注释与测试中的普通词仍存在，本组只禁界面口径「四天局面」；不执行
+  DOM；`compareSnaps` 用 `runs=1` 只证界数/界名，不证胜率分布。
+- **D4 的状态与合并**：固定 major=9、空灵根、无装备/法宝/天赋、无道途/契约；
+  6 类器魂 × 6 品阶的 36 格不代表一切境界与构筑组合；`DIMINISH_KEYS` 的递减合并使
+  `celestial - final` 不等于器魂原值（本组已按递减/非递减两类断言）；`snapFromReplay`
+  的 8 字段不含 `ironwallBrace`；不证 DOM 或 `compareSnaps` 的胜率结果。
+- **D5 的状态来源**：2,364 格以直接设置 store 状态（称号/师承/灵兽/悟道分支/装备）
+  替代解锁流程，不证归属/境界/满级前置；命盘 `fateMods` 由十四主星全量合成，在空灵根
+  下不随转世数变，只与风芒流 `critRate` 相交；`buildSources` 只报来源名、不报重复
+  合并顺序；DOM 不在域内。
+- **D6 的装备夹具**：117 条词条各用同一 `w_zhuqing` 模板 + 单条词条 roll=1 合成，
+  不枚举 288 个模板或随机 roll；判定按 `judgeKeys` 键集合，不涉及数值大小排序的平局
+  （单键正词条确定性判路）；DOM 不在域内。
+- **D7 的层级**：只覆盖祭炼 0..8 的下一重账（满重 level=9 返回 null 不在本组）；
+  `heal` 文案为 `nextGainText` heal 段的等价转录；`active` 封顶 `alreadyCapped` 分支
+  不在 D7 名称内（D7 只修 heal 段）；DOM 不在域内。
+- **D8 的文本域**：规则文本域仅道途/试炼/契约 `ruleText` 与 `MUTATORS.text`（87 条），
+  不含叙事 `desc`；49 格网格速度为 7 个代表值（含负值 -0.05 与平手），不是全体实数；
+  不重证伤害/回合结果。
+- **D9 的槽位与段**：9 个有装备模板槽位；`EquipSlot` 的 `artifact` 槽无装备模板，法宝
+  由 `equippedArtifacts` 管理，不在 `loadout.equipment` 的只补不脱域；快照的功法/法宝
+  两段按各自规则替换，不在本命题；DOM 文案只做源码判据；既有 fuzz 守卫只验在位与
+  断言文本（另真跑 10 tests 全绿）。
+- 本组**未发现新反例**；D1 的 44→49 件是数据增长而非反例；D7 的「100% → 100%」旧
+  行为已在修复前由 `4fd47143` 与 A16-7 的旧模板计数记录，现实现 36 格均成立。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit16Laws.spec.ts  22 tests 全绿 / exit=0（329ms；duration 1.49s）
+bun run test -- src/core/formal                               52 文件 / 476 tests 全绿 / exit=0（16.09s~16.27s）
+bun run test -- src/core/audit16Residual.spec.ts src/core/fuzz/loadoutSeatFuzz.spec.ts  2 文件 / 19 tests 全绿 / exit=0（3.23s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit16Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit16Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit16Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit16Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。HEAD 为 `eadd63a9`，工作区开始时干净，
+没有其他 agent 的未提交改动落在本组范围内。新增 formal spec 会触发 `README.md` /
 `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。
