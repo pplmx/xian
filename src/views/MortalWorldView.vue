@@ -73,6 +73,7 @@
             <p v-if="view.biasText" class="world-masthead__bias text-note">
               <span>此地所钟</span>
               <strong>{{ view.biasText }}</strong>
+              <span class="text-ink-faint">(单场掉落概率封顶 100%)</span>
             </p>
           </div>
 
@@ -457,7 +458,9 @@ function pastWorldLabel(index: number): string {
  * 本世路线管的是阶段进度;旧链已开的地界仍可先行,不能在这里又画一把锁。
  */
 function canDepart(regionId: string): boolean {
-  return canEnterRegion(regionId);
+  // 已镇压（收益态）的地界不再摆「出发」：与历练页同一把锁（那边 v-if 也排
+  // suppressed）—— 否则从地界志能绕开镇压态进军、还同时领收益。
+  return canEnterRegion(regionId) && !player.suppressedRegions.includes(regionId);
 }
 
 function cleared(nodeId: string): boolean {

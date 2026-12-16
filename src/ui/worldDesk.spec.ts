@@ -45,7 +45,9 @@ describe("本世山河案 · 卷首山图与路线账同读一份阶段结果", 
   it("未行时以首段作眼下，已行两段后报第三程，全通后收成全程已行", () => {
     const route = places(4);
 
-    expect(worldDeskMeter(route, mortalStageStatuses(["0", "1", "2", "3"], []))).toMatchObject({
+    expect(
+      worldDeskMeter(route, mortalStageStatuses(["0", "1", "2", "3"], [], ["0", "1", "2", "3"])),
+    ).toMatchObject({
       total: 4,
       cleared: 0,
       remaining: 4,
@@ -57,7 +59,10 @@ describe("本世山河案 · 卷首山图与路线账同读一份阶段结果", 
     });
 
     expect(
-      worldDeskMeter(route, mortalStageStatuses(["0", "1", "2", "3"], ["0", "1"])),
+      worldDeskMeter(
+        route,
+        mortalStageStatuses(["0", "1", "2", "3"], ["0", "1"], ["0", "1", "2", "3"]),
+      ),
     ).toMatchObject({
       cleared: 2,
       remaining: 2,
@@ -69,7 +74,10 @@ describe("本世山河案 · 卷首山图与路线账同读一份阶段结果", 
     });
 
     expect(
-      worldDeskMeter(route, mortalStageStatuses(["0", "1", "2", "3"], ["0", "1", "2", "3"])),
+      worldDeskMeter(
+        route,
+        mortalStageStatuses(["0", "1", "2", "3"], ["0", "1", "2", "3"], ["0", "1", "2", "3"]),
+      ),
     ).toMatchObject({
       cleared: 4,
       remaining: 0,
@@ -136,7 +144,7 @@ describe("本世山河案 · 卷首山图与路线账同读一份阶段结果", 
     expect(view).toContain("worldHistoryRows(");
     expect(view).toContain('v-if="canDepart(p.regionId)"');
     expect(view).toMatch(
-      /function canDepart\(regionId: string\): boolean \{\s*return canEnterRegion\(regionId\);/,
+      /function canDepart\(regionId: string\): boolean \{[\s\S]{0,200}canEnterRegion\(regionId\)/,
     );
     expect(atlas).toContain("data-world-atlas");
     expect(atlas).toContain('aria-hidden="true"');

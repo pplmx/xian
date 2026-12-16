@@ -11210,3 +11210,164 @@ expect(faceWallView({ hasHeartDemon: hasHeartDemon(),
 5. **D20-5**：先定产品口径——若满级充盈仍给熔真 +15%，卷首满级不该藏起它、注释「毫无意义」须改；若要关闭，`statsCalc.qiRich` 需读 atMaxRealm/传入开关，补满级 `cultPerSec` 判据。
 6. **D20-6**：`RetreatCard` 前瞻改为直接调 `computeFinalStats`（把 retreat mods 并入再取 cultPerSec），或抽 `cultSpeedMultAfter(mods, extra)` 与 `statsCalc` 同一软阈公式；补软阈夹具判据。
 7. **D20-7/8**：`hasHeartDemon`/`isInjured` 改读 `activeBuffs`（或传入 now 判 `endsAt > gameNow()`）；`heartDemonSpan` 用 `gameNow()`；`formatRate` 对非有限值给「--/秒」或「--」。均交 Lead 裁决，未改产品源码、未提交 git。
+
+## 一百六十五、第二十一轮 UI 同源审计：地界志与本世山河链
+
+本轮只读审计：审计开始 HEAD 为 `8f5ac914`，本人未改任何产品源码、未提交 git，本人写入仅本追加节（临时探针已删）。收尾时工作区仅本文件改动，类型检查时无并发产品改动。
+
+范围：`src/views/MortalWorldView.vue`、`src/views/AdventureView.vue`（行旅条/地界卡/出行窗接线）、`src/components/world/{MortalWorldRibbon,WorldAtlas,MortalRouteMap}.vue`、`src/ui/worldDesk.ts`、`src/stores/{adventure,player}.ts`、`src/core/{mortalWorldService,mortalWorldGen,mortalIdentity,mortalBias,worldReroll,regionRevival,worldMemory,suppress,exploration,loot,lifeTrialService,mortalWorldShape,engineMemory,recombat-related}.ts`、`src/data/{regions,mutators,lifeTrials}.ts`、`docs/usage.md`（世界记忆/所钟/换界段）。
+
+### 165.1 审计表
+
+| # | 读数/机制 | 位置 | 口径 | 结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 卷首「地界 / 层级 / 已行」 | `MortalWorldView.vue:26-37`、`ui/worldDesk.ts:20-42` | `view.stages`、`tierRangeText=view.tierText`、`meter.cleared/total`；`stageStatuses=mortalStageStatuses(view.places.map(nodeId), adventure.mortalCleared)` | 三格与山河盘/行旅图同源；**D21-8** 层级取 node tier 而战斗取 `region.tier`；**D21-1** 逆行契时 statuses/meter 反了 |
+| 2 | 卷首「此世命数」与注 | `MortalWorldView.vue:55-67`、`mortalWorldService.ts:469` | `ruleText=w.ruleName`；注「只参与成形时的难度校准，不改写历练里的战斗」 | 同源；`mortalFateNotInCombat.spec` 守 `explorationRules()` 不并入 `mortalWorld.rules`，生成器 `mortalWorldGen.ts:713` 审计确实消费 `w.rules` |
+| 3 | 卷首「此地所钟」 | `MortalWorldView.vue:73-76`、`mortalWorldService.ts:470`、`mortalBias.ts:38-42` | `biasText=biasEffectOf(w.bias)?.label ?? ""`；掉落经 `loot.dropEntriesFor`/`offline.ts` 的 `biasChanceMult` | label 与乘区同源；**D21-5** 灵草渠道在高档 rewardMult 封顶后 +15% 被夹没 |
+| 4 | 换界按钮价 / busy / 尚差 / 短差 | `MortalWorldView.vue:364-376`、`core/worldReroll.ts:58-64` | `worldRerollQuote(daoFruit, sessionActive)` → `cost/shortfall/blockedBy`；`rerollWorldByFruit` 同读 | 价目（15/0.15 随余额）、短差、busy 与结算同源；确认框「耗 X · 换完剩 Y · 本世路线进度清零」与 `setMortalWorld` 的 `mortalCleared=[]` 一致 |
+| 5 | 换界清进度对「已靖 / 旧链 / 复聚」 | `stores/adventure.ts:330-345`、`core/exploration.ts:584-598` | `setMortalWorld` 只清 `mortalCleared`、`regionWins`；`cleared/clearedAt/unlocked/revived/suppressedRegions` 不动 | **D21-2** 真缺陷（见下） |
+| 6 | 路线阶段 `mortalStageStatuses` | `mortalWorldService.ts:204-217` | 按 `clearedPrefixLength(nodeIds, clearedIds)` 算 current/blocked/waitsFor | **D21-1** 不读 `routeOrderOf`，逆行契时 current/waitsFor 全指反；正常顺行正确且与 `canEnterNode` 前缀同源 |
+| 7 | 当前段 / 旧路可往 | `MortalWorldView.vue:196-210,485-495`、`mortalWorldService.ts:265-287` | 状态读 `stageStatuses`；可出发读 `canDepart=canEnterRegion`；`须先通`读 pauses waitsFor | 顺行时同源；**D21-1** 逆行 statuses 与可出发谓词相反；**D21-7** `canDepart` 未排除 suppressed |
+| 8 | 准入与「需先击败…」 | `mortalWorldService.ts:265-287`、`AdventureView.vue:501-506,562-564` | `canEnterRegion` = 路线节点 `canEnterNode` ∪ 旧链 `unlocked`；`entryBlockReason` 路线内给「眼下该往」；旧链兜底「需先击败 X 之主」 | 顺行同源；旧链兜底带 `!row.suppressed` 守卫；逆行同 D21-1 |
+| 9 | 镇压资格 | `core/suppress.ts:157-227`、`AdventureView.vue:511-560` | `suppressionProgress(regionStats[rid])` 与 `checkSuppression` 同读 `SUPPRESS_THRESHOLDS`；三行进度由 `row.progress` 算 | 同源（20 胜/均 3 回合/均 10% 受伤）；资格令本世永久、转世清空并有一句解释 |
+| 10 | 镇压收益行与开关 | `core/suppress.ts:219-258`、`AdventureView.vue:388-435,1443-1455` | `suppressRateLine(rid, recall.prosperity)` 与结算同读 `suppressRateFor`/`prosperityYieldMult` | 同源；`suppressRateLine` 物产 `Math.round` 与结算 `floor` 取整差（既有 §51.2 遗留） |
+| 11 | 镇压道韵 / 任期运气 | `core/suppress.ts:47-112,434-560`、`AdventureView.vue:393-406` | 结算按 `suppressionExpRate(在镇区数)`（每区 8% 封顶 40%）与 `suppressionTenureSpans`（每满日 +0.1 封顶 0.8） | 结算已实现；**界面未披露**：镇压收益行只报灵石/物产/已守时长，不报道韵修为与装备运气（对方是「让看不见的机制可见」纪律的盲点，登记作边界 O1） |
+| 12 | 复聚倒计时 / 已守 | `AdventureView.vue:1481-1491`、`core/worldMemory.ts:58-64`、`core/regionRevival.ts:62-85` | UI `hoursUntilRevive(suppressedSince, now)`；结算 `regionRevivedAt` 由 `regionTouchedAt(lastUpdateAt, suppressedSince, clearedAt)` 取最晚 | **D21-3** 真缺陷（见下）；已守时长 `heldText` 也只读 `suppressedSince`，与兴衰的 `since` 同源 |
+| 13 | 世界记忆兴衰徽标 / 速率 | `AdventureView.vue:349-359,1304-1337,1464-1466` | `regionRows.recall = regionRecallFor(r.id, player)` 默认 `now=Date.now()` 写在 computed 里；`rateText` 用该 `recall` | **D21-4** 真缺陷（见下）；`deriveProsperity` 与 `prosperityYieldMult` 本身同源 |
+| 14 | 世界记忆文档口径 | `docs/usage.md:175-181`、`core/worldMemory.ts:75-106`、`node_modules/wanxiang-engine/src/memory.ts` | 文档「初始混乱…胜场升稳定/繁盛…约 72 小时回落」；实现 `eligible=hasSuppressed`，未镇压恒 chaos，回落 48h | **D21-6** 真缺陷（文档↔代码） |
+| 15 | 地界志 → 历练跳转 | `MortalWorldView.vue:503-505`、`AdventureView.vue:1263-1267` | `router.push({ path:"/adventure", query:{ go: regionId } })`；历练页 `modeTarget = regionDef(go)` 后 `router.replace("/adventure")` | 参数与消费点一致；`go` 是区域 id，历练页按 `regionDef` 解析并直接开模式窗（D19-3 的 `world=` 参数另路走 `canEnterRegion && !suppressed`，与本路的 `go` 不同，见 D21-7） |
+| 16 | 历练页可见行 | `AdventureView.vue:1353-1374`、`mortalWorldService.ts:235-243` | `visibleRegionRows(regionRows, pinned=[currentRouteRegionId, 首个 canEnter])`；当前段与首个可行动段为钉子 | 同源；行旅条 `MortalWorldRibbon` 的 `clearedCount` 与 `MortalWorldView` 的 `meter.cleared` 都来自同一 `mortalStageStatuses`（因此同受 D21-1 影响） |
+| 17 | 地界志按第一段地形画山/图标 | `MortalWorldView.vue:416-419`、`AdventureView.vue:1070` | `view.places[0].regionId → regionDef().icon`；历练页 `worldOverview.places[0]` | 同源（顺行时首段是起点；逆行时「第一段」仍是 chain[0]，不是实际起点的 chain 末段，随 D21-1） |
+
+### 165.2 真缺陷与边界（D21-1 … D21-8）
+
+- **D21-1 逆行契（reverseRoute）与本世路线阶段/推进/存档三处不同源（真缺陷，先已报 Lead）。**
+  `mortalStageStatuses`（`mortalWorldService.ts:204`）不读 `routeOrderOf`，按 chain 原序算前缀：签逆行契后 `canEnterNode(last)=true`，但 statuses 把 `chain[0]` 报 `current`、末段报 `blocked + waitsFor` → 地界志的「眼下可往 / 须先通『X』」指向反了，`worldDeskMeter` 的 `cleared=0`、当前名仍是 `chain[0]`，而实际已通 2 个节点。`advanceRoute`（`:295-305`）用 `chain[i+1]` 报「此世前路已明——X」，逆行时下一段应是 `chain[i-1]`：探针 seed 4242 报「鸿蒙裂隙」，应「昆仑雪岭」。读档 `restoreMortalCleared`（`mortalWorldShape.ts:162-171`）只保留 chain 原序连续前缀；逆行进度从 chain 末段起算，刷新/读档后整条进度被清空（探针 `restoreMortalCleared([last], w) === []`）。`canEnterNode` 用了 `routeOrderOf`，所以「准入对、界面/推进/存档错」，同屏两本账。
+- **D21-2 换一方天地只清 `mortalCleared/regionWins`，不清 `cleared/clearedAt/unlocked/revived`（真缺陷）。** `setMortalWorld`（`stores/adventure.ts:330-345`）清路线进度，但旧 `adventure.cleared` 留着。探针：换界后旧已靖区域仍在 `cleared`；新世界若含同一 `fromId`，`winsUntilRegionBoss(…, cleared=true)=null`（首领永不再出）且 `clearRegionAndUnlockNext` 的 `markCleared` 因已靖提前 return、`advanceRoute` 不跑 → 新路线 `mortalCleared` 永远停在 0，卡在该段。按钮下「换界即换路：已走的本世路线会清零」「走过的地界要重新走」与事实不符。
+- **D21-3 复聚倒计时与结算钟不同源（真缺陷）。** UI `hoursUntilRevive(suppressedSince, now)`（`worldMemory.ts:58`、`AdventureView.vue:1482`），但结算 `settleRegionRevivals` 用 `regionTouchedAt(lastUpdateAt, suppressedSince, clearedAt)` 取最晚。探针：t0 镇压、t0+60h 又在此战斗，t0+71h 时 UI 显示「1 时后复聚」，真实 deadline 是 t0+132h（`settleRegionRevivals(t0+71h)=[]`、仍镇压）。倒计时归零后 UI 仍印「0 时后复聚」且不会复聚（`reviveNow` 归 0 时文案 `0 时后复聚` 也不收口）。
+- **D21-4 `regionRows` 的兴衰 `recall` 在 computed 里读墙钟，不随 `now` 更新（真缺陷/边界）。** `regionRows`（`AdventureView.vue:1304-1337`）调 `regionRecallFor(r.id, player)`（默认 `now=Date.now()`），computed 无响应依赖；`useNow` 每秒跳只驱动 `reviveNow`/`heldText`，不重算 `recall`/`rateText`/繁盛徽标。探针：`computed(() => regionRecallFor(...))` 在 t0 缓存 chaos，时钟推进 7h 后仍返回 chaos，而新调用为 stable；界面速率仍 `180灵石/时`（旧），结算按 stable `189`。
+- **D21-5 所钟「灵草掉落 +15%」在高档模式被钳没（边界，copy↔settlement）。** `dropEntriesFor` 的灵草 `chance` 在进判定前被钳到 1；长线云游 `rewardMult=2.4` 时 `0.5×2.4=1.2`、带所钟 `0.5×2.4×1.15=1.38` 均钳成 1 → `expectedMaterialsPerBattle` 对照 base 3.7 / bias 3.7（0 增益）；涉险 ×1.9 时 0.95→1.0925 实得仅 +5.3%。世界页「此地所钟 灵草掉落 +15%」无条件宣称，未说高档封顶。
+- **D21-6 `docs/usage.md:175-181` 世界记忆口径与实现不符（真缺陷，文档↔代码）。** 文档「初始混乱，守一段时间或打出足够胜场升稳定/繁盛；久不来约 72 小时回落到混乱」；实现 `deriveProsperity`（`worldMemory.ts:75`）`eligible=hasSuppressed`：未镇压区域胜场再多也恒 chaos（探针 80 胜 → chaos）；回落阈值 `DECAY_HOURS=48h` 不是 72h。库 `memory.ts` 文件头与 `worldMemory.spec` 注释都写明资格=镇压过，故是手册写错。
+- **D21-7 地界志「出发」可绕开镇压态，与历练页无出发键不一致（边界，待裁定）。** `MortalWorldView.canDepart = canEnterRegion`（不排除 suppressed），`depart` → `/adventure?go=` → `modeTarget=r` 打开模式窗；探针 `startExploration(已镇压区域)` 返回 true（`exploration.ts:106` 无 suppressed 检查；同函数 `:190` 反而有「重访已镇压之地」凭吊）。而历练页该卡 `v-if="row.canEnter && !row.suppressed"` 无出发键。走地界志能进军且期间继续领镇压收益。请 Lead 裁定：允许重访则补正经入口并统一文案，或世界页 `canDepart` 也排除 suppressed。
+- **D21-8 地界志卷首「层级」读路线节点 tier，战斗/掉落/镇压读 `region.tier`（边界，需口径）。** `worldView.tierText`（`mortalWorldService.ts:472`）取 `chain[].tier`（骨架层级）；`exploration.runBattle`/`loot.afterWin`/`suppress.suppressRateFor` 都取 `region.tier`。探针 seed 7919 首段寒潭幽窟 `node.tier=3`、`region.tier=4`，世界页「层级 3–17」而实际战斗用 4；偏差上限 `REGION_NAME_TIER_BAND=3`。若「层级」是玩家选地依据，两处应同源（或明示其为骨架层级）。
+
+### 165.3 误报排除 / 已守复核
+
+- 卷首三格/山河盘/行旅图/路线标题都经同一 `worldView` + `mortalStageStatuses` + `worldDeskMeter` 翻译；`worldDesk.spec` 与 `uiLayering.spec` 守结构（**顺行时**完全同源；D21-1 出在 stageOrder 这一维）。
+- 换界价目/短差/busy：`worldRerollQuote` 与 `rerollWorldByFruit` 同源；`worldReroll.spec` 17 条覆盖定价、短差、busy、先掷后扣、失败不扣、不涨战力。
+- 所钟：`biasEffectOf().label` 与 `biasChanceMult` 同表（`BIAS_EFFECTS`）；`biasChanceMult` 经 `afterWin`/`dropEntriesFor`/`offline` 五渠道接入；`mortalBias.spec` 覆盖。D21-5 是判定前 `clamp` 与「+15%」宣词之间的口径，不是表不同源。
+- 命数：`ruleName` 取 `MUTATORS`，`worldIdentity` 主题映射与 `MUTATORS` 集合相等由 `mortalIdentity.spec` 守；`explorationRules()` 只并道途/逆旅契、`mortalFateNotInCombat.spec` 反向守，生成器审计确实消费 `w.rules`。卷首注与实现一致。
+- 路线准入：`canEnterRegion` 用 `canEnterNode`（含 `routeOrderOf`）∪ `unlocked`；`startExploration` 与界面共用；`mortalRouteAccess.spec` 覆盖新号/旧档/换界/可见行；顺行时 `mortalStageStatuses` 连续前缀与 `canEnterNode` 一致。
+- 镇压资格：`suppressionProgress` 与 `checkSuppression` 共用 `SUPPRESS_THRESHOLDS`；`AdventureView` 三项进度与按钮同源；转世清空与「本世尚未取得资格令」一句由 `adventureWiring.spec` 守。
+- 镇压收益：`suppressRateLine` 与结算 `settleSuppressedRegions` 同读 `suppressRateFor`/`prosperityYieldMult`；物产取整差已在 §51.2 登记。
+- 妖气复聚：`isRegionRevived` 与 `settleRegionRevivals` 同读 `regionTouchedAt`（**结算侧一致**）；D21-3 是 UI 倒计时只用了 `suppressedSince`。
+- 地界志 → 历练 `go` 参数：`regionDef(go)` 存在即开窗，与 `regionRows` 的 `canEnter` 无直接门禁（见 D21-7，但那是视图前门的问题，不是查询参数写错）；`world=` 参数（D19-3 已修）另走 `canEnterRegion && !suppressed` 并带「尚未行至」toast。
+- 前尘山河：`worldHistoryRows` 逐条走 `worldView`；`mortalWorldResilience.spec` 守。
+- `suppressionTenureSpans`/`suppressionEquipmentLuck`/`suppressionExpRate` 与离线时间线：`suppress.spec`、`offlineTimelineLaws.spec`、`suppressTenureLuckResidual.spec` 全绿，结算侧同源（仅界面未披露，见 O1）。
+
+### 165.4 可执行最小复现（临时探针，已删）
+
+```ts
+// P21-1 逆行契：阶段/推进/存档三处不同源（真 Pinia + 纯函数）
+resetPinia();
+const adv = useAdventureStore(); const player = usePlayerStore();
+const w = generateMortalWorld(4242);
+adv.setMortalWorld(w); adv.mortalCleared = [];
+player.reincarnation.daoFruit = 999;
+expect(signLifeTrial("tr_nixing")).toBe(true);
+const ids = w.chain.map((p) => p.nodeId);
+adv.markNodeCleared(ids.at(-1)!);                    // 逆行起点
+expect(canEnterNode(ids.at(-1)!)).toBe(true);
+expect(mortalStageStatuses(ids, adv.mortalCleared)[0]!.state).toBe("current"); // ← 反了
+expect(mortalStageStatuses(ids, adv.mortalCleared).at(-1)!.state).toBe("blocked");
+expect(restoreMortalCleared([ids.at(-1)!], w)).toEqual([]); // ← 读档清空逆行进度
+adv.mortalCleared = [];
+expect(advanceRoute(w.chain.at(-2)!.fromId)).toBe(w.chain.at(-1)!.name); // ← 应报 chain[n-3]
+```
+
+```ts
+// P21-2 换界后旧 cleared 保留 → 新路线首领永不再出 / 推进卡死
+player.reincarnation.daoFruit = 1000;
+const w1 = generateMortalWorld(12345); adv.setMortalWorld(w1);
+const last = w1.chain.at(-1)!; adv.markCleared(last.fromId);
+expect(rerollWorldByFruit({ daoFruit: 1000, spendFruit: (n) => player.spendDaoFruit(n),
+  reroll: () => w1, commit: (next) => adv.setMortalWorld(next), sessionActive: false })).toBe("ok");
+expect(adv.cleared).toContain(last.fromId);          // ← 旧已靖没清
+// 若新世界同 fromId：winsUntilRegionBoss(0, true) === null；clearRegionAndUnlockNext 早退，mortalCleared 仍 []
+adv.mortalCleared = [];
+adv.mortalWorld = { ...adv.mortalWorld!, chain: w1.chain }; // 同 fromId 对照
+clearRegionAndUnlockNext(last.fromId);
+expect(adv.mortalCleared).toEqual([]);               // ← 推进卡死
+```
+
+```ts
+// P21-3 复聚倒计时只读 suppressedSince，结算读 touchedAt=max
+const t0 = 1_700_000_000_000; vi.spyOn(Date, "now").mockReturnValue(t0 + 71 * 3600_000);
+adv.cleared = ["qingyun"]; adv.clearedAt = { qingyun: t0 };
+player.suppressedRegions = ["qingyun"]; player.suppressedSince = { qingyun: t0 };
+player.regionStats = { qingyun: { totalFights: 20, avgRounds: 2, avgDamageTakenPct: 0.02,
+  consecutiveWins: 20, lastUpdateAt: t0 + 60 * 3600_000 } };
+expect(hoursUntilRevive(player.suppressedSince.qingyun, t0 + 71 * 3600_000)).toBeCloseTo(1, 6);
+expect(settleRegionRevivals(t0 + 71 * 3600_000)).toEqual([]); // 真实 deadline 是 t0+132h
+expect(player.suppressedRegions).toContain("qingyun");
+```
+
+```ts
+// P21-4 兴衰 recall 写在 computed 里读 Date.now()，时钟推进不更新
+vi.spyOn(Date, "now").mockReturnValue(t0);
+player.suppressedRegions = ["qingyun"]; player.suppressedSince = { qingyun: t0 }; player.regionStats = {};
+const rec = computed(() => regionRecallFor("qingyun", player));
+expect(rec.value.prosperity).toBe("chaos");
+vi.spyOn(Date, "now").mockReturnValue(t0 + 7 * 3600_000);
+expect(rec.value.prosperity).toBe("chaos");          // ← 缓存旧值
+expect(regionRecallFor("qingyun", player, t0 + 7 * 3600_000).prosperity).toBe("stable");
+expect(suppressRateLine("qingyun", rec.value.prosperity)).toBe("180灵石/时 · 玄铁3/时"); // 结算为 189
+```
+
+```ts
+// P21-5 所钟灵草 +15% 在长线云游被钳没
+const base = expectedMaterialsPerBattle({ mods: {}, rewardMult: 2.4, isBoss: false, luck: 0 });
+const bias = expectedMaterialsPerBattle({ bias: "草木丰饶", mods: {}, rewardMult: 2.4, isBoss: false, luck: 0 });
+expect(bias).toBe(base); // 3.7 === 3.7
+```
+
+```ts
+// P21-6 usage.md 世界记忆口径 vs 实现
+expect(deriveProsperity({ totalWins: 80, hasSuppressed: false, lastActivityAt: Date.now(), now: Date.now() }).prosperity).toBe("chaos");
+// 文档：胜场足够升稳定/繁盛；实现：未镇压（无资格）恒 chaos
+expect(DECAY_HOURS).toBe(48); // 文档写约 72 小时回落
+```
+
+```ts
+// P21-7 地界志出发绕开镇压态；P21-8 node tier vs region.tier
+player.initCharacter("测试", { roots: [] } as never);
+const w = generateMortalWorld(500); adv.setMortalWorld(w);
+const p = w.chain[0]!; adv.unlocked = [p.fromId];
+player.markSuppressQualified(p.fromId); player.suppressRegion(p.fromId);
+expect(canEnterRegion(p.fromId)).toBe(true);          // 世界页 canDepart 不看 suppressed
+expect(startExploration(p.fromId, "normal")).toBe(true); // 已镇压区域仍可开始历练
+// seed 7919：chain[0] 寒潭幽窟 node.tier=3、region.tier=4，worldView.tierText = "层级 3–17"
+expect(generateMortalWorld(7919).chain[0]!.tier).toBe(3);
+expect(regionDef("hantan")!.tier).toBe(4);
+```
+
+### 165.5 运行结果与范围证据
+
+- 基线：`git rev-parse --short HEAD` → `8f5ac914`；`git status --short` 起初为空（本轮只追加本文件）。
+- 临时探针（已删）：两份探针分别 7 passed / 4 passed；断言为上述数值与状态，非空转。
+- 相关既有 spec（全绿）：11 files / 202 tests passed —— `core/{mortalRouteAccess,worldSemantics,worldReroll,mortalFateNotInCombat,regionRevival,mortalBias,worldMemory,lifeTrialService,mortalWorldResilience,suppress}.spec.ts`、`ui/worldDesk.spec`（勿写错成 core 同名路径）。另有 `src/ui/adventureWiring.spec.ts` 等既有结构判据未改动。
+- 类型检查：`vp run type-check`（`vue-tsc -b`）→ 退出码 0。
+- 未做：按只读纪律未起 dev server、未跑真浏览器 `layout-check`/`ui-smoke`/全量 `vp test`；缺陷由真 Pinia/纯函数探针复现，模板层不一致（D21-1 文案指向、D21-4 界面速率、D21-7 出发键）由模板 + 真值确认。
+
+### 165.6 判据建议与遗留
+
+1. **D21-1**：`mortalStageStatuses` 增可选 `order: readonly string[]`（由调用方传 `routeOrderOf(ids)`）或内部读同一 `routeOrderOf`，使 statuses 与 `canEnterNode` 共用顺序；`advanceRoute` 用 `routeOrderOf` 找相邻节点；`restoreMortalCleared` 同样按 `routeOrderOf` 取连续前缀（把 `activeLifeTrial` 纳入 restore 或改为两向可接受）；补真 Pinia 判据：签逆行契后首通末段 → statuses 首段不是 current、读档不丢进度、`advanceRoute` 报 `chain[n-3]`。
+2. **D21-2**：换界/转世清本世进度时是否连 `cleared/clearedAt/revived` 一起清，先定产品口径——若「换界即换路、走过的地界要重新走」为真，`setMortalWorld` 应清 `cleared/clearedAt/revived`（并同步 `unlocked` 至新世界旧链语义）；若只清路线，需改文案并修 `clearRegionAndUnlockNext` 的已靖早退（`advanceRoute` 不应被 `markCleared` 早退吞掉）。补判据：换界后旧 `cleared` 不阻塞新路线推进、新世界同 fromId 首领按未靖重出。
+3. **D21-3**：UI 倒计时改与结算同源（用 `regionReviveAt` / `regionTouchedAt` 取最晚，而非只 `suppressedSince`）；补判据：战斗后 `lastUpdateAt` 晚于 `suppressedSince` 时 `hoursUntilRevive` == 真实 deadline 剩余；归零时文案收口。
+4. **D21-4**：`regionRecallFor` 的 `now` 接到响应式 `now`（把 `now.value` 显式传入，或在 `useNow` 驱动下重算 `regionRows` 的 recall 部分）；把 recall/rateText 拆出大 computed 以免整表重算；补判据：时钟推进后 `recall.prosperity` 与 `rateText` 跟随。
+5. **D21-5**：所钟提示说明「已到本趟上限时该渠道加成为 0」，或把灵草判定改为先乘 bias 再 cap？——涉及平衡口径，交 Lead/GM 裁决；补判据：`expectedMaterialsPerBattle` 在 rewardMult 2.4 时 bias 与 base 相等（记录为已知封顶）。
+6. **D21-6**：修 `docs/usage.md:175-181` 为「未镇压的区域恒为混乱；镇压中按守土 6/24 小时或胜场 30/80 升稳定/繁盛；48 小时无往来（或 72 小时复聚）回落」。删去「胜场升稳定」的通用口径并写明资格=镇压过。
+7. **D21-7**：定夺：允许重访已镇压地界 → 历练页也保留出发入口（或世界页 → 历练同样给入口并标明「重访仍领镇压收益」）；不允许 → `canDepart` 也 `&& !suppressed`，并在世界页锁理由写明「镇压收益中，停取后可往」。补判据：两入口对同一地界给出同一个准入答案（与 `mortalRouteAccess.spec` 的界面↔守卫一致同形）。
+8. **D21-8**：定口径：地界志「层级」若指骨架档，则注明与战斗层级不同；若指实际战斗层级，应读 `region.tier`（或让战斗/掉落读 node.tier）。补判据：`worldView.tierText` 与 `makeEnemySnap` 所用 tier 在一个样本地界上同值（或明确分字段）。
+9. **O1 界面未披露镇守道韵/任期运气**：`AdventureView.vue` 镇压收益行只报 `suppressRateLine`/`已守`/复聚倒计时，未报「每区 +8% 道韵修为（封顶 40%）」「镇满一日装备运气 +0.1（封顶 0.8）」「0.4 件/时装备」；建议按「让看不见的机制可见」在镇压行或规则注里补读，或登记为有意隐藏（该项未列入 D 编号，仅作观察）。
+10. 本轮不改产品源码、不提交 git；D21-1~D21-8 及 O1 均交 Lead 裁决。

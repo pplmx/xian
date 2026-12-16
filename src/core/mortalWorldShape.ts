@@ -11,6 +11,7 @@
  * - 完整世界经 JSON 往返后必须逐字段等价,不能因为修形悄悄换掉玩家的路线。
  */
 import type { MortalPlace, MortalWorld } from "./mortalWorldGen";
+import { routeOrderOf } from "./lifeTrialService";
 import { REGION_NAME_TIER_BAND, RHYTHM_ARCHETYPES, ROUTE_SHAPES } from "./mortalRouteShapes";
 import { BIAS_POOL } from "./mortalBias";
 import { MORTAL_REGIONS, MORTAL_TIER_MAX } from "@/data/regions";
@@ -162,10 +163,15 @@ export function restoreMortalWorld(raw: unknown): MortalWorld | null {
 export function restoreMortalCleared(raw: unknown, world: MortalWorld | null): string[] {
   if (!world || !Array.isArray(raw)) return [];
   const saved = new Set(raw.filter((id): id is string => typeof id === "string"));
+  /*
+   * 前进顺序与本世行走顺序同源（逆行契让起点在 chain 末端）：
+   * 否则签了逆行契的一世读档会把整条进度截成空（旧实现只认 chain 原序前缀）。
+   */
+  const order = routeOrderOf(world.chain.map((p) => p.nodeId));
   const prefix: string[] = [];
-  for (const place of world.chain) {
-    if (!saved.has(place.nodeId)) break;
-    prefix.push(place.nodeId);
+  for (const nodeId of order) {
+    if (!saved.has(nodeId)) break;
+    prefix.push(nodeId);
   }
   return prefix;
 }

@@ -8666,3 +8666,17 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   倒计时改用 `gameNow()`。
 - **D20-8 formatRate**：非有限值给「--」（与 formatPercent/formatDuration 一致）。
 - `audit20Residual.spec`（8 条）守上述回归；`layeringAudit` 基线 163→165（两处新 store 入口）。
+
+## 第一百零五批：地界志与本世山河（第二十一轮审计 D21-1~D21-7）
+
+- **D21-1 逆行契同源**：`mortalStageStatuses` 按 `routeOrderOf` 计算并保留可选 order 参数；
+  `advanceRoute` 的下一段按行走序取；`restoreMortalCleared` 读档保留逆行前缀。
+- **D21-2 换界清旧路**：`setMortalWorld` 在真正换界（previous 存在且 seed 变）时清
+  `cleared/clearedAt/unlocked/revived`，与 `reincarnation` 换世同组；首次生成保留老存档解锁链。
+- **D21-3 复聚钟同源**：`hoursUntilRevive` 增 `touchedAt` 参数，界面按
+  `regionTouchedAt(战斗/通关/镇压取最晚)` 传；与 `settleRegionRevivals` 同一 deadline。
+- **D21-4 兴衰刷新**：`regionRows` 读 `now` 并把 `now` 传给 `regionRecallFor`，不再缓存旧档。
+- **D21-5 所钟封顶披露**：历练页与地界志明说「单场掉落概率至多/封顶 100%」。
+- **D21-6 手册**：usage.md 世界记忆改为「只有镇压过才升档、守 6/24h 或 30/80 胜、48h 回落」。
+- **D21-7 地界志出发**：`canDepart` 排除已镇压（与历练页同一把锁）。
+- `audit21Residual.spec`（9 条）守上述回归；`storage.field` 登记销账 `adventure.clearedAt`。

@@ -133,6 +133,10 @@
                   <span class="adventure-briefing__eyebrow">本世所钟</span>
                   <strong>{{ biasLabel }}</strong>
                   <p>只放大此路所得。</p>
+                  <p class="t-note text-ink-faint" data-bias-cap>
+                    单场掉落概率至多
+                    100%:长线云游等高档模式的倍率若已够把该渠道顶满,这一份所得不再额外叠加。
+                  </p>
                 </div>
                 <!--
                   本世逆旅契 —— 它正在改这一页上的每一场战斗。
@@ -1034,6 +1038,7 @@ import {
   REVIVE_AFTER_HOURS,
   hoursUntilRevive,
   regionRecallFor,
+  regionTouchedAt,
   prosperityName,
 } from "@/core/worldMemory";
 import { detectBuild } from "@/core/buildDetect";
@@ -1105,6 +1110,8 @@ const petLine = computed(() => {
 });
 const ui = useUiStore();
 const now = useNow();
+/** 兴衰档位每秒随 `now` 重算的同一把读数（与 heldText/复聚倒计时同源） */
+const reviveNowTick = computed(() => now.value);
 
 const modeTarget = ref<RegionDef | null>(null);
 /**
@@ -1305,7 +1312,13 @@ const regionRows = computed(() =>
   REGIONS.map((r) => {
     const eco = regionEcology(r);
     const suppressed = player.suppressedRegions.includes(r.id);
-    const recall = regionRecallFor(r.id, player);
+    /*
+     * 读一次 now.value：`regionRecallFor` 的兴衰由「守了多久 / 闲置多久」推出，
+     * 默认参数是 Date.now() —— 不读响应式 now 时 computed 会一直缓存旧的档位，
+     * 界面速率停在旧值而结算已按新档走。
+     */
+    void reviveNowTick.value;
+    const recall = regionRecallFor(r.id, player, reviveNowTick.value);
     // 妖气复聚是落盘的世界状态(见 core/regionRevival),不是"镇压到点"的临时读数
     const revived = adventure.revived.includes(r.id);
     return {
@@ -1479,7 +1492,15 @@ function reviveText(hours: number): string {
  * 只让复聚这一格跟秒走。
  */
 function reviveNow(row: { suppressed: boolean; def: { id: string } }): number {
-  return row.suppressed ? hoursUntilRevive(player.suppressedSince[row.def.id], now.value) : 0;
+  if (!row.suppressed) return 0;
+  const id = row.def.id;
+  // 与 settleRegionRevivals 同一个起点:最后一次战斗 / 通关 / 镇压取最晚
+  const touched = regionTouchedAt(
+    player.regionStats[id]?.lastUpdateAt,
+    player.suppressedSince[id],
+    adventure.clearedAt[id],
+  );
+  return hoursUntilRevive(player.suppressedSince[id], now.value, touched);
 }
 
 /** 已守时长(自镇压起算)—— 守得越久,兴衰越盛 */

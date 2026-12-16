@@ -58,9 +58,15 @@ export function isRegionRevived(touchedAt: number, now: number): boolean {
 export function hoursUntilRevive(
   suppressedAt: number | undefined,
   now: number = Date.now(),
+  /** 该地界最后一次打交道(战斗/通关/镇压取最晚) —— 与 settleRegionRevivals 同一个钟 */
+  touchedAt: number | undefined = undefined,
 ): number {
   if (suppressedAt === undefined) return 0;
-  return REGION_MEMORY.hoursUntil(suppressedAt, now, REVIVE_AFTER_HOURS);
+  // 结算认 regionTouchedAt（战斗 / 通关会推后 deadline）；界面只读 suppressedSince 时
+  // 会出现「倒计时归零却不复聚」—— 两处必须同一个起点。
+  const base = touchedAt !== undefined && Number.isFinite(touchedAt) ? touchedAt : suppressedAt;
+  const from = Math.max(suppressedAt, base);
+  return REGION_MEMORY.hoursUntil(from, now, REVIVE_AFTER_HOURS);
 }
 
 interface RegionStateInput {

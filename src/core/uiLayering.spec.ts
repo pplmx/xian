@@ -3922,7 +3922,10 @@ describe("界面分层 · 浮层只有一个出处", () => {
      * 两套话,正是这轮要收掉的裂缝。
      */
     expect(worldView?.src, "出发资格要读统一准入谓词").toMatch(
-      /function canDepart\(regionId: string\): boolean \{\s*return canEnterRegion\(regionId\);/,
+      /function canDepart\(regionId: string\): boolean \{[\s\S]{0,200}canEnterRegion\(regionId\)/,
+    );
+    expect(worldView?.src, "已镇压的收益态不能再摆出发键").toContain(
+      "!player.suppressedRegions.includes(regionId)",
     );
     expect(worldView?.src, "按钮条件也要用同一个谓词").toContain('v-if="canDepart(p.regionId)"');
     expect(worldView?.src, "锁图标与拦截理由不能再只认路线顺序").not.toContain(

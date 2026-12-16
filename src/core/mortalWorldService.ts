@@ -204,14 +204,24 @@ function clearedPrefixLength(nodeIds: readonly string[], clearedIds: readonly st
 export function mortalStageStatuses(
   nodeIds: readonly string[],
   clearedIds: readonly string[],
+  /** 本世行走序；缺省取 `routeOrderOf`。纯函数测试可传原序以避开 Pinia。 */
+  orderInput: readonly string[] = routeOrderOf(nodeIds),
 ): MortalStageStatus[] {
-  const current = clearedPrefixLength(nodeIds, clearedIds);
-  return nodeIds.map((_, i) => {
+  /*
+   * 顺序与准入同用 `routeOrderOf`（逆行契让本世倒着走）：阶段提示、
+   * 准入前缀与推进必须认同一个顺序，否则「可进入末段」而 statuses 报首段。
+   * 返回值仍按原 chain 下标对齐，视图逐节点贴状态。
+   */
+  const order = orderInput;
+  const current = clearedPrefixLength(order, clearedIds);
+  return nodeIds.map((id) => {
+    const i = order.indexOf(id);
+    if (i < 0) return { state: "blocked", waitsFor: null as string | null };
     if (i < current) return { state: "cleared" };
     if (i === current) return { state: "current" };
     return {
       state: "blocked",
-      waitsFor: i === current + 1 ? (nodeIds[current] ?? null) : null,
+      waitsFor: i === current + 1 ? (order[current] ?? null) : null,
     };
   });
 }
@@ -299,8 +309,10 @@ export function advanceRoute(regionId: string): string | null {
   const node = w.chain.find((p) => p.fromId === regionId);
   if (!node) return null;
   if (!adventure.markNodeCleared(node.nodeId)) return null;
-  const i = w.chain.findIndex((p) => p.nodeId === node.nodeId);
-  const next = w.chain[i + 1];
+  // 下一段按本世行走顺序取（逆行契是 chain[i-1]）
+  const order = routeOrderOf(w.chain);
+  const i = order.findIndex((p) => p.nodeId === node.nodeId);
+  const next = order[i + 1];
   return next ? next.name : null;
 }
 

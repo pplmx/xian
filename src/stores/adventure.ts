@@ -342,6 +342,19 @@ export const useAdventureStore = defineStore(
       mortalCleared.value = [];
       // 门路也是本世的:换一片天地,旧地界的叩门资格不再作数
       regionWins.value = {};
+      /*
+       * 换界即换路(第二十一轮 D21-2):旧 REGIONS 的 cleared/clearedAt/unlocked/revived
+       * 也是本世进度 —— 只清 mortalCleared 会让旧已靖留在新世界里,新路线同 fromId
+       * 的首领永不再出、advanceRoute 也不跑(已靖提前 return),整条新路卡在 0 段。
+       * 只有「真的换了一界」(previous 存在且 seed 变了)才清:首次生成世界要保留
+       * 老存档的旧解锁链(路线只追加可达性,不收回旧链已给出的权限)。
+       */
+      if (w && previous && previous.seed !== w.seed) {
+        cleared.value = [];
+        clearedAt.value = {};
+        unlocked.value = ["qingyun"];
+        revived.value = [];
+      }
     }
 
     /** 标记本世某节点已通;已通过则返回 false */

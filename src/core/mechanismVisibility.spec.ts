@@ -176,7 +176,6 @@ const INTERNAL_ONLY: Readonly<Record<string, string>> = {
    */
   "player.themeModsValue": "合并前的一份中间量；来源名由 modSources 的「本世命题」承担",
   // ---- 状态机内部：计数 / 时间戳 / 去重集合 / seen 标记 ----
-  "adventure.clearedAt": "各地界的征服时刻，给兴衰倒计时用",
   "adventure.regionWins": "按区的累计胜场，经 winsIn 供界面（CombatPanel）",
   "adventure.seenOnceEvents": "一次性事件的去重集合，给事件池筛选用",
   "adventure.mortalBiasHistory": "最近几世的资源偏向，换界时去重用",
