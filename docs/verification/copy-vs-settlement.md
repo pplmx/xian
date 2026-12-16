@@ -7579,4 +7579,913 @@ npx rumdl check docs/verification/copy-vs-settlement.md
    B4 把「未择道途」「虚界在途」纳入远征准备/再窥按钮的禁用条件或就地写明原因。
 10. **遗留**：§116.2 的 4 个并发修复文件需由 Lead 复核并跑相关 spec；其中
     D6 的共享 `opts` 是否应作用于「预计可行流派」、D4 的 `rewardTotal` 四舍五入
-    （2 位小数）是否影响期望读数，建议一并裁决。本轮未做真浏览器验证与全量门禁。
+   （2 位小数）是否影响期望读数，建议一并裁决。本轮未做真浏览器验证与全量门禁。
+
+# 第十四轮：存档 / 导入导出 / 重置 / 离线归来同源审计（基线 HEAD `e5066f82`）
+
+本轮只读审计：审计开始时工作区干净（`git status --short` 为空，HEAD `e5066f82`），
+未改产品源码、未提交 git；唯一仓库改动是本追加节。所有 `file:line` 按基线 HEAD 引用；
+写入期间工作区出现 Lead 的并发修复与回退（见 §125.4 的逐时快照），**未改动本任务的
+任何结论基线**；只在相应条目中标注「基线实测 / 工作区修复后复验 / 回归观察」。
+
+## 一百一十八、结论摘要（第十四轮 · 存档 / 导入导出 / 重置 / 离线归来）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead，基线实测） | 9 | D1 离线普通战灵草/玄铁漏乘模式×区域事件倍率且玄铁基数 0.5 低于在线 0.525；D2 离线首领战 `afterWin` 的装备/回收未进归来账；D3 离线合并会话账漏 `dustGain`；D4 离线走满时长未走收尾链（不写 `lastTrip`、不清 `pendingEventId`）；D5 满级后战斗/际遇/镇压修为未走熔真（已报 Lead；工作区先修后回退，见 §125.4）；D6 离线首领战漏 `track("battles")`；D7 导入成功删掉 `corrupt.*` 坏档备份与设置页承诺冲突；D8 清档+回滚双失败时回执仍称「清档没有执行」；D9 只读页导出/打开重置框触发「这一步没有保存」误报 |
+| 新登记边界 / 观察 | 5 | B1 重置清掉 `settings` 分片（主题/音量/触感/隐私同意等）而损失清单未披露；B2 只读页导入/重置入口不置灰、失败要等确认后才报；B3 导入成功后首帧仍按旧 `xuanshu.boot-theme` 着色一帧；B4 离线镇压收益豁免 9 折未在总括口径里点明；B5 `savePlatform.ts` 文件头「成功返回提示,失败返回 null」与实现/判据反向（注释） |
+| 误报排除 / 已守复核 | 13 类 | 导入预检与校验同源、导入原子回滚与共享收尾、导出成功/剪贴板/缺片语义、清档键域与设备偏好保留、重置确认与取消路径、重置单次失败回滚（第九轮 D4）、存档失败提示与重试、离线归来差额台账、离线上限跨世界、离线事件封顶闭合、离线寿命/时钟/Winnable 规则、`corrupt.*` 导出点名（B35 有意）、导入后设置/主题/音频/新得状态 |
+
+写入结束时（08:29 快照）D3/D4/D6/D7 已在工作区修复并行为复核通过；D5 先修后回退；
+D1/D2/D8/D9 尚未修复（详见 §125.4）。
+
+九条真缺陷的共同形状是**离线/存档的「旁路」没跟上主线已经统一的口径**：
+
+```text
+D1/D5/D6  在线主线已经修好（dropEntriesFor 乘 rewardMult / routeCultGain / 每场 track battles），
+          离线另一个分支仍保留旧写法
+D2/D3/D4  归来 summary 与卷轴只覆盖了「普通战 + 三种资源」，
+          首领战 afterWin、会话 dustGain、走满收尾链这些出口各漏一段
+D7/D8/D9  存档/重置/只读的生命周期承诺与底层键域/回执/拦写通报没有对齐
+```
+
+## 一百一十九、口径与覆盖
+
+```text
+设置页存档区  views/SettingsView.vue（导出/导入/重置/坏档提示/诊断/只读行为）
+              WelcomeView.vue（欢迎页导入）、BaseModal.vue、App.vue（被拦写通报）
+存档服务      core/save.ts（export/import/inspect/reset/finishSaveImport）
+              core/savePlatform.ts、core/saveBackup.ts、utils/storage.ts
+              stores/settings.ts（持久化设置与 lastExportAt）、stores/game.ts
+主题 / 音频   core/theme.ts、App.vue 的 initTheme / configureAudio watcher
+离线归来      core/offline.ts、components/offline/OfflineRewardDialog.vue
+              core/engine.ts（start / tick 长停摆）、core/exploration.ts（stopExploration / lastTrip）
+              core/loot.ts（afterWin / dropEntriesFor）、core/eventEngine.ts、core/suppress.ts
+              stores/apexCultivation.ts（routeCultGain）、stores/adventure.ts、stores/player.ts
+              stores/quests.ts（counters / lastCollectionViewAt）、stores/inventory.ts（seenUids）
+              ui/adventureText.ts（sessionHaulText）、ui/settingsDesk.ts（backupDesk）
+参考档案      本文件第九、十、十二、十三轮；docs/verification/invariants.md 的 B12/B22/B33/B35/B38；
+              docs/verification/property-tests.md 的 B35/B38；docs/design.md:8440-8670（离线）、
+              13080-13110（上一程回执）、911（熔真三处调用点）
+```
+
+覆盖的既有判据（本轮实跑）：`offlineCap.spec`、`offlineClockSkew.spec`、`offlineFuzz.spec`、
+`offlineLedger.spec`、`offlineModeReward.spec`、`offlineParity.spec`、`offlineScope.spec`、
+`offlineWinnableLoot.spec`、`importCorruption.spec`、`saveRoundTrip.spec`、`saveBackup.spec`、
+`saveFailureNotice.spec`、`saveMigration.spec`、`saveMigratorContract.spec`、`savePlatform.spec`、
+`savePlatformClipboard.spec`、`savePlatformNative.spec`、`saveSanitizeCoverage.spec`、
+`saveCalibration.spec`、`importCycles.spec`、`resetDisclosure.spec`、`lifecycleAuditResidual.spec`、
+`audit10Residual.spec`、`audit12Residual.spec`、`audit13Residual.spec`、`settingsWiring.spec`、
+`fuzz/startupChainFuzz.spec`、`exploration.spec`、`explorationExpiry.spec`、`ui/settingsDesk.spec`、
+`ui/resetConfirmGuard.spec`、`ui/resetShowsLoss.spec`、`ui/tripLedger.spec`、`ui/offline*.spec`、
+`utils/savePersistence.spec`、`utils/storage.spec`、`utils/clearSave.spec`、`utils/saveShape.spec`、
+`utils/savePlaintext.spec`、`stores/settings.spec`、`stores/settingsSanitize.spec`。
+
+先查档案：`invariants.md` 的 B12（坏片提示跨重启保留，已修）、B33（设备偏好键域，已修）、
+B35（隔离坏片导出点名，有意）、B38（`game:{}` 仍被接受，已登记不修）；第九轮 D1–D4
+（暂停所有权 / 只读跨零点 / 席位横幅 / 清档回滚）；第十轮 D2（转世清离线回执）；
+第十二轮 B1/B3（`boot-theme` 保留、写入节流口径）。已登记项不重报。
+
+## 一百二十、审计表
+
+`判定` 列：真缺陷 / 边界 / 已守 / 观察。行号按基线 HEAD `e5066f82`。
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 设置页「导出存档」成功记账 | `SettingsView.vue:822-831`、`savePlatform.ts:67-118` | 只有真落盘才返回 `null` → 记 `lastExportAt`；仅剪贴板返回提示不记账（`savePlatformClipboard.spec` 钉住） | 已守（有意口径） |
+| 2 | 缺片备份导出 | `utils/storage.ts:818-884`、`savePlatform.ts:17-26` | 坏片进 `skipped`，返回「不完整」提示 → 不记 `lastExportAt`（`savePlatformClipboard.spec` 第 5 条）；B35 已登记 | 已守（有意） |
+| 3 | 读档/导出的坏档备份点名 | `utils/storage.ts:803-807`、`fuzz/startupChainFuzz.spec.ts:437-495` | `corrupt.xuanshu.*` 存在即点名，写回默认档仍点名（B35 判据有意如此） | 已守（既有口径，不翻案） |
+| 4 | 导出按钮在只读页的 `lastExportAt` | `SettingsView.vue:828`、`utils/storage.ts:461-468`、`App.vue:413-419` | 只读页导出成功仍写 `settings.lastExportAt`，但被写盘闸拦下 → 弹出「本页只读 —— 这一步没有保存」 | **真缺陷 D9**（与导出成功回执打架） |
+| 5 | 导入按钮 / 选文件 / 预检拒绝 | `SettingsView.vue:868-912`、`core/save.ts:117-131`、`172-237` | 非本作/不可解析文件不开确认框，直接 toast `importRejectReason`；有效档进确认；`tooNew`/`missingCritical` 置灰 | 已守（`importCorruption.spec` 全绿） |
+| 6 | 导入确认框底细与缺片警告 | `SettingsView.vue:558-615`、`core/save.ts:133-237` | 姓名/境界/版本/导出时间；缺片列名；`player` 可导入并点名、`game` 缺失置灰；与 `validateImportPayload` 同判 | 已守（B11 残余见档案，不重报） |
+| 7 | 导入取消 / 失败 / 成功收尾 | `SettingsView.vue:915-935`、`core/save.ts:323-330` | 取消/失败关框恢复；成功走共享 `finishSaveImport`：toast → `sealStorageWrites` → 800ms reload | 已守（`importCorruption.spec` 收尾断言） |
+| 8 | 导入成功后页面状态（设置/主题/音频/新得） | `App.vue:302-318,394`、`core/theme.ts:42-62`、`stores/inventory.ts:179-210`、`stores/quests.ts:236-277` | 重载后按导入的 `settings` 水合主题与音量；旧档缺 `seenSeeded`/`lastCollectionViewAt` 时由 sanitize 播种，不制造满屏假「新」 | 已守；首帧 `boot-theme` 仍为旧值见 **B3** |
+| 9 | 导入整体替换与原子回滚 | `utils/storage.ts:919-967` | 先快照本作键域；清不干净或写入失败都恢复旧档+pending+写失败状态；失败文案区分「原档已保留/恢复失败」 | 已守（`importCorruption.spec` 183–318） |
+| 10 | 导入删除坏档备份 `corrupt.*` | `utils/storage.ts:165-185,919-967`、`SettingsView.vue:336-345` | 设置页提示「损坏的原档没有删除，仍在本机…可在此导入恢复」；导入成功 `clearOwnedSaveKeys` 一并删掉 `corrupt.*` 与 `xuanshu.notice.corrupt` | **真缺陷 D7**（承诺冲突） |
+| 11 | 只读页导入 / 重置入口 | `SettingsView.vue:355-375,834-855`、`core/save.ts:283-299`、`utils/storage.ts:165-185,919-923` | 只读页仍可点导入/重置并打开确认；确认后由 `assertWritable` / `clearAllSave` 拦下，不落盘，回执已按只读/写锁区分 | 已守（无破坏）+ **边界 B2**（不置灰、可点后拒） |
+| 12 | 重置确认：二次确认、取消、Esc/背景 | `SettingsView.vue:513-556,797-855`、`BaseModal.vue`、`ui/resetConfirmGuard.spec` | 按钮只开框；「再想想」/关闭/背景/Esc 走 `closeReset` → 恢复引擎；损失清单现取世数/境界/道果 | 已守（既有判据绿） |
+| 13 | 重置键域与保留的设备偏好 | `utils/storage.ts:100-112,969-987`（探针 P-S2） | `clearAllSave` 清 `xuanshu.*`、`yunyin.*`、`corrupt.*`、`xuanshu.notice.corrupt` 与 `settings`；只留 `xuanshu.boot-theme`、`xuanshu.swSeenVersion` 与同源他人键 | 已守；`settings` 随档清空见 **B1** |
+| 14 | 重置失败回滚与回执 | `utils/storage.ts:165-185,969-987`、`SettingsView.vue:844-855` | removeItem 失败会回滚（第九轮 D4 已修）；但「removeItem 失败 + 回滚 setItem 也被拒」时 `restoreOwnedSaveKeys` 结果被忽略，返回 false 仍 toast「清档没有执行」 | **真缺陷 D8**（残余） |
+| 15 | 写盘失败提示与自动重试 | `utils/storage.ts:391-435`、`SettingsView.vue:324-329,683-730`、`saveFailureNotice.spec` | `subscribeSaveWriteFailure` 翻转时 App toast、设置页常驻警告；失败片留队列并 5s 重试，成功清警告 | 已守 |
+| 16 | 启动坏片提示与「知道了」 | `main.ts:83-89`、`SettingsView.vue:336-353,686-697`、`audit10Residual.spec:84-119` | 坏片提示跨重启保留（B12 已修）；点「知道了」清 `ui.corruptedNotice` 与持久键，原档保留 | 已守（`game` 坏片时设置页不可达仍是 B38/B12 既有边界） |
+| 17 | 欢迎页导入失败/成功 | `WelcomeView.vue:190-224`、`core/save.ts:323-330` | `onerror` 有 toast；无效档恢复；成功共享 `finishSaveImport`；不设暂停泄漏 | 已守（`lifecycleAuditResidual.spec`） |
+| 18 | 离线时长 / 上限 / 超限说明 | `core/offline.ts:154-242`、`stores/dongfu.ts:70-72`、`OfflineRewardDialog.vue:12-23` | `dtSec` 显示实际离府；`settleSec=min(dtSec,寿元)`；`planIdle` 按洞府 `offlineCapHours` 截；`capped`/`cappedSeconds`/notes 同源；短离也报 9 折 | 已守（见 P-W 探针与 `offlineCap.spec`） |
+| 19 | 离线上限跨世界 | `stores/dongfu.ts:70-72`、`core/offline.ts:209-214`、`HomeView.vue:508`、`DongfuView.vue:149,377-378` | 上限只读洞府 `mansion` 档位；4 界域（major 0/9/14/18）洞府 2 级 30h 缺席实测 `cappedSeconds` 均为 86400 | 已守（P-W 探针） |
+| 20 | 离线归来数值差额 | `core/offline.ts:270-350,883-909`、`offlineLedger.spec`（7 条） | `exp/stone/qi/herb/ore/page/dust/wudao/age` 都是结算前后实差；封顶不改变「报实际差额」口径 | 已守（`offlineLedger.spec` 全绿） |
+| 21 | 离线普通战材料倍率 | `core/offline.ts:595-660` 对比 `core/loot.ts:452-460` | 在线 `dropEntriesFor` 的 herb/ore 已乘 `rewardMult`（commit `10729f7b`）；离线 herb/ore 仍为 `wins×1.0`、`wins×0.5`，不乘 `modeDef.rewardMult * regionEventReward` 且玄铁基数 0.5≠0.35×1.5 | **真缺陷 D1** |
+| 22 | 离线首领战 afterWin 账目 | `core/offline.ts:794-843`、`core/loot.ts:529-640` | 首领战走 `afterWin` 但离线只并入 `stone/exp/items/wudao`；`afterWin` 实际拿到的装备/回收尘未进 `equipment`、`recycledEquipment`、`recycledDust` | **真缺陷 D2** |
+| 23 | 离线会话「本次所得」 | `core/offline.ts:844-866`、`stores/adventure.ts:226-228`、`CombatPanel.vue:570-585`、`ui/adventureText.ts:46-58` | 在线 `exploration.ts:480` 写 `dustGain`；离线合并只写 stone/exp/item/wudao，漏 `dustGain` → 面板与收尾播报少报器灵尘 | **真缺陷 D3** |
+| 24 | 离线走满时长收尾 | `core/offline.ts:845-848` 对比 `core/exploration.ts:197-252` | 在线走满走 `stopExploration("complete")`：写 `lastTrip`、清 `pendingEventId`、播报；离线只 `setSession(null)+track('explores')+notes` | **真缺陷 D4** |
+| 25 | 满级后修为去向（熔真） | `core/loot.ts:550`、`core/eventEngine.ts:316`、`core/suppress.ts:473`（基线）对比 `stores/apexCultivation.ts:34-49`、`design.md:911` | 设计称「在线心跳/离线折算/逐场历练」统一 `routeCultGain`；基线 `afterWin`/际遇/镇压仍 `player.gainExp`；离线归来 summary 会同时出现 `修为 +X` 与「余修尽数熔作道源」 | **真缺陷 D5**（已报 Lead；工作区已修，复验见 §一百二十五） |
+| 26 | 离线战后计数 `battles` | `core/offline.ts:688-689,817-818` 对比 `core/exploration.ts:450` | 在线每场（含首领）先 `track("battles")`；离线首领胜只记 `kills`/`bossKills`，首领败无任何 track → 成就「百战磨锋」少算 | **真缺陷 D6** |
+| 27 | 离线事件封顶/闭合 | `core/offline.ts:513-526,764-785`、`offlineModeReward.spec:165-180` | events 上限 40，超出落回 battles；winRate=0 时 events=0、battles=encounters；遭遇=事+战闭合 | 已守 |
+| 28 | 离线特殊状态与 `offlineScope` | `core/offline.ts:153-188,870-917`、`offlineScope.spec` | 在途秘境/远征/道侣/器魂不动；寿元截断与判死；过期 buff 剪枝并点名；在途内容有说明 | 已守（既有判据全绿） |
+| 29 | 离线事件/首领/宿敌/连胜/道侣等战后语义 | `core/offline.ts:463-481,688-761,817-841`、`offlineParity.spec`、`offlineModeReward.spec` | 图鉴/区域统计/镇压/连胜赏格/宿敌/雪耻/丹药法宝/道侣机会与在线同源 | 已守（10 条 parity + modeReward 绿） |
+| 30 | 离线归来卷轴行与差额同源 | `OfflineRewardDialog.vue:205-313`、`offlineEventTier/offlineExpProgress/offlineQualitySeal/offlineScene.spec` | 修为/道源/灵石/灵气/灵草/玄铁/残页/悟道/器灵尘/回收/寿元/战斗/首领/际遇行读 summary 字段；寿元与顶栏同尺；装备盖品阶章；卷尾地点由 core 给 | 已守（除 D2 漏列的装备/回收源数据） |
+| 31 | 离线回执生命周期 | `stores/ui.ts:34`、`OfflineRewardDialog.vue:315-316`、`core/reincarnation.ts:450-452`、`audit10Residual.spec:27-45` | 「收下」清 `ui.offlineSummary`；转世清旧世回执；暂停/重载不重复结算 | 已守（第十轮 D2 修复复核） |
+| 32 | 离线结算防重复与寿尽截断 | `core/offline.ts:154-172,952-959`、`offlineLedger.spec:216-241`、`offlineCap.spec:362-430` | 结算即盖章；第二次只算增量；寿尽窗口截到寿元终点，灵气/修为仍全额（到银行顶为止） | 已守 |
+| 33 | 离线结算的时钟回拨与跨启动 | `core/offline.ts:154-155`、`core/engine.ts:68-72,200-222`、`offlineClockSkew.spec` | 未来 `lastActiveAt` 返回 null 不产出；回拨提示；结算后拉回现在；引擎 tick 墙钟回拨重设基准 | 已守 |
+
+## 一百二十一、真缺陷（D1–D9，基线实测）
+
+### 121.1 D1 离线普通战：灵草/玄铁完全不乘模式与区域事件倍率，玄铁基数仍为旧值 0.5
+
+**对账。** 在线 `core/loot.ts:452-460` 的 `dropEntriesFor` 已在 commit `10729f7b`
+把 `rewardMult` 乘进 herb/ore：
+
+```text
+herb: chance 0.5 × rewardMult × bias，count 1..3（期望 1.0 × rewardMult/场）
+ore : chance 0.35 × rewardMult × bias，count 1..2（期望 0.525 × rewardMult/场）
+```
+
+而离线普通战 `core/offline.ts:643-644` 仍是：
+
+```ts
+const herbGain = Math.round(wins * 1.0 * doubleMult * biasChanceMult(bias, "herb"));
+const oreGain  = Math.round(wins * 0.5 * doubleMult * biasChanceMult(bias, "ore"));
+```
+
+同段上一行 `stoneBase`、`pageBase`、`equipBase` 都乘了 `modeDef.rewardMult * regionEventReward`，
+战神 `afterWin` 也把 `modeDef.rewardMult * OFFLINE_BOSS_REWARD_MULT * regionEventReward` 传进去；
+唯独普通战的 herb/ore 两行没跟上。玄铁基数 0.5 也低于在线 `0.35 × 1.5 = 0.525`；
+灵草在高档位还少了在线概率钳制（长线 ×2.4 时在线为 0.5×2.4 钳到 1、期望 2.0/场）。
+
+**实测（P-R1，真 Pinia，mock `exploreEventChance=0`、`sampleWinRateRaw=0.5`，270 胜，清掉首领隔离普通战）。**
+
+```text
+模式        灵草 玄铁 残页 灵石(倍率对照)   在线期望/场(herb,ore,page)  期望战斗总量(270 胜)
+normal      280  135  49   95111.24        1.0   / 0.525 / 0.18         270 / 141.75 / 48.6
+deep×1.4    280  135  68   96407.24        1.4   / 0.735 / 0.252        378 / 198.45 / 68.0
+prolonged×2.4 280 135 117  99647.24        2.0   / 1.26  / 0.432        540 / 340.2 / 116.6
+妖潮×1.2    280  135  58   95759.24        1.2   / 0.63  / 0.216        324 / 170.1 / 58.3
+```
+
+注：灵草含主线任务一次性 +10（四组相同），故实测 280 中战斗部分恒为 270；残页/灵石随倍率正常放大。
+玄铁四组恒 135 对在线期望 141.75/198.45/340.2/170.1，既漏模式/事件倍率，也在基准档少 4.8%。
+离线 `setSession` 的本趟所得因此同样按缩小后的 herb/ore 记账。
+
+**影响。** 离线占本作最大时长；玩家选「收益 ×1.4 / ×1.9 / ×2.4」与踩中妖潮/古墓/商队后，
+在线打同样的场次多拿 30%~60% 的灵草/玄铁，离线这两项一分不多；同屏的「收益 ×N」与
+离线卷轴的灵草/玄铁/合计对不上。
+
+**修法建议（等 Lead 裁决）。** 离线普通战按在线 `dropEntriesFor` 的期望逐项计算：
+`herb = clamp(0.5*rewardMult*bias,0,1) × 2 × wins × doubleMult`、
+`ore = clamp(0.35*rewardMult*bias,0,1) × 1.5 × wins × doubleMult`，其中 `rewardMult = modeDef.rewardMult * regionEventReward`；
+更好的做法是把「单场期望」抽成与 `dropEntriesFor` 同源的纯函数，离线与 `expectedMaterialsPerBattle`
+共用，避免再出现第三份 0.5/1.0 字面量。补行为判据：deep/prolonged/妖潮下离线 herb/ore
+与 `dropEntriesFor` 期望同比例，旧实现必须红。
+
+### 121.2 D2 离线首领战走 `afterWin`，但装备清单与回收账没有并入归来 summary
+
+**对账。** 离线首领胜利 `core/offline.ts:807-816`：
+
+```ts
+const drops = afterWin(region, modeDef.rewardMult * OFFLINE_BOSS_REWARD_MULT * regionEventReward, true, currentWorldBias());
+trip.stone = add(trip.stone, drops.stone);
+trip.exp = add(trip.exp, drops.exp);
+trip.items += drops.items;
+trip.wudao += drops.wudao;
+```
+
+`afterWin` 内部会调 `acquireEquipment`（首领保底 1 件；可能入包或折算为尘+退石），
+返回 `{ lines, stone, exp, wudao, items, dust }`，**没有装备清单**；它只在内部把物品入包/化尘，
+既不写 `equipmentGained`，也不把 `drops.dust` 累加进 `recycled.dust`/`recycled.equipment`。
+普通战离线自己生成 6 件并逐件记入 `equipmentGained`，首领战却没有对应记账。
+
+**实测（P-R2，真 Pinia，mock `sampleWinRateRaw=0.5`、`resolveCombat` 恒胜、`exploreEventChance=0`，
+区域先记 10 胜、洞府 0 级、2h 挂机）。**
+
+```text
+入包对照（默认不自动回收）：行囊装备 0 → 7 件；summary.equipment 只列 6 件（全部 bagged）
+  首领战 bossBattles=1 / bossWins=1，确实发生且获胜；第 7 件就是首领战 afterWin 入包的装备
+全回收对照（smartKeep.enabled、全回收）：清掉首领对照组 recycledEquipment=84；
+  首领局 recycledEquipment 仍=84（应 85，少首领那 1 件）；
+  summary.recycledDust=321 而实际器灵尘总差额=406（差值除首领回收尘外还含任务/成就奖励尘）
+```
+
+**影响。** 归来卷轴「拾得装备 ×N」与装备列表会少掉离线首领战的入包装备；「回收装备 N 件 ·
+已折入器灵尘」会少算首领战的回收件（尤其是行囊满/开启智能收纳时，首领那件也化尘）。
+玩家随后打开行囊会看到多出一件，而卷轴没有它；`recycledEquipment` 与 `summary.dust` 的
+对账也在这一处断开。
+
+**修法建议（等 Lead 裁决）。** 让 `afterWin` 返回本场装备清单/回收明细（或让离线首领战
+复用普通战的生成-入库漏斗，并在 `afterWin` 输出 `equipment`/`recycledDust`/`recycledEquipment`），
+离线把 `drops.dust`、首领产物并入 `recycled` 与 `equipmentGained`；补判据：
+首领局 `summary.equipment` 包含首领入包件、`recycledEquipment` 比清首领对照多 1、
+`recycledDust` 含首领回收尘；旧实现必须红。
+
+### 121.3 D3 离线合并会话账漏 `dustGain`
+
+**对账。** 在线 `core/exploration.ts:480` 每场胜利写 `dustGain: s.dustGain + drops.dust`，
+`AdventureSession.dustGain` 注释（`types/index.ts:1263-1270`）明确「本场累计所得器灵尘—
+与悟道点同一条纪律：结束总结要报」，`CombatPanel.vue:570-590` 与
+`ui/adventureText.ts:46-58` 都从会话读。离线合并 `core/offline.ts:852-865`：
+
+```text
+wins / losses / events / stoneGain / expGain / itemGain / wudaoGain 都有，唯独没有 dustGain
+```
+
+**实测（P-R2b，真 Pinia，普通战 270 胜、不触发首领、不自动回收）：**
+
+```text
+summary.dust = 393（含任务/成就奖尘）  summary.recycledDust = 312
+adventure.session.dustGain = 0（整段离线器灵尘未进会话）
+session.itemGain = 30
+```
+
+**影响。** 玩家挂机回来继续这趟历练时，战局面板「本次所得」第三格（器灵尘）与收兵后的
+「上一程」结语（`sessionHaulText`）都少报离线期间折出的器灵尘；与在线同一条会话账不同源。
+
+**修法建议。** 离线 `trip` 增加 `dust`（普通战逐件回收尘 + 超额折算尘 + 事件/镇压回收尘 +
+首领 `drops.dust`），合并处补 `dustGain: current.dustGain + trip.dust`（若修 D2 则同一来源）；
+补判据：离线后 `session.dustGain` 等于离线期间实际增加的器灵尘（或至少 >0 且与 summary 同源），
+旧实现红。
+
+### 121.4 D4 离线走满时长没有走在线收尾链：`lastTrip` 不写、`pendingEventId` 可能残留
+
+**对账。** 在线 `core/exploration.ts:197-252` 的 `stopExploration("complete")` 会
+`setLastTrip({...})`、`setPendingEvent(null,0)`、`track("explores")` 并播报；`AdventureView.vue:55-90`
+的「上一程」回执卡读 `adventure.lastTrip`，注释写明「收兵/战败/走满时长之后留在这里」。
+离线 `core/offline.ts:845-848` 却只有：
+
+```ts
+if (simSec >= remainSec) {
+  adventure.setSession(null);
+  track("explores");
+  notes.push(`${region.name}之行圆满结束`);
+}
+```
+
+既没有写 `lastTrip`，也没有清 `pendingEventId`（当事件数为 0 时离线事件循环不执行，
+例如胜率为 0 的分支或 `events=0` 的短程；在线到点会先自动结清挂起事件再收尾）。
+
+**实测（P-R3，真 Pinia，session 1h 前开始/1h 前到期、挂机 2h、为隔离 mock `exploreEventChance=0` 并预置
+`pendingEventId="ev_spring"`）：**
+
+```text
+session = null
+lastTrip = null
+pendingEventId = "ev_spring"（仍挂着）
+summary.notes 含「青云山麓之行圆满结束」「修为已至圆满,可尝试突破」
+```
+
+**影响。** 离线走满一趟后，归来卷轴确实说「之行圆满结束」，但玩家关掉卷轴回到历练页，
+「上一程」一栏要么是更早的一程、要么为空——在线走满会留下完整结账回执。残留的
+`pendingEventId` 还会在重载后让 `EventDialog`（`open = def !== undefined`）在**没有会话**
+时重新弹出一桩早已结束的际遇，且 `tickExploration` 因没有 session 不会清理它。
+
+**修法建议。** 离线走满时复用共享收尾（或抽出 `finalizeTrip`）：先自动结清并清
+`pendingEventId`，再写 `lastTrip`（含本趟累计的胜/负/际遇/灵石/修为/悟道/拾获/器灵尘；
+注意 D3 修好后才有完整 dust 值），最后 `track("explores")` 并附 notes；补判据：
+离线走满后 `lastTrip !== null`、`pendingEventId === null`、`lastTrip.counted === true`，
+旧实现红。
+
+**工作区修复结果。** Lead 首次修复直接调 `stopExploration("complete")`，因未先把本段战果
+合并进 `adventure.session`，实测 `lastTrip` 写成全零回执（已报 Lead）；随后改为先合并会话
+再收尾，08:29 行为复核通过：`lastTrip={battles:300, record:"胜 150 场 · 负 150 场",
+haul:"得灵石 1,960、修为 221.8万、悟道点 18、拾获 19 件、器灵尘 209", counted:true}`，
+`pendingEventId=null`（见 §125.4）。
+
+### 121.5 D5 满级后战斗/际遇/镇压修为未走 `routeCultGain`（已报 Lead；工作区先修后回退）
+
+**对账（基线 `e5066f82`）。** 设计（`docs/design.md:911`）称满级之后「三处调用点（在线心跳、
+离线折算、逐场历练）统一换成 `routeCultGain`」；引擎心跳与离线普通战确实走了
+`routeCultGain`，但基线还有三段修为入口仍直接 `player.gainExp`：
+
+```text
+core/loot.ts:550        afterWin 的战斗修为（在线每场、离线首领战）
+core/eventEngine.ts:316 际遇 exp 效果（在线与离线自动结算）
+core/suppress.ts:473    守镇道韵修为
+```
+
+满级（`atMaxRealm`）时 `gainExp` 把修为加到已经到顶的 `player.exp` 上，不产生道源；
+离线归来同时出现「修为 +X」行和「修为已至大道尽头,余修尽数熔作道源」注脚
+（`offline.ts:914-915`），两本账打架。
+
+**实测（P-R4，真 Pinia，`player.major=20, sub=9, exp=expReq`）。**
+
+```text
+afterWin(普通战，基线): exp 110223924066274400000 → 110224644708800760000（+7.2e15）；daoSource 0 → 0
+满级离线 2h + 首领胜（基线）: summary.exp = {m:2.4707743760954415, e:15}
+  summary.daoSource = 6；notes 含「修为已至大道尽头,余修尽数熔作道源」
+  bossWins = 1；player.exp 110226394840650480000 > expReq 110223924066274400000
+```
+
+**Lead 修复与复验。** 写报告时工作区已有并发修改：`loot.ts`、`eventEngine.ts`、`suppress.ts`
+均改 import `routeCultGain` 并替换 `player.gainExp`（`git diff` 仅此 3 文件）。
+在并发修复的工作区重跑同一探针：
+
+```text
+afterWin 满级: exp 110223924066274400000 → 不变；daoAfter 0（本次不足一枚，余数留在 routeCultGain）
+满级离线首领战: summary.exp = {m:0,e:0}；summary.daoSource = 6；notes 仍准确
+```
+
+D5 修复行为有效。**但同时暴露一处门禁回归（已报 Lead）：** `src/core/layeringAudit.spec.ts`
+「import store 的处数不超过基线」报 `expected 164 to be less than or equal to 161`，
+新增的正是这 3 处 `@/stores/apexCultivation` import；`CORE_STORE_SITES` 基线或分层实现需由
+Lead 裁决（本任务未改）。其余复跑 `apexCultivation/loot/eventEngine/suppress/importCycles/
+offlineLedger/offlineParity` 142 条中 141 条通过（唯一失败即 layeringAudit）。
+
+**写入末尾状态（08:29 快照，见 §125.4）。** Lead 曾把 `CORE_STORE_SITES` 161→164 并新增
+`audit14Residual.spec.ts` 的 D5 段；但 08:27:44 前后 `loot.ts`/`eventEngine.ts`/`suppress.ts`
+与 `layeringAudit.spec.ts` 回到 HEAD 基线，08:28 Lead 又把 `audit14Residual.spec.ts` 的
+D5 段去掉（改为 D3/D4/D6/D7 4 条，当前绿）。当前工作区三处仍是 `player.gainExp`，D5 尚未
+恢复修复；基线判定与修复建议不变，最终由 Lead 收口。
+
+### 121.6 D6 离线首领战漏记 `track("battles")`
+
+**对账。** 在线 `core/exploration.ts:450` 的 `runBattle` 在胜负判断之前无条件
+`track("battles")`（首领也是同一路）；胜时 `track("kills")`，首领胜另 `track("bossKills")`。
+离线普通战 `offline.ts:688-689` 记 `kills`/`battles`，首领胜 `offline.ts:817-818` 只记
+`kills`/`bossKills`，首领败没有任何 track。于是成就「百战磨锋」（累计经历 100 次战斗，
+`data/achievements.ts:101`）与计数器 `battles` 少算每次离线首领战（无论胜败）。
+
+**实测（P-R2b，真 Pinia，普通 540 战 + 首领 1 战且胜）：**
+
+```text
+summary.battles=540, summary.bossBattles=1 → 应计 541 场
+quests.counters.battles=540（少 1）
+quests.counters.kills=271 = summary.wins 270 + summary.bossWins 1（kills 口径正确）
+```
+
+**修法建议。** 首领战（胜/败两臂）补 `track("battles")`；与在线 `runBattle` 同一条
+「每交一次手记一场」；判据断言离线含首领时 `counters.battles === summary.battles + summary.bossBattles`。
+
+### 121.7 D7 导入成功删掉 `corrupt.*` 坏档备份，与设置页「原档没有删除，仍在本机」冲突
+
+**对账。** `SettingsView.vue:336-345` 常驻提示明确写：
+
+```text
+「损坏的原档没有删除，仍在本机。备份键：corrupt.xuanshu.x；备份失败时仍在原键：
+xuanshu.x。…若手上还有导出的备份，可在此导入恢复。」
+```
+
+但 `applyImportPayload`（`utils/storage.ts:919-967`）成功路径走 `clearOwnedSaveKeys()`
+（`:165-185`），它通过 `isSaveOwnedKey` 把 `corrupt.*` 备份键与 `xuanshu.notice.corrupt`
+也认作本作键并删除；导入确认框（`SettingsView.vue:559-615`）只提「整体替换当前进度」，
+没有任何「损坏原档也会被清除」的提示。
+
+**实测（P-R5，纯函数 + 内存 localStorage）：**
+
+```text
+导入前键：corrupt.xuanshu.player="BROKEN-ORIGINAL", xuanshu.notice.corrupt='["player"]',
+          xuanshu.game, xuanshu.player, xuanshu.boot-theme, other.app.key
+importSaveText(有效备份) === null
+导入后键：xuanshu.game, xuanshu.player, xuanshu.boot-theme, other.app.key
+          （corrupt.xuanshu.player 与 xuanshu.notice.corrupt 都已消失）
+```
+
+**影响。** 玩家照提示在同一页点「导入恢复」，唯一保存损坏原文的 `corrupt.*` 会被一并删掉；
+若导入的备份恰好也缺 `player` 分片，原本还能手工找回的原始角色数据就此丢失。
+这与 `clearAllSave` 重置时的「彻底抹去」不同：重置文案明确承诺清掉一切；导入文案只承诺
+替换当前进度。
+
+**修法建议（等 Lead 裁决）。** 导入成功路径不删 `corrupt.*` 与 `xuanshu.notice.corrupt`
+（或将 `corrupt.` 排除出导入清理键域、仅随重置清理），或在导入确认框明确写出「损坏备份
+也会清除」并说明不可撤销；补判据：有 `corrupt.*` 时导入成功，坏档备份仍在、键提示仍可查；
+导入失败回滚仍原样。注意若保留 `corrupt.*`，`buildExportSnapshot` 的 B35 点名会继续生效。
+
+**工作区修复结果。** Lead 首次加了 `clearOwnedSaveKeys(true)` 但未同步
+`hasSaveKeyLeftover()`，导致有坏档备份时导入恒失败（已报 Lead）；随后把 `keepCorrupt`
+传进 leftover 检查，08:29 行为复核通过：带 `corrupt.xuanshu.player` 与
+`xuanshu.notice.corrupt` 的导入返回 null，坏档原文与提示键均保留、新档正常写入（见 §125.4）。
+
+### 121.8 D8 清档回滚也失败时，回执仍说「清档没有执行」
+
+**对账。** 第九轮 D4 已让 `clearOwnedSaveKeys`（`utils/storage.ts:165-185`）在删除失败时
+恢复已删分片；但第 183 行 `restoreOwnedSaveKeys(backup);` 的返回值被忽略，`clearAllSave`
+只得到 `false`。`SettingsView.vue:844-855` 在 `resetGame()` 为 false 时弹出：
+
+```text
+本页只读 —— 清档没有执行,请回到另一处操作。 / 清档没有执行 —— 浏览器拒绝改动存档。请刷新后重试。
+```
+
+对照导入失败（`storage.ts:955-965`）会区分「原存档已保留」与「且原存档恢复失败；请勿刷新
+页面，先尝试导出备份」。
+
+**实测（P-R6，内存 localStorage：`removeItem(game)` 抛错触发回滚、`setItem(player)` 同时被拒）：**
+
+```text
+clearAllSave() === false
+盘上 gameKey="game-old"，playerKey=null（回滚没写回，player 分片真的丢了）
+```
+
+**影响。** 两个存储故障同时发生时，盘上已丢分片，但回执告诉玩家「清档没有执行」，玩家
+可能继续在该页操作或按提示刷新，失去「先尝试导出备份」的机会。概率低但属于不可逆动作的
+错误回执。
+
+**修法建议。** 让 `clearOwnedSaveKeys` 把「回滚成功 / 回滚失败」作为两种结果回传，或让
+`clearAllSave` 返回区分值；`SettingsView.confirmReset` 在恢复失败时给与导入同族的
+「清档失败且旧档恢复失败；请勿刷新，先尝试导出备份」回执。补判据覆盖三种：正常清档成功、
+单次删除失败且回滚成功、删除+回滚双失败（文案必须区分）。
+
+### 121.9 D9 只读页：导出成功 / 打开重置框，触发「只读 —— 这一步没有保存」误报
+
+**对账。** 只读页（多标签后来者）`writesBlocked=true`，App 的 `onBlockedSaveWrite`
+（`App.vue:413-419`）会 toast「本页只读 —— 这一步没有保存,换到另一处继续吧」。
+但有两处只读页的正常动作会改内存里的持久化 store，误触发这条通报：
+
+```text
+SettingsView.vue:822-829 onExport: 导出成功返回 null 后 `settings.lastExportAt = Date.now()`
+  → settings 分片 persist → THROTTLED_STORAGE.setItem → writesBlocked → announceBlockedWrite
+SettingsView.vue:809-813,834-837 syncEnginePause: openReset / onFilePicked 里 engine.pause()
+  → engine.ts:354-360 useGameStore().stampActive(now) → game 分片 persist → 拦写 → 通报
+```
+
+玩家只是导出（读操作、已成功）或点开重置/导入确认框（尚未确认），就收到「这一步没有保存」；
+与导出成功 toast、只读页常驻横幅同时出现，容易让玩家以为导出失败或操作被拒绝。
+
+**实测（P-R7，真 Pinia + 真 persistedstate + `blockSaveWrites()`，`onBlockedSaveWrite` 记录）：**
+
+```text
+settings.lastExportAt = Date.now() 后 → ["xuanshu.settings"]
+engine.pause() 后（5s 通报窗口之后）→ ["xuanshu.settings", "xuanshu.game"]
+```
+
+**修法建议。** 只读页（`saveReader`）的导出不写 `lastExportAt`（或用 `withBlockedSaveNoticeMuted`
+只静默这一次记账）；`SettingsView` 的 `openReset` / `onFilePicked` 在只读页不暂停引擎
+（只读页本来不启动心跳，暂停只会 stamp 内存状态并误报），或给只读页的暂停加不落盘/不通报
+路径。补判据：只读页导出与打开确认框不得触发 `onBlockedSaveWrite`。
+
+## 一百二十二、新登记边界与观察（B1–B5）
+
+### 122.1 B1 重置清掉 `settings` 分片（主题 / 音量 / 触感 / 智能收纳 / 隐私同意），但损失清单未提
+
+`P-S2` 实测 `clearAllSave` 后仅剩 `other.app.key`、`xuanshu.boot-theme`、`xuanshu.swSeenVersion`；
+`xuanshu.settings`（保存 `theme/musicOn/musicVol/sfxOn/sfxVol/hapticsOn/reduceMotion/dndEvents/
+decomposeRanks/smartKeep/privacyAccepted/lastExportAt/installNoticeDismissed`）随档清空。
+设备偏好只有 `xuanshu.boot-theme`（首帧主题锁）与 `xuanshu.swSeenVersion`（更新提示记账）
+两条按 `APP_PREFERENCE_KEYS` 保留（`utils/storage.ts:100-112`，第十二轮 B1 修复）。
+重置确认框（`SettingsView.vue:529-549`）的「这一按会抹掉」只列已历世数 / 此世境界 /
+随魂道果；正文「本机的一切修行痕迹」也没提设置会回默认。
+若 `settings` 属于随存档导出/导入的数据（`PERSISTED_STORES` 含 `settings`），清掉可自洽；
+但玩家把音量/主题/减少动效当「设备偏好」时会在重置后突然回到默认。建议要么把 `settings`
+从重置清理中排除（保留设备偏好，仅重置进度），要么在弹窗/文案点明「设置也会回默认」，
+由产品裁决；本轮未改。
+
+### 122.2 B2 只读页的导入 / 重置入口不置灰，失败要等确认后才说
+
+`SettingsView.vue:355-375` 两个按钮在 `saveReader` 下均可点：点「清空存档」会先打开带损失
+清单的确认框，点「道心已决」后才 toast 失败（`confirmReset` 的只读分支）；导入则要选完
+文件、打开确认框、点「用这份替换」后才由 `assertWritable` 拦截。没有数据破坏（基线第九轮
+D4 已修回执），但玩家在只读页要经历完整确认流程才知不可执行；并且打开确认框本身会触发
+D9 的误报。建议在只读页把这两个按钮置灰并在旁边/弹窗内说明「本页只读，清档/导入请到
+写者页」，或至少在面板内联显示只读原因。
+
+### 122.3 B3 导入成功后首帧仍按旧 `xuanshu.boot-theme` 着色一帧
+
+`xuanshu.boot-theme` 是设备偏好键，导入成功不删除（`APP_PREFERENCE_KEYS`）；重载后
+`index.html:25-28` 先按旧值画首帧，随后 `App.vue:313-318` 的 `applyTheme(settings.theme)`
+用导入档里的 `settings` 覆盖并同步该键。若导入的是另一台设备/另一主题的备份，首帧会
+短暂使用旧主题（随后纠正），与 B1 修复（不再清键）相关。低危，建议在导入成功后
+按导入备份的 `settings.theme` 预同步 boot 键，或接受这一帧。
+
+### 122.4 B4 镇压收益豁免离线 9 折，但总括口径未区分
+
+`core/offline.ts:356-360` 明写「镇压区域被动收益（豁免离线效率折扣，是统治该区域的补偿；
+但仍受洞府离线上限约束）」，`suppress.ts` 以 `capSec`（非 `effSec`）结算；而离线归来
+短离/封顶 note 与洞府页（`DongfuView.vue:170-174`）总括为「材料、钻研与历练按 9 折挂机」。
+镇压物产/灵石实际不打折，仅当 `suppressYield.stone` 非零时单独以「镇压诸域仍有余韵」
+出现，未说免折。若这是有意设计（代码注释如此），建议在总括句或该行补半句「镇压收益
+免折」；否则 9 折口径与结算分叉。属文案/披露口径，未改产品。
+
+### 122.5 B5 `savePlatform.ts` 文件头返回语义注释与实现反向（注释）
+
+`core/savePlatform.ts:28` 注释写「成功返回提示,失败返回 null」，实际与全部调用方/判据
+（`savePlatformClipboard.spec`、`savePlatform.spec`）是「成功返回 `null`，失败/需提示
+返回字符串」。只影响读码，不影响运行；建议顺手改正注释。
+
+## 一百二十三、误报排除 / 已守复核
+
+1. **导入预检与真实导入同源。** `inspectImportText` / `importRejectReason` /
+   `validateImportPayload` 共用同一道「本作标识 + version + data.game 对象 + player 允许
+   null/缺失」；`importCorruption.spec` 的 4 个拒收样例中 inspect 均返回 null；缺 player
+   仍开框、点名但不禁用；`player=5` 置 critical；`tooNew` 置灰。`P-R5` 的导入成功即从
+   此同源校验放行，非误报。
+2. **导入原子回滚。** 清不干净 / 逐片写入失败都恢复旧档、待写队列与写失败状态
+   （`importCorruption.spec:183-318` 全绿）；与 D8 的清档残余不同，导入失败文案区分
+   是否恢复成功，已守。
+3. **导入成功收尾唯一出口。** 设置页与欢迎页都只调 `finishSaveImport`（`core/save.ts:323-330`）：
+   notify → `sealStorageWrites` → 800ms `reloadGame`；没有第二份编排（`importCorruption.spec:424-447`）。
+4. **导入后设置/主题/音频/新得。** 重载后 Pinia 从导入分片水合；`App` 的 theme/audio watch
+   immediate 应用导入偏好；`settings.sanitize` 由 `engine.start` 修坏值；`inventory.seenUids/
+   seenSeeded`、`quests.collectedAt/lastCollectionViewAt` 随存档恢复，旧档缺失由 sanitize 播种，
+   不制造满屏假「新」。只有 B3 的首帧旧主题一闪。
+5. **导出成功/缺片/剪贴板语义。** 真下载返回 null 才记 `lastExportAt`；仅剪贴板/两路都不通
+   返回提示不记账；缺片返回「不完整」提示且不记时间戳——这是 `savePlatformClipboard.spec`
+   与设计明确的有意口径（本可另议是否记部分导出，非缺陷）。
+6. **B35 坏片导出点名。** `corrupt.xuanshu.*` 存在即进 `skipped`，即使主键已写回默认/新档；
+   `startupChainFuzz.spec.ts:437-495` 有意钉住「原始内容不在备份里」；不是本轮缺陷。
+7. **清档键域与安全边界。** `clearAllSave` 不调用 `localStorage.clear()`（不误伤同源其他
+   应用键）；同时清 `yunyin.*` 旧前缀、`corrupt.*` 坏档备份、`xuanshu.notice.corrupt`；
+   保留 `xuanshu.boot-theme`/`xuanshu.swSeenVersion`；待写队列只在清干净后丢弃，失败不动
+   队列（`P-S2` 与 `clearSave.spec`/`savePersistence.spec` 一致）。`settings` 随档清空见 B1。
+8. **重置二次确认与取消路径。** 触发按钮只开框；「再想想」/关闭/背景/Esc/安卓返回都经
+   `closeReset` 恢复引擎；损失清单从 `player.reincarnation.count/realmName/daoFruit` 现取；
+   `resetConfirmGuard`、`resetDisclosure`、`resetShowsLoss` 全绿；只读页确认不落盘（D9 仅误报）。
+9. **写盘失败提示与自动重试。** `flushSaveWrites` 失败留队列、置 `writeFailure`、5s 后重试；
+   成功清状态；App 与设置页各自订阅并在状态翻转时提示/消失；`saveFailureNotice.spec` 绿。
+   设置页 `saveFailed` 初值读 `saveWriteFailure()`，覆盖订阅晚于启动失败的情况。
+10. **离线归来差额台账。** `offlineLedger.spec` 7 条全绿：`qi/herb/ore/page/dust/wudao/age`
+    均是结算前后实差；封顶时仍报实际差额；寿元流逝/剩余与顶栏共用 `yearsShown/lifespanPair`；
+    连续结算只算增量且盖章幂等（`offlineFuzz.spec` 3 条含 120 组随机状态）。
+11. **离线上限与跨世界。** 上限由 `dongfu.offlineCapHours` 单源；`planIdle` 的
+    `cappedMs/effectiveMs/overflowMs` 分成时长、9 折、超出三笔；`summary.capped` 与
+    `notes` 的 overflow 同口径；`HomeView`/`DongfuView`/卷轴同读该源。`P-W` 4 个界域起点
+    （major 0/9/14/18）×洞府 2 级×30h 缺席 `cappedSeconds` 全为 86400，跨世界无分叉。
+    短离 9 折说明也在（`offlineCap.spec` 第 3 条）；镇压免折披露见 B4。
+12. **离线事件封顶与闭合。** `events = min(round(encounters×chance),40)`，`battles=max(0,
+    encounters-events)`；winRate=0 时 `events=0, battles=encounters`；遭遇=事+战不丢场；
+    在线/离线/出行窗共用 `exploreEventChance`（古墓 `eventMult` 已接，第十三轮 B1）。
+    `offlineModeReward.spec` 5 条与 `offlineParity.spec` 10 条全绿。
+13. **离线作用域 / 寿尽 / 时钟 / 可胜性。** `offlineScope.spec`（在途秘境/远征/道侣/器魂不动）、
+    `offlineClockSkew.spec`（未来时间与回拨无收益）、`offlineWinnableLoot.spec`（打不过
+    零胜零高阶掉落、打得过正常）、`offlineCap.spec` 的寿尽截断/灵气全额外额/充盈分段均绿。
+    `offlineWinnableLoot` 的“打不过”分支为 `events=0`，因此 D4 的 pendingEvent 残留也更容易
+    在那条路出现（见 D4）。
+
+## 一百二十四、可执行最小复现
+
+以下探针均在基线 `e5066f82` 用临时 spec 实跑并已删除（未保留临时文件）；将片段落到
+临时探针（已删）后执行 `vp test run <临时 spec>` 即可复现。
+Failing 断言即缺陷读数；P-R4 在 Lead 并发修复后的读数见 §121.5。
+
+### 124.1 R1（D1）：离线普通战灵草/玄铁不吃模式/区域事件倍率（真 Pinia）
+
+```ts
+import { describe, expect, it, vi } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { settleOffline } from "./offline";
+import { useGameStore } from "@/stores/game";
+import { usePlayerStore } from "@/stores/player";
+import { useAdventureStore } from "@/stores/adventure";
+import { useResourcesStore } from "@/stores/resources";
+import { gn } from "@/utils/gnum";
+
+vi.mock("./exploration", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./exploration")>()),
+  exploreEventChance: () => 0,
+}));
+vi.mock("./combat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./combat")>()),
+  sampleWinRateRaw: () => 0.5,
+  resolveCombat: () => ({ win: true, rounds: 4, playerHpPct: 0.8, log: [] }) as never,
+}));
+
+const HOUR = 3600_000;
+function run(mode: "normal" | "deep" | "prolonged", eventId?: "yaochao") {
+  setActivePinia(createPinia());
+  const now = Date.now();
+  const g = useGameStore(), p = usePlayerStore(), a = useAdventureStore(), r = useResourcesStore();
+  g.markStarted(); g.lastActiveAt = now - 2 * HOUR; g.totalPlaySec = 3600;
+  p.major = 4; p.sub = 0; p.age = 100;
+  a.markCleared("qingyun"); // 清掉首领，隔离普通战
+  if (eventId) p.regionEvent = { regionId: "qingyun", eventId, endsAt: now + 10 * HOUR };
+  a.setSession({
+    regionId: "qingyun", mode, startedAt: now - 2 * HOUR, endsAt: now + 10 * HOUR,
+    nextBattleAt: 0, wins: 0, losses: 0, events: 0, stoneGain: gn(0), expGain: gn(0),
+    itemGain: 0, wudaoGain: 0, dustGain: 0,
+  });
+  const before = { herb: r.herb, ore: r.ore, page: r.page };
+  const s = settleOffline(now)!;
+  return { wins: s.wins, herb: r.herb - before.herb, ore: r.ore - before.ore, page: r.page - before.page };
+}
+// 基线：normal/deep/prolonged/yaochao 的 herb 全 280、ore 全 135；page 49/68/117/58
+it("D1 deep/prolonged/妖潮均应放大灵草与玄铁", () => {
+  const n = run("normal"), d = run("deep"), l = run("prolonged"), e = run("normal", "yaochao");
+  expect(d.herb, "deep 灵草").toBeGreaterThan(n.herb);        // 基线失败：280 vs 280
+  expect(d.ore, "deep 玄铁").toBeGreaterThan(n.ore);          // 基线失败：135 vs 135
+  expect(l.ore, "prolonged 玄铁").toBeGreaterThan(n.ore);
+  expect(e.ore, "妖潮 玄铁").toBeGreaterThan(n.ore);
+});
+```
+
+### 124.2 R2（D2 + D3 + D6）：离线首领战与普通战的归来账遗漏（真 Pinia）
+
+```ts
+// 沿用 R1 的 mock 与 setup；不 markCleared，预先 a.addRegionWins("qingyun", 10) 使首领到期
+function setupBoss(smartKeep = false) {
+  setActivePinia(createPinia());
+  const now = Date.now();
+  const g = useGameStore(), p = usePlayerStore(), a = useAdventureStore();
+  const r = useResourcesStore(), inv = useInventoryStore(), q = useQuestsStore(), st = useSettingsStore();
+  g.markStarted(); g.lastActiveAt = now - 2 * HOUR; g.totalPlaySec = 3600;
+  p.major = 4; p.sub = 0; p.age = 100;
+  a.addRegionWins("qingyun", 10);
+  if (smartKeep) st.smartKeep = { ...st.smartKeep, enabled: true, minQuality: 8, minTier: 0,
+    junkBelowLine: false, keepCoreAffix: false, keepComboPiece: false, keepPerfectRolls: false, keepSetPiece: false };
+  a.setSession({ regionId: "qingyun", mode: "normal", startedAt: now - 2 * HOUR, endsAt: now + 10 * HOUR,
+    nextBattleAt: 0, wins: 0, losses: 0, events: 0, stoneGain: gn(0), expGain: gn(0),
+    itemGain: 0, wudaoGain: 0, dustGain: 0 });
+  const beforeItems = inv.items.length;
+  const s = settleOffline(now)!;
+  return { s, inv, q, a, r, itemsDelta: inv.items.length - beforeItems };
+}
+it("D2/D3/D6", () => {
+  const { s, inv, q, a, itemsDelta } = setupBoss();
+  expect(s.bossWins).toBe(1);
+  expect(itemsDelta).toBe(7);                              // 6 普通 + 1 首领入包
+  expect(s.equipment.filter((e) => !e.recycled).length).toBe(itemsDelta); // 基线：6 !== 7
+  expect(s.equipment.length).toBe(itemsDelta);             // 基线：6 !== 7
+  expect(a.session!.dustGain).toBeGreaterThan(0);          // 基线：0（summary.dust=393）
+  expect(q.counters.battles ?? 0).toBe(s.battles + s.bossBattles); // 基线：540 !== 541
+  // D3 回执：CombatPanel 读 session.dustGain，收尾读 sessionHaulText(...dustGain)
+});
+```
+
+（D2 回收部分可加 `setupBoss(true)` 与 `markCleared` 对照：`recycledEquipment` 84 vs 84，应差 1；
+`P-R2` 读数见 §121.2。）
+
+### 124.3 R3（D4）：离线走满时长 `lastTrip=null`、`pendingEventId` 残留（真 Pinia）
+
+```ts
+// 沿用 R1 的 mock；session 1h 前到期、挂机 2h、预置待决际遇
+it("D4", () => {
+  setActivePinia(createPinia());
+  const now = Date.now();
+  const g = useGameStore(), p = usePlayerStore(), a = useAdventureStore();
+  g.markStarted(); g.lastActiveAt = now - 2 * HOUR; p.major = 4; p.sub = 0; p.age = 100;
+  a.setSession({ regionId: "qingyun", mode: "normal", startedAt: now - 2 * HOUR,
+    endsAt: now - HOUR, nextBattleAt: 0, wins: 0, losses: 0, events: 0,
+    stoneGain: gn(0), expGain: gn(0), itemGain: 0, wudaoGain: 0, dustGain: 0 });
+  a.setPendingEvent("ev_spring", now - 5000);
+  const s = settleOffline(now)!;
+  expect(s.notes.join("\n")).toContain("之行圆满结束");
+  expect(a.session).toBeNull();
+  expect(a.lastTrip).not.toBeNull();        // 基线失败：null（在线走满会写）
+  expect(a.pendingEventId).toBeNull();      // 基线失败：仍为 "ev_spring"
+});
+```
+
+### 124.4 R4（D5）：满级 `afterWin` 的 exp 未走熔真（纯 Pinia / 现已修复）
+
+```ts
+import { afterWin } from "./loot";
+import { useEndgameStore } from "@/stores/endgame";
+import { toNum } from "@/utils/gnum";
+it("D5", () => {
+  setActivePinia(createPinia());
+  const p = usePlayerStore(), e = useEndgameStore();
+  p.major = 20; p.sub = 9; p.age = 100; p.exp = { ...p.expReq };
+  const before = { exp: toNum(p.exp), dao: e.daoSource };
+  afterWin(REGIONS[0]!, 1, false, undefined);
+  // 基线：exp 增加 7.2e15，dao 不变；修复后：exp 不变、dao/routeCultGain 余数累积
+  expect(toNum(p.exp)).toBe(before.exp);
+  expect(e.daoSource).toBeGreaterThanOrEqual(before.dao);
+});
+```
+
+（离线满级首领战：`summary.exp` 基线 `{m:2.47,e:15}` / 修复后 0；`summary.daoSource=6`，
+注脚仍含「余修尽数熔作道源」。完整 setup 见 §124.3 的 `setupBoss` + `major=20,sub=9,exp=expReq`。）
+
+### 124.5 R5（D7）：导入成功删除 `corrupt.*` 与坏档提示键（纯函数 + 内存 localStorage）
+
+```ts
+function memDisk() {
+  const d = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => d.get(k) ?? null,
+    setItem: (k: string, v: string) => void d.set(k, v),
+    removeItem: (k: string) => void d.delete(k),
+    key: (i: number) => [...d.keys()][i] ?? null,
+    get length() { return d.size; },
+    clear: () => d.clear(),
+  });
+  return d;
+}
+it("D7", () => {
+  const d = memDisk();
+  d.set("xuanshu.game", JSON.stringify({ started: true }));
+  d.set("xuanshu.player", JSON.stringify({ name: "旧", major: 2 }));
+  d.set("corrupt.xuanshu.player", "BROKEN-ORIGINAL");
+  d.set("xuanshu.notice.corrupt", JSON.stringify(["player"]));
+  d.set("xuanshu.boot-theme", "dark");
+  const backup = JSON.stringify({ game: "xuanshu", version: 2, exportedAt: 1,
+    data: { game: { started: true }, player: { name: "备份", major: 3, sub: 0 } } });
+  expect(importSaveText(backup)).toBeNull();
+  expect(d.has("corrupt.xuanshu.player")).toBe(true);       // 基线失败：false
+  expect(d.has("xuanshu.notice.corrupt")).toBe(true);       // 基线失败：false
+});
+```
+
+### 124.6 R6（D8）：清档+回滚双失败（纯函数）
+
+```ts
+it("D8", () => {
+  const d = new Map([["xuanshu.game", "game-old"], ["xuanshu.player", "player-old"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => d.get(k) ?? null,
+    setItem: (k: string, v: string) => { if (k === "xuanshu.player") throw new Error("quota"); d.set(k, v); },
+    removeItem: (k: string) => { if (k === "xuanshu.game") throw new Error("denied"); d.delete(k); },
+    key: (i: number) => [...d.keys()][i] ?? null,
+    get length() { return d.size; },
+    clear: () => d.clear(),
+  });
+  expect(clearAllSave()).toBe(false);
+  expect(d.has("xuanshu.player")).toBe(false); // 盘上真的丢了；基线 UI 仍说「清档没有执行」
+});
+```
+
+### 124.7 R7（D9）：只读页导出/打开确认框的拦写通报（真 Pinia + 真持久化插件）
+
+```ts
+import { bootStores, installStorage } from "@/test/specKit";
+import { blockSaveWrites, onBlockedSaveWrite } from "@/utils/storage";
+import { useSettingsStore } from "@/stores/settings";
+import { engine } from "@/core/engine";
+it("D9", async () => {
+  installStorage();
+  bootStores();
+  blockSaveWrites();
+  const hits: string[] = [];
+  onBlockedSaveWrite((k) => hits.push(k));
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+  useSettingsStore().lastExportAt = Date.now();
+  await nextTick(); // 等 persistedstate $subscribe 微任务
+  expect(hits).toContain("xuanshu.settings"); // 基线：命中（只读页导出成功却报「这一步没有保存」）
+  vi.setSystemTime(new Date("2026-01-01T00:00:06Z"));
+  engine.pause(); // openReset/onFilePicked 的同一条路
+  await nextTick();
+  expect(hits).toContain("xuanshu.game");
+  engine.resume();
+  vi.useRealTimers();
+});
+```
+
+`P-S2` 重置键域与 `P-W` 跨世界上限的复现也已在 §121.7、§122.1、§123 中列出读数；
+两者为「已守」对照（`clearAllSave` 后仅剩 `other.app.key`、`xuanshu.boot-theme`、
+`xuanshu.swSeenVersion`；4 界域 30h 缺席 `cappedSeconds` 均 86400）。
+
+## 一百二十五、运行结果与范围证据
+
+### 125.1 本轮实际跑过的
+
+```text
+1) 临时探针 3 个（已删除，副本仅留在 /tmp 供本轮复核；仓库内无残留）：
+   vp test run <临时 spec>（离线 / 存档 / 只读三份，已删）
+   → Test Files 1 failed | 2 passed (3)，Tests 8 failed | 6 passed (14)
+     失败 8 条即 D1（2）/ D2（2）/ D3（2）/ D4（2 中 1 条 D4 的 afterWin 在基线失败、离线
+     同屏测试通过）/ D5（1）/ D6（1）；通过 6 条含 P-S2、P-W 与 D6 的 kills 对照
+   （D4 修复前的基线读数见 §121.5）
+2) 相关既有 spec 46 文件（列表见 §一百一十九）：
+   npx vp test run <46 files> → 46 passed / 387 tests passed，退出码 0
+3) 写入报告期间工作区出现 Lead 并发修复 D5（src/core/loot.ts、eventEngine.ts、suppress.ts），
+   复跑：
+   npx vp test run src/core/layeringAudit.spec.ts src/core/importCycles.spec.ts \
+     src/core/apexCultivation.spec.ts src/core/loot.spec.ts src/core/eventEngine.spec.ts \
+     src/core/suppress.spec.ts src/core/offlineLedger.spec.ts src/core/offlineParity.spec.ts
+   → 7 passed + 1 failed；142 tests 中 141 passed
+   - layeringAudit.spec.ts 失败：「import store 的处数不超过基线」expected 164 <= 161
+     （新增正是 D5 的 3 处 core→stores/apexCultivation import；已另行告知 Lead）
+   - D4 探针工作区复验：afterWin exp 不变；离线满级首领战 summary.exp=0、daoSource=6、
+     注脚与账一致
+4) 工作区并发修复的行为复核（临时探针 临时复核 spec（已删），已删）：
+   - 08:27 首轮复核发现 D4/D7 各一处回归（D4 lastTrip 全零回执；D7 有坏档备份时导入恒失败），
+     已先报 Lead（详见 §125.4）；
+   - 08:28–29 Lead 修正后最终复核（3 tests passed）：
+     D3 summary.dust=393 = session.dustGain=393；
+     D6 含首领局 counters.battles=541 = summary.battles 540 + bossBattles 1；
+     D4 lastTrip={battles:300, record:"胜 150 场 · 负 150 场",
+       haul:"得灵石 1,960、修为 221.8万、悟道点 18、拾获 19 件、器灵尘 209",
+       events:0, counted:true}，session=null，pendingEventId=null；
+     D7 带 corrupt.xuanshu.player + xuanshu.notice.corrupt 的导入返回 null，
+       两键原样保留，新档写入成功
+5) 最新工作区相关 spec 复跑（47 文件 = 基线 46 + 新增 `audit14Residual.spec.ts`）：
+   npx vp test run <47 files> → 47 passed / 391 tests passed，退出码 0
+6) 类型检查：npx vue-tsc -b → 退出码 0（基线与最新工作区均 0）
+7) 文档检查：本追加节写入后执行 npx rumdl check docs/verification/copy-vs-settlement.md
+   → 退出码 0（见收尾补记）
+```
+
+### 125.2 没跑的
+
+- 全量 `vp test`（只跑了相关 46 + 并发复验 8 个文件）、`vp check` 全仓门禁、`vp fmt --check`；
+- `vp build` / `layout-check` / `ui-smoke` / `offline-check` 真浏览器巡游（本轮未改产品 UI，
+  只做静态对账与临时 spec；真浏览器只读页的 D9 误报据真 Pinia + 真实 persistedstate 行为推演）；
+- 未对产品源码做故障注入或修复（D3/D4/D5/D6/D7 的并发修复与回退均为 Lead 所做，非本任务）；未提交 git。
+
+### 125.3 范围证据
+
+- 本任务唯一仓库改动：`docs/verification/copy-vs-settlement.md`（本追加节）。
+- 基线 HEAD `e5066f82`；审计开始 `git status --short` 为空。收尾时工作区另有 Lead 的
+  并发修改/回退（08:29 快照：`M src/core/offline.ts`、`M src/utils/storage.ts`、`M README.md`、
+  `M docs/development.md`、`M docs/verification/property-tests.md`、`M scripts/test-report.mjs`、
+  `?? src/core/audit14Residual.spec.ts`；本任务未触碰这些文件，唯一改动仍是本文件）。
+- 临时探针 spec 3 个（临时探针（已删）、
+  临时探针（已删）、临时探针（已删））均已删除（仅 /tmp 留有
+  运行副本，未入库）；复核用临时 spec 临时复核 spec（已删） 也已删除；
+  `.vitest/vitest-report.json` 为 vitest 副作用（未交付、未提交）。
+- 已查既有档案：本文件第九、十、十二、十三轮；`docs/verification/invariants.md`
+  B12/B22/B33/B35/B38；`docs/verification/property-tests.md` B35/B38；`docs/design.md`
+  8440-8670、13080-13110、911；`docs/development.md` 关于离线/清档/导入的既有轮次。
+  D1–D9、B1–B5 均未在既有报告里作为同一问题出现；B1/B3 属设备偏好与缓存边界，
+  D8 是第九轮 D4 回滚修复的残余，均已在条目中注明依据。
+
+### 125.4 工作区并发修复与复核观察（截至 08:29 的文件系统快照，可能继续变化）
+
+写入期间 Lead 依据本报告边修边改，工作区多次变化；以下是逐时实测，**不当作最终交付状态**：
+
+```text
+08:23:51  Lead 修 D5：loot/eventEngine/suppress 的 player.gainExp → routeCultGain
+          探针复验：满级 afterWin exp 不变；满级离线首领战 summary.exp=0、daoSource=6；
+          notes「余修尽数熔作道源」与账一致 → 行为有效
+08:24:22  layeringAudit.spec.ts 曾红：import store 处数 164 > 基线 161；随后 Lead 将
+          CORE_STORE_SITES 161→164 并加 audit14Residual.spec.ts（5 条源判据）
+08:25:02  Lead 修 D3/D4/D6（src/core/offline.ts）与 D7（src/utils/storage.ts）
+08:27:21  行为复核（当前工作区）：
+          D3 session.dustGain=393 = summary.dust=393 → 有效
+          D6 counters.battles=541 = summary.battles+bossBattles=541 → 有效
+          D4 lastTrip 现在不再是 null，但记成 {battles:0, record:"胜 0 场",
+             haul:"得灵石 0、修为 0", events:0}；summary 实际 wins=150/battles=300/
+             stone≈1.28e5/exp≈1.11e7/dust=227 → 回归（见下）
+          D7 带 corrupt.xuanshu.player 时 importSaveText 返回
+             「清空原存档失败,已回滚,原存档未改动」→ 回归（见下）
+08:27:44  src/core/loot.ts、eventEngine.ts、suppress.ts、layeringAudit.spec.ts 回到
+          HEAD 基线（git status 不再列出）；audit14Residual.spec.ts 仍未跟踪且当前跑红：
+          「loot.ts 仍直接 gainExp」（8 files passed / 1 failed，123/124 tests）
+08:28      Lead 回滚 audit14Residual 的 D5 段（改为 D3/D4/D6/D7 4 条），并修掉 D4/D7 回归：
+          - offline.ts 把「合并本段 session」提到 `if (simSec >= remainSec)` 之前，再调
+            stopExploration("complete")
+          - storage.ts 把 keepCorrupt 传进 hasSaveKeyLeftover(keepCorrupt)
+08:29      最新行为复核（3 tests passed，见 §125.1 第 4 条）：
+          D4 lastTrip 含 battles=300/胜 150 负 150/haul 含悟道·拾获·器灵尘；pending=null
+          D7 带 corrupt.* 导入成功且坏档保留；D3 dustGain=393；D6 首领计数 541
+          47 文件 391 tests 全绿；`audit14Residual.spec.ts`（4 条）绿
+```
+
+**D4 修复回归（历史记录：08:27 首轮修复，已报 Lead，08:28 已修正）。** `offline.ts` 走满分支曾直接
+`stopExploration("complete")`，但离线普通战/首领战的 `sessionWins/sessionLosses/events/trip`
+只累计在局部变量，**尚未写回 `adventure.session`**（合并逻辑只在 `else` 分支）：
+
+```text
+实测（session 1h 前到期、挂机 2h、清首领、mock 胜率 0.5）：
+summary: wins=150, battles=300, bossBattles=0, events=0, stone≈1.28e5, exp≈1.11e7, dust=227
+lastTrip: { battles:0, record:"胜 0 场", haul:"得灵石 0、修为 0", events:0, counted:true }
+```
+
+修前 `lastTrip=null`（D4 基线），修后多出一份「胜 0 场、得灵石 0、修为 0」的假回执——
+比原问题更误导。修法：走满分支先把本段 `sessionWins/sessionLosses/events/trip`（含
+`dustGain`）并入 `adventure.session`，再调 `stopExploration("complete")`；另需注意
+`stopExploration` 的 `notify("此行…圆满")` 会与归来卷轴同拍出现，产品是否接受要裁决。
+
+**D7 修复回归（历史记录：08:27 首轮修复，已报 Lead，08:28 已修正）。** `utils/storage.ts` 的
+`clearOwnedSaveKeys(true)` 过滤掉了 `corrupt.*`/`xuanshu.notice.corrupt` 的删除，但
+`hasSaveKeyLeftover()` 仍扫全部 owned keys，于是一旦本机有坏档备份，清空后必判「有残留」→
+`restoreOwnedSaveKeys(backup)` → 返回 `false`。实测：
+
+```text
+带 corrupt.xuanshu.player + xuanshu.notice.corrupt 时导入有效备份：
+importSaveText(...) === "清空原存档失败,已回滚,原存档未改动"（导入永远失败）
+无坏档备份时导入正常（基线行为）
+```
+
+修法：leftover 检查与删除循环共用同一份「keepCorrupt 过滤后的 keys」；
+`audit14Residual.spec.ts` 首轮只做源码字面量检查，抓不到这个行为回归；08:28 Lead 已补
+`hasSaveKeyLeftover(keepCorrupt)` 的源码断言，但仍建议补「有 corrupt.* 时导入成功且坏档
+仍在、新档可读」的行为判据（源码字面量判据挡不住同类回归）。
+
+**当前未闭合清单（08:29 快照）：** D1、D2、D8、D9 未见修复；D5 的三处 `routeCultGain`
+修改与 `layeringAudit` 161→164 基线当前已回退（`loot/eventEngine/suppress` 又是
+`player.gainExp`，`audit14Residual.spec.ts` 已去掉 D5 段、当前 4 条绿）；D3/D4/D6/D7
+已修复且行为复核通过。D4/D7 的两条修复回归只留在过程记录里，不再存在。
+
+## 一百二十六、判据建议与遗留
+
+1. **D1**：把离线单场 herb/ore 期望改成读 `dropEntriesFor` 同源结果（或抽公共期望函数），
+   判据覆盖 normal/deep/risky/prolonged × 区域事件 × 资源偏向 × 福缘，断言离线普通战
+   herb/ore/残页/装备都随 `modeDef.rewardMult × regionEventReward` 同比例；旧实现必须红。
+2. **D2**：`afterWin` 返回本场装备/回收明细（或离线首领复用普通战生成入库漏斗），
+   `equipmentGained`/`recycledDust`/`recycledEquipment` 一并入账；判据覆盖入包与全回收两态，
+   并核「卷轴拾得件数/回收件数 = 行囊与器灵尘实际变化」。
+3. **D3**：离线 `trip` 记 dust 并在合并会话处补 `dustGain`；判据覆盖普通战回收、超额折算、
+   事件回收、首领回收，断言 `session.dustGain` 与离线净增尘/`sessionHaulText` 同源。
+4. **D4**：抽共享 `finalizeTrip`（或离线走满时调 `stopExploration("complete")` 的同一收尾），
+   清 `pendingEventId`、写 `lastTrip`、`counted` 标记与 `track`；判据覆盖离线走满后有
+   `lastTrip`、无残留待决际遇、且再来一程不受污染。
+5. **D5**：保持 `routeCultGain` 在 afterWin/eventEngine/suppress 的替换；同步
+   `CORE_STORE_SITES` 基线或重组接线，修好 `layeringAudit.spec`；补判据：`atMaxRealm`
+   下 afterWin/际遇/镇压修为都只进道源、不进 exp，并核离线归来 summary 无「修为 +X」+
+   「余修尽数入炉」并排。注意 `offline` 与 `loot` 的循环依赖已由 `importCycles.spec` 守住。
+6. **D6**：离线首领胜/败都补 `track("battles")`（胜另有 `kills`/`bossKills`）；判据断言
+   含首领的离线段 `counters.battles === summary.battles + summary.bossBattles`，
+   与在线 `runBattle` 一致。
+7. **D7**：导入成功不删 `corrupt.*`（如产品决定保留），或把 `corrupt.` 排除在导入清理外；
+   若决定删，必须在设置页文案与导入确认框明确告知。判据覆盖「有坏档备份时导入成功后
+   原文仍在」「导入失败不丢原文」。
+8. **D8**：让清档返回/回执区分「删除失败且已回滚」与「删除失败且恢复失败」，后者复用
+   导入的「请勿刷新、先尝试导出备份」；补双失败判据（与第九轮 D4 的单失败对照）。
+9. **D9**：只读页导出不写 `lastExportAt`（或静默此次记账），`openReset`/`onFilePicked` 在
+   `saveReader` 下不 `engine.pause()`（只读页无心跳）；判据：只读页导出与打开确认框
+   不触发 `onBlockedSaveWrite`，导出成功回执仍出现。
+10. **边界 B1–B5**：B1 由产品决定重置是否保留 `settings`（或在确认框点明设置回默认）；
+    B2 只读页置灰/内联原因；B3 导入后同步首帧 boot 主题；B4 补「镇压收益免折」口径；
+    B5 修正 `savePlatform` 注释。另：`game` 坏片时设置页不可达、B38 `game:{}` 等问题仍按
+    既有登记不重报。
+11. **遗留（08:29 工作区快照，详见 §125.4）**：D3/D4/D6/D7 已在工作区修复并行为复核通过
+    （D4 曾出现 lastTrip 全零回归、D7 曾出现有坏档时导入恒失败，均已修正；建议把这两条
+    行为判据补进 `audit14Residual`，其现有检查仍以源码字面量为主）；D5 三处改动与
+    `layeringAudit` 基线改动当前已回退，`audit14Residual.spec.ts` 已去掉 D5 段，D5 仍是
+    待收口真缺陷；D1、D2、D8、D9 尚未见修复。建议 Lead 按「D1/D2 离线产出账 → D8/D9
+    回执/只读 → D5 熔真（连同 layeringAudit 基线）→ 补行为判据」收口；本轮未做真浏览器
+    验证与全量门禁，D9 的真浏览器单传/多标签复验仍待补。

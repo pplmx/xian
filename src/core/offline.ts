@@ -51,6 +51,7 @@ import {
   exploreEventChance,
   explorationFoeDanger,
   explorationRules,
+  stopExploration,
   winsUntilRegionBoss,
 } from "./exploration";
 import { regionEventDef } from "./regionEvent";
@@ -431,7 +432,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
    * 折进会话总账 —— 玩家挂了一夜再回来接着打时,战斗页上的「本次所得」不该把离线段漏掉。
    * 离线本来就按期望值整段结算,这里记的也是同一份数(不是另算一套)。
    */
-  const trip = { stone: gnZero(), exp: gnZero(), items: 0, wudao: 0 };
+  const trip = { stone: gnZero(), exp: gnZero(), items: 0, wudao: 0, dust: 0 };
   if (session) {
     const region = regionDef(session.regionId);
     /*
@@ -654,7 +655,9 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
           "page",
           Math.round(pageBase * doubleMult * biasChanceMult(bias, "page")),
         );
-        resources.addSmall("dust", Math.round(wins * 0.3 * doubleMult));
+        const battleDust = Math.round(wins * 0.3 * doubleMult);
+        resources.addSmall("dust", battleDust);
+        trip.dust += battleDust;
         // 装备:最多实际生成 6 件,其余折算为器灵尘(掉落数与在线同源,乘模式倍率 × 事件加丰 × 福缘 ——
         // 在线 afterWin 把 mode×regReward 全折进 rewardMult 参数,这里缺了 modeDef.rewardMult,
         // 「深入探寻 / 涉险求机」的 +40% / +90% 就对离线装备掉落完全落空,与灵石/修为两行不同源)
@@ -674,6 +677,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
           });
           recycled.dust += res.dust;
           recycled.equipment += res.recycled;
+          trip.dust += res.dust;
         }
         trip.items += realCount;
         if (equipCount > realCount) {
@@ -681,6 +685,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
           resources.addSmall("dust", dust);
           // 并入「回收化尘」对账,归账弹窗才不少报实收(此前只在 note 定性、无数字可核)
           recycled.dust += dust;
+          trip.dust += dust;
           recycled.equipment += equipCount - realCount;
           notes.push(`另有 ${equipCount - realCount} 件寻常之物,已折作器灵尘`);
         }
@@ -799,6 +804,8 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
         const bossDef = enemyDef(placeContent(region.id).boss);
         if (bossDef) {
           bossFights += 1;
+          // 在线每场（含首领）都记 battles；离线首领此前只记 kills/bossKills（D6）
+          track("battles");
           const bossResult = fightFoe(bossDef);
           noteEnemy(bossDef.id, bossResult.win);
           if (bossResult.win) {
@@ -814,6 +821,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
             trip.exp = add(trip.exp, drops.exp);
             trip.items += drops.items;
             trip.wudao += drops.wudao;
+            trip.dust += drops.dust;
             track("kills");
             track("bossKills");
             // 首领胜也是会话里的一场胜(与在线 runBattle 同口径)
@@ -841,28 +849,28 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
           }
         }
       }
-      // 会话推进
+      // 会话推进 —— 先合并本段战果，再决定续行或收尾（D4：收尾也要读到这段账）
+      // 际遇会把收益实时叠进当前会话;必须以这份最新账为底,
+      // 再并入整段战斗的 trip,否则拿进入循环前的旧 session 展开会把际遇覆盖掉。
+      const current = adventure.session ?? session;
+      adventure.setSession({
+        ...current,
+        wins: current.wins + sessionWins,
+        losses: current.losses + sessionLosses,
+        events: current.events + events,
+        // 挂机所得计入这趟总账(与在线同一份会话字段,回来接着打的数才是整趟的数)
+        stoneGain: add(current.stoneGain, trip.stone),
+        expGain: add(current.expGain, trip.exp),
+        itemGain: current.itemGain + trip.items,
+        wudaoGain: current.wudaoGain + trip.wudao,
+        dustGain: current.dustGain + trip.dust,
+        // 与在线 nextBattleTime 同源:速度加成要除以 speed,否则恢复后首战被拖慢一拍
+        nextBattleAt: nowMs + (EXPLORE_BATTLE_INTERVAL * 1000) / speed,
+      });
       if (simSec >= remainSec) {
-        adventure.setSession(null);
-        track("explores");
+        // 与在线走满同一条收尾：写 lastTrip、清 pendingEvent、记 explores（D4）
+        stopExploration("complete");
         notes.push(`${region.name}之行圆满结束`);
-      } else {
-        // 际遇会把收益实时叠进当前会话;收尾必须以这份最新账为底,
-        // 再并入整段战斗的 trip,否则拿进入循环前的旧 session 展开会把际遇覆盖掉。
-        const current = adventure.session ?? session;
-        adventure.setSession({
-          ...current,
-          wins: current.wins + sessionWins,
-          losses: current.losses + sessionLosses,
-          events: current.events + events,
-          // 挂机所得计入这趟总账(与在线同一份会话字段,回来接着打的数才是整趟的数)
-          stoneGain: add(current.stoneGain, trip.stone),
-          expGain: add(current.expGain, trip.exp),
-          itemGain: current.itemGain + trip.items,
-          wudaoGain: current.wudaoGain + trip.wudao,
-          // 与在线 nextBattleTime 同源:速度加成要除以 speed,否则恢复后首战被拖慢一拍
-          nextBattleAt: nowMs + (EXPLORE_BATTLE_INTERVAL * 1000) / speed,
-        });
       }
     }
   }

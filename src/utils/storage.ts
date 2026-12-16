@@ -143,10 +143,15 @@ function scanSaveKeys(): { keys: string[]; complete: boolean } {
   return { keys: [...keys], complete: true };
 }
 
-function hasSaveKeyLeftover(): boolean {
+function hasSaveKeyLeftover(keepCorrupt = false): boolean {
   const scan = scanSaveKeys();
   if (!scan.complete) return true;
-  return scan.keys.some((key) => {
+  const keys = scan.keys.filter(
+    (key) =>
+      !keepCorrupt ||
+      (!key.startsWith("corrupt.") && !key.startsWith(`${SAVE_PREFIX}notice.corrupt`)),
+  );
+  return keys.some((key) => {
     try {
       return localStorage.getItem(key) !== null;
     } catch {
@@ -162,10 +167,15 @@ function hasSaveKeyLeftover(): boolean {
  * 删除过程中任何一档没清干净，都要把已经删掉的分片按快照恢复再回报失败：
  * 否则清档返回 false，盘上却已少了几片，玩家按提示刷新只会看到更坏的半档（D4）。
  */
-function clearOwnedSaveKeys(): boolean {
+function clearOwnedSaveKeys(keepCorrupt = false): boolean {
   if (writesBlocked) return false;
   const backup = new Map<string, string | null>();
-  for (const key of scanSaveKeys().keys) {
+  const keys = scanSaveKeys().keys.filter(
+    (key) =>
+      !keepCorrupt ||
+      (!key.startsWith("corrupt.") && !key.startsWith(`${SAVE_PREFIX}notice.corrupt`)),
+  );
+  for (const key of keys) {
     try {
       backup.set(key, localStorage.getItem(key));
     } catch {
@@ -179,7 +189,7 @@ function clearOwnedSaveKeys(): boolean {
       // 单键失败不阻断其余键,残留由下面的复核如实回报
     }
   }
-  if (!hasSaveKeyLeftover()) return true;
+  if (!hasSaveKeyLeftover(keepCorrupt)) return true;
   restoreOwnedSaveKeys(backup);
   return false;
 }
@@ -927,7 +937,8 @@ export function applyImportPayload(payload: ExportPayload): void {
   const failureBackup =
     writeFailure === null ? null : { at: writeFailure.at, keys: [...writeFailure.keys] };
   // 二 清空现有存档。清不干净就不写入新档 —— 否则会留下新角色配旧背包的混合档。
-  if (!clearOwnedSaveKeys()) {
+  // 导入成功不删坏档备份（settings 承诺「损坏的原档仍在本机…可导入恢复」）。
+  if (!clearOwnedSaveKeys(true)) {
     const restored = restoreOwnedSaveKeys(backup);
     throw new Error(
       restored
@@ -954,7 +965,7 @@ export function applyImportPayload(payload: ExportPayload): void {
   // 四 任一失败:把快照里的旧档救回来,再向上抛,让调用方说「原档还在」
   if (failed.length > 0) {
     // 先清掉写了一半的导入分片;backup 里本来没有的键会在 restore 时删掉
-    clearOwnedSaveKeys();
+    clearOwnedSaveKeys(true);
     const restored = restoreOwnedSaveKeys(backup);
     restorePendingWrites(pendingBackup);
     restoreSaveWriteFailure(failureBackup);

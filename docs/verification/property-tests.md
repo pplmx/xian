@@ -8389,3 +8389,17 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - 虚界远征在途时，两个「再窥」按钮原先仍可点，点了才被 `rerollVoidWorld` 拒绝；
   新增 `voidRerollLocked = endgame.worldRun?.worldId === "void"`，置灰并写「远征在途」。
 - 无可付道源时仍保留原「尚差 N 道源」；`audit13Residual.spec` 补源判据。
+
+## 第七十九批：存档/导入导出/重置/离线审计（第十四轮 D3~D7）
+
+`audit14Residual.spec.ts`（5 条）收口第十四轮的高优先修复：
+
+- **D6 离线首领计数**：`offline.ts` 首领战也 `track("battles")`，与在线每场同源。
+- **D3 离线会话器灵尘**：`trip` 累计 `dust`（普通战/回收/溢出/首领），并在会话收尾写入
+  `session.dustGain`；`CombatPanel` 与 `sessionHaulText` 不再少报。
+- **D4 离线走满收尾**：先合并本段 `sessionWins/Losses/events/trip` 进当前会话，再走
+  `stopExploration("complete")`，写 `lastTrip`、清 `pendingEvent`、记 `explores`；
+  否则 `lastTrip` 会读到收尾前的旧会话。
+- **D7 导入保留坏档**：`clearOwnedSaveKeys(true)` 保留 `corrupt.*` 与
+  `xuanshu.notice.corrupt`；`hasSaveKeyLeftover(keepCorrupt)` 同步跳过保留键，避免
+  「有坏档备份时导入永远判残留失败」；重置仍全清。
