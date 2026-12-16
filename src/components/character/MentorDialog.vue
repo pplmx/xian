@@ -47,21 +47,23 @@
       <section
         class="mentor-affinity"
         :class="{
-          'is-qing': mentorVer.affinity > 0.2,
-          'is-cinnabar': mentorVer.affinity < -0.2,
+          'is-qing': affinityBand === '相合',
+          'is-cinnabar': affinityBand === '相悖',
         }"
       >
         <div class="mentor-affinity__head">
           <span class="mentor-affinity__label">行为契合</span>
           <span class="mentor-affinity__read">
-            <span class="mentor-affinity__value tabular">{{ mentorVer.affinity.toFixed(2) }}</span>
+            <span class="mentor-affinity__value tabular">{{
+              mentorAffinityText(mentorVer.affinity)
+            }}</span>
             <span class="mentor-affinity__band">{{ affinityBand }}</span>
           </span>
         </div>
         <div
           class="mentor-affinity__track"
           role="img"
-          :aria-label="`契合度 ${mentorVer.affinity.toFixed(2)}，${affinityBand}`"
+          :aria-label="`契合度 ${mentorAffinityText(mentorVer.affinity)}，${affinityBand}`"
         >
           <span class="mentor-affinity__center" aria-hidden="true" />
           <span
@@ -253,7 +255,12 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
-import { mentorAffinityBand, mentorChoices, mentorVerdict } from "@/core/mentorService";
+import {
+  mentorAffinityBand,
+  mentorAffinityText,
+  mentorChoices,
+  mentorVerdict,
+} from "@/core/mentorService";
 import { mentorHint } from "@/core/fortuneChain";
 import { modsPills, modsText } from "@/data/statNames";
 import type { MentorDef, MentorId } from "@/data/mentors";

@@ -46,6 +46,10 @@ export type MentorAffinityBand = "相合" | "平平" | "相悖";
  * 0.2027 与 0.1976 都显示「0.20」；若按未舍入值判档，会同屏出现
  * 「0.20 相合」与「0.20 平平」。故先舍入到显示精度，再判 > 0.2 / < -0.2。
  */
+export function mentorAffinityText(affinity: number): string {
+  return (Math.round(affinity * 100) / 100).toFixed(2);
+}
+
 export function mentorAffinityBand(affinity: number): MentorAffinityBand {
   const shown = Math.round(affinity * 100) / 100;
   if (shown > 0.2) return "相合";

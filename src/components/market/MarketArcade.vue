@@ -81,7 +81,11 @@
         空板与章首「悬赏 空着 · 待换榜」同词（B1），不再说「已尽」。
       -->
       <span class="tabular">{{
-        bountiesTotal > 0 ? `赏 ${bounties}/${bountiesTotal}` : "赏 空着"
+        bountiesTotal > 0
+          ? `赏 ${bounties}/${bountiesTotal}`
+          : bountiesAllClaimed
+            ? "赏 已交完"
+            : "赏 空着"
       }}</span>
       <span class="tabular">寄 {{ consign }}/{{ consignSlots }}</span>
     </span>
@@ -95,11 +99,13 @@ withDefaults(
     goodsTotal: number;
     bounties: number;
     bountiesTotal: number;
+    /** 本期悬赏已全数交付（open=0 且订单都在）；空板与「已交完」分开说（B1 残余） */
+    bountiesAllClaimed?: boolean;
     consign: number;
     consignSlots: number;
     active?: "shelf" | "bounty" | "sell";
   }>(),
-  { active: "shelf" },
+  { active: "shelf", bountiesAllClaimed: false },
 );
 </script>
 

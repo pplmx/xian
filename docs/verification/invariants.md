@@ -43,23 +43,29 @@
 > `hasSaveKeyLeftover(keepCorrupt)`、B1 重置清单披露、B2 只读页置灰、B3 导入后
 > `boot-theme` 同步、B4 镇压免折披露（A14-1~A14-11，共 11 条；
 > 判据住 `src/core/formal/audit14Laws.spec.ts`）。
+> 第十五轮审计修复：D1 案头一令水位文案与存底格同口径、D2 市集摊签差额（`bagShort`
+> 按 `bagItems` 计，行囊满/双缺必报差额或灵石短差）、B1 悬赏空板与已交完两态与章首同词、
+> B6 师承契合按两位小数同一次舍入判档且显示/评语/判色同源；并收口第十四轮 D5 部分
+> （`loot` / `eventEngine` 满级修为走 `routeCultGain`，`suppress` 第三处留作未证边界，
+> `layeringAudit` 基线 163）（A15-1~A15-8，共 8 条，A15-8 为 B2 观测边界；
+> 判据住 `src/core/formal/audit15Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 50 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 51 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（313 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（321 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **313 条**：**303 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **321 条**：**311 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 313 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 321 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -139,6 +145,21 @@
   另有多键组合/写入回滚/枚举不完整；B3 16 主题形 × 3 初始 × 2 版本 = 96 格 + 失败路径 19 格；
   B1/B2/B4 14 项源码判据与真清档/真镇压免折读数。全部通过、**未发现新反例**；
   未证边界见第四十四组与 §8。
+  **第四十五组新增 8 条**（A15-1~A15-8，第十五轮审计修复 B6/D1/D2/B1 与第十四轮 D5
+  部分收口正式形式化）：B6 `mentorAffinityBand` / `mentorAffinityText` 同一次两位小数
+  舍入 —— 201 个两位小数落点 + 5,001 点稠密网格 + 14 个边界 + 4 师承可达分数并集
+  61,740 个分数格全枚举（clamp 后含重复；显示与档位零分歧），真 `mentorVerdict`
+  4 师承 × 10 值 = 22,000 格
+  评语/显示/档位一致（旧裸阈值 166 格会与档位打架）；D1 `apprenticeDispatchPlan`
+  15^4 = 50,625 个库存态 → 29,292 对令面/存底文案，同写「· 水位 」且无裸斜杠；D2 真
+  Pinia 32 格（已装备 0..3 × 超载 -2..+5）验证 `bagShort` 读 `bagItems`（旧式 18 格
+  高估已装备数）、摊签模型 216 格（行囊满 18 格报差额/灵石短差）、真 `market.buy`
+  8 格文案分支与结果码同序；B1 31 种订单形状 × 2 持有态 = 62 格（空板/全交完/未交完
+  三态同词）；D5 `loot`/`eventEngine` 源码 + 真 Pinia 24 格 + 满级 150 连拍（exp 不动、
+  道源 = floor(150×贡献)），core 185 模块重算 store 引用处数 = 163、`suppress.ts` 恰
+  1 处 `player.gainExp(expGain)` 留作未证边界；A15-8 为 B2 只读/空货架观测边界 25 格
+  （未改产品）。全部在定义域上通过；A15-8 为观测边界不洗成已修，**未发现新反例**；
+  未证边界见第四十五组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -701,6 +722,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit11Laws.spec.ts` | 第十一轮审计修复形式化（PR/PM/NT/LC/AX/BK 组）：转世灵兽清零与旧兽拒绝、结缘时刻同源与 sanitize 双向补齐、转世天赋记新世、旧账缺时刻计数与年谱分区、`apexOfDaily` 三态与列表/结算同源、`collect`/`ownTitle`/`progress.collect` 的 legacy 语义与三条旧档补录入口 | PR-1 49 格；PR-2 44 格；PM-1 132 格；PM-2 132 格；PM-3 584 格；NT-1 32 格；LC-1 2,231 格；LC-2 2,187 格；AX-1 3,072 格；AX-2 80 格；AX-3 1,028 格；BK-1 56 格；BK-2 174 格；BK-3 126 格；BK-4 272 格；BK-5 61 格；合计 10,260 格 / 检查 | 下限：PR-1 ≥49；PR-2 ≥44；PM-1 ≥132；PM-2 ≥132；PM-3 ≥584；NT-1 ≥32 + ≥32 天赋；LC-1 ≥2,231（2,187 + 42 + 2）；LC-2 ≥2,187 + 4 接线；AX-1 ≥3,072（显式 1,024 + 1,024；旧档反推 ≥512 + ≥256 + ≥256；回退 ≥128 + ≥128）；AX-2 ≥80；AX-3 ≥1,028；BK-1 ≥56；BK-2 ≥174；BK-3 ≥126；BK-4 ≥270（实际 272 = 92 + 99 + 77 + 4）；BK-5 ≥61 + ≥25 有主称号 |
 | `audit13Laws.spec.ts` | 第十三轮审计修复形式化（AR 组）：D8 逐日 `reliefOf` 与缺省固定 relief、D9 重复天时不压缩 `day`、B1 `exploreEventChance` 第 4 参倍率、D3 `exploreModeRow` 整趟产出按 `expectedWins`、D4 `rewardTotal` 进三处 expected* 与模式行、D1 `carriedHpPct` 不乘 `healMult`、D5 失败弹窗 `prepUsed` 多态、D6 推演玩家 opts / 流派 baseOpts、D8/D9 BreakthroughCard 调用源、B1 三处装配同源 | AR-1 4,536 逐日格 + 4,536 缺省格 + 530 旧口径差异格；AR-2 1,370 序列 / 6,159 行 + 72 格 / 180 行；AR-3 1,056 基准 + 7,392 倍率格；AR-4 256 格 / 1,536 字段核对；AR-5 80 格（48 格三处齐变）；AR-6 1,728 格模型 + 25 组 / 225 格真 Pinia（旧口径差异 123 格）；AR-7 18 格真 `attemptBreakthrough`；AR-8 12 个道途值；AR-9 240 窗口 / 1,094 行真天时表；AR-10 16 事件格 + 176 倍率格；合计约 19,000 格 / 检查 | 下限：AR-1 ≥4,500 / ≥4,500 / ≥500 / ≥4,500 / =756；AR-2 ≥1,350 / ≥6,000 / ≥1,500 / ≥800 / =72 格 / =180 行 / =108 重复；AR-3 ≥1,000 / ≥1,000 / ≥7,000 / ≥1,000 / =7,392；AR-4 ≥192 / ≥1,000 / ≥16 / ≥32 / ≥32 / ≥64；AR-5 =80 / ≥80 / ≥48 / ≥48；AR-6 =1,728 / ≥450 / ≥25 / ≥225 / ≥120；AR-7 =18 / =3 / =15 / =3 / =3 / =3；AR-8 ≥12；AR-9 =240 / ≥1,050 / ≥150 / ≥70；AR-10 ≥16 / ≥176 |
 | `audit14Laws.spec.ts` | 第十四轮审计修复形式化（A14 组）：D1 离线灵草/玄铁常量·倍率·钳制同源、D2 首领 `afterWin` 回执与离线归集、D3 会话尘账、D4 走满先合并再 `stopExploration('complete')`、D6 首领 `battles` 计数、D7 导入保留坏档与 `hasSaveKeyLeftover(keepCorrupt)`、B3 导入后 `boot-theme` 同步、B1 重置披露、B2 只读置灰、B4 镇压免折披露 | A14-1 在线 120 格 + 离线 128 格（旧公式差异 108/120；钳制撞顶 51 灵草 / 13 玄铁）；A14-2 回执 48 格；A14-3 离线首领 16 局 + 8 基线；A14-4 48 局；A14-5 8 局（4 对孪生）+ 在线 1 局；A14-6 离线 8 局 + 在线 8 局；A14-7 73 键 × 2 = 146 格 + 删除失败 73 键 × 2 = 146 格 + 多键/回滚/枚举 4 场景；A14-8 96 格 + 失败路径 19 格；A14-9 ~8 项；A14-10 14 项源码判据；A14-11 3 次镇压结算；合计约 950 格 / 断言 | 下限：A14-1 在线 =120、离线 =120、双倍 =8、旧差 =108/=120、钳制 =51/=13；A14-2 回执 =48、首领 24 格、有装备 ≥30、全拒有装备 ≥12；A14-3 首领局 =16、胜 =8、负 =8、回收尘差 =4、入包胜 =4；A14-4 局 =48、超额 =48、全拒 =24、首领尘 =12；A14-5 档 =4、完整 =4、未满 =4、pending 清 =4/留 =4；A14-6 离线 =8（4/4）、在线 =8（4/4）；A14-7 键 =73、矩阵 =146、删除失败 =146、重置失败 =69、导入拒绝 =34、导入接受 =39；A14-8 格 =96、有效 =18、无效 =78、auto 清 =6、覆盖 =4、异常 =19；A14-10 判据 =14 |
+| `audit15Laws.spec.ts` | 第十五轮审计修复与 D5 部分形式化（A15 组）：B6 `mentorAffinityBand`/`mentorAffinityText` 同一次两位小数舍入、`mentorVerdict` 评语与 MentorDialog 数值/aria/判色同源；D1 令面与存底同写「存量 · 水位 N」且无裸斜杠；D2 市集摊签 `bagShort` 读 `bagItems`，行囊满/双缺必报差额或灵石短差；B1 悬赏空板/已交完/未交完与章首同词；第十四轮 D5 部分（loot/eventEngine 走 `routeCultGain`、suppress 边界、layeringAudit 基线 163）；A15-8 为 B2 只读/空货架观测边界（未改产品） | A15-1 201 个两位小数落点（80/41/80）+ 5,001 点稠密网格（1988/1025/1988）+ 14 边界 + 61,740 个可达分数格（46773/1194/13773，clamp 后含重复）全枚举；A15-2 真 `mentorVerdict` 4 师承 × 10 值 = 22,000 格（12623/7792/1585；旧裸阈值分歧 166 格）+ 21 项源码判据；A15-3 15^4 = 50,625 库存态（47,882 唯一目标 / 2,743 同分 / 18,590 灵石兜底 / 29,292 非灵石目标；202,500 行核对）；A15-4 真 Pinia 32 格（4 装备数 × 8 超载）+ 216 格摊签模型（108 已售 / 18 行囊满 / 45 尚差 / 45 购入）+ 真 `market.buy` 8 格；A15-5 31 种订单形状 × 2 持有态 = 62 格（空板 2 / 全交完 8 / 未交完 52）；A15-6 源码 10 条 + 真 Pinia 24 格 + 满级 afterWin 150 连拍；A15-7 core 185 模块重算 store 引用 163 处 + suppress 源判据；A15-8 5 持有态 × 5 时刻 = 25 格 + 10 项源码判据；合计约 14.0 万格（含 61,740 可达值）+ 202,500 行核对 / 源码断言 | 下限：A15-1 =201 / =5,001 / =14 / =61,740；A15-2 =22,000 / =166 / ≥21 源码；A15-3 =50,625 / =47,882 / =2,743 / =18,590 / =29,292 / =202,500 / =0 斜杠；A15-4 =32 / =24 满包 / =18 旧式高估 / =216 / =18 行囊满 / =8 真 buy；A15-5 =62 / =2 / =8 / =52；A15-6 =10 源码 / =8 际遇格 / =16 afterWin 格 / =150 连拍 / =3 maxPositive；A15-7 ≥180 模块 / =163 引用 / =1 suppress；A15-8 =25 / =10 源码 |
 
 ## 5. 证明
 
@@ -1843,6 +1865,104 @@ B59  replay.attack={m:1,e:1e308} / artifacts[0].level=1e308
 
 全部 11 条在定义域上通过，**未发现新反例**。未证边界见 §8 与第四十四组。
 
+### 5.24 P24：第十五轮审计修复与第十四轮 D5 部分收口（B6/D1/D2/B1/D5，第四十五组）
+
+本组把 `8db5f011`（B6）、`769b10b5`（D1/D2/B1）与 `353842ca`（第十四轮 D5 部分）的修复
+从 `src/core/audit15Residual.spec.ts` 的源码子串 / 代表样例扩成显式命题 + 有限域全枚举，
+判据住 `src/core/formal/audit15Laws.spec.ts`，不改产品源码。Lead 在并行收口时修进工作区
+（HEAD 未变）的三处残余亦按修后行为验证：`bagShort` 改读 `inventory.bagItems.length`、
+`mentorAffinityText` 与档位共用同一次舍入且 `is-qing/is-cinnabar` 按 `affinityBand` 判色、
+`MarketArcade` 增 `bountiesAllClaimed` 区分空板与已交完。
+
+- **B6（A15-1 / A15-2）两位小数同一次舍入与同源**：`mentorAffinityBand` 先算
+  `shown = Math.round(affinity * 100) / 100` 再按 `shown > 0.2` / `shown < -0.2` 分档；
+  `mentorAffinityText` 用同一表达式 `toFixed(2)`；`mentorVerdict` 的评语分支读
+  `band = mentorAffinityBand(affinity)`，`MentorDialog` 的数值 / aria-label 读
+  `mentorAffinityText`、色类 `is-qing` / `is-cinnabar` 按 `affinityBand === '相合' /
+  '相悖'` 判。题给边界 `0.2027` 与 `0.1976` 都显示 `0.20` 且判平平、`0.205` 显示 `0.21`
+  且判相合、`-0.2027` 显示 `-0.20` 平平、`-0.206` 显示 `-0.21` 相悖；`-0.205` 按 JS
+  `Math.round` 朝 +∞ 舍入为 `-0.20` 平平，显示与档位仍一致。A15-1 在全值域上枚举：
+  201 个两位小数落点、5,001 点稠密网格（步长 0.0004，整数参考避开半分位）与 4 师承可达
+  分数并集 61,740 个分数格（clamp 后含重复），显示文本反推的档位与 `mentorAffinityBand` 零分歧；
+  A15-2 在 22,000 格真 `mentorVerdict` 上验证评语与档位一致，并计数旧裸阈值
+  `affinity > 0.2 / < -0.2` 会在 166 格与舍入后的档位打架（故判色必须改读 band）。
+- **D1（A15-3）令面与存底同口径、无裸斜杠**：`ApprenticeView.vue:331` 的
+  `dispatchOrderNote` 改为 `${row.sourceText} ${formatGN(row.stock)} · 水位
+  ${formatGN(row.waterline)} · 四门缺度最高；落印即齐发。`，与 `:596` 存底格
+  `{{ row.stock }}<small> · 水位 {{ row.waterline }}</small>` 同写「存量 · 水位 N」；
+  去 HTML 注释后 `waterline` 仅这两处出现、库存与水位之间无裸 `/`。A15-3 在
+  `apprenticeDispatchPlan` 的 15^4 = 50,625 个库存态上复算：47,882 个唯一目标中 29,292 个
+  走非灵石目标行，令面与存底逐对解析都读到同一 `row.stock` / `row.waterline`，水位恒等于
+  `DISPATCH_NEED_TARGET[resource]`，无斜杠；目标行恒满足 `stock < waterline`（故
+  `formatGN` 与存底裸数逐字相同）；另 2,743 个同分态、18,590 个灵石兜底态走非水位分支。
+- **D2（A15-4）摊签差额与 bagShort 口径**：`MarketView.vue:371-374` 的
+  `bagShort() = Math.max(1, inventory.bagItems.length - BAG_CAPACITY + 1)` 只数为未装备件；
+  摊签三态给出 `已售` / `行囊已满 · 尚差 ${bagShort()} 格` /
+  `行囊已满 · 尚差 ${formatGN(stoneShort(slot.price))} 石`，未满时 `购入` /
+  `尚差 ... 石`，与禁用条件 `slot.sold || (equipment && bagFull) || !hasStone` 同序。
+  A15-4 用真 Pinia 在 4 种已装备数 × 8 种超载（-2..+5）共 32 格上验证：`bagItems` 只数
+  未装备件、`items` 含已装备件、`bagFull` 仅由 `bagItems` 决定，`bagShort` 恰为
+  `max(1, extra + 1)`；旧式 `items.length - BAG_CAPACITY + 1` 在有装备且满包的 18 格
+  高估恰等已装备件数。216 格摊签模型上 18 个行囊满格全部写「行囊已满 · 尚差 …」（9 格
+  报格数、9 格报灵石短差），禁用状态与文案一致；真 `market.buy` 8 格核对
+  已售 > 行囊满 > 付不起 > 成交 的结果码与摊签分支同序、未成交不扣款。
+- **B1（A15-5）悬赏空板 / 已交完与章首同词**：`MarketArcade.vue:83-90` 的零态由单条件
+  `bountiesTotal > 0` 改为三态：还有未交单 `赏 b/t`、全交完 `赏 已交完`、空板 `赏 空着`；
+  `MarketView.vue:645-647` 传 `bounties-all-claimed = bounty.orders.length > 0 &&
+  bounty.orders.every((order) => order.claimed)`，章首 / 册口仍读
+  `bountyDeskFields(marketPulse, bounty.orders.length)`。A15-5 枚举 0..4 单的 31 种
+  claimed 形状 × 2 持有态 = 62 格：空板 2 格章首「悬赏 空着 · 待换榜」、市桥图「赏 空着」；
+  全交完 8 格章首「本榜 已交完 · 换榜后可再接」、市桥图「赏 已交完」；未交完 52 格两边
+  都报 `claimable/open`，全网格无「赏 已尽」。
+- **第十四轮 D5 部分（A15-6 / A15-7）**：`loot.ts:565` 的 `routeCultGain(exp)` 与
+  `eventEngine.ts:317` 的 `routeCultGain(v)` 都替换了原 `player.gainExp(...)`，
+  且 `expFromSecs(...)` 的结果作为实参；两文件均 import
+  `@/stores/apexCultivation`、恰 1 次调用、无 `.gainExp(`。A15-6 真 Pinia 24 格
+  （际遇 `secs ∈ {60, 3600, 1e6, 1e9}` × 非满/满级 = 8 格；`afterWin` 4 模式倍率 ×
+  首领两态 × 非满/满级 = 16 格）验证：非满级 exp 增量 = `expFromSecs` 值、
+  道源不动；满级 exp 原地不动、道源增量 = `floor(v/expReq × 1100)`（际遇满级 4 格中
+  3 格正入账）。满级 `afterWin` 150 连拍验证余数累积：exp 恒 7 不变，道源 = floor(150 ×
+  每拍贡献) = 1。A15-7 重算 `layeringAudit` 同正则：core 185 个模块的 store 引用处数 = 163
+  （`loot.ts` / `eventEngine.ts` 各新增 1 处 `@/stores/apexCultivation`，后者合计 4 处），
+  `CORE_STORE_SITES = 163`；`suppress.ts:473` 仍恰 1 处 `player.gainExp(expGain)` 且未接
+  `routeCultGain`，按未证边界登记（不改产品）。
+- **A15-8（观测边界，未改产品）B2 只读 / 空货架零态**：只读页 `market.sync` 首行
+  `if (saveReader.value) return;` 不换架，`stockedAt = 0` 且 `stock = []` 时
+  `marketRemainingSec(0, now)` 恒 0、`marketOverview([], [], holdings, 0)` 六项全 0；
+  界面同时读「可买 0 / 0 件」「换货 00分00秒」「一架未动」「这一市暂无现成可做」与
+  「下一架货在 00分00秒 后换新」「货架空着 —— 时辰一到自会换新。」。25 格真函数复算
+  （5 持有态 × 5 个 ≥2h 时刻）全部成立；登记为 B2 观测边界，不改产品。
+
+全部 8 条在定义域上通过，**未发现新反例**；A15-8 为观测边界不洗成已修。未证边界见 §8
+与第四十五组。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit15Laws.spec.ts  23 tests 全绿 / exit=0（562ms；前跑 543ms~566ms；duration 1.05s~4.42s）
+bun run test -- src/core/formal                               51 文件 / 454 tests 全绿 / exit=0（16.82s~17.81s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit15Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit15Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit15Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit15Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。工作区里 `src/views/MarketView.vue`、
+`src/components/character/MentorDialog.vue`、`src/components/market/MarketArcade.vue`、
+`src/core/mentorService.ts`、`src/core/audit15Residual.spec.ts` 的未提交改动是 Lead
+并行收口 D2/B6/B1 三处残留（HEAD 未变），不属于本组 diff；本组按该修复后的行为验证
+并已通过。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，
+按范围未改那两份文档（属 Lead 维护）。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2400,11 +2520,24 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   B1/B2/B4 的视图侧是源码块判据 + 真存储/真 Pinia 行为交叉，不执行 DOM/真浏览器渲染
   （layout-check / ui-smoke 负责），B3 只证导入路径的同键同步，不证刷新后首帧实际着色。
   本组未发现新反例。
+- **第四十五组（第十五轮审计修复与 D5 部分收口，A15 组）已结清**：8 条新不变量在定义域
+  上通过，见第四十五组；定义域与枚举规模另见 §4 的 `audit15Laws.spec.ts` 行。A15-1~A15-7
+  覆盖第十五轮已修项 B6/D1/D2/B1 与第十四轮 D5 部分（`loot`/`eventEngine` 走
+  `routeCultGain`、`suppress` 第三处保留、`layeringAudit` 基线 163）；A15-8 是 B2 只读/
+  空货架零态的观测边界（未改产品，不洗成已修）。未证边界明确划在七处：B6 的
+  `mentorAffinityText` / `mentorAffinityBand` 非有限入参属域外，可达值域以「计数 0..600」
+  为超集而非产品计数上限；D1 模型只覆盖 15^4 库存态，令面 `formatGN` 与存底裸数格式未统一
+  （目标行恒 `stock < waterline` 故网格内逐字相同），同分/灵石兜底分支不声称水位口径；
+  D2 的 216 格是模板三元式转录（不执行 DOM），真 Pinia 只证 `bagShort` 32 格与买入 8 格，
+  `bagFull` 的容量口径归既有判据；B1 的 62 格只证 `marketOverview` / `bountyDeskFields` /
+  市桥图转录三态；D5 的 `suppress` 满级镇守修为与 OT-7 / TL-6a 的 exp 口径未重证、core
+  其余 `player.gainExp`（`earlyGameService.ts` 1 处、`pillService.ts` 2 处）不在 D5 三处
+  范围；A15-8 不证 DOM / 真浏览器渲染。本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十四组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十五组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -4931,7 +5064,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 313 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 321 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -5946,3 +6079,151 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 钳制公式验证并已通过。deps 无新增；并行任务若改动其他文件不在本组 diff 内。新增 formal
 spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档
 （属 Lead 维护）。
+
+### 第四十五组（第十五轮审计修复与 D5 部分收口：B6/D1/D2/B1/D5，A15 组）
+
+第十五轮「市集 / 师徒 UI 同源审计」（`docs/verification/copy-vs-settlement.md`
+§一百二十七~§一百三十三）修复了两条真缺陷（D1/D2）与四条边界（B1/B6 等）；其中
+D1/D2/B1 落在 `769b10b5`，B6 落在 `8db5f011`，第十四轮 D5 的三处满级修为入口中
+`loot` / `eventEngine` 落在 `353842ca`（`suppress` 第三处按未证边界保留）。此前
+`src/core/audit15Residual.spec.ts` 只有源码子串 / 代表样例；本组新增
+`src/core/formal/audit15Laws.spec.ts`，把上述修复扩成显式命题 + 有限定义域全枚举，
+**A15-1~A15-8 共 8 条正式计入清单（313 → 321）**，其中 A15-8 为 B2 只读/空货架观测
+边界（未改产品，不洗成已修）。本组未改产品源码、既有 spec、`package.json` /
+`vite.config.ts`，未提交 git；Lead 在并行收口时修进工作区的三处残留——D2 `bagShort`
+改读 `inventory.bagItems.length`、B6 新增 `mentorAffinityText` 且 `is-qing` /
+`is-cinnabar` 改按 `affinityBand` 判色、B1 `MarketArcade` 增 `bountiesAllClaimed`
+（空板/已交完分说）——本组按修后行为验证（HEAD 未变）。
+
+```text
+命题域一（B6 / A15-1）   mentorAffinityBand 先按 Math.round(x*100)/100 舍入再判
+                        >0.2 / <-0.2；mentorAffinityText 用同一次舍入 toFixed(2)；
+                        0.2027/0.1976→0.20/平平，0.205→0.21/相合，-0.206→-0.21/相悖
+命题域二（B6 / A15-2）   mentorVerdict 评语分支与 MentorDialog 数值/aria/判色共用
+                        mentorAffinityBand / mentorAffinityText；无裸 0.2 比较
+命题域三（D1 / A15-3）   令面 dispatchOrderNote 与存底格同写「stock · 水位 waterline」；
+                        去注释后 waterline 仅 2 处、库存与水位之间无裸斜杠
+命题域四（D2 / A15-4）   bagShort = max(1, bagItems − BAG_CAPACITY + 1)；行囊满摊签报
+                        「尚差 N 格」，双缺报「尚差 X 石」；买入结果码与文案同序
+命题域五（B1 / A15-5）   市桥图三态：未交完报 count、全交完「赏 已交完」、空板
+                        「赏 空着」；章首/册口同读 bountyDeskFields，无「赏 已尽」
+命题域六（D5 / A15-6）   loot.afterWin 与 eventEngine 修为经 routeCultGain；非满级
+                        exp 涨、满级 exp 不动且道源按 floor(v/expReq×1100) 入账
+命题域七（D5 / A15-7）   suppress.ts 仍恰 1 处 player.gainExp(expGain)；layeringAudit
+                        CORE_STORE_SITES = 163，core 185 模块重算引用处数 = 163
+命题域八（B2 / A15-8）   只读页不换架；空货架零态「可买 0 / 0 件」「换货 00分00秒」
+                        「一架未动」与 0 秒换新文案（观测边界，不改产品）
+```
+
+#### 不变量（A15）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A15-1 | B6 `mentorAffinityBand` 按两位小数舍入后判档：`shown = Math.round(affinity*100)/100`，`shown>0.2→相合`、`shown<-0.2→相悖`、否则平平；`mentorAffinityText` 用同一次舍入 `toFixed(2)`；题给边界 `0.2027`/`0.1976`→`0.20`/平平、`0.205`→`0.21`/相合、`-0.2027`→`-0.20`/平平、`-0.206`→`-0.21`/相悖（`-0.205`→`-0.20`/平平）；显示文本反推档位恒等于 band | `src/core/mentorService.ts:46-57`、`8db5f011`（B6）与 Lead 工作区 `mentorAffinityText` | 201 个两位小数落点（80 相合 / 41 平平 / 80 相悖）；5,001 点稠密网格（步长 0.0004，整数参考避开半分位；1988/1025/1988）；14 个边界点；4 师承可达分数并集（各键计数 0..600）61,740 个分数格（46773/1194/13773，clamp 后含重复）；下限 =201 / =5,001 / =14 / =61,740 | 全枚举 + 独立整数舍入参考 + 可达分数并集 DP | 已证（非有限入参域外） |
+| A15-2 | B6 同源：`mentorVerdict` 用 `band = mentorAffinityBand(affinity)` 选叙评语；MentorDialog import `mentorAffinityBand`/`mentorAffinityText`，`affinityBand = computed(mentorAffinityBand(...))`，数值与 aria-label 用 `mentorAffinityText(mentorVer.affinity)`，`is-qing`/`is-cinnabar` 按 `affinityBand === '相合' / '相悖'` 判；两处代码内无 `affinity > 0.2` / `< -0.2` 裸比较、无 `mentorVer.affinity.toFixed(2)`；真 verdict 的评语/显示/档位逐格一致 | `src/core/mentorService.ts:58-95`、`src/components/character/MentorDialog.vue:47-65,256-260,293`、`8db5f011` 与 Lead 工作区 | 源码判据 ≥21 项；4 师承 × 计数 10 值（`0/1/2/3/5/10/12/20/50/100`）各键笛卡尔 = 22,000 格真 `mentorVerdict`（12623/7792/1585）；旧裸阈值与舍入档位分歧 166 格；可达样本 `bossKills=12`→affinity≈0.202656 显示 0.20/平平，加 `pillsCrafted=1`→≈0.197590 同 0.20/平平；`mentorVerdict(null)`→null；下限 =22,000 / =166 / ≥21 源码 | 全枚举真 `mentorVerdict` 调用 + 评语/显示/档位交叉 + 源码判据 | 已证 |
+| A15-3 | D1 案头一令与四门存底同口径：`dispatchOrderNote` 写 `${row.sourceText} ${formatGN(row.stock)} · 水位 ${formatGN(row.waterline)} · 四门缺度最高；落印即齐发。`，存底格写 `{{ row.stock }}<small> · 水位 {{ row.waterline }}</small>`；两处读同一 `row.stock`/`row.waterline`；去 HTML 注释后 `waterline` 仅 2 处、库存与水位之间无裸 `/`；全部非灵石目标行两文案解析值一致、水位恒等于 `DISPATCH_NEED_TARGET[resource]`、`stock < waterline` | `src/views/ApprenticeView.vue:321-333,587-596`、`769b10b5`（D1） | 源码判据 ≥12 项；`apprenticeDispatchPlan` 15^4 = 50,625 库存态（0/1/5/9/10/19/20/29/30/31/100/360/999/1000/2000）；47,882 唯一目标 / 2,743 同分 / 18,590 灵石兜底 / 29,292 非灵石目标；202,500 行核对（每态四行）；0 斜杠 / 0 水位源不一致 / 0 目标行溢出 / 0 目标行格式差；下限 =50,625 / =29,292 / =202,500 / =0 | 源码块判据 + 真 `apprenticeDispatchPlan` 全网格 + 独立文案解析模型 | 已证（数字格式口径见边界） |
+| A15-4 | D2 市集摊签差额：`bagShort() = Math.max(1, inventory.bagItems.length - BAG_CAPACITY + 1)`（不把已装备件算入）；行囊满且买得起写 `行囊已满 · 尚差 ${bagShort()} 格`，双缺写 `行囊已满 · 尚差 ${formatGN(stoneShort)} 石`，未满写 `购入`/`尚差 X 石`；禁用条件 `sold || (equipment && bagFull) || !hasStone` 同源；旧式 `items.length` 在 18 格高估恰等已装备件数 | `src/views/MarketView.vue:368-374,700-712,825-845`、`769b10b5` 与 Lead 工作区 `bagShort` 改 `bagItems` | 源码判据 ≥11 项；真 Pinia 4 已装备数 × 8 超载（-2..+5）= 32 格（24 满包 / 18 旧式高估）；摊签模型 2 sold × 3 kind × 2 bagFull × 2 hasStone × 3 bagShort × 3 stoneShort = 216 格（108 已售 / 18 行囊满 / 45 购入 / 45 尚差 / 171 禁用）；真 `market.buy` 8 格；下限 =32 / =216 / =18 / =8 | 源码段判据 + 真 Pinia 造包 + 模板三元式模型 + 真 `market.buy` 状态转移 | 已证（模板渲染与 bagFull 容量口径见边界） |
+| A15-5 | B1 悬赏空板/已交完与章首同词：MarketArcade 三态 `bountiesTotal>0 → 赏 b/t`，否则 `bountiesAllClaimed ? "赏 已交完" : "赏 空着"`，无「赏 已尽」；MarketView 传 `bounties-all-claimed = bounty.orders.length > 0 && bounty.orders.every((order) => order.claimed)`；章首/册口仍读 `bountyDeskFields(marketPulse, bounty.orders.length)`；空板（orders=0）两边「空着」、全交完两边「已交完」、未交完两边同报计数 | `src/components/market/MarketArcade.vue:78-108`、`src/views/MarketView.vue:128,640-648`、`src/ui/marketBounty.ts:46-85`、`769b10b5` 与 Lead 工作区 `bountiesAllClaimed` | 源码判据 ≥12 项；0..4 单全部 claimed 形状 1+2+4+8+16 = 31 种 × 2 持有态 = 62 格（空板 2 / 全交完 8 / 未交完 52）；无「赏 已尽」；下限 =62 / =2 / =8 / =52 | 真 `marketOverview` + 真 `bountyDeskFields` + 市桥图三元式模型 + 源码传参判据 | 已证 |
+| A15-6 | D5 部分：`loot.afterWin` 的 `routeCultGain(exp)` 与 `eventEngine` 的 `routeCultGain(v)` 各恰 1 次，实参就是 `expFromSecs(...)` 结果，无 `.gainExp(`；两文件均 import `@/stores/apexCultivation`；真 Pinia 非满级 exp 增量 = v 且道源不动，满级 exp 原地不动且道源增量 = `floor(v/expReq×1100)`；满级 afterWin 150 连拍 exp 不变、余数累积得 `floor(150×每拍贡献)=1` 道源 | `src/core/loot.ts:4,561-565`、`src/core/eventEngine.ts:4,313-317`、`src/stores/apexCultivation.ts:34-45`、`353842ca`（D5 部分） | 源码判据 10 项；际遇 `secs ∈ {60,3600,1e6,1e9}` × 非满/满级 = 8 格真 Pinia（满级 4 格中 3 格正入账）；afterWin 4 模式倍率 × 2 首领 × 2 境界 = 16 格真 Pinia；满级 afterWin 150 连拍 1 组；下限 =10 源码 / =8 / =16 / =150 / =3 maxPositive | 源码判据 + 真 Pinia 状态转移 + `expFromSecs` 与 `apexCultivationTick` 公式独立对照 | 已证（suppress 见 A15-7 边界） |
+| A15-7 | D5 边界与分层基线：`suppress.ts:473` 仍恰 1 处 `player.gainExp(expGain)`，未 import/调用 `routeCultGain`（登记未证边界）；`layeringAudit.spec.ts` 的 `CORE_STORE_SITES = 163`，core 185 个模块按同正则重算 `@/stores/<Name>` 引用处数 = 163；`STATEFUL_CORE` 含 `loot.ts`/`eventEngine.ts`/`suppress.ts`，loot/eventEngine 各含 1 处 apexCultivation、apexCultivation 合计 4 处 | `src/core/suppress.ts:473`、`src/core/layeringAudit.spec.ts:134-140`、`353842ca`（D5 部分） | 源码判据 6 项；core 模块全扫 185 个（断言 ≥180、含 store 模块 ≥45）；引用处数 = 163；suppress `player.gainExp(` = 1；下限 ≥180 / =163 / =1 | 源码判据 + 按 layeringAudit 同正则重扫 core | 已证（suppress 满级修为为未证边界） |
+| A15-8 | A15 观测边界（B2，未改产品）：只读页 `market.sync` 首行 `if (saveReader.value) return;` 不换架；空货架 `stock=[]`、`stockedAt=0` 时 `marketOverview([], [], holdings, 0)` 六项全 0、`marketRemainingSec(0, now)=0`（now ≥ 2h），界面读「可买 0 / 0 件」「换货 00分00秒」「一架未动」「这一市暂无现成可做」「下一架货在 00分00秒 后换新」「货架空着 —— 时辰一到自会换新。」 | `src/views/MarketView.vue:79-102,186-195,221-256,700-712,937`、`src/stores/market.ts:180-183`、`src/core/marketOverview.ts:79-108`、`src/core/marketService.ts:158-160`、`769b10b5`（B2 未修边界） | 5 持有态 × 5 时刻（≥7,200,000ms）= 25 格（0/0 形状 25 格、0 秒换新 25 格）；源码判据 10 项；`formatCountdown(0) = "00分00秒"`；下限 =25 / =10 | 真 `marketOverview`/`marketRemainingSec`/`formatCountdown` + 源码判据 | 已证（观测边界；未改产品） |
+
+#### 证明要点
+
+- **A15-1 / A15-2 的同一次舍入**：`mentorAffinityText` 与 `mentorAffinityBand` 都只含一处
+  `Math.round(affinity * 100) / 100`，显示文本再 `toFixed(2)`；因此档位只由展示值决定。
+  5,001 点网格取 `x = (j-2500)/2500`（步长 0.0004），数学上 `x*100` 落在分母 25 的
+  分数上、半步位不可达，整数参考 `floor((2j-4975)/50)` 与浮点实现独立；14 个显式边界
+  覆盖题给值与 `±0.2049/±0.2051/±0.205` 两侧。可达值域枚举先对各师承权重（十分位整数）
+  做计数 0..600 的分数并集 DP，再按 `score / max(1, sqrt(total)*50)` 夹到 `[-1,1]`，
+  与 `mentorVerdict` 的归一化公式一致；22,000 格真 `mentorVerdict` 则直接核评语与档位
+  同值，旧裸阈值 `affinity > 0.2` 在 166 格与舍入档位不一致，证明判色改读 band 有判别力。
+- **A15-3 的两处同口径**：源码块判据钉住令面 `dispatchOrderNote` 与存底格的表达式都读
+  `row.stock` / `row.waterline` 并写「· 水位 」；去掉 HTML 注释后 `waterline` 只剩这两处，
+  不存在第三条拼接，也不含 `${stock}/${waterline}`。模型网格对 15^4 个库存态调用真
+  `apprenticeDispatchPlan`，只对唯一且非灵石兜底的目标行（29,292 格）生成两处文案，
+  用独立切分 `prefix/mid/suffix` 反解数值并与 `row` 逐字段比对；目标行恒 `stock < waterline`，
+  故 `formatGN` 与存底裸数在网格内逐字相同（0 格式差）。
+- **A15-4 的 bagShort 与摊签分支**：先以源码判据钉 `bagShort` 的表达式与
+  `inventory.bagItems.length`；再用真 Pinia 直接设置 `items`/`equipped`，验证 `bagItems`
+  排除已装备件、`items` 包含、`bagFull` 只看行囊件，32 格上 `bagShort` 恒为
+  `max(1, extra+1)`；旧式 `items.length - BAG_CAPACITY + 1` 在 18 个满包且有装备的格上
+  高估恰等已装备件数。摊签 216 格模型与源码三元式同构，18 个行囊满格全部含「行囊已满 ·
+  尚差」且 9 格报格数 / 9 格报灵石短差；真 `market.buy` 8 格验证
+  `已售 > 行囊满 > 付不起 > 成交` 的判定顺序与文案分支一一对应、未成交不扣灵石。
+- **A15-5 的三态同词**：`bountyDeskFields` 的零态分支先看 `ordersTotal <= 0`（空板）再
+  看 `open <= 0`（已交完），`MarketArcade` 的 `bountiesTotal > 0` 对应 `openBounties`，
+  `bountiesAllClaimed` 由 `bounty.orders` 的 `claimed` 形状给出；31 种 claimed 形状
+  （n=0..4 的 2^n 枚举）× 2 持有态覆盖全部三态，且章首与市桥图在零态使用同一词面
+  （「空着」/「已交完」），未交完态两边同报 claimable/open。
+- **A15-6 / A15-7 的 D5 收口与边界**：源码判据确认只有 `loot.ts` / `eventEngine.ts`
+  的修为入口换成 `routeCultGain`，且参数是 `expFromSecs` 的返回值；真 Pinia 在满级
+  （`major = MAX_MAJOR, sub = SUB_LEVELS - 1`）验证 `exp` 不变与道源按
+  `floor(v/expReq×1100)` 入账（际遇 8 格中 3 个满级格正入账，排除「路由到空操作」），
+  非满级 exp 增量与 `v` 相对误差 ≤1e-9、道源不动；afterWin 150 连拍验证余数累积
+  （单拍贡献 0.00719、150 拍 floor = 1）且 exp 恒为 7。`layeringAudit` 的同正则重算得
+  185 个 core 模块共 163 处 store 引用，与基线常量相等；`suppress.ts` 仍保留
+  `player.gainExp(expGain)` 且未接 apexCultivation，登记为未证边界。
+- **A15-8 的观测边界**：`marketRemainingSec(0, now)` 对 `now ≥ 7,200,000` 为 0，
+  `formatCountdown(0)` 为 `00分00秒`；`marketOverview([], [], holdings, 0)` 六项全 0 与
+  持有态无关；`MarketView` 的 `可买 0 / 0 件`、`一架未动`、`下一架货在 00分00秒 后换新`
+  与只读守卫均在源码中，25 格复算逐字成立。此条只登记 B2 未修边界，不改产品。
+
+#### 未证边界与误报排除
+
+- **B6 的域外与可达域**：`mentorAffinityText` / `mentorAffinityBand` 的非有限入参
+  （NaN / ±Infinity）不在命题内；可达值域以「各师承计数 0..600 的分数并集」为超集，
+  未逐一证明产品所有 CounterKey 的上限；JS `Math.round` 对精确半分位朝 +∞ 舍入，
+  `-0.205` 显示 `-0.20` 且判平平（显示与档位一致，非分歧）。
+- **D1 的数字格式与分支**：令面走 `formatGN`、存底格走裸数，两处数字格式未统一
+  （原审计只要求不再以裸斜杠并列）；网格内唯一非灵石目标行恒 `stock < waterline`，
+  故两者逐字相同；同分（2,743 态）与灵石兜底（18,590 态）不声称水位口径。
+- **D2 的渲染与 bagFull 口径**：216 格是市场摊签模板三元式的等价转录，不执行 Vue
+  模板 / 真浏览器渲染；`bagFull` 的「已装配不占位」容量口径由既有
+  `engineHoldingParity` / `bagHoldingLaws` 等判据负责，本组只证 `bagShort` 不再混入
+  已装备件；真 Pinia 用直接状态设置覆盖 `bagItems = BAG_CAPACITY-2 .. +5`，不含导入时
+  `sanitize` 对异常件形状的修形路径。
+- **B1 的订单类型**：62 格固定 `kind: "herb"`（零态由 `ordersTotal` 与 `claimed` 形状
+  决定，与货类无关；未交完态的 `claimable` 随持有态变化）；未枚举 >4 单、丹/器订单的
+  具体赏格或 DOM 渲染；`bounty.orders` 的 claimed 形状是合成夹具，`claim` 只置
+  `claimed=true` 的事实由源码给出。
+- **D5 的 suppress 与其他入口**：`suppress.ts` 的满级镇守修为仍走 `player.gainExp`，
+  本组不重证其满级行为，也不改 OT-7 / TL-6a 的形式化口径；core 其余 `player.gainExp`
+  调用（`earlyGameService.ts` 1 处、`pillService.ts` 2 处）不在 D5 三处入口范围内。
+  际遇行为用合成 `EventDef`（仅 `exp` 效果）测路由，不代表真实事件池；afterWin 只跑
+  `qingyun` 区域、无根无天赋、`doubleDropRate` / `expGain` 词条为 0 的初态；满级道源
+  入账的余数在每个测试格前复位，长跑只取 150 连拍这一确定初态。
+- **A15-8 不改产品**：B2 的只读/空货架零态只是登记，不证 DOM / 真浏览器呈现，也不把
+  其算作已修；同轮登记的 B3（超席位弟子）/ B4（真传跨世之缘）/ B5（墙钟结算时点）/
+  O1–O3 未纳入本组形式化（仍见 `docs/verification/copy-vs-settlement.md` 与
+  `docs/verification/property-tests.md`）。
+- 本组先报 Lead 的三处第十五轮残留（D2 `bagShort` 计入已装备件、B6 `is-qing` 裸阈值
+  与 0.205 显示舍入分歧、B1 全交完被市桥图说成「空着」）已由 Lead 在并行收口时修复，
+  修复后按 A15-2 / A15-4 / A15-5 证完，**不再作为未证边界保留**；本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit15Laws.spec.ts  23 tests 全绿 / exit=0（562ms；前跑 543ms~566ms；duration 1.05s~4.42s）
+bun run test -- src/core/formal                               51 文件 / 454 tests 全绿 / exit=0（16.82s~17.81s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit15Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit15Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit15Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit15Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。工作区里 `src/views/MarketView.vue`、
+`src/components/character/MentorDialog.vue`、`src/components/market/MarketArcade.vue`、
+`src/core/mentorService.ts`、`src/core/audit15Residual.spec.ts` 的未提交改动是 Lead
+并行收口 D2/B6/B1 三处残留（HEAD 仍为 `8db5f011`），不属于本组 diff；本组按该修复后的
+行为验证并已通过。deps 无新增；新增 formal spec 会触发 `README.md` /
+`docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。

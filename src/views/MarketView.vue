@@ -370,7 +370,7 @@ function stoneShort(cost: GNum): number {
 }
 /** 行囊满时还要腾几格（正常满包为 1；导入超载档按实际超出算） */
 function bagShort(): number {
-  return Math.max(1, inventory.items.length - BAG_CAPACITY + 1);
+  return Math.max(1, inventory.bagItems.length - BAG_CAPACITY + 1);
 }
 function consign(uid: string): void {
   const item = inventory.bagItems.find((it) => it.uid === uid);
@@ -642,6 +642,9 @@ function bountyReady(o: BountySlot): boolean {
           :goods-total="marketPulse.goodsTotal"
           :bounties="marketPulse.claimableBounties"
           :bounties-total="marketPulse.openBounties"
+          :bounties-all-claimed="
+            bounty.orders.length > 0 && bounty.orders.every((order) => order.claimed)
+          "
           :consign="marketPulse.consignCount"
           :consign-slots="MARKET_CONSIGN_SLOTS"
           :active="marketTab"

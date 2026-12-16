@@ -8473,10 +8473,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D1 令面水位**：`ApprenticeView` 的「案头一令」注脚由 `灵草 5/30` 改为
   `灵草 5 · 水位 30`，与存底格同口径，不再被读成「当前/上限」。
 - **D2 市集摊签差额**：行囊满时按钮写「行囊已满 · 尚差 N 格」（`bagShort` 按
-  `BAG_CAPACITY` 实算）；行囊满且灵石不足时同时报「行囊已满 · 尚差 X 石」，兑现
+  `inventory.bagItems.length - BAG_CAPACITY + 1` 实算，已装备件不计入腾位格数）；
+  行囊满且灵石不足时同时报「行囊已满 · 尚差 X 石」，兑现
   章首「买不起或行囊满，都在摊签上列出差额」。
 - **B1 悬赏空板**：`MarketArcade` 空板文案由「赏 已尽」改为「赏 空着」，与章首
-  「悬赏 空着 · 待换榜」同词。
+  「悬赏 空着 · 待换榜」同词；全数交完（open=0 但订单仍在）走 `bountiesAllClaimed`
+  写「赏 已交完」，与章首「本榜 已交完」不打架。
 - `audit15Residual.spec`（3 条）守源判据。
 
 ## 第八十八批：师承契合显示与档位同源（第十五轮 B6）
@@ -8485,4 +8487,6 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   0.2027 与 0.1976 同显「0.20」却一「相合」一「平平」。
 - 修复：`mentorService` 新增 `mentorAffinityBand`，先舍入到两位小数（界面精度）再判档；
   `mentorVerdict` 与 `MentorDialog` 共用它，显示、档位与师尊评价同源。
+- 显示走 `mentorAffinityText`（同一舍入后 `toFixed(2)`，0.205 显 0.21）；`MentorDialog`
+  的 `is-qing`/`is-cinnabar` 改按 `affinityBand` 判色，不再用未舍入阈值。
 - `audit15Residual.spec` 补边界值与源判据（0.2027/0.1976 均平平，0.205 相合，-0.206 相悖）。

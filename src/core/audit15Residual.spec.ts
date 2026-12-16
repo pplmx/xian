@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
-import { mentorAffinityBand } from "./mentorService";
+import { mentorAffinityBand, mentorAffinityText } from "./mentorService";
 
 describe("D1 令面水位文案与存底格同口径", () => {
   it("案头一令不再把库存/水位拼成裸斜杠", () => {
@@ -22,6 +22,7 @@ describe("D2 市集摊签列出差额", () => {
     expect(view).toContain("行囊已满 · 尚差 ${bagShort()} 格");
     expect(view).toContain("行囊已满 · 尚差 ${formatGN(stoneShort(slot.price))} 石");
     expect(view).toContain("function bagShort(): number");
+    expect(view).toContain("inventory.bagItems.length - BAG_CAPACITY + 1");
   });
 });
 
@@ -29,12 +30,17 @@ describe("B1 悬赏空板与章首同词", () => {
   it("市桥图说写「赏 空着」，不再写「赏 已尽」", () => {
     const src = readSource("src/components/market/MarketArcade.vue");
     expect(src).toContain('"赏 空着"');
+    expect(src).toContain('"赏 已交完"');
+    expect(src).toContain("bountiesAllClaimed");
     expect(src).not.toContain('"赏 已尽"');
   });
 });
 
 describe("B6 师承契合显示与档位同源", () => {
   it("0.2027 / 0.1976 都显示 0.20 且同为「平平」；越显示阈值才判相合", () => {
+    expect(mentorAffinityText(0.2027)).toBe("0.20");
+    expect(mentorAffinityText(0.1976)).toBe("0.20");
+    expect(mentorAffinityText(0.205), "显示与档位必须用同一次舍入").toBe("0.21");
     expect(mentorAffinityBand(0.2027)).toBe("平平");
     expect(mentorAffinityBand(0.1976)).toBe("平平");
     expect(mentorAffinityBand(0.205)).toBe("相合");
@@ -45,6 +51,8 @@ describe("B6 师承契合显示与档位同源", () => {
   it("MentorDialog 与 mentorVerdict 共用同一档位函数", () => {
     const dialog = readSource("src/components/character/MentorDialog.vue");
     expect(dialog).toContain("mentorAffinityBand(mentorVer.value?.affinity ?? 0)");
+    expect(dialog).toContain("mentorAffinityText(mentorVer.affinity)");
+    expect(dialog).toContain("'is-qing': affinityBand === '相合'");
     const svc = readSource("src/core/mentorService.ts");
     expect(svc).toContain("const band = mentorAffinityBand(affinity)");
   });
