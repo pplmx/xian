@@ -8,7 +8,12 @@ import { asEquipSlots, asSlotMap, createBag } from "@/core/engineHolding";
 import { resolveEquipStats } from "@/core/equipGen";
 import { mergeMods } from "@/core/statsCalc";
 import { useLoreStore } from "@/stores/lore";
-import { ARTIFACT_MAX_LEVEL, artifactDef, artifactValue } from "@/data/artifacts";
+import {
+  ARTIFACT_MAX_LEVEL,
+  ARTIFACT_MAX_SLOTS,
+  artifactDef,
+  artifactValue,
+} from "@/data/artifacts";
 import { planArtifactPlacement } from "@/core/artifactDesk";
 import { EQUIP_SLOT_NAMES, equipmentTemplate } from "@/data/equipment";
 import { pillDef } from "@/data/pills";
@@ -172,9 +177,11 @@ export const useInventoryStore = defineStore(
       // 佩戴表要先对过持有表:坏档可能让 equippedArtifacts 指向不存在的法宝,
       // 幽灵占位会把槽位占满(新法宝佩不上、也换不进来),见 inventory.spec 回归
       const ownedDefIds = new Set(artifacts.value.map((a) => a.defId));
+      // 坏档（导入/手改）的佩戴表不得超过任何境界/传承可能的席位上限（基础 2 + 传承 1），
+      // 否则 4 件被动全进 equipMods（B3）
       equippedArtifacts.value = [
         ...new Set(asStringArray(equippedArtifacts.value).filter((id) => ownedDefIds.has(id))),
-      ];
+      ].slice(0, ARTIFACT_MAX_SLOTS + 1);
       // 「新」角标的账:写坏就洗成纯字符串表;旧档首次清洗把当时行囊整批播种为
       // 已见 —— 不这样做,老玩家一开背包满屏假新。播种只一次(seenSeeded 落位),
       // 此后再清洗也不会把账上新入包的「新」顺手抹平。

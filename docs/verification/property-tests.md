@@ -8558,3 +8558,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - `TrialPanel` 新增 `trialBestText`：`bestRounds = 0`（修形哨兵）不再印成「最佳 0 回 /
   最佳 0 回合」，改写「已破 · 暂无最佳回合数」；三处显示统一走它。
 - `audit16Residual.spec` 补源判据。
+
+## 第九十六批：坏档法宝超席位与快照上限（第十六轮边界 B3）
+
+- `inventory.sanitize` 把 `equippedArtifacts` 截到 `ARTIFACT_MAX_SLOTS + 1`（基础 2 + 传承 1）：
+  定长上限是任何境界/传承的可能席位，坏档不再让 4 件被动全进 `equipMods`、界面也不会
+  出现「随身 4 / 1」。
+- `loadouts.sanitize` 截到 `MAX_LOADOUTS`：坏档不再显示「已存 7 / 6」。
+- `audit16Residual.spec` 补源判据。

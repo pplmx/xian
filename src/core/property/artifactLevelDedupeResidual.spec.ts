@@ -30,6 +30,7 @@ import { useInventoryStore } from "@/stores/inventory";
 import {
   ARTIFACTS,
   ARTIFACT_MAX_LEVEL,
+  ARTIFACT_MAX_SLOTS,
   artifactDef,
   artifactLevelLabel,
   artifactLevelMult,
@@ -273,7 +274,10 @@ describe("法宝 · 坏档持有表与随身表", () => {
           const equippedStrings = Array.isArray(equipped)
             ? equipped.filter((x): x is string => typeof x === "string")
             : [];
-          const expectedEquipped = [...new Set(equippedStrings.filter((id) => owned.has(id)))];
+          // B3：随身表截到「基础 2 + 传承 1」——任何境界/传承的可能席位，坏档不许超
+          const expectedEquipped = [
+            ...new Set(equippedStrings.filter((id) => owned.has(id))),
+          ].slice(0, ARTIFACT_MAX_SLOTS + 1);
           if (JSON.stringify(inventory.equippedArtifacts) !== JSON.stringify(expectedEquipped)) {
             return (
               `随身表应为 ${JSON.stringify(expectedEquipped)}（去重 + 只指向持有表），` +

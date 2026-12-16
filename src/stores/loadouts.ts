@@ -55,7 +55,8 @@ export const useLoadoutsStore = defineStore(
           equipment,
         });
       }
-      list.value = clean;
+      // 坏档不许列出超过上限的快照（B3）：界面「已存 7 / 6」与槽位语义都守 MAX_LOADOUTS
+      list.value = clean.slice(0, MAX_LOADOUTS);
     }
 
     function add(loadout: Loadout): boolean {

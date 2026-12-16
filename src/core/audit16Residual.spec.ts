@@ -131,3 +131,13 @@ describe("第十六轮边界 B2 坏档试炼记录", () => {
     expect(panel).not.toContain("最佳 ${endgame.trialRecords[trial.id]!.bestRounds} 回");
   });
 });
+
+describe("第十六轮边界 B3 坏档法宝超席位与快照上限", () => {
+  it("inventory.sanitize 截到基础2+传承1；loadouts.sanitize 截到 MAX_LOADOUTS", () => {
+    const inv = readSource("src/stores/inventory.ts");
+    expect(inv).toContain("ARTIFACT_MAX_SLOTS + 1");
+    expect(inv).toContain("].slice(0, ARTIFACT_MAX_SLOTS + 1)");
+    const lo = readSource("src/stores/loadouts.ts");
+    expect(lo).toContain("list.value = clean.slice(0, MAX_LOADOUTS)");
+  });
+});
