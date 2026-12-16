@@ -8636,3 +8636,18 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D3 炸炉保料同式**：抽 `keptHerbOnFail(herb, skill, craftSalvage)`（`pillCraftNumbers`），
   `engineCraft.spentOnFail` 与 `useBrewing.keptHerb` 共用；消除两边浮点结合顺序差 1 株。
 - `audit18Residual.spec`（4 条）守上述回归。
+
+## 第一百零三批：界域志术数四门（第十九轮审计 D19-1~D19-4 与 B19-1~B19-3）
+
+- **D19-1 卦画方向**：`RealmCodexView` 把自下而上的 `drawLines` 翻转后再自上而下渲染，
+  泰（上坤下乾）不再画成否。
+- **D19-2 分册说明**：典籍改「境界原典与出处」/原典·出处·古籍，星象改「值日之宿与所利界域」，
+  奇门改「八门、九宫与择门」；去掉全仓无对应的「残页 / 九星 / 天时」寻册词。
+- **D19-3 星象跳转**：`goAdventure` 带 `world=<所利界域>`；历练页有可出发地界就直接弹模式窗，
+  否则明说「尚未行至」。
+- **D19-4 命格之力口径**：界面与数据注释写明取主星全量、转世只换宫位与命宫落星。
+- **B19-1 坏档动爻**：`readingOfLines` 校验 `changingAt` 为 1..6 且不重复，越界/重复不成卦。
+- **B19-2 秒级心跳**：新增 `core/heartbeat`，引擎每拍敲一次，`activeDivination` 读它，
+  到期后不再最多多挂 5 秒卦力。
+- **B19-3 伤门祈文**：desc 注明「残血时按实际气血」。
+- `audit19Residual.spec`（7 条）守上述回归。

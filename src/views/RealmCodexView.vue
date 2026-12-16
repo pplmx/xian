@@ -485,7 +485,7 @@
               color="text-jade"
             />
             <p class="mt-0.5 t-note text-ink-faint">
-              卦是一时之机(可问、有时限),命是一世之格(常驻、转世重算,力薄为底色)。
+              卦是一时之机(可问、有时限),命是一世之格(常驻、命盘随转世重排,力薄为底色)。
             </p>
             <div class="ink-divider my-2.5" aria-hidden="true" />
             <!-- 读:十二宫所安之星 -->
@@ -516,6 +516,7 @@
               <b class="text-ink">{{ cnNumber(PALACES.length) }}宫所主</b>与
               <b class="text-ink">{{ cnNumber(STARS.length) }}主星的星性</b
               >,按灵根与轮回归属安星:是取象义,不是排盘。诸星之力并进命格之力,不按宫位分流——宫位只是星象义,非机制分工。
+              命格之力取主星全量,故转世只换宫位与命宫落星、力本身不变。
             </p>
           </section>
         </div>
@@ -753,7 +754,13 @@ const currentReading = computed(() => {
   const state = player.activeDivination;
   return state ? readingFromState(state) : null;
 });
-const drawnLines = computed(() => (currentReading.value ? drawLines(currentReading.value) : []));
+/**
+ * 卦画显示顺序 —— `drawLines` 契约是「自下而上」（index 0 = 初爻），
+ * 而屏幕从上往下读：不翻转会把泰（上坤下乾）画成否，与上方「上坤☷ · 下乾☰」打架。
+ */
+const drawnLines = computed(() =>
+  currentReading.value ? [...drawLines(currentReading.value)].reverse() : [],
+);
 const counsel = computed(() => (currentReading.value ? readingCounsel(currentReading.value) : []));
 const powerText = computed(() => (currentReading.value ? modsText(player.divinationMods) : ""));
 const remainText = computed(() => {
@@ -825,9 +832,8 @@ const fateRows = computed(() =>
 // 星象:值日之宿与所利界域(由游戏日派生,随心跳刷新)
 const showAllMansions = ref(false);
 const mansionLine = computed(() => todayMansionLine(game.totalPlaySec));
-const favoredWorldName = computed(
-  () => worldDef(favoredWorld(todayMansion(game.totalPlaySec))).name,
-);
+const favoredWorldId = computed(() => favoredWorld(todayMansion(game.totalPlaySec)));
+const favoredWorldName = computed(() => worldDef(favoredWorldId.value).name);
 function worldName(id: WorldId): string {
   return worldDef(id).name;
 }
@@ -978,8 +984,8 @@ const router = useRouter();
 function goExped(): void {
   void router.push({ path: "/celestial", query: { tab: "exped" } });
 }
-/** 星象:今日利的一方,去历练里兑现 */
+/** 星象:今日利的一方,去历练里兑现 —— 带上所利界域,落页才知道该往哪一界 */
 function goAdventure(): void {
-  void router.push("/adventure");
+  void router.push({ path: "/adventure", query: { world: favoredWorldId.value } });
 }
 </script>

@@ -77,7 +77,7 @@ export const GATES: GateDef[] = [
     direction: "东",
     palace: 3,
     kind: "凶",
-    desc: "攻势大增,但每场以八五成气血开战 —— 先手伤人,也先受其伤",
+    desc: "攻势大增,但每场以八五成气血开战(残血时按实际气血) —— 先手伤人,也先受其伤",
     gist: "伤门主杀伤,震为雷动,利于争先而不利于久持。",
     rules: { playerAtkMult: 1.15, playerStartHpPct: 0.85 },
   },

@@ -75,6 +75,10 @@ export function castLines(rand: RandomService = rng): { lines: number[]; changin
 /** 由六爻成卦:下三爻为内卦,上三爻为外卦 */
 export function readingOfLines(lines: number[], changingAt: number[]): HexagramReading | null {
   if (lines.length !== 6) return null;
+  // 坏档防线:动爻必须是 1..6 且不重复 —— 越界/重复的 changingAt 会让 changing 与
+  // 之卦、卦力档位各说各话（`changingAt:[1,1,1]` 数出 3 动却只翻 1 爻）。
+  if (changingAt.some((at) => !Number.isInteger(at) || at < 1 || at > 6)) return null;
+  if (new Set(changingAt).size !== changingAt.length) return null;
   const lower = trigramOfLines([lines[0]!, lines[1]!, lines[2]!]);
   const upper = trigramOfLines([lines[3]!, lines[4]!, lines[5]!]);
   if (!lower || !upper) return null;

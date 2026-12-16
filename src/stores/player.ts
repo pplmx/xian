@@ -53,8 +53,9 @@ import { useDongfuStore } from "./dongfu";
 import { useResourcesStore } from "./resources";
 import { useQuestsStore } from "./quests";
 import { useEndgameStore } from "./endgame";
-import { useGameStore } from "./game";
 import { gameNow } from "@/core/enginePause";
+import { heartbeatSeq } from "@/core/heartbeat";
+import { useGameStore } from "./game";
 import { birthMajorFloor, craftGuaranteeCrafts } from "@/core/heritageEffects";
 import { lifeThemeDef } from "@/data/lifeThemes";
 import { liveRegionEvent, rollNewRegionEvent } from "@/core/regionEvent";
@@ -349,7 +350,10 @@ export const usePlayerStore = defineStore(
      * 否则 computed 只会记住第一次算出的结果,卦会一直留在身上。
      */
     const activeDivination = computed(() => {
-      // 读一次心跳:过期判定要随引擎推进被重新计算(见 engine 的 addPlayTime)
+      // 读一次秒级心跳:过期判定要随引擎每拍（1s）被重新计算，
+      // 不能只挂在 totalPlaySec（5s 盖章）上 —— 否则到期后最多还带 5 秒卦力。
+      void heartbeatSeq();
+      // totalPlaySec 也读一次：结算链里旧的「心跳读数」依赖仍成立（每 5 秒也能刷新）
       void useGameStore().totalPlaySec;
       const state = divination.value;
       return state && state.expiresAt > gameNow() ? state : null;

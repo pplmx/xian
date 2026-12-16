@@ -1013,7 +1013,7 @@ import { activeLifeTrial, lifeTrialEnemyTierBonus } from "@/core/lifeTrialServic
 import { biasEffectOf } from "@/core/mortalBias";
 import { regionEventDef } from "@/core/regionEvent";
 import { isRetreating } from "@/core/earlyGameService";
-import { REALMS } from "@/data/realms";
+import { REALMS, WORLDS } from "@/data/realms";
 import { BAG_CAPACITY, EXPLORE_MODES, EXPLORE_TRIP_MIN_BATTLES } from "@/data/constants";
 import {
   exploreEventChance,
@@ -1241,6 +1241,25 @@ const adaptExpand = ref<string | null>(null);
 onMounted(() => {
   // 本世之界不能只活在观象页:历练是它真正执行的地方,首次进来就凝成。
   if (!adventure.mortalWorld) ensureMortalWorld();
+  /*
+   * 界域志星象册的「去 X 历练 →」带着 `world=<所利界域>` 来:
+   * 该界有眼下能出发的地界就直接弹出行模式窗(少一步找);
+   * 一处都还没行到(低/中境看不到该界)时明说一声,不让人对着一张
+   * 「去混沌海历练」的按钮落页后满屏找不到混沌海。
+   */
+  const world = route.query.world;
+  if (typeof world === "string") {
+    const hit = REGIONS.find(
+      (r) =>
+        worldOf(r.minRealm).id === world &&
+        canEnterRegion(r.id) &&
+        !player.suppressedRegions.includes(r.id),
+    );
+    if (hit) chooseMode(hit);
+    else if (WORLDS.some((w) => w.id === world)) {
+      ui.toast(`今日所利 ${worldDef(world as WorldId).name} 尚未行至,先去别处历练`, "info");
+    }
+  }
   const go = route.query.go;
   if (typeof go !== "string") return;
   const r = regionDef(go);

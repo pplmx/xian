@@ -10859,3 +10859,232 @@ D1 的 DOM 遮挡与 D2 的交互刷新仅由源码、`modalStack` 真调用与�
    `p_xingchi` / exp 2160 / mod 0.6 这组已被实测命中的组合）。
 4. **遗留**：D1–D3 已先报 Lead（见消息），均未改产品；B1（既有 B26）、B2 与 O1/O2 只登记；
    真浏览器巡游与全量 `vp run verify` 留待修复后复核。**未提交 git。**
+
+## 一百六十三、第十九轮 UI 同源审计：界域志术数四门与两册读数
+
+**任务。** 只读审计界域志（`RealmCodexView`）：界域 / 典籍两册与周易 / 紫微 / 星象 / 奇门四门，
+核界面文案、跳转参数与读数是否与结算 / 数据同源。基线 `f59ab26a`；临时探针（真 Pinia + 纯函数）
+跑完已删，**未提交 git**。
+
+### 163.1 审计表
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 周易 · 问卦按钮与成本/缺口 | `RealmCodexView.vue:791-813`、`divinationService.ts:24-55`、`data/constants.ts:720` | `askShort = DIVINATION_COST - wudao`、按钮文案读同一常量；`askDivination` 先查「卦在身 / hasSmall」再摇卦、扣 `DIVINATION_COST`、落状态；探针与 `divinationCost.spec` 全绿 | 已守 |
+| 2 | 周易 · 卦期/档位 | `core/divination.ts:32-36,102-122`、`RealmCodexView.vue:393-400,835-840` | 界面 `changingRange(CHANGING_TIERS)` 从 `min` 推出 0 / 1-2 / 3+，分档只读 `t.minutes/t.power`；`tierOf` 按同一 `min` 取档；静卦 45 分×1、一二动 30 分×1.25、三动+ 15 分×1.5 | 已守 |
+| 3 | 周易 · 动爻与变卦 | `core/divination.ts:76-92`、`divinationService.ts:44-54` | `readingOfLines` 翻转 `changingAt` 成之卦，`changed` 随状态落档；`drawLines` 标动爻；`readingCounsel` 由 `changingAt` 生成「之卦」句 | 已守（显示顺序见 §163.2 D19-1） |
+| 4 | 周易 · 卦力是否进 finalStats | `stores/player.ts:357-366,397`、`core/statsCalc.ts:88-150` | `divinationMods` 经 `readingFromState → readingMods` 算出，进入 `selfModSources`（来源名「在身之卦」）→ `finalStats` / `breakdown`；`divination.spec` 断言面板值与 `readingMods` 非零 | 已守 |
+| 5 | 周易 · 暂停感知倒计时 | `stores/player.ts:351-356,1582-1586`、`core/enginePause.ts`、`RealmCodexView.vue:723-731,759-768` | 倒计时读 `useGameNow`/`gameNow()`；`shiftTimedState` 顺延 `expiresAt`；但过期判定依赖 `game.totalPlaySec`（5 秒盖章）→ §163.2 B19-2 | 边界 B19-2 |
+| 6 | 周易 · 只读页行为 | `main.ts:31`、`App.vue:445-450`、`stores/player.ts:351-356` | 只读页不启引擎、`blockSaveWrites` 拦盘；但 `gameNow()` 走墙钟、`useGameNow` 1s 心跳照走 → 倒计时/卦块按墙钟消失而 store 快照保留（既有 §75 已登边界，复核成立） | 既有边界复核 |
+| 7 | 紫微 · 命格之力进属性 | `core/fate.ts:70-73`、`stores/player.ts:368-369,398`、`fate.spec` | `fateMods` 进 `selfModSources`（来源名「命格」）→ `finalStats` / `breakdown`；探针与 `effectWiring.spec:294-297` 断言有「命格」明细行 | 已守 |
+| 8 | 紫微 · 宫位与主星 / 灵根与轮回归属 | `core/fate.ts:34-68`、`RealmCodexView.vue:815-823`、`data/ziwei.ts:44-102` | `fateSeed(linggen, reincarnation.count)` 决定宫位起点与星序；页面 `fateRows` 读 `player.fateChart.palaces`、`STARS` 全表；`fateLordLine` 读命宫落星 | 已守（数值不随盘变见 §163.2 D19-4） |
+| 9 | 星象 · 值日宿与所利界域文案 | `core/astronomy.ts:37-58,75-84`、`RealmCodexView.vue:825-833,863-865,888-890` | `todayMansionLine` 读 `todayMansion(game.totalPlaySec)`；`favoredWorldName` 与 `isFavoredRegion` / `mansionEventLuck` 同用 `favoredWorld` + `imageDef.world`；`mansionLuckText()` 从 `MANSION_EVENT_LUCK` 现算「+10%」 | 已守 |
+| 10 | 星象 · 加成是否真进结算 | `core/exploration.ts:616-627,718`、`core/offline.ts:516-522`、`astronomy.spec:120-130` | 在线 `tickExploration` 与离线共用 `exploreEventChance = EXPLORE_EVENT_CHANCE × (1 + eventLuck + mansionEventLuck(regionId, totalPlaySec)) × eventMult`，只对 `favoredWorld` 的界域加 | 已守 |
+| 11 | 星象 · 「去历练」跳转参数 | `RealmCodexView.vue:558-560,981-984`、`AdventureView.vue:1243-1250`、`MortalWorldView.vue:504` | 按钮写「去 {{ favoredWorldName }} 历练 →」，`goAdventure` 只 `router.push("/adventure")` 无 `query.go`；新档 favored=混沌海时 unlock 仅青云/落霞，落页无该界（见 §163.2 D19-3） | 真缺陷 D19-3 |
+| 12 | 奇门 · 九宫八门文案 | `data/qimen.ts:54-149`、`core/gateRuleText.ts`、`RealmCodexView.vue:613-649,852-859` | 八门宫位 1-9 不占中五、吉平凶齐；界面 `gateRuleSummary(g.rules)` 与远征面板按钮 `title`/选中详情同源；`luoshuGatesText` 由 `GATES` 表反推，不手写 | 已守 |
+| 13 | 奇门 · 择门入界 / 落点参数 | `ExpeditionPanel.vue:340-460,606-700`、`core/expedition.ts:162-183,343-390,757-770`、`qimen.spec` | `prepGate` → `forecastExpedition(..., prepGate)`、`previewFight(...,{gateId})`、`startWorldExpedition(world,pact,gate,starBoon)`；规则链 `道途×世界×契约×门×节点`，入界与 `settle`、道痕 `context.gateId` 均带门 | 已守 |
+| 14 | 奇门 · 远征跳转落点 | `RealmCodexView.vue:651-656,977-980`、`CelestialView.vue:733`、`useRouteTab.ts` | 按钮 `router.push({path:"/celestial", query:{tab:"exped"}})`；`useRouteTab` 在 `CELESTIAL_CHAPTERS` 认 `exped`，页签默认 `dao`/在途 `exped`，可达 | 已守 |
+| 15 | 界域志卷首读数闭合 | `ui/realmCodexDesk.ts:130-160`、`RealmCodexView.vue:12-13,51-53,123-125,869-877`、`realmOverviewSum.spec` | `passed=index`、`position=index+1`、`remaining=total-globalPosition`；界面同屏报「已渡 N 境 · 脚下第 P 境 · 尚余 M 境」与全路 P/total；`realmCodexAtlasRows` 与章首同读 `worldRows` | 已守 |
+| 16 | 界域/典籍典藏计数 | `RealmCodexView.vue:878-891`、`data/classics.ts`、`data/realms.ts` | 典籍章首 `CLASSICS.length`（11 部）、界域章首 `worldCount/total/passed` 均读数据表；`CLASSICS` 的 `realms` 全为合法 id（`classics.spec` 绿）；`PLANNED_SCHOOLS=[]` | 已守 |
+| 17 | 导航分册与搜索 | `ui/navigation.ts:91-128,327-333`、`ui/atlas.ts:71-110`、`RealmCodexView.vue:736-746` | 六册 id/label 与页面六段一致；`atlasSearchResults("周易"/"问卦")→/codex?tab=yi`、`atlasSearchResults("天机 道果")` 等绿；但分册 description/keywords 与册内内容不符（见 §163.2 D19-2） | 真缺陷 D19-2 |
+| 18 | 只读页行为（界域/典籍两册） | `RealmCodexView.vue:275-323`、`main.ts:31`、`App.vue:445-450,68-90` | 两册纯展示，无写操作；只读页横幅常驻、无引擎心跳；卷首读数来自 store 快照，不落盘 | 已守（钟仍走墙钟属既有边界） |
+
+### 163.2 真缺陷（D19-1 … D19-4）与边界（B19-1 … B19-3）
+
+**D19-1 周易卦画上下倒置，所画与卦名/上下卦符号相反。**
+`core/divination.ts:167-171` 的 `drawLines` 按「自下而上」返回六行（index 0 = 初爻），
+`RealmCodexView.vue:361-362` 直接 `v-for="(bar, i) in drawnLines"` 从上往下渲染，
+`.realm-yi-reading`（`realm-codex.css:557-562`）无 `column-reverse`。实测泰卦（上坤下乾，
+`readingOfLines([1,1,1,0,0,0], [])`）：`drawLines` = `[阳,阳,阳,阴,阴,阴]`，屏幕自上而下
+先三阳后三阴，正是《否》卦的卦画；同一块上方还写着「上坤☷ · 下乾☰」，卦名、上下卦符号与卦画互相打架。
+`divination.spec:210-217` 只断言含「动」的在第几项，不判显示顺序。
+
+**D19-2 玄枢图两处分册说明与册内内容不符（典藏/寻册两本账）。**
+`ui/navigation.ts:100-102` 典籍 `description:"功法名目与残页"`、`keywords:["典籍","功法","残页","秘籍"]`；
+册内 `CLASSICS` 是 11 部境界原典（《周易参同契》《悟真篇》……），无功法名目、无残页。
+`ui/navigation.ts:124-126` 奇门 `description:"八门、九星与择门"`、`keywords` 含「九星」；
+全仓无九星数据/展示（`GATES` 只有八门 + 宫位 + 吉平凶）。探针：
+`atlasSearchResults("残页")` → `/codex?tab=classics` 显示「功法名目与残页」；
+`atlasSearchResults("九星")` → `/codex?tab=qimen`；落页均无对应内容。
+星象 `description:"天时、星图与星象"`（`navigation.ts:119`）也把「天时」（全局天气）写进只讲值日宿的册页，属同类偏差。
+第 17 轮只修了「七道」一处（`audit17Laws.spec:787`），这三条未被判据守。
+
+**D19-3 星象「去 {所利界域} 历练 →」无跳转参数，低/中境玩家落页看不到所利界域。**
+`RealmCodexView.vue:558-560` 按钮承诺「去 {{ favoredWorldName }} 历练 →」，
+`goAdventure()`（:981-984）只 `router.push("/adventure")`，不带任何 query（对照
+`MortalWorldView.vue:504` 跳转带 `query:{go:regionId}`，`AdventureView.vue:1243-1250` 认 `go`）。
+真 Pinia 复现：新档 `unlocked=["qingyun"]`、`mortalWorld=null`，机造 day 7 使
+`favoredWorld(todayMansion(7*86400))==="chaos"`；`visibleRegionRows` 仅 `[qingyun, luoxia]`（均人间界），
+点击后列表里没有混沌海任何一处，也没有预选/提示。高境全解锁时列表里有目标界，故记为
+「低/中境承诺跳空」的真缺陷（非全量不可达）。
+
+**D19-4 紫微「命格之力」不随灵根/转世变化，盘变了力不变。**
+`core/fate.ts:71-73` `fateMods(chart)` 对十二宫全部星取 `mergeMods`；`fateChart` 只改宫位起点与星序，
+14 主星永远全在。探针：12 个轮回数 × 4 组灵根（含混沌）共得 43 份不同 JSON，逐键比较只有
+`luck` 浮点尾差（0.060000000000000005 vs 0.06），13 个词条数值恒为
+`breakthroughRate .02 / cultivationSpeed .05 / luck .06 / attackPct .05 / …`。
+界面 `RealmCodexView.vue:515-518` 写「按灵根与轮回归属安星…诸星之力并进命格之力」，
+`data/ziwei.ts:10-13` 写「随转世重算、常驻而势弱」；玩家转世每次看到「命格之力」一字不变。
+交 Lead 裁决：若「命格=固定底色」是设计，应改文案；若「一世之格」应随盘变，则 `fateMods` 需按宫位/星位加权。
+
+**B19-1 坏档 `changingAt` 未校验，`readingFromState` 可给出与动爻数不符的卦力/时长（低危）。**
+`stores/player.ts:1060-1070` 只判 `readingFromState(d)` 真值；`core/divination.ts:76-92` 不校验
+`changingAt` 是否 1~6 唯一。探针：`changingAt:[7]` → `changing=1`、`changed` 退回泰（无动爻却报 30 分 ×1.25）；
+`changingAt:[1,1,1]` → `changing=3` 进最高档 15 分 ×1.5，实际只翻 1 爻。正常摇卦不可达，仅手改/坏档。
+
+**B19-2 `activeDivination` 过期读 wall-clock，但刷新依赖 5 秒一次的 `totalPlaySec`（低危）。**
+`stores/player.ts:351-356` 依赖 `useGameStore().totalPlaySec`（`engine.ts:264-265` 每 `ACTIVE_STAMP_MS=5000`
+才 `addPlayTime`）。真 Pinia 实测：`expiresAt+1ms` 后读 `player.activeDivination` 仍为真、`divinationMods`
+仍非空；`game.addPlayTime(1)` 后立刻变 null。期间 `RealmCodexView` 的 `remainText` 读 `gameNow()`
+可先显示「尚余 00:00」，而按钮仍是「卦在身，待其自过」、卦力仍在属性里，最多 5 秒；与注释
+「心跳源是 useGameNow(1s)」不一致（视图层每秒重算，store 层不随）。
+
+**B19-3 伤门「每场以八五成气血开战」在远征中实际取 `min`（低危）。**
+`data/qimen.ts:79-83` desc 写「每场以八五成气血开战」（`playerStartHpPct:0.85`）；
+`core/expedition.ts:187-193` `withCarriedHp` 取 `Math.min(startCap, run.carriedHpPct)`。
+探针：带 0.4 气血进下一场 → 实际开场 0.4 而非 0.85。文案未提「携带气血更低时以残血开战」，
+与「每场 85%」的绝对说法不一致（全局 §4.4 只核了常数与与字段相等，未核远征取 min 语义）。
+
+### 163.3 误报排除 / 已守复核
+
+1. **卦力进 finalStats 是真的。** `stores/player.ts:397` `divinationMods.value` 进 `selfModSources`，
+   `sourceNames` 对应「在身之卦」；`computeFinalStats` 走 `mergeModsDetailed` 摊回 `breakdown`。
+   `divination.spec:237-251` 与 `effectWiring.spec` 实跑绿。
+2. **问卦成本/缺口/早退同源。** 视图 `askShort = max(0, DIVINATION_COST - resources.wudao)` 与
+   `askDivination` 的 `hasSmall("wudao", DIVINATION_COST)`、`spendSmall` 读同一常量/账本；
+   `divinationCost.spec` 三条（先摇后扣、两条早退在扣费前、落状态在扣费后）全绿。
+3. **动爻档位文案与档位函数一致。** `changingRange` 由相邻 `min` 推 0 / 1-2 / 3+；`tierOf` 取
+   `changing >= min` 的最后一项；`CHANGING_TIERS` 的 `power` 单调升、`minutes` 单调降，已有 spec 断言。
+4. **紫微命格之力与宫位展示同源。** `fateRows` 读 `player.fateChart.palaces`，`fateLordLineText` 读同一
+   `fateChart`，`fateMods` 进 `finalStats`（`effectWiring.spec:294-297` 有「命格」来源行）。
+   D19-4 是「数值不随盘变」的设计/文案问题，不是接错线。
+5. **星象文案 vs 真结算。** `mansionLuckText()` 从 `MANSION_EVENT_LUCK` 现算「+10%」；
+   `exploreEventChance` 加性并入（在线/离线同一函数）；`isFavoredRegion` 按 `worldOf(region.minRealm)` 判界；
+   `astronomy.spec` 14 条全绿。D19-3 只是按钮跳转参数缺失，不影响加成结算。
+6. **奇门九宫八门与择门全链同源。** `GATES` 八门宫位 = `[1,2,3,4,6,7,8,9]`；`luoshuGatesText` 由表反推；
+   远征 `previewFight` / `forecastExpedition` / `startWorldExpedition` / `expeditionRules` / `settle` /
+   `recordMark` 均带门；`qimen.spec` 13 条全绿。D19-3 类问题不涉及奇门跳转（`?tab=exped` 可达）。
+7. **卷首读数闭合。** `realmCodexOverview` 的 `passed + 1(脚下) + remaining = total`，视图同屏念三个数；
+   `realmOverviewSum.spec` 与 `realmCodexDesk.spec` 断言 major 0/9/20 与 `worldIndex/Count`。已守。
+8. **导航分册六册与页面段一一对应。** `CODEX_CHAPTERS` 六 id 与 `RealmCodexView` 六个
+   `codexTab === '...'` 一一对应，`useRouteTab` 同步 `?tab`，`atlasSearchResults` 落真实路由；
+   `classics.spec` / `navigation.spec` / `atlas.spec` 全绿。D19-2 只是 description/keywords 文案漂移。
+
+### 163.4 可执行最小复现（临时探针，已删）
+
+命令：临时探针（已删）—— `vp test run <探针>`（新建临时 spec 后删）。
+
+```ts
+import { readingOfLines, drawLines } from "@/core/divination";
+import { readSource } from "@/test/readSource";
+import { expect, it } from "vite-plus/test";
+
+// D19-1：泰卦卦画自上而下被画成「否」
+it("D19-1", () => {
+  const r = readingOfLines([1, 1, 1, 0, 0, 0], [])!; // 上坤下乾 = 泰
+  expect(r.hexagram.name).toBe("泰");
+  // 初爻在下：drawLines 自下而上；第一次是阳，但模板从上往下渲染
+  expect(drawLines(r)[0]).toContain("▬▬▬");
+  expect(drawLines(r)[5]).toContain("▬ ▬");
+  expect(readSource("src/views/RealmCodexView.vue")).toContain('v-for="(bar, i) in drawnLines"');
+  expect(readSource("src/styles/pages/realm-codex.css")).not.toContain("column-reverse");
+});
+
+// D19-2：寻册词落到没有该内容的册页
+import { atlasSearchResults } from "@/ui/atlas";
+it("D19-2", () => {
+  expect(atlasSearchResults("残页").find((r) => r.entry.name === "codex")?.to).toBe(
+    "/codex?tab=classics",
+  );
+  expect(atlasSearchResults("九星").map((r) => r.to)).toEqual(["/codex?tab=qimen"]);
+});
+```
+
+```ts
+// D19-3：真 Pinia —— 新档所利界域为混沌海，可见列表里没有该界
+import { resetPinia } from "@/test/specKit";
+import { usePlayerStore } from "@/stores/player";
+import { useAdventureStore } from "@/stores/adventure";
+import { todayMansion, favoredWorld } from "@/core/astronomy";
+import { REGIONS } from "@/data/regions";
+import { canEnterRegion, visibleRegionRows } from "@/core/mortalWorldService";
+
+it("D19-3", () => {
+  resetPinia();
+  usePlayerStore().major = 0;
+  useAdventureStore().unlocked = ["qingyun"];
+  useAdventureStore().mortalWorld = null;
+  const day = Array.from({ length: 28 }, (_, d) => d).find(
+    (d) => favoredWorld(todayMansion(d * 86400)) === "chaos",
+  )!;
+  expect(day).toBeGreaterThanOrEqual(0); // 实测 day=7
+  const rows = REGIONS.map((r) => ({
+    id: r.id,
+    unlocked: r.minRealm === 0 && ["qingyun", "luoxia"].includes(r.id),
+    canEnter: canEnterRegion(r.id),
+  }));
+  const visible = visibleRegionRows(rows, ["qingyun"]);
+  expect(visible.map((v) => v.id)).toEqual(["qingyun", "luoxia"]); // 无混沌海任何一处
+});
+```
+
+```ts
+// D19-4：真纯函数 —— 转世/灵根四组 × 12 世，命格之力逐键仅浮点尾差
+import { fateChart, fateMods, fateSeed } from "@/core/fate";
+import { expect, it } from "vite-plus/test";
+it("D19-4", () => {
+  const lg = (a: number, b: number) =>
+    ({ roots: [{ element: "fire", aptitude: a }, { element: "water", aptitude: b }], growthMult: 1, gradeName: "双灵根" }) as any;
+  const seen = new Set<string>();
+  for (let count = 0; count < 12; count++) seen.add(JSON.stringify(fateMods(fateChart(fateSeed(lg(20, 90), count)))));
+  const values = Object.keys(JSON.parse([...seen][0])).map((k) =>
+    [...seen].map((s) => (JSON.parse(s)[k] as number).toFixed(6)),
+  );
+  for (const col of values) expect(new Set(col).size).toBe(1);
+});
+```
+
+### 163.5 运行结果与范围证据
+
+**基线。** `git rev-parse --short HEAD` → `f59ab26a`；审计开始与结束 `git status --short` 仅本报告行。
+
+**临时探针（已删）。** 两份探针 spec（一份 7 条、一份 1 条）：
+
+- P1（D19-4）实测 43 份不同 JSON、逐键仅 `luck` 浮点尾差；
+- P2（D19-1）泰卦 `drawLines` = `[阳,阳,阳,阴,阴,阴]`、模板顺序自上而下、CSS 无 `column-reverse`；
+- P3（D19-2）`残页/九星/天时` 寻册落页实测；
+- P4（D19-3）新档 day=7 favored=chaos、visible=[qingyun,luoxia]、`goAdventure` 无 query；
+- P5（B19-1）`changingAt:[7]` 泰之泰 30 分、`[1,1,1]` changing=3/15 分；
+- P6（B19-3）`withCarriedHp(shang,{carriedHpPct:0.4}).playerStartHpPct === 0.4`；
+- P7（B19-2）过期后未 bump `totalPlaySec` 时 `activeDivination` 仍真、`divinationMods` 非空，bump 后即 null。
+
+**相关 spec（全绿）。** 14 files / 145 tests passed：
+
+```text
+core: divination / divinationCost / fate / qimen / astronomy / realmCodex / classics /
+      celestialStarAblation / progressionDoc / effectWiring
+ui: realmCodexDesk / realmOverviewSum / atlas / navigation
+```
+
+**类型检查。** `vp run type-check`（`vue-tsc -b`）→ 退出码 0。
+
+**未做。** 按只读纪律未起 dev server / 真浏览器 `layout-check` / `ui-smoke` / 全量 `vp run verify`；
+D19-1 的视觉颠倒由纯函数 + 模板顺序 + CSS 确认，D19-3 的页面未选界由真 Pinia + `visibleRegionRows` 确认。
+D19-1~D19-4 已先报 Lead（消息），均未改产品源码；**未提交 git**。
+
+### 163.6 判据建议与遗留
+
+1. **D19-1**：视图改为 `[...drawnLines].reverse()` 渲染（或 CSS 对 `.realm-yi-reading` 爻列
+   `flex-direction: column-reverse` / `drawLines` 返回自下而上并让调用方注明）；补一条「泰卦首行是阴爻末行是阳爻」
+   的渲染顺序判据（可测 `drawLines` 输出倒序后的首尾）。
+2. **D19-2**：`CODEX_CHAPTERS` 的 classics 改为「境界原典与出处」、关键词去「功法/残页/秘籍」或改「原典/出处/境界」；
+   qimen 去「九星」；xiang 把「天时」改为「值日宿与星象」。补一条「分册 description/keywords 必须能在该册数据/页面
+   里找到同名实词」的判据（或至少断言不含全仓无数据的「九星」「残页」）。
+3. **D19-3**：`goAdventure` 至少带今日所利界域参数（如 `?world=<favoredWorld>`），`AdventureView` 据此展开该界组
+   或提示「今日所利 X 界（尚未解锁）」；或按钮按 `worldOf(player.major)`/解锁态改成不可行+缺口，不承诺跳空。
+4. **D19-4**：先定设计口径——若命格之力有意为固定底色，改 `RealmCodexView:488/515-518` 与 `data/ziwei.ts:10-13`
+   的「随转世重算/按灵根与轮回归属安星」说法；若应随盘变，则 `fateMods` 需按宫位/主星权重只计部分星或乘位次。
+5. **B19-1**：`readingFromState`/`sanitize` 校验 `changingAt` 为 1..6 唯一且与 `changing` 长度一致。
+6. **B19-2**：`activeDivination` 依赖 `nowMs`（或把过期刷新挂到 1s 心跳），或在注释改为「最多 5 秒」。
+7. **B19-3**：伤门 desc 注明「以八五成为上限，携带气血更低时以残血开战」或改 `withCarriedHp` 口径（需产品取舍）。
+8. **遗留**：D19-1~D19-4 交 Lead 裁决/修复；B19-1~B19-3 只登记；真浏览器与全量门禁待修复后复核。**未提交 git。**

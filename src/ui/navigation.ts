@@ -98,8 +98,8 @@ export const CODEX_CHAPTERS = [
   {
     id: "classics",
     label: "典籍",
-    description: "功法名目与残页",
-    keywords: ["典籍", "功法", "残页", "秘籍"],
+    description: "境界原典与出处",
+    keywords: ["典籍", "原典", "出处", "古籍"],
   },
   {
     id: "yi",
@@ -116,14 +116,14 @@ export const CODEX_CHAPTERS = [
   {
     id: "xiang",
     label: "星象",
-    description: "天时、星图与星象",
-    keywords: ["星象", "天象", "星图"],
+    description: "值日之宿与所利界域",
+    keywords: ["星象", "值日", "星图", "所利"],
   },
   {
     id: "qimen",
     label: "奇门",
-    description: "八门、九星与择门",
-    keywords: ["奇门", "八门", "九星", "择门"],
+    description: "八门、九宫与择门",
+    keywords: ["奇门", "八门", "九宫", "择门"],
   },
 ] as const satisfies readonly NavigationChapter[];
 

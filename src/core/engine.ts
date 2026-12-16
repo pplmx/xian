@@ -31,6 +31,7 @@ import { studyTick, seedLoreIfNeeded } from "./loreService";
 import { syncLearnedGongfa } from "./gongfaService";
 import { flushSaveWrites } from "@/utils/storage";
 import { enginePaused, pauseElapsedMs, setEnginePaused } from "./enginePause";
+import { beatHeartbeat } from "./heartbeat";
 import { notify } from "./notify";
 import { expiredBuffNames as expiredBuffNamesOf } from "./engineBuffs";
 import { buffDef } from "@/data/buffs";
@@ -260,6 +261,7 @@ class GameEngine {
       this.advance(dt, now);
     }
     this.lastTickAt = now;
+    beatHeartbeat();
 
     if (now - this.lastStampAt >= ACTIVE_STAMP_MS) {
       game.addPlayTime((now - this.lastStampAt) / 1000);
