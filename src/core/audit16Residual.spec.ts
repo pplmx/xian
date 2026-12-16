@@ -65,3 +65,18 @@ describe("D3/D6/D7/D8 文案与上限口径", () => {
     expect(readSource("src/data/mutators.ts")).toContain("敌人先手判定 +25%");
   });
 });
+
+describe("D4/D9 旧筑对照基准与换装卸空槽", () => {
+  it("旧筑对照今侧也走天界快照（含器魂），与道痕冻结侧同基准", () => {
+    const view = readSource("src/views/BuildView.vue");
+    expect(view).toContain("compareSnaps(\n    buildPlayerSnap(true),");
+    expect(view).not.toContain("compareSnaps(buildPlayerSnap(),");
+  });
+
+  it("旧快照只补不脱（既有守卫）在界面上写明，不再被读成整套还原", () => {
+    const view = readSource("src/views/BuildView.vue");
+    expect(view).toContain("旧快照缺的装备槽不会剥下当前已穿");
+    const src = readSource("src/core/loadoutService.ts");
+    expect(src, "D9 已裁决：只补不脱是跨世旧快照的刻意守卫").not.toContain("wantedSlots.has(slot)");
+  });
+});

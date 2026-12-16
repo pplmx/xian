@@ -8514,3 +8514,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   不再印「回补 100% → 100%(已至上限)」。
 - **D8 规则文案**：追云/先手相关四处规则文案把「速度」改「先手判定」，与 statNames 同词。
 - `audit16Residual.spec`（6 条）守上述回归。
+
+## 第九十一批：旧筑对照基准与换装卸空槽（第十六轮 D4/D9）
+
+- **D4 旧筑对照**：`BuildView.pickCompare` 今侧改 `buildPlayerSnap(true)`（天界口径，
+  含器魂），与 `recordMarkInternal` 冻结的旧快照 `buildPlayerSnap(true)` 同基准；
+  此前今侧走凡界快照，器魂在两侧不对称。
+- **D9 换装只补不脱（裁决为既有守卫）**：`loadoutSeatFuzz` 明确守「跨世旧快照没有
+  的槽位不许把当前装备剥下来」，故保留 `applyLoadout` 的只补不脱；改在构筑快照
+  工具条写明「旧快照缺的装备槽不会剥下当前已穿」，消除「整套还原」的误读。
+- `audit16Residual.spec` 补 D4 源判据 + D9「只补不脱」文案与守卫判据。

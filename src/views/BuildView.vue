@@ -275,7 +275,7 @@
             :fact="`已存 ${loadouts.list.length} / ${MAX_LOADOUTS}`"
           />
           <div class="build-loadout__toolbar">
-            <p>快照只记当前整套装配，不替你重算词条。</p>
+            <p>快照只记当前整套装配，不替你重算词条；<br />旧快照缺的装备槽不会剥下当前已穿。</p>
             <button
               class="chip-ink border-cinnabar/40 text-cinnabar disabled:border-ink/15 disabled:text-ink-faint"
               :disabled="loadoutsFull"
@@ -624,7 +624,10 @@ function pickCompare(at: number): void {
   compareAt.value = at;
   const mark = endgame.marks.find((candidate) => candidate.at === at);
   if (!mark?.replay) return;
-  compareResult.value = compareSnaps(buildPlayerSnap(), snapFromReplay("彼时构筑", mark.replay));
+  compareResult.value = compareSnaps(
+    buildPlayerSnap(true),
+    snapFromReplay("彼时构筑", mark.replay),
+  );
 }
 
 const saveOpen = ref(false);
