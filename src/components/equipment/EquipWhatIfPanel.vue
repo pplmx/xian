@@ -49,7 +49,7 @@ watch(inst, () => {
   <template v-if="inst && canWhatIf">
     <div class="ink-divider my-3" />
     <button v-if="!whatIf" class="btn-ghost w-full !py-1.5 !text-body" @click="runWhatIf">
-      天机推演 · 若换此装,四天局面如何?
+      天机推演 · 若换此装,诸天局面如何?
     </button>
     <template v-else>
       <p class="mb-1.5 font-kai text-note tracking-[0.3em] text-ink-faint">天机推演</p>

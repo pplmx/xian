@@ -50,3 +50,14 @@ export function artifactBeatText(def: Pick<ArtifactDef, "active">): string {
 export function artifactBeatIsAlways(def: Pick<ArtifactDef, "active">): boolean {
   return artifactBeatText(def) === "随身常在";
 }
+
+/**
+ * 节拍是否已经被 `active.desc` 说过了（D1）。
+ * 24 件数据文案自带「每 N 回合」，界面再补一枚节拍就同屏两遍；
+ * interval=1 的那件 desc 没写「常在」，则图鉴也不该省掉节拍。
+ */
+export function artifactBeatIsRedundant(def: Pick<ArtifactDef, "active">): boolean {
+  const beat = artifactBeatText(def);
+  const desc = def.active?.desc ?? "";
+  return desc.includes(beat) || (artifactBeatIsAlways(def) && desc.includes("常在"));
+}

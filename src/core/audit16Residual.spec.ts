@@ -1,0 +1,67 @@
+/**
+ * 第十六轮审计（构筑/器魂）已修项 D1/D2/D3/D6/D7/D8 的回归。
+ */
+import { describe, expect, it } from "vite-plus/test";
+import { readSource } from "@/test/readSource";
+import { ARTIFACTS } from "@/data/artifacts";
+import { artifactBeatIsRedundant, artifactBeatText } from "@/ui/artifactBeat";
+
+describe("D1 法宝节拍不重复、图鉴不偷省", () => {
+  it("desc 已写节拍的 24 件判为重复；无相念珠 desc 无「常在」不判重复", () => {
+    for (const def of ARTIFACTS) {
+      const desc = def.active?.desc ?? "";
+      const beat = artifactBeatText(def);
+      if (desc.includes(beat)) expect(artifactBeatIsRedundant(def)).toBe(true);
+    }
+    const always = ARTIFACTS.find((a) => artifactBeatText(a) === "随身常在")!;
+    expect(always.active?.desc ?? "").not.toContain("常在");
+    expect(artifactBeatIsRedundant(always)).toBe(false);
+    const panel = readSource("src/components/inventory/ArtifactPanel.vue");
+    expect(panel).toContain("!artifactBeatIsRedundant(row.def)");
+    const codex = readSource("src/ui/codex.ts");
+    expect(codex).toContain(
+      'artifactBeatIsRedundant(def) ? "" : `节拍 · ${artifactBeatText(def)}`',
+    );
+  });
+});
+
+describe("D2 只重铸/封存不报「尘×0 · 灵石 0」", () => {
+  it("investedCost 仅在 level>0 时给；另有重铸/封存说明", () => {
+    const view = readSource("src/views/SoulsView.vue");
+    expect(view).toContain("invested && inst.level > 0 ? enhanceInvested(inst) : null");
+    expect(view).toContain("此器已重铸或封存,入炉将一并失去这些记录。");
+  });
+});
+
+describe("D3/D6/D7/D8 文案与上限口径", () => {
+  it("旧筑对照改「诸天局面」，不再写四天", () => {
+    for (const file of [
+      "src/views/BuildView.vue",
+      "src/components/equipment/EquipWhatIfPanel.vue",
+      "src/core/lab.ts",
+    ]) {
+      expect(readSource(file), `${file} 仍写四天`).not.toContain("四天局面");
+    }
+    expect(readSource("src/views/BuildView.vue")).toContain("看诸天局面各有何异");
+  });
+
+  it("凝炼台空态与章法按六路主导词条，不再说「任何词条」", () => {
+    const view = readSource("src/views/SoulsView.vue");
+    expect(view).toContain("没有六路主导词条的法器都入不得炉");
+    expect(view).toContain("挑一件带六路主导词条的法器入炉");
+    expect(view).not.toContain("或无任何词条的法器都入不得炉");
+  });
+
+  it("回补封顶走 alreadyCapped 文案，不印 100% → 100%", () => {
+    const panel = readSource("src/components/inventory/ArtifactPanel.vue");
+    expect(panel).toContain("const healCapped = gain.heal.capped");
+    expect(panel).toContain("回补已至上限(${formatPercent(gain.heal.to)}),祭炼只涨被动");
+  });
+
+  it("追云/先手规则文案用「先手判定」而非「速度」", () => {
+    expect(readSource("src/data/endgame.ts")).toContain("敌方先手判定 +20%");
+    expect(readSource("src/data/endgame.ts")).toContain("己方先手判定 +8%");
+    expect(readSource("src/data/pacts.ts")).toContain("敌方先手判定 +20%");
+    expect(readSource("src/data/mutators.ts")).toContain("敌人先手判定 +25%");
+  });
+});

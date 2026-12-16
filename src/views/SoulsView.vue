@@ -569,6 +569,9 @@
                 此器已淬养,入炉将连同强化投入一并失去(器灵尘×{{ formatGN(row.investedCost.dust) }} ·
                 灵石 {{ formatGN(row.investedCost.stone) }})
               </p>
+              <p v-else-if="row.invested" class="t-note text-cinnabar">
+                此器已重铸或封存,入炉将一并失去这些记录。
+              </p>
             </div>
             <!-- 入炉二步确认:毁的是原器,不按一个「入 炉」就直接交代了 -->
             <button
@@ -618,7 +621,7 @@
       <p v-else class="px-4 py-6 text-center t-body text-ink-faint">
         行囊中无可凝之器。
         <br />
-        <span class="text-note">已穿戴、已上锁、或无任何词条的法器都入不得炉</span>
+        <span class="text-note">已穿戴、已上锁、或没有六路主导词条的法器都入不得炉</span>
       </p>
       <template #footer>
         <button class="btn-seal w-full" @click="forgeOpen = false">收 炉</button>
@@ -895,7 +898,7 @@ const SOUL_STEPS = [
   {
     mark: "一",
     title: "入炉",
-    detail: `挑一件带词条的法器入炉，耗 ${SOUL_REFINE_COST} 道源，原器即毁。`,
+    detail: `挑一件带六路主导词条的法器入炉，耗 ${SOUL_REFINE_COST} 道源，原器即毁。`,
   },
   {
     mark: "二",
@@ -940,7 +943,8 @@ const refinableCards = computed(() =>
       mods: preview.mods,
       invested,
       // 已淬养者的强化投入:不可逆确认里该有两笔具体的数(尘/灵石),不能只有一句定性
-      investedCost: invested ? enhanceInvested(inst) : null,
+      // 只重铸/封存、没有强化等级时没有可报的投入数（D2）；另给一句说明
+      investedCost: invested && inst.level > 0 ? enhanceInvested(inst) : null,
     };
   }),
 );

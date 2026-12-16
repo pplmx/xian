@@ -71,7 +71,7 @@ export const MUTATORS: MutatorDef[] = [
   mu("foe_onslaught", "敌势如潮", "敌人攻击 +18%", { enemyAtkMult: 1.18 }),
   mu("time_thinning", "天时流尽", "回合上限 30", { maxRounds: 30 }),
   mu("foe_rear", "垂死反扑", "敌人气血垂危时攻势 +50%", { enemyExtraMods: { lowHpDamage: 0.5 } }),
-  mu("foe_swift", "逐影之势", "敌人速度 +25%", { enemyExtraMods: { speed: 0.25 } }),
+  mu("foe_swift", "逐影之势", "敌人先手判定 +25%", { enemyExtraMods: { speed: 0.25 } }),
   mu("foe_wrath", "煞气冲天", "敌人会心 +12%", { enemyExtraMods: { critRate: 0.12 } }),
   mu("foe_leech", "饥渴之爪", "敌人吸血 +15%", { enemyExtraMods: { lifesteal: 0.15 } }),
   mu("foe_iron", "铜皮铁骨", "敌人防御 +25%", { enemyExtraMods: { defensePct: 0.25 } }),

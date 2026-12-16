@@ -162,7 +162,7 @@ export const DAO_PATHS: DaoPathDef[] = [
     name: "连珠道",
     seal: "珠",
     desc: "一击连着一击,流水不复,断者自乱",
-    ruleText: ["己方连击率 +15%,连击伤害 +30%", "己方速度 +8%", "敌人生命 +5%"],
+    ruleText: ["己方连击率 +15%,连击伤害 +30%", "己方先手判定 +8%", "敌人生命 +5%"],
     rules: {
       /*
        * 代价从 +10% 收到 +5%。实测通过 65/120,而无道途基线 72/120 —— 净亏 7 场。
@@ -995,7 +995,7 @@ export const TRIALS: TrialDef[] = [
     seal: "追",
     anchorTier: 25,
     desc: "云巅罡风如刀,敌影若即若离。以快打快,失之毫厘便即溃败",
-    ruleText: ["敌方速度 +20% · 闪避 +10%", "连战 4 场", "以快打快"],
+    ruleText: ["敌方先手判定 +20% · 闪避 +10%", "连战 4 场", "以快打快"],
     rules: { enemyExtraMods: { speed: 0.2, dodgeRate: 0.1 } },
     entryCost: 15,
     fights: 4,

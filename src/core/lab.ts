@@ -67,7 +67,7 @@ function worldRate(
 }
 
 /**
- * 若装备此件(替换同部位当前佩戴),四天局面各会怎样。
+ * 若装备此件(替换同部位当前佩戴),诸天局面各会怎样。
  * 近似:词条与平铺数值按增减量修正快照,忽略百分比乘区的二阶项——推演给档位,不给假精确
  */
 export function whatIfEquip(uid: string): WhatIfReport | null {

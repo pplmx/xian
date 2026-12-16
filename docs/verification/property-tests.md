@@ -8498,3 +8498,19 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - 修复：`MarketView` 顶部时钟、市况导语、货架章描述/meta、空货架文案都按 `saveReader`
   切到「本页只读」口径：不报拟时钟、不承诺换货，指向回主标签页；可导出备份。
 - `audit15Residual.spec` 补源判据。
+
+## 第九十批：构筑/器魂审计 D1/D2/D3/D6/D7/D8
+
+- **D1 法宝节拍**：新增 `artifactBeatIsRedundant`（desc 已含节拍或已写「常在」则不再补）；
+  `ArtifactPanel` 与 `codex` 共用它，24 件「每 N 回合」不再同屏两遍，无相念珠 desc
+  未写常在时图鉴也照印「节拍 · 随身常在」。
+- **D2 凝炼台投入提示**：`investedCost` 只在 `inst.level > 0` 时给；只重铸/封存改说
+  「此器已重铸或封存,入炉将一并失去这些记录」，不再报「器灵尘×0 · 灵石 0」。
+- **D3 旧筑对照**：BuildView / EquipWhatIfPanel / lab 的「四天局面」改「诸天局面」
+  （天界现在是 5 界）。
+- **D6 凝炼台空态**：由「无任何词条」改为「没有六路主导词条」，章法同步「带六路主导
+  词条的法器入炉」。
+- **D7 回补封顶**：`nextGainText` 的 heal 段补 `healCapped` 改写，与 active 段一致，
+  不再印「回补 100% → 100%(已至上限)」。
+- **D8 规则文案**：追云/先手相关四处规则文案把「速度」改「先手判定」，与 statNames 同词。
+- `audit16Residual.spec`（6 条）守上述回归。

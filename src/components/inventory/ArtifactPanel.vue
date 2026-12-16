@@ -176,9 +176,12 @@
                       同样的效果,每 2 回合一次与每 5 回合一次是两件不同的东西,
                       而这条只活在战斗那一侧(`round % interval === 0`),界面上一直没写。
                     -->
-                    <span class="artifact-row__beat tabular" data-artifact-beat>{{
-                      artifactBeatText(row.def)
-                    }}</span>
+                    <span
+                      v-if="!artifactBeatIsRedundant(row.def)"
+                      class="artifact-row__beat tabular"
+                      data-artifact-beat
+                      >{{ artifactBeatText(row.def) }}</span
+                    >
                   </dd>
                 </div>
                 <!--
@@ -319,7 +322,7 @@ import {
   ARTIFACT_SLOT_UNLOCK_MAJOR,
   artifactSlotsFor,
 } from "@/data/artifacts";
-import { artifactBeatText } from "@/ui/artifactBeat";
+import { artifactBeatIsRedundant, artifactBeatText } from "@/ui/artifactBeat";
 import { artifactSlotBonus } from "@/core/heritageEffects";
 import { artifactDeskSummary, planArtifactPlacement } from "@/core/artifactDesk";
 import { REALMS } from "@/data/realms";
@@ -615,8 +618,11 @@ function nextGainText(defId: string, level: number): string {
     parts.push("神通不随祭炼变");
   }
   if (gain.heal) {
+    const healCapped = gain.heal.capped && Math.abs(gain.heal.to - gain.heal.from) < 1e-9;
     parts.push(
-      `回补 ${formatPercent(gain.heal.from)} → ${formatPercent(gain.heal.to)}${gain.heal.capped ? "(已至上限)" : ""}`,
+      healCapped
+        ? `回补已至上限(${formatPercent(gain.heal.to)}),祭炼只涨被动`
+        : `回补 ${formatPercent(gain.heal.from)} → ${formatPercent(gain.heal.to)}${gain.heal.capped ? "(已至上限)" : ""}`,
     );
   }
   return parts.join(" · ");

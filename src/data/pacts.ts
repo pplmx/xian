@@ -147,7 +147,7 @@ export const PACTS: PactDef[] = [
     name: "追风契",
     seal: "疾",
     desc: "敌如飞蝗,掠影而过 —— 与风一般的速度周旋,换些许道源",
-    ruleText: "敌方速度 +20%",
+    ruleText: "敌方先手判定 +20%",
     rules: { enemyExtraMods: { speed: 0.2 } },
     sourceMult: 1.9,
   },

@@ -9137,3 +9137,912 @@ describe("P7 师承显示精度撞阈值", () => {
     建议按「D2 文案/披露 → D1 水位口径 → B1/B2 空态 → B4/B5 口径裁决 → B6 精度 →
     补 D1/D2 与 B4/B5 的行为判据」收口；真浏览器门与该轮全量 `vp run verify` 尚未在
     本任务内跑（只读约束与时间成本），交 Lead 修复后复核。**未提交 git。**
+
+# 第十六轮：构筑 / 器魂 / 试炼 UI 同源审计（基线 HEAD `b49cff73`）
+
+**范围。** `BuildView` / `BuildDiscovery` / `BuildAtlas`、构筑快照
+（`stores/loadouts` + `core/loadoutService`）；`SoulsView` 与 `core/soulService` /
+`soulForge` / `soulOverview`；法宝与装备工坊（`ArtifactPanel`、`EquipReforgePanel`、
+`core/reforge`）；挑战与试炼（`TrialPanel`、`RebirthDialog` 逆旅契、`core/challenge` /
+`dailyChallenge` / `trialForecast` / `endgameService` / `expedition`），以及它们与
+图鉴、成就、日课、道痕、里程碑和道源账的联动回执。
+
+**方法。** 只读源码 + 真 Pinia / 纯函数最小复现（P1–P13）+ 相关 spec + `vue-tsc`。
+未改产品源码；未起真浏览器；未提交 git。
+
+## 一百三十六、结论摘要（第十六轮 · 构筑 / 器魂 / 试炼）
+
+| 项目 | 数量 | 要点 |
+| --- | --- | --- |
+| 真缺陷（基线实测） | 9 条（D1–D9） | D1 法宝说明与节拍同屏两遍（44/44）；D2 已重铸 / 已封存器入炉报「器灵尘×0 · 灵石 0」；D3 旧筑对照说「四天」而天界五界；D4 旧筑对照「今」缺器魂、「彼」含器魂；D5「成路于」漏装备等来源；D6「无任何词条」误挡非主导词条器；D7 已封顶回补仍印 100% → 100%；D8 追云试炼「敌方速度」与「先手判定」术语不一致；D9 换装不还原快照里为空的装备槽 |
+| 新登记边界 / 观察 | B1–B5 / O1–O2 | 契合 0% 精度；坏档 bestRounds=0 与未知试炼 id；坏档法宝 / 快照超席位；器魂「合计深度」原始和 vs 合并值；逆旅契自动卸法宝无回执；器魂「去取舍」弹窗不能卸在席者；坏档 loadouts 超上限 |
+| 误报排除 / 已守复核 | 6 类 | 试炼预览与真打逐门同源；四墙七类 / 60 场；法宝数值与说明同源（除重复节拍）；构筑快照席位去重 / 截断；今日天道 / 挑战书 / 变数费用与赏格；既有边界复核 |
+| 回归探针 | 15 tests | P1–P13 全绿（临时探针已删） |
+| 相关 spec | 78 files / 514 tests | 全绿（Duration 17.93s） |
+| 类型检查 | `vp run type-check` | 退出码 0，无输出 |
+
+## 一百三十七、口径与覆盖
+
+**本轮重点。**
+
+```text
+一 构筑界面：卷首 / 发现页、道途阶梯、下一步核心缺口、五维形状、
+   本世对局与构筑韧性、组合技、快照存 / 读 / 命名 / 应用槽位、旧筑对照
+二 挑战与试炼：今日天道（次数 / 费用 / 赏格 / 无题候选）、天道变数、
+   天道试炼（首破 / 再战 / 预览 / 禁用）、天道挑战书四程、逆旅契
+三 器魂与法宝：三席装配 / 闲置 / 散去、凝炼预览与结算、祭炼、
+   重铸与封存、词条与效果说明、下一重增益
+四 联动：道痕、里程碑、日课（soulsRefined / d_soul）、成就
+   （a_soul10）、图鉴收录时刻（artifact:*）、道源与悟道点账
+```
+
+**判定口径。**
+
+```text
+真缺陷  界面读数 / 行为与结算 / 数据 / 同一屏另一处矛盾，且有可跑复现
+边界    坏档、四舍五入、坏数据哨兵、未明说的口径，或需产品裁决的取舍
+误报    与源码 / 数据 / 既有人守结论核对后不成立，或已由既有判据守住
+```
+
+**只读约束。** 未改产品源码、未改测试、未起 dev server；新增内容只有本报告。
+
+## 一百三十八、审计表
+
+| # | 对象 | 位置 | 界面读数 / 行为 | 真值 / 结算 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 流派卷首 / 发现页 | `BuildView.vue:12-23`；`BuildDiscovery.vue` | 道途未成时最近契合、尚差、六路全谱 | `detectBuild` / `buildAffinityRows` | 一致（B1 精度边界） |
+| 2 | 道途阶梯 | `BuildView.vue:56-72` | 阶段名、识别线、距下一形态 | `buildStageMeter` / `STYLE_*` | 一致（B1 精度边界） |
+| 3 | 下一步核心缺口 | `BuildView.vue:99-109,527-553` | 词条当前值 / 参考值 / 尚差 | `buildCoreGaps` | 一致 |
+| 4 | 五维形状 | `BuildView.vue:131-167,515-521` | 星级、得分、逐项贡献、阈值 | `ratePower` / `POWER_STAT_WEIGHTS` | 一致 |
+| 5 | 本世对局 | `BuildView.vue:197-222,567-574` | 七类实敌、每类 60 场、四墙 | `playerMatchups` / `ENEMY_ARCHETYPES` / `WALL_IDS` / `MATCHUP_SAMPLE_RUNS` | 一致 |
+| 6 | 构筑韧性 | `BuildView.vue:232-243,563` | 正常 / 封核胜率、留存评语 | `measureResilience` / `resilienceText` | 一致 |
+| 7 | 组合技 | `BuildView.vue:246-259,555-561` | 组合技是否已成、副体系门槛 45% | `matchComboArt` / `COMBO_SECONDARY_MIN` | 一致 |
+| 8 | 成路于来源 | `BuildView.vue:78-81,524`；`buildDetect.ts:194` | 列功法 / 法宝 / 天赋来源 | 装备、功法分支等也贡献核心词条 | **D5** |
+| 9 | 构筑快照存 / 读 / 命名 | `BuildView.vue:270-323,411-428,630-646`；`loadoutService.ts` | 快照 N/6、默认名、缺件 / 超限回执 | `MaxLoadouts` / `applyLoadout` / `clipName` | 一致；**D9** 空槽不还原；B4 坏档 7/6 |
+| 10 | 旧筑对照 | `BuildView.vue:325-405,583-628` | 四天局面、今 vs 彼、过程差异 | `compareSnaps` 返回 5 界；道痕快照含器魂 | **D3**、**D4** |
+| 11 | 器魂卷首三席 | `SoulsView.vue:24-174,754-864` | 道源、三席、合计词条、合计深度、先手 | `soulOverview` / `endgame.soulMods` / `modDepth` | 一致；B4 合计深度口径 |
+| 12 | 两处门径 | `SoulsView.vue:176-236` | 闲置 N 缕、可凝 A/M、尚差 N | `soulOverview` / `SOUL_REFINE_COST` | 一致 |
+| 13 | 器魂章法 | `SoulsView.vue:238-296,893-910` | 三席、一炉 20 道源、六路形意 | `SOUL_SLOTS` / `SOUL_REFINE_COST` | 一致 |
+| 14 | 散置形意弹窗 | `SoulsView.vue:400-497` | 闲置排序、装配 / 散去二步确认 | `soulPulse.idleSouls` / `dissolveSoul` | 一致；B5 / O1 |
+| 15 | 凝炼台 | `SoulsView.vue:500-625,927-946` | 可凝件、将凝出、道源短差、已淬养警告、二步确认 | `previewSoul` / `refineEquipment` / `hasInvestment` / `enhanceInvested` | **D2**、**D6**；结算与预览同源 |
+| 16 | 器魂详情 | `SoulsView.vue:314-397,1032-1056` | 阶名、类型、来历、词条、卸下 | `soulMods` / `soulTypeDesc` | 一致 |
+| 17 | 凝炼回执与联动 | `soulService.ts:17-55` | 形销意存回执；日课 / 成就计数 | `track("soulsRefined")`；`d_soul` / `a_soul10` | 一致 |
+| 18 | 法宝阵位 | `ArtifactPanel.vue:1-100`；`artifactDesk.ts` | 随身 N/slots、可炼 / 欠料 / 满重 | `artifactDeskSummary` / `artifactSlotsFor` / 传承 +1 | 一致；B3 坏档超席位 |
+| 19 | 法宝全册条目 | `ArtifactPanel.vue:129-185,403-468`；`codex.ts:435-452` | 被动、神通说明、节拍、下一重 | `artifactValue` / `artifactActiveText` / `artifactBeatText` / `artifactNextLevelGain` | **D1**、**D7**；数值同源 |
+| 20 | 法宝炼化 | `ArtifactPanel.vue:200-245,582-618` | 悟道点 + 灵石价签、短差、禁用 | `artifactUpCost` / `upgradeArtifact` / `forgeShortfall` | 一致 |
+| 21 | 法宝装配 / 换入 / 破题 | `ArtifactPanel.vue:190-200,530-561` | 替下最早随身、立誓警告、禁物 toast | `planArtifactPlacement` / `toggleArtifact` / `lifeTrialBansItem` | 一致；已登记逆旅契禁物边界复核仍成立 |
+| 22 | 装备重铸 / 封存 / 自动重铸 | `EquipReforgePanel.vue`；`reforge.ts`；`reforgeBudget.ts` | 保底、器谱、条数、已重铸 / 已封存、预算总账、回执 | `reforgeCost` / `reforgeEquipment` / `autoReforge` | 一致（本轮只读复核，见 141 误报排除） |
+| 23 | 今日天道 | `TrialPanel.vue:3-86,898-925` | 今日界、难度、可行 N/6、赏、应战费 15、今日已成 | `todayChallenge` / `verifyChallenge` / `undertakeDaily` / `undertakeChallenge` | 一致 |
+| 24 | 今日无题 | `TrialPanel.vue:65-85`；`CelestialView.vue:538-547` | 候选数、候选界名与驳回理由 | `dailyCandidates` | 一致 |
+| 25 | 天道变数 | `TrialPanel.vue:88-145,656-675` | 应战 18、破解得 55、六连战、再探 | `challengeMutation` / `MUTATION_*` | 一致 |
+| 26 | 天道试炼 | `TrialPanel.vue:147-295,606-733` | 已破 N/10、最佳回合、首破赏、再战仅录纪录 | `challengeTrial` / `TRIALS` / `trialRecords` | 一致；B2 坏档 bestRounds / 未知 id |
+| 27 | 试炼预览 | `TrialPanel.vue:638-654`；`trialForecast.ts` | 可破 / 止步第 N 战、约 T 回合 | `forecastTrial` 与 `challengeTrial` 同 `trialLineup` | 一致（已由 trialForecast.spec 逐门钉住） |
+| 28 | 试炼 / 变数 / 日常入口禁用 | `TrialPanel.vue:36-44,112-122,276-289` | 先择道途 / 尚差 N 道源 / 应战费 | `useDaoEntry` / `challengeTrial` / `challengeMutation` | 一致 |
+| 29 | 天道挑战书 | `TrialPanel.vue:297-539,735-896` | 四程、至多 3 变数、验约、赏格、立约 15 | `verifyChallenge` / `undertakeChallenge` | 一致；未验约灰钮为既有已登记边界复核 |
+| 30 | 逆旅契 | `RebirthDialog.vue:250-360,430-471` | 道果价、尚差、一世一契、禁用 | `canSignLifeTrial` / `signLifeTrial` | 一致；O2 弃器契自动卸下无件数回执 |
+| 31 | 图鉴 / 成就 / 日课 / 道痕联动 | `loot.ts:296-317`；`progress.ts`；`identity.ts`；`apex.ts` | 法宝何时得来、soulsRefined、道痕 / 里程碑 / 道源 | `collect` / `track` / `recordMark` / `recordMilestone` | 一致（D1 图鉴重复节拍除外） |
+
+## 一百三十九、真缺陷（D1–D9，基线实测）
+
+### 139.1 D1：法宝说明与节拍同屏两遍（44/44；图鉴亦然）
+
+**位置。** `data/artifacts.ts`（`active.desc` 自带「每 N 回合」）、
+`src/components/inventory/ArtifactPanel.vue:173-181`、
+`src/ui/codex.ts:443-448`、`src/ui/itemText.ts:66-72`、`src/ui/artifactBeat.ts:6-8`。
+
+**界面。** 法宝全册先把 `artifactActiveText(def, level)` 印在「神通」行，又在同一行
+追加 `artifactBeatText(def)`：
+
+```text
+每 4 回合葫芦倾出一线墨泉,回复 12% 生命    每 4 回合
+```
+
+图鉴 `describeArtifact` 也把主动说明与 `节拍 · 每 4 回合` 分两行印在同一 desc 里。
+
+**真值。** `active.desc`（凡品零重基线）本身已含节拍：`af_muyu` =「每 4 回合…」，
+`af_lihuo` =「每 3 回合…」等，经 `artifactActiveText` 后仍保留这句；
+`artifactBeatText(def)` 再返回同一句。`ui/artifactBeat.ts:6` 的立论
+「每 N 回合…不在文案里」与当前数据相反；且有一件 `interval = 1` 的无相念珠，
+其 `active.desc` 是「受慑时以七成概率当场挣脱,那一手照出」，并没有「常在」；
+`artifactBeatIsAlways` 却让图鉴删掉它的节拍行（`codex.ts:448`），法宝谱则有
+「随身常在」——同一件，两册不同说法。
+
+**影响。** 44 件法宝全中；每张法宝行与图鉴条目都重复同一节拍，读起来像两套机制；
+无相念珠在图鉴里少了「随身常在」这条最重要的语义。
+
+**复现。** P1（`artifactActiveText` + `artifactBeatText` + `describeArtifact`）。
+**建议。** 让 `artifactActiveText` 或渲染层二选一：或从说明中抽掉「每 N 回合」而只
+保留一处节拍（注意 `artifactEffects.spec` 目前钉着凡品零重 `activeText === desc`，
+需同步改口径），或删掉 `artifactBeatText` 的追加并在图鉴去掉「节拍」行；
+无相念珠的 `artifactBeatIsAlways` 判据按 desc 是否真的含「常在」决定，不再凭印象。
+
+### 139.2 D2：已重铸 / 已封存的器入炉，警告报「器灵尘×0 · 灵石 0」
+
+**位置。** `src/views/SoulsView.vue:568-570,928-945`；`core/smartKeep.ts:208-210`；
+`core/salvage.ts:25-36`。
+
+**界面。** 已淬养提示：「此器已淬养,入炉将连同强化投入一并失去(器灵尘×N · 灵石 M)」。
+
+**真值。** `hasInvestment` = `level > 0 || reforgeCount > 0 || sealedAffixIds.length > 0`；
+`enhanceInvested` 只按 `invested` / `level` 折算强化成本。一个 `level = 0` 但
+`reforgeCount = 1`（或只封存过词条）的器，`hasInvestment` 为真且确实出现在可凝清单，
+`enhanceInvested` 却给 `{ dust: 0, stone: 0 }`（`formatGN(0)` = `"0"`），于是显示
+「此器已淬养,入炉将连同强化投入一并失去(器灵尘×0 · 灵石 0)」。它真正会丢掉的重铸 /
+封存投入一字未提，而提示与「已淬养」自相矛盾。
+
+**影响。** 入炉确认前最后一眼的代价账是假的；玩家会以为重铸 / 封存过的器没有投入。
+**复现。** P2。**建议。** 把「投入来源」分开算：强化投入用 `enhanceInvested`，
+重铸 / 封存用对应事实说明（已重铸 N 次 / 已封存 M 条），两者都没有才不显示该行；
+或该行只在 `level > 0` 时显示强化金额，并把「只重铸 / 只封存」另写一句。
+
+### 139.3 D3：旧筑对照说「四天局面」，天界已是五界
+
+**位置。** `src/views/BuildView.vue:336`；`src/data/endgame.ts:275-...`；
+`src/core/compare.ts:99,107-141`。
+
+**界面。** 章首 hint：「以当前构筑，对照道痕中冻结的一套过往构筑，看四天局面各有何异。」
+
+**真值。** `CELESTIAL_WORLDS` 现有 5 界（赤炎 / 星陨 / 万刃 / 无生 / 无相）；
+`compareSnaps` 循环 `CELESTIAL_WORLDS`，每次返回 5 行。`EquipWhatIfPanel.vue:52`
+「天机推演 · 若换此装,四天局面如何?」与 `core/compare.ts:99` 注释同形残留。
+
+**影响。** 文案报 4，下方实际摊 5 行；有上下文可对照时显得数字对不上。
+**复现。** P3（`CELESTIAL_WORLDS.length === 5` 且 `compareSnaps().rows.length === 5`）。
+**建议。** 不再手写「四天」：改为「诸天局面」或从 `CELESTIAL_WORLDS.length` 派生；
+同形处一并核。
+
+### 139.4 D4：旧筑对照两侧基准不同——「今」缺器魂，「彼」含器魂
+
+**位置。** `src/views/BuildView.vue:627`；`core/playerSnap.ts:22-110`；
+`core/endgameService.ts:185`；`stores/player.ts:462-489`。
+
+**界面 / 行为。** 旧筑对照调用：
+
+```ts
+compareSnaps(buildPlayerSnap(), snapFromReplay("彼时构筑", mark.replay))
+```
+
+**真值。** 所有道痕由 `recordMarkInternal` 冻结，使用 `buildPlayerSnap(true)`（天界口径，
+`modSources` 含 `endgame.soulMods`）；比较世界也走 `CELESTIAL_WORLDS` 与
+`currentDaoRules()`。而「今」侧 `buildPlayerSnap()` 默认 `celestial = false`，只读
+`player.finalStats`（无器魂）。实测在席一枚化真背魂时：
+
+```text
+buildPlayerSnap().mods.lowHpDamage          === 0（键不存在）
+buildPlayerSnap(true).mods.lowHpDamage      > 0
+道痕 replay.mods.lowHpDamage                > 0
+```
+
+**影响。** 有在席器魂的玩家做「今 vs 彼」对照时，两侧不是同一口径；旧筑凭空多了器魂层，
+若因此出现档位差，玩家会得到一份无法归因于构筑变化的结论。
+**复现。** P4。**建议。** 旧筑对照的「今」改用 `buildPlayerSnap(true)`（与道痕快照、
+比较世界、当前道途规则同口径）；若 Build 页的流派、对局、韧性有意维持凡界口径，
+至少把旧筑对照的输入单列并在文案里说明；补一条「有在席器魂时两侧 snapshot 同源」的判据。
+
+### 139.5 D5：「成路于」漏掉装备这一路来源
+
+**位置。** `BuildView.vue:78-81,524`；`core/buildDetect.ts:194-226`；
+`components/build/BuildDiscovery.vue:11`。
+
+**界面。** 成路后显示「成路于」来源（若列表空则整段隐藏）；发现页说明明写：
+「功法、法宝、装备与天赋留下的核心词条，会把你推向其中一路」。
+
+**真值。** `buildSources` 只检查已装配功法的 `baseMods` / `perLevelMods`、法宝 `passive`、
+`reincarnation.talents` 的 `mods`；装备（模板 `fixedMods` + 词条，走
+`resolveEquipStats`）完全不在内。实测只带 `bs1` + `bs3` 的武器（`lowHpDamage`）即可
+识别为背水流（契合 0.85+），但 `buildSources(beishui)` 返回 `[]`，界面整段隐藏。
+同族还漏：功法悟道分支 `gongfaBranch` 的 `mods`、灵兽 / 师承 / 称号等含核心词条的来源。
+
+**影响。** 靠装备或分支成路的玩家看不到自己的成路来源；部分由装备 + 功法共同成路时，
+来源清单会呈现为“只有功法”。这是「解释面板必须能解释自己」的反例。
+**复现。** P5。**建议。** `buildSources` 增加装备来源（遍历 `inventory.equippedItems`，
+取 `resolveEquipStats(inst).mods`），以及悟道分支等已进 `finalStats` 的稳定来源；
+或把标题收成「成路于（功法 / 法宝 / 天赋）」并在发现页同步改口。补一条
+「装备核心词条成路时来源非空」的判据。
+
+### 139.6 D6：「无任何词条的法器都入不得炉」把有词条的也挡在炉外
+
+**位置。** `SoulsView.vue:621`（空态）、`:898`（章法）；`core/soulForge.ts:81-83`；
+`data/souls.ts` 六路 `judgeKeys`。
+
+**界面。** 凝炼台空态：「已穿戴、已上锁、或无任何词条的法器都入不得炉」；
+章法：「挑一件带词条的法器入炉」。
+
+**真值。** `canRefine(inst)` = `previewSoul(inst).type !== null`；类型由六类 `judgeKeys`
+（`critRate` / `critDamage` / `fullHpDamage` / `firstStrike` / `shieldOnStart` /
+`shieldPower` / `damageReduction` / `counterRate` / `counterDamage` / `comboRate` /
+`comboDamage` / `speed` / `lifesteal` / `regenPerRound` / `overhealShield` /
+`lowHpDamage` / `lowHpReduction` / `executeDamage`）合计权重 > 0 判定。词条池 117 条中
+71 条（`attackPct` / `defensePct` / `maxHpPct` / `damageBonus` / `dodgeRate` / `luck` 等）
+不在任何判定键内。实测一件带 `atk1` + `def1` 的法器有 2 条词条，但 `previewSoul.type === null`、
+`refinableCount === 0`，空态却只说「无任何词条」。
+
+**影响。** 玩家看到一件明明有词条的装备没进凝炼清单，界面却不给真正的原因；
+「带词条」三字把主导词条的范围说大了。
+**复现。** P6。**建议。** 空态与章法改为「无任何六路主导词条（形意）的法器」或等价说法，
+把「主导词条」与普通词条区分开；可在空态补一句「只带攻防血等通用词条者不入炉」，
+并补判据覆盖「非判定词条有词条但不入炉」。
+
+### 139.7 D7：已封顶回补仍印「回补 100% → 100%(已至上限)」
+
+**位置。** `ArtifactPanel.vue:607-620`；`data/artifacts.ts:1001-1030`、`af_shenmojing`。
+
+**界面。** 神魔镜（神品，`healPct = 0.6`，品阶倍率开方后 1.849）零重回补已到
+`ARTIFACT_DRAIN_HEAL_CAP = 1` 上限。其「下一重」行现在会输出：
+
+```text
+回补 100% → 100%(已至上限)
+```
+
+**真值。** `artifactNextLevelGain(af_shenmojing, 0)` 给
+`heal = { from: 1, to: 1, capped: true }`；`active` 伤害项仍从 260%×倍率涨到下一重。
+`nextGainText` 对 `active` 做了 `alreadyCapped` 改写（源码注释也明说写
+「50% → 50%(已至上限)」等于让人自己看出来、该直接说清），`heal` 段却漏了同样处理。
+
+**影响。** 固定出现的主行文案噪音；同一函数里两种封顶表达不一致。
+**复现。** P7。**建议。** `heal` 段沿用 `alreadyCapped` 同款分支：「回补已至上限(100%)
+—— 下一重只涨威力与被动」；并补一条神魔镜零重的下一重文案判据。
+
+### 139.8 D8：追云试炼规则写「敌方速度」，词条机制名是「先手判定」
+
+**位置。** `src/data/endgame.ts:998`；`src/data/statNames.ts:25-30`；
+`src/data/endgame.ts:165`；`src/data/pacts.ts:150`；`src/data/mutators.ts:74`。
+
+**界面。** 追云试炼 `ruleText`：「敌方速度 +20% · 闪避 +10%」；实际
+`rules: { enemyExtraMods: { speed: 0.2, dodgeRate: 0.1 } }`。
+
+**真值。** `speed` 在 `STAT_NAMES` 中已明确改名为「先手判定」：它是
+`1 + 本项修正 >= 对手速度即抢先` 的阈值，不是连续速度；`statNames.ts:25-29` 的注释
+专门写了「从前叫出手速度，读起来像连续收益，于是 +6% 为什么还是后手成了必然的困惑」。
+同形残留：连珠道 `ruleText`「己方速度 +8%」（`endgame.ts:165`）、逆风契约
+「敌方速度 +20%」（`pacts.ts:150`）、`逐影之势`「敌人速度 +25%」（`mutators.ts:74`）。
+
+**影响。** 数字没错，但名字让玩家按错误的连续速度模型判断这份试炼的难度。
+**复现。** 纯源码/数据核对（P 系列无独立测试，见 §一百四十一 误报排除对照）。
+**建议。** 所有 `speed` 词条文案改从 `STAT_NAMES.speed` 取（或统一写「先手判定」）；
+顺手给 `ruleText` 与 `rules` 键的术语加一条同源判据。
+
+### 139.9 D9：换装只补不脱——快照里为空的装备槽不会被还原
+
+**位置。** `core/loadoutService.ts:50,67-80,104-115`；`BuildView.vue:274,293`。
+
+**界面。** 构筑快照：「把顺手的整套功法、法宝与装备存起来，按当前处境一键换装。」
+行内写「整套功法 / 法宝 / 装备」。
+
+**行为。** `captureLoadout` 存下 capture 时刻的完整 `equipment` 映射（只有已穿槽有键）；
+`applyLoadout` 只遍历 `Object.keys(loadout.equipment)` 逐槽 `equip`，不卸当前多穿的槽；
+而同一函数里 `cultivation.subGongfa`（:106）与 `inventory.equippedArtifacts`（:115）
+都按快照精确赋值（快照里没有的就清掉）。真 Pinia：快照只存了武器 → 之后穿上一件衣袍 →
+换装回该快照 → 衣袍仍在身上，回执仍写「已切换至「快照」」。
+
+**影响。** 「整套换装」的结果与快照不一致，且三类部件还原口径互相矛盾。若快照原本
+是有意的「只补不脱」策略，则 UI 的「整套」与功法 / 法宝的精确还原需要同步改口；
+目前两种情况对不上。**复现。** P9。
+**建议。** 产品裁决二选一：① `applyLoadout` 对快照未包含的已穿槽执行卸下（行囊满时
+`inventory.unequip` 会拒绝，需把它们计入 missing / overCap 或在回执里说明未卸下原因）；
+② 保留现状，把文案从「整套」改为「快照记录中的部位」，并在 `loadoutService` 文件头
+写明「未记录槽位不处理」的契约，这个差异至少有文字依据。
+
+## 一百四十、新登记边界与观察（B1–B5 / O1–O2）
+
+### 140.1 B1：契合 / 缺口四舍五入成「0%」
+
+`BuildView` 卷首与 `BuildDiscovery` 都用 `formatPercent(gap, 0)`；`formatPercent` 对
+0.004 这类值四舍五入成 `0%`。实测 affinity 0.249（未成路，`detectBuild` 返回 null）
+时，`closestGap = 0.001`，卷首显示「尚差 0%」、发现页显示「距雏形 0%」与
+「再补 0% 契合…便会成路」；affinity 0.597（仍为雏形）时，`stageMeter.gap = 0.003`，
+阶梯显示「距成形还差 0% 契合。」这与第 521 轮「看板/读数的临界值」同形，但严格说
+只发生在阈值前一格（未成路却说差 0%，成形前却说距成形 0%）。**建议**：缺口在
+>0 且取整成 0 时显示「不足 1%」或改用 1 位小数；补临界断言（P8）。
+
+### 140.2 B2：坏档 `trialRecords` 的 `bestRounds=0` 哨兵与未知试炼 id
+
+`endgame.sanitize` 把坏 `bestRounds` 写成 `0` 作「无可用最好成绩」哨兵（注释见
+`stores/endgame.ts:388-407`），但 `TrialPanel.vue:189,239,697` 三处直接印
+`最佳 ${record.bestRounds} 回/回合`，读作「最佳 0 回合」（正常一局至少一回合）；
+应像 `recordTrial` 一样把 0 读作「尚无可用最佳成绩」或「纪录待重写」。
+同处 `trialRecords` 不校验 id 属于 `TRIALS`：坏档的 `ghost_trial` 会保留，而
+`TrialPanel` / `celestialOverview` 按 `TRIALS` 过滤，`LegacyView` / `ApexSeal` 却按
+`Object.values(trialRecords)` 计数——同一份档在两页的「已破门数」可能不同
+（P11 第二条复现）。**建议**：统一按 `TRIALS` 白名单计数或在 sanitize 丢弃未知 id；
+0 哨兵在 UI 走专属文案。
+
+### 140.3 B3：坏档法宝 `equippedArtifacts` 超席位 / loadouts 超上限
+
+`inventory.sanitize` 对 `equippedArtifacts` 只做去重与持有校验（并有
+`artifactLevelDedupeResidual.spec` 按此口径钉住），不按 `artifactSlotsFor(major)`
+封顶；坏档 / 导入档可让 4 件法宝全进 `currentArtifacts` / `equipMods`，
+`ArtifactPanel` 卷首报「随身 4 / 1」（P10：主境 0 时 1 席），`equippedSeatRows` 只画
+1 个座，行内却出现「随身 · 法 3 / 法 4」的幽灵席位；`planArtifactPlacement` 的
+替换也只会把表长维持在高位。同类：`loadouts.sanitize` 不按 `MAX_LOADOUTS` 截断，
+7 条坏档会显示「已存 7 / 6」（P13），装配页和存入口都按满额处理。
+**建议**：产品裁决是否在 sanitize 封顶（会删玩家内容，需谨慎）或 UI 对 `carried > slots`
+显示异常态并阻断换入；至少不要以「4 / 1」「7 / 6」作正常读数。
+
+### 140.4 B4：器魂「合计深度」是逐枚原始和，不是天界结算的合并值
+
+`soulOverview.ts:76` 的 `totalDepth` 逐枚相加 `modDepth(soulMods(s))`（与
+`souls.spec` 的「满配器魂合计深度 1.52」量尺一致），界面 `SoulsView.vue:89` 把它写成
+「合计深度 X / 2.6」。但 `endgame.soulMods = mergeMods(activeSouls.map(soulModsOf))`
+（`stores/endgame.ts:570`）对 `lowHpDamage` / `lowHpReduction` / `shieldOnStart` 等
+`DIMINISH_KEYS` 按来源 1 / 0.75 / 0.5 / 0.25 递减。实测三枚同型化真背魂：
+`totalDepth = 2.00`，`modDepth(mergeMods(...)) = 1.50`；同一屏「合计」词条行显示的是
+合并后的值（合计词条较低），而「合计深度」显示原始和。且分母 `2.6` 是
+`CELESTIAL_BASE_DEPTH`（整身构筑深度基准），不是「器魂层」的基准。
+这不属于实现错误（注释明确是逐枚相加的 yardstick），但界面没有说明这两点，
+玩家容易把「合计深度 2.00 / 2.6」读成「天界结算也会按 2.00 增厚」。
+**建议**：注明口径（「三席原始深度和（未计同键递减）」），或改用
+`modDepth(endgame.soulMods)` 的有效值和与之匹配的说明；补一条「合计词条 / 深度与
+合并口径」的回归测试（P12）。
+
+### 140.5 B5：弃器契自动卸下法宝但没有件数回执
+
+`RebirthDialog.vue:455-471` 签下 `bannedItemKind === "artifact"` 的逆旅契后执行
+`inventory.equippedArtifacts = []`，只由 `signLifeTrial` 发
+「「契名」既立,此生再无回头路」一条 toast，不说明卸下了几件、是否已被收回行囊。
+法宝本身不会丢（不是销毁），但玩家在弹窗关闭后看到法宝位空掉却无账可查；
+建议回执补「已请下 N 件法宝（仍在行囊）」或让该行在弹窗关闭前展示一次。
+
+### 140.6 O1：器魂「去取舍」打开的弹窗里无法卸下在席器魂
+
+`SoulsView.vue:828-834,866-870` 中 `nextAction === "choose"` 时 lead 写
+「三席已满，先做取舍」「卸下一席，才装得下新的路数」，label「去取舍」实际指向
+`idleOpen = true`（散置形意弹窗）。该弹窗的「装配」按钮在 `slotsFull` 时全部
+disabled「槽已满」，弹窗里没有在席三席的卸下入口；玩家必须关闭弹窗回主屏按席上的
+「卸下」，再重新打开。文案指令（卸下一席）与动作入口（打开闲置列表）不对齐。
+建议 `choose` 动作直接 `scrollToSeats()`，或在闲置弹窗里补一行「先到三席卸下一缕」
+并给在席卸下按钮。
+
+### 140.7 O2：挑战书命名的两处未命名写法
+
+`TrialPanel.vue:783` 步骤值写 `draft.name.trim() || "未名"`，`:496` 约文写
+`draft.name.trim() ? `《…》` : "未命名"`；同一字段在同一屏两种叫法（纯文案小差）。
+另 `challengeStepValue("name")` 的使用，建议统一成同一个常量/句子来源。
+
+## 一百四十一、误报排除 / 已守复核
+
+1. **试炼预览 vs 真打**：`trialForecast.spec` 对十门试炼逐门比胜负 / 场次 / 回合；
+   本轮跑了它（含 78 个相关 spec 中的 `trialForecast.spec`），全绿；`TrialPanel` 的
+   `forecastTrial` 输入与 `challengeTrial` 的 `trialLineup` 同源，未发现分叉。
+   `trialForecastText` 的「可破 / 止步第 N 战 / 道源照扣」与真打拒绝臂（先扣道源）一致。
+2. **四墙 / 七类 / 60 场**：`WALL_IDS` 4 类、`ENEMY_ARCHETYPES` 7 类、
+   `MATCHUP_SAMPLE_RUNS` 60，界面全部从这些常量读取；`matchupCaveat.spec` 守住
+   「不是精确胜率」「四墙通吃才称万金油」及样本量现算。未发现「七」「四」写错。
+3. **法宝数值与说明同源**：`artifactValue` / `artifactActiveText` /
+   `artifactNextLevelGain` 逐件对 `active.desc` / 封顶的账目正确（`artifactEffects.spec`
+   全绿）；D1 是**同一节拍被印两遍**，不是数值缩放错；D7 是**封顶文案分支漏了 heal**，
+   不是数值错误。
+4. **今日天道 / 天道变数 / 挑战书 / 试炼的消耗与赏格**：*每个*入口报价与
+   `spendDaoSource` / `addDaoSource` 实扣一致（每日 15、变数 18/55、挑战 15/verdict、
+   试炼 15 / 首破 rewardDaoSource），`challengeMutation` 在扣费前校验变数 id，
+   `undertakeDaily` 校验旧题与当日重复领赏；`dailyChallenge` / `challenge` 相关 spec 全绿。
+5. **构筑快照席位与命名**：`loadoutService.applyLoadout` 对辅修 / 法宝去重、按
+   `dongfu.subGongfaSlots` / `artifactSeatCap()` 截断并汇报；`stores/loadouts.sanitize`
+   逐项收形、坏形状整条丢；`clipName` 按码点；相关 `loadoutService.spec`、
+   `loadouts.spec`、`formal/loadoutSeatLaws.spec`、`property/loadoutSeatDedupeResidual.spec`
+   全绿。D9 是 **空槽语义** 的缺口（不在这些席位去重 / 截断判据覆盖范围）。
+6. **器魂凝炼拒绝臂与 0/0 零态**：锁定 / 已穿戴 / 白板 / 道源不足四条拒绝路径都不动
+   状态（`soulService.spec`）；预览 `soulModsFor` 与成品 `soulMods` 同函数
+   （`soulForge.spec`）；可凝零态已在第 7 轮修好并由 `soulTallyFields.spec`
+   守住「散 0 缕 · 暂无可凝」不印 0/0。D2 / D6 只涉及「已淬养提示」与「无任何词条」
+   的文案 / 口径。
+7. **既有边界复核（不重复计数）**：弃器契 / 断粮契的「祭炼随身 / 服 用」点击前
+   不置灰、只有 toast（第 2、5 轮）；挑战书「立约」未验约时置灰但章首写「待验约」
+   且邻钮「验约」，不可立时 verdict 块写原因（第 5 轮 §38.5）；终末试炼「场场界主
+   强度」措辞（第 1 轮）。复核均仍成立，不列本轮新缺陷。
+8. **未列入误报的一项**：`data/endgame.ts` 的 `DEFAULT_MAX_ROUNDS = 40` 与战斗真默认
+   50 的分叉在第 1 轮已登记，且只影响 `adverseViolations` 的契约校验方向，不是本轮
+   构筑 / 器魂 / 试炼 UI 读数的新缺陷。
+
+## 一百四十二、可执行最小复现
+
+以下共用头部 + P1–P13 九个逻辑组在基线 `b49cff73` 上跑通（15 tests / 15 passed）；
+临时探针已删除。复现文件放在 `src/core/*.spec.ts` 下即可由 `vp test run` 执行。
+
+### 142.0 共用头部
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import type { EquipmentInstance } from "@/types";
+import { readSource } from "@/test/readSource";
+import { resetPinia } from "@/test/specKit";
+import {
+  ARTIFACT_MAX_SLOTS,
+  ARTIFACTS,
+  artifactActiveText,
+  artifactDef,
+  artifactNextLevelGain,
+  artifactSlotsFor,
+} from "@/data/artifacts";
+import { artifactBeatIsAlways, artifactBeatText } from "@/ui/artifactBeat";
+import { describeArtifact } from "@/ui/codex";
+import { formatGN, formatPercent } from "@/utils/format";
+import { toNum } from "@/utils/gnum";
+import { hasInvestment } from "@/core/smartKeep";
+import { enhanceInvested } from "@/core/salvage";
+import { soulOverview } from "@/core/soulOverview";
+import { canRefine, previewSoul } from "@/core/soulForge";
+import { mergeMods, modDepth } from "@/core/statsCalc";
+import { soulMods, type SoulInstance, type SoulTypeId } from "@/data/souls";
+import {
+  STYLE_EMERGENCE_AFFINITY,
+  buildAffinityRows,
+  buildSources,
+  detectBuild,
+} from "@/core/buildDetect";
+import { buildStageMeter } from "@/ui/buildDesk";
+import { usePlayerStore } from "@/stores/player";
+import { useInventoryStore } from "@/stores/inventory";
+import { useEndgameStore } from "@/stores/endgame";
+import { useLoadoutsStore } from "@/stores/loadouts";
+import { captureLoadout, applyLoadout } from "@/core/loadoutService";
+import { buildPlayerSnap } from "@/core/playerSnap";
+import { recordMark, snapFromReplay } from "@/core/endgameService";
+import { compareSnaps } from "@/core/compare";
+import { buildSnap, BUILD_PROFILES } from "@/core/buildSim";
+import { CELESTIAL_WORLDS } from "@/data/endgame";
+import { artifactDeskSummary } from "@/core/artifactDesk";
+
+const item = (p: Partial<EquipmentInstance> & Record<string, unknown>): EquipmentInstance =>
+  ({
+    uid: "u",
+    templateId: "w_zidian",
+    quality: "heaven",
+    tier: 9,
+    level: 0,
+    affixes: [],
+    ...p,
+  }) as EquipmentInstance;
+
+beforeEach(resetPinia);
+```
+
+### 142.1 P1（D1）：法宝节拍与说明重复（纯函数 + 源码）
+
+```ts
+describe("P1 法宝节拍与已含节拍的说明重复", () => {
+  it("法宝全册与图鉴都把「每 N 回合」说两遍", () => {
+    const def = artifactDef("af_muyu")!;
+    expect(def.active.desc).toContain("每 4 回合");
+    expect(artifactActiveText(def, 0)).toContain("每 4 回合");
+    expect(artifactBeatText(def)).toBe("每 4 回合");
+    const panelText = `${artifactActiveText(def, 0)} ${artifactBeatText(def)}`;
+    expect(panelText.split("每 4 回合").length - 1).toBe(2);
+    expect(readSource("src/components/inventory/ArtifactPanel.vue")).toContain(
+      "artifactBeatText(row.def)",
+    );
+    const codex = describeArtifact(def, 0, true).desc;
+    expect(codex.split("每 4 回合").length - 1).toBe(2);
+    expect(codex).toContain("节拍 · 每 4 回合");
+  });
+
+  it("唯一「随身常在」的那件:图鉴反而省掉节拍，而它 desc 没写常在", () => {
+    const def = artifactDef("af_wuxiangzhu")!;
+    expect(artifactBeatIsAlways(def)).toBe(true);
+    expect(def.active.desc).not.toContain("常在");
+    expect(describeArtifact(def, 0, true).desc).not.toContain("节拍");
+  });
+});
+```
+
+### 142.2 P2（D2）：只重铸 / 只封存的器报「×0 · 0」（真 Pinia + 纯函数）
+
+```ts
+describe("P2 已重铸/已封存的器入炉仍报「器灵尘×0 · 灵石 0」", () => {
+  it("hasInvestment 为真，enhanceInvested 却两笔都是 0", () => {
+    const reforged = item({ uid: "re1", reforgeCount: 1, affixes: [{ id: "crit3", roll: 1 }] });
+    expect(hasInvestment(reforged)).toBe(true);
+    const spent = enhanceInvested(reforged);
+    expect(spent.dust).toBe(0);
+    expect(toNum(spent.stone)).toBe(0);
+    const line = `此器已淬养,入炉将连同强化投入一并失去(器灵尘×${formatGN(spent.dust)} · 灵石 ${formatGN(spent.stone)})`;
+    expect(line).toBe("此器已淬养,入炉将连同强化投入一并失去(器灵尘×0 · 灵石 0)");
+    expect(readSource("src/views/SoulsView.vue")).toContain("row.invested && row.investedCost");
+
+    const sealed = item({
+      uid: "se1",
+      reforgeCount: 0,
+      sealedAffixIds: ["crit3"],
+      affixes: [{ id: "crit3", roll: 1 }],
+    });
+    expect(hasInvestment(sealed)).toBe(true);
+    expect(enhanceInvested(sealed).dust).toBe(0);
+    expect(toNum(enhanceInvested(sealed).stone)).toBe(0);
+
+    // 真进可凝清单（既不是锁定/佩戴，也真有形意）
+    const pulse = soulOverview({
+      activeSouls: [],
+      soulList: [],
+      items: [reforged],
+      equippedUids: new Set(),
+      daoSource: 100,
+    });
+    expect(pulse.refinable.map((x) => x.uid)).toEqual(["re1"]);
+  });
+});
+```
+
+### 142.3 P3（D3）：旧筑对照说「四天」，数据是五界（纯数据 + compareSnaps）
+
+```ts
+describe("P3 旧筑对照说「四天」而天界是五界", () => {
+  it("BuildView 文案「四天局面」与 CELESTIAL_WORLDS.length=5 / compareSnaps 返回 5 行", () => {
+    expect(CELESTIAL_WORLDS.length).toBe(5);
+    const report = compareSnaps(buildSnap(BUILD_PROFILES[1]!), buildSnap(BUILD_PROFILES[1]!));
+    expect(report.rows.length).toBe(5);
+    expect(readSource("src/views/BuildView.vue")).toContain("看四天局面各有何异");
+  });
+});
+```
+
+### 142.4 P4（D4）：对照的「今」缺器魂、「彼」含器魂（真 Pinia）
+
+```ts
+describe("P4 旧筑对照的「今」是凡界快照，而道痕「彼」含器魂", () => {
+  it("当前对比输入缺器魂，复放出来的过往构筑却带着器魂", () => {
+    const player = usePlayerStore();
+    player.initCharacter("审计", { roots: [] } as never);
+    const endgame = useEndgameStore();
+    const soul: SoulInstance = { uid: "s1", type: "beishui", grade: 5, fromName: "神品" };
+    endgame.addSoul(soul);
+    expect(endgame.equipSoul("s1")).toBe(true);
+
+    const mortal = buildPlayerSnap();
+    const celestial = buildPlayerSnap(true);
+    expect(mortal.mods.lowHpDamage ?? 0).toBe(0);
+    expect(celestial.mods.lowHpDamage ?? 0).toBeGreaterThan(0);
+
+    recordMark("qisha", "七杀试炼", true, 10);
+    const mark = endgame.marks[0]!;
+    expect(mark.replay!.mods.lowHpDamage ?? 0).toBeGreaterThan(0);
+    const old = snapFromReplay("彼时构筑", mark.replay!);
+    expect(old.mods.lowHpDamage ?? 0).toBeGreaterThan(0);
+
+    const view = readSource("src/views/BuildView.vue");
+    expect(view).toContain("compareSnaps(buildPlayerSnap(), snapFromReplay(\"彼时构筑\"");
+    // 两侧输入基准不同；对照世界仍是天界五界
+    expect(compareSnaps(mortal, old).rows).toHaveLength(5);
+    expect(compareSnaps(celestial, old).rows).toHaveLength(5);
+  });
+});
+```
+
+### 142.5 P5（D5）：只靠装备成路时「成路于」为空（真 Pinia）
+
+```ts
+describe("P5 「成路于」漏掉装备这一路来源", () => {
+  it("只靠装备核心词条成的背水流，buildSources 返回空", () => {
+    const player = usePlayerStore();
+    player.initCharacter("审计", { roots: [] } as never);
+    const inv = useInventoryStore();
+    const weapon = item({
+      uid: "eq1",
+      templateId: "w_zidian",
+      quality: "heaven",
+      tier: 9,
+      affixes: [
+        { id: "bs1", roll: 1 },
+        { id: "bs3", roll: 1 },
+      ],
+    });
+    inv.addEquipment(weapon);
+    inv.equip("eq1", "weapon");
+    const build = detectBuild(player.finalStats.mods);
+    expect(build?.style.id).toBe("beishui");
+    expect(build?.affinity).toBeGreaterThanOrEqual(0.25);
+    expect(buildSources(build!.style)).toEqual([]);
+    expect(readSource("src/components/build/BuildDiscovery.vue")).toContain("装备与天赋");
+  });
+});
+```
+
+### 142.6 P6（D6）：有普通词条的法器也入不得炉（纯函数 + 源码）
+
+```ts
+describe("P6 「无任何词条的法器都入不得炉」把有词条的也挡在炉外", () => {
+  it("只带攻击/防御词条的法器有词条却凝不出形意", () => {
+    const inst = item({
+      uid: "nb1",
+      templateId: "w_zhuqing",
+      quality: "mortal",
+      tier: 1,
+      affixes: [
+        { id: "atk1", roll: 1 },
+        { id: "def1", roll: 1 },
+      ],
+    });
+    expect(inst.affixes.length).toBe(2);
+    expect(previewSoul(inst).type).toBeNull();
+    expect(canRefine(inst)).toBe(false);
+    const pulse = soulOverview({
+      activeSouls: [],
+      soulList: [],
+      items: [inst],
+      equippedUids: new Set(),
+      daoSource: 100,
+    });
+    expect(pulse.refinableCount).toBe(0);
+    expect(readSource("src/views/SoulsView.vue")).toContain("无任何词条的法器都入不得炉");
+  });
+});
+```
+
+### 142.7 P7（D7）：神魔镜下一重回补给 from → to（纯函数 + 源码）
+
+```ts
+describe("P7 法宝「下一重」对已封顶的回补仍印 100% → 100%", () => {
+  it("神魔镜零重回补已在十成顶，下一重仍给 from→to", () => {
+    const def = artifactDef("af_shenmojing")!;
+    const gain = artifactNextLevelGain(def, 0)!;
+    expect(gain.heal!.from).toBeCloseTo(1, 10);
+    expect(gain.heal!.to).toBeCloseTo(1, 10);
+    expect(gain.heal!.capped).toBe(true);
+    const fragment = `回补 ${formatPercent(gain.heal!.from)} → ${formatPercent(gain.heal!.to)}(已至上限)`;
+    expect(fragment).toBe("回补 100% → 100%(已至上限)");
+    expect(readSource("src/components/inventory/ArtifactPanel.vue")).toContain(
+      "`回补 ${formatPercent(gain.heal.from)} → ${formatPercent(gain.heal.to)}${gain.heal.capped ? \"(已至上限)\" : \"\"}`",
+    );
+  });
+});
+```
+
+### 142.8 P8（B1）：契合 / 缺口显示成 0%（纯函数）
+
+```ts
+describe("P8 构筑契合 / 缺口四舍五入成 0%", () => {
+  it("未成路却报「尚差 0%」；成形前也报「距成形还差 0%」", () => {
+    const below = { comboRate: 0.3 * 0.249, comboDamage: 0.4 * 0.249 };
+    expect(detectBuild(below)).toBeNull();
+    const rows = buildAffinityRows(below);
+    expect(rows[0]!.style.id).toBe("lianji");
+    const gap = Math.max(0, STYLE_EMERGENCE_AFFINITY - rows[0]!.affinity);
+    expect(gap).toBeGreaterThan(0);
+    expect(formatPercent(gap, 0)).toBe("0%");
+
+    const nearMature = { comboRate: 0.3 * 0.597, comboDamage: 0.4 * 0.597 };
+    const b = detectBuild(nearMature)!;
+    expect(b.stageName).toBe("雏形");
+    const meter = buildStageMeter(b.affinity);
+    expect(meter.gap).toBeGreaterThan(0);
+    expect(formatPercent(meter.gap, 0)).toBe("0%");
+  });
+});
+```
+
+### 142.9 P9（D9）：快照为空的装备槽不被还原（真 Pinia）
+
+```ts
+describe("P9 换装不还原「快照里为空的装备槽」", () => {
+  it("快照只存了武器；之后穿上的衣袍在换装后仍留在身上", () => {
+    const player = usePlayerStore();
+    player.initCharacter("审计", { roots: [] } as never);
+    const inv = useInventoryStore();
+    const weapon = item({ uid: "w1", templateId: "w_zidian" });
+    const body = item({ uid: "b1", templateId: "b_mabu", affixes: [] });
+    inv.addEquipment(weapon);
+    inv.addEquipment(body);
+    inv.equip("w1", "weapon");
+    const lo = captureLoadout("快照")!;
+    expect(lo.equipment.weapon).toBe("w1");
+    expect(lo.equipment.body).toBeUndefined();
+    inv.equip("b1", "body");
+    expect(inv.equipped.body).toBe("b1");
+    expect(applyLoadout(lo.id)).toBe(true);
+    expect(inv.equipped.weapon).toBe("w1");
+    // 快照里没有 body 槽，但当前穿的 body 没有被还原掉
+    expect(inv.equipped.body).toBe("b1");
+    expect(readSource("src/core/loadoutService.ts")).toContain(
+      "for (const slot of Object.keys(loadout.equipment) as EquipSlot[])",
+    );
+  });
+});
+```
+
+### 142.10 P10（B3）：坏档法宝超席位（真 Pinia）
+
+```ts
+describe("P10 坏档法宝超席位仍全上阵 / 账报 4 / 1", () => {
+  it("sanitize 不去重后不按席位封顶；随身 4 / 1 且 4 件都进挂载表", () => {
+    const player = usePlayerStore();
+    player.initCharacter("审计", { roots: [] } as never);
+    expect(player.major).toBe(0);
+    const inv = useInventoryStore();
+    const defs = ARTIFACTS.slice(0, 4).map((a) => a.id);
+    inv.$patch({
+      artifacts: defs.map((defId) => ({ defId, level: 0 })),
+      equippedArtifacts: defs,
+    } as never);
+    inv.sanitize();
+    expect(inv.equippedArtifacts).toHaveLength(4);
+    const slots = artifactSlotsFor(player.major);
+    expect(slots).toBe(1);
+    expect(ARTIFACT_MAX_SLOTS).toBe(2);
+    const summary = artifactDeskSummary(
+      defs.map(() => ({ equipped: true, hasUpgrade: true, affordable: true })),
+      slots,
+    );
+    expect(summary.carried).toBe(4);
+    expect(summary.slots).toBe(1);
+    expect(summary.emptySlots).toBe(0);
+    expect(`${summary.carried} / ${summary.slots}`).toBe("4 / 1");
+  });
+});
+```
+
+### 142.11 P11（B2 / B5）：坏档 trialRecords（真 Pinia + 源码）
+
+```ts
+describe("P11 坏档 trialRecords bestRounds=0 哨兵被界面当成「最佳 0 回合」", () => {
+  it("sanitize 把坏 bestRounds 写成 0，界面照印", () => {
+    const endgame = useEndgameStore();
+    endgame.$patch({ trialRecords: { qisha: { clears: 1, bestRounds: "bad" } } } as never);
+    endgame.sanitize();
+    expect(endgame.trialRecords.qisha).toEqual({ clears: 1, bestRounds: 0 });
+    expect(`最佳 ${endgame.trialRecords.qisha!.bestRounds} 回合`).toBe("最佳 0 回合");
+    const panel = readSource("src/components/celestial/TrialPanel.vue");
+    expect(panel).toContain("`最佳 ${endgame.trialRecords[selectedTrial.id]!.bestRounds} 回合`");
+    expect(panel).toContain("`最佳 ${endgame.trialRecords[trial.id]!.bestRounds} 回`");
+  });
+
+  it("未知试炼 id 留在 trialRecords，联动页面把它算进已破门数", () => {
+    const endgame = useEndgameStore();
+    endgame.$patch({
+      trialRecords: {
+        qisha: { clears: 1, bestRounds: 10 },
+        ghost_trial: { clears: 1, bestRounds: 5 },
+      },
+    } as never);
+    endgame.sanitize();
+    expect(endgame.trialRecords.ghost_trial).toBeTruthy();
+    const deedsCount = Object.values(endgame.trialRecords ?? {}).filter(
+      (r) => (r?.clears ?? 0) > 0,
+    ).length;
+    expect(deedsCount).toBe(2);
+  });
+});
+```
+
+### 142.12 P12（B4）：器魂合计深度原始和 vs 合并值（纯函数）
+
+```ts
+describe("P12 器魂「合计深度」是逐枚原始和，不是天界结算的合并值", () => {
+  it("三枚同型化真：显示合计深度 2.00，合并词条只有 1.50", () => {
+    const active: SoulInstance[] = [0, 1, 2].map((i) => ({
+      uid: `s${i}`,
+      type: "beishui" as SoulTypeId,
+      grade: 5,
+      fromName: "神品",
+    }));
+    const overview = soulOverview({
+      activeSouls: active,
+      soulList: active,
+      items: [],
+      equippedUids: new Set(),
+      daoSource: 0,
+    });
+    const merged = mergeMods(active.map(soulMods));
+    const effective = modDepth(merged);
+    expect(overview.totalDepth).toBeCloseTo(2.002, 2);
+    expect(effective).toBeCloseTo(1.50075, 2);
+    expect(overview.totalDepth - effective).toBeGreaterThan(0.4);
+    expect(`合计深度 ${overview.totalDepth.toFixed(2)} / ${overview.baseDepth}`).toBe(
+      "合计深度 2.00 / 2.6",
+    );
+    expect(readSource("src/views/SoulsView.vue")).toContain(
+      "合计深度 ${soulPulse.totalDepth.toFixed(2)}",
+    );
+  });
+});
+```
+
+### 142.13 P13（B3）：坏档 loadouts 超上限（真 Pinia）
+
+```ts
+describe("P13 坏档 loadouts 可超过 MAX_LOADOUTS，卷首报 7 / 6", () => {
+  it("sanitize 不封顶，7 条快照都留在列表里", () => {
+    const store = useLoadoutsStore();
+    store.list = Array.from({ length: 7 }, (_, i) => ({
+      id: `x${i}`,
+      name: `套${i}`,
+      seal: "道",
+      mainGongfa: null,
+      subGongfa: [],
+      artifactIds: [],
+      equipment: {},
+    }));
+    store.sanitize();
+    expect(store.list).toHaveLength(7);
+    expect(`已存 ${store.list.length} / 6`).toBe("已存 7 / 6");
+  });
+});
+```
+
+> 临时探针两次夹具修正（记录，避免报告被误读为「一次写对」）：P6 初版用
+> `w_zidian`（其 `fixedMods` 带 `speed`，属连魂判定键），凝出连魂而非 null；
+> 改用无 `fixedMods` 的 `w_zhuqing` 后绿。P7 初版把神魔镜 id 写成 `af_shenmo`，
+> 改 `af_shenmojing` 后绿。其余探针一次通过。
+
+## 一百四十三、运行结果与范围证据
+
+**基线。** `git rev-parse HEAD` → `b49cff731f34141d7237230bc381b07c7fc60e8d`
+（`fix(market): 第十五轮 B2 只读页空货架不再报换货时钟`）。
+
+**临时探针（已删）。** 13 组 / 15 tests 全绿；覆盖 D1–D9、B1–B4 的可执行复现；
+删除后 `git status --short` 无残留（报告追加后只显示本报告文件被修改）。
+
+**相关 spec（全绿）。**
+
+```text
+命令  vp test run <78 个相关 spec>
+结果  78 files / 514 tests passed（Duration 17.93s）
+包含  core: apexDeeds / apexDeedsFull / apex / artifactActiveUnique / artifactEffects /
+      artifactGrowth / artifactLadder / artifactQualityLadder / artifactWudaoSink /
+      specArtifactIndependence / vowWarnBeforeArtifact / buildAdvisor /
+      buildBaseSingleSource / buildDetect / buildSearch / buildSim / celestialCaliber /
+      celestialOverview / celestialReward / celestialRuleText / celestialRuleTruth /
+      dailyBoardSwitch / dailyCandidateTrace / dailyChallengeRollover / dailyRewardTier /
+      dailyRouteHint / dailyRouteTab / dailySettleOrder / endgameService /
+      engineReforgeParity / lifeTrialService / lifeTrialVisibility / loadoutService /
+      reforge / reforgeAuto / reforgeWording / soulForge / soulGradeLadder /
+      soulOverview / soulService / souls / trialAxisTruth / trialDocListing /
+      trialEncounterBind / trialForecast / trialGoalBind / trialItemBind /
+      trialMotivation / trialRouteBind / trialSurfaceTruth / trialUnlockBind
+      formal: dailyClockLaws / dailyRolloverLaws / loadoutSeatLaws
+      property: artifactLevelDedupeResidual / challengeFeeOrder / lifeTrialTrialResidual /
+      loadoutSeatDedupeResidual / soulGradeResidual / trialResidual
+      stores: endgame / inventoryArtifacts / loadouts
+      ui: artifactBeat / artifactMoment / buildDesk / buildDiscovery /
+      buildDiscoveryGapText / codexArtifactTier / lifeTrialArchive / reforgeBudget /
+      soulDesk / soulDetailScene / soulGradeSeal / soulScene / soulTallyFields /
+      soulTypeLore / trialScene
+```
+
+**类型检查。**
+
+```text
+命令  vp run type-check  →  vue-tsc -b  →  退出码 0，无输出（通过）
+```
+
+**未做。** 本轮按只读纪律未起 dev server / 真浏览器 `layout-check` / `ui-smoke` /
+全量 `vp run verify`；因此 D1–D9 的 DOM 呈现与布局影响仅由源码 / 纯函数 / 真 Pinia
+证实，真浏览器与全量门禁交给 Lead 在修复后收口。**未提交 git。**
+
+**并发观察。** 本报告落笔后，工作区同时出现了 D1/D2/D3/D6/D7/D8 等修复改动
+（非本轮审计产出，本轮未改产品源码）；上述实测、行号与探针结果均以基线
+`b49cff73` 为准，修复后的复核以 Lead 收口为准。
+
+## 一百四十四、判据建议与遗留
+
+1. **D1**：二选一统一「节拍」来源——要么在 `artifactActiveText` 层把 desc 中的
+   「每 N 回合」抽出来只由 `artifactBeatText` 提供，要么删 `ArtifactPanel` /
+   `codex.ts` 的节拍追加；同时把 `artifactBeatIsAlways` 的判据改成读 desc 是否真的
+   含「常在」（无相念珠）；同步 `artifactEffects.spec` 的 `activeText === desc` 契约。
+   补一条「法宝全册 / 图鉴中每 N 回合只出现一次」的判据。
+2. **D2**：`SoulsView` 的已淬养提示按投入来源拆开：强化用 `enhanceInvested`，重铸 /
+   封存引用 `reforgeCount` / `sealedAffixIds`；补「只重铸 / 只封存 / 强化 3 级 / 三者并存」
+   四组文案判据，确保 0/0 不再出现在「已淬养」旁。
+3. **D3**：旧筑对照与 `EquipWhatIfPanel` 的「四天」改为从 `CELESTIAL_WORLDS.length`
+   派生或写「诸天」；补 `dataTextAudit` 式的「N 天」与常量对账，至少覆盖 UI 字符串。
+4. **D4**：`BuildView` 旧筑对照「今」改 `buildPlayerSnap(true)`（或明确两侧同口径的
+   凡界化）；在 `souls` / `compare` 附近补「有在席器魂时旧筑对照的今侧含器魂」判据。
+5. **D5**：`buildSources` 补装备（`resolveEquipStats`）、悟道分支等来源；若要限定
+   范围则把发现页 / 标题的「装备」承诺同步改口；补「装备核心词条成路时来源非空」
+   与「所有 finalStats 固定来源名可解释」的判据。
+6. **D6**：空态与章法改「六路主导词条 / 形意」口径，并在空态说明普通词条不入炉；
+   补非判定词条装备的 `refinableCount === 0` 判据与对应文案断言。
+7. **D7**：`heal` 段沿用 `alreadyCapped` 分支；补「神魔镜 / 其他 drain 在顶」的下一重
+   文案判据（无 from→to 重复）。
+8. **D8**：`ruleText` 里的 `speed` 统一走 `STAT_NAMES.speed`（追云、连珠、逆风契、
+   逐影之势等同形处）；补术语同源判据。
+9. **D9**：产品裁决快照空槽语义；若采用精确还原，`applyLoadout` 需处理未入快照的
+   装备槽（并考虑行囊满时 `unequip` 失败的回执）；若保留只补不脱，至少把「整套」
+   改口并在 `loadoutService` 文件头写明契约。补对应真 Pinia 回归。
+10. **B1–B5 / O1–O2**：B1 缺口 >0 且显示成 0% 时用「不足 1%」或 1 位小数；
+    B2 `bestRounds=0` 哨兵在 UI 走「尚无可用最佳成绩」，未知试炼 id 在 sanitize 或
+    计数处统一按 `TRIALS`；B3 超席位 / 超上限显示异常态或 sanitize 封顶（需产品裁决）；
+    B4 注明合计深度是原始和还是改用有效合并值；B5 弃器契卸法宝回执补件数；
+    O1 `choose` 动作改 `scrollToSeats` 或在闲置弹窗补卸下入口；O2 统一「未命名」。
+11. **遗留**：本轮 D1–D9 均在基线实测并已先报 Lead（§一百三十九），未改产品；
+    建议按「D1 节拍单源 → D2 淬养账 → D4 对照基准 → D9 空槽裁决 → D3/D5/D6/D7/D8
+    文案 → B1–B5 边界」收口；真浏览器门与该轮全量 `vp run verify` 尚未在本任务内跑
+    （只读约束与时间成本），交 Lead 修复后复核。**未提交 git。**
