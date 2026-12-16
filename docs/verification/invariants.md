@@ -54,23 +54,30 @@
 > D4 旧筑对照今侧 `buildPlayerSnap(true)` 与道痕同基准、D5 `buildSources` 六类补充来源、
 > D6 凝炼台六路主导词条文案、D7 回补封顶走 `healCapped`、D8 先手判定文案、D9 只补不脱
 > 守卫与文案（A16-1~A16-9，共 9 条；判据住 `src/core/formal/audit16Laws.spec.ts`）。
+> 第十七轮审计修复：D1 修行画像 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按
+> `doneCount===ACHIEVEMENTS.length` 且候追为空写「余 N 枚未成」、D3 名号谱提示三态
+> （佩印 / 已得 / 未得）、D4 `/legacy` 统一「三生录」且旧称只留 keywords、D5 人物页与
+> 画像都读 `permanentMods`、D6 `FolioPageHeader` 返回文案 `backText` 与落点同源、
+> D7 道途数文案「诸道」、B2 重置确认世号 `count+1`（A17-1~A17-8，共 8 条；
+> 判据住 `src/core/formal/audit17Laws.spec.ts`；D4 的 `samsaraAudit.ts:384` 残留由 Lead
+> 并行修成「三生录据此成书」）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 52 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 53 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（330 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（338 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **330 条**：**320 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **338 条**：**328 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 330 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 338 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -178,6 +185,21 @@
   真 resolveCombat 49 格（7 平手全玩家先；旧口径 16 格错报）；D9 512 个快照子集 × 9 槽
   = 4,608 槽核对 + 缺件/错槽 18 格 + 文案/源/既有 fuzz 守卫在位。全部在定义域上通过，
   **未发现新反例**；未证边界见第四十六组与 §8。
+  **第四十七组新增 8 条**（A17-1~A17-8，第十七轮审计修复 D1~D7 与 B2 正式形式化）：
+  D1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档；样本不足 75 格全 null、
+  steady 210 / gamble 170、explores=0 0 格 gamble、破境零影响、旧式 114 格分歧）；
+  D2 135 个达成集合（空 / 全 66 / 仅 62 可量化 / 66 缺一 / 66 仅一；候追为空但未全成
+  5 格：仅 62 时余 4 枚、缺一条 custom 时余 1 枚；旧事实式 5 格分歧、旧空态式 134 格）；
+  D3 29 顶名号 59 个合法状态（佩印 29 / 已得 29 / 未得 1）+ 坏档 worn 仍 locked；
+  D4 17 册导航与人物页入口三生录 + 寻册三词各 1 命中 + 548 个生产源剥注释后旧称各只剩
+  navigation keywords 1 行；D5 1,610 格真 Pinia（35 基座 × 46 buff：画像与
+  permanentMods 全同值、finalStats 在 138 格分歧，permanent 非空 184 / final 非空 311）；
+  D6 17 背页 × 3 backLabel × 8 history 状态 = 408 格模型（真 router.resolve 父册 href；
+  238 返回 / 170 backLabel、旧式 102 格分歧、aria 零「返回返回」）+ 408 次真 goBack；
+  D7 8 条道途 + 9 格真 Pinia 目标（无道途 path hint 诸道、8 条已定 endgame）+ 寻册两词 +
+  548 源「七道」只剩 events「第七道雷」1 处；B2 2,002 格（started × count 0..1000：
+  未开局 1,001 null、已开局写第 count+1 世、旧式 1,001 格不一致）+ codexMoment 1,001 格。
+  全部在定义域上通过，**未发现新反例**；未证边界见第四十七组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -742,6 +764,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit14Laws.spec.ts` | 第十四轮审计修复形式化（A14 组）：D1 离线灵草/玄铁常量·倍率·钳制同源、D2 首领 `afterWin` 回执与离线归集、D3 会话尘账、D4 走满先合并再 `stopExploration('complete')`、D6 首领 `battles` 计数、D7 导入保留坏档与 `hasSaveKeyLeftover(keepCorrupt)`、B3 导入后 `boot-theme` 同步、B1 重置披露、B2 只读置灰、B4 镇压免折披露 | A14-1 在线 120 格 + 离线 128 格（旧公式差异 108/120；钳制撞顶 51 灵草 / 13 玄铁）；A14-2 回执 48 格；A14-3 离线首领 16 局 + 8 基线；A14-4 48 局；A14-5 8 局（4 对孪生）+ 在线 1 局；A14-6 离线 8 局 + 在线 8 局；A14-7 73 键 × 2 = 146 格 + 删除失败 73 键 × 2 = 146 格 + 多键/回滚/枚举 4 场景；A14-8 96 格 + 失败路径 19 格；A14-9 ~8 项；A14-10 14 项源码判据；A14-11 3 次镇压结算；合计约 950 格 / 断言 | 下限：A14-1 在线 =120、离线 =120、双倍 =8、旧差 =108/=120、钳制 =51/=13；A14-2 回执 =48、首领 24 格、有装备 ≥30、全拒有装备 ≥12；A14-3 首领局 =16、胜 =8、负 =8、回收尘差 =4、入包胜 =4；A14-4 局 =48、超额 =48、全拒 =24、首领尘 =12；A14-5 档 =4、完整 =4、未满 =4、pending 清 =4/留 =4；A14-6 离线 =8（4/4）、在线 =8（4/4）；A14-7 键 =73、矩阵 =146、删除失败 =146、重置失败 =69、导入拒绝 =34、导入接受 =39；A14-8 格 =96、有效 =18、无效 =78、auto 清 =6、覆盖 =4、异常 =19；A14-10 判据 =14 |
 | `audit15Laws.spec.ts` | 第十五轮审计修复与 D5 部分形式化（A15 组）：B6 `mentorAffinityBand`/`mentorAffinityText` 同一次两位小数舍入、`mentorVerdict` 评语与 MentorDialog 数值/aria/判色同源；D1 令面与存底同写「存量 · 水位 N」且无裸斜杠；D2 市集摊签 `bagShort` 读 `bagItems`，行囊满/双缺必报差额或灵石短差；B1 悬赏空板/已交完/未交完与章首同词；第十四轮 D5 部分（loot/eventEngine 走 `routeCultGain`、suppress 边界、layeringAudit 基线 163）；A15-8 覆盖 B2 只读/空货架（只读分支已修） | A15-1 201 个两位小数落点（80/41/80）+ 5,001 点稠密网格（1988/1025/1988）+ 14 边界 + 61,740 个可达分数格（46773/1194/13773，clamp 后含重复）全枚举；A15-2 真 `mentorVerdict` 4 师承 × 10 值 = 22,000 格（12623/7792/1585；旧裸阈值分歧 166 格）+ 21 项源码判据；A15-3 15^4 = 50,625 库存态（47,882 唯一目标 / 2,743 同分 / 18,590 灵石兜底 / 29,292 非灵石目标；202,500 行核对）；A15-4 真 Pinia 32 格（4 装备数 × 8 超载）+ 216 格摊签模型（108 已售 / 18 行囊满 / 45 尚差 / 45 购入）+ 真 `market.buy` 8 格；A15-5 31 种订单形状 × 2 持有态 = 62 格（空板 2 / 全交完 8 / 未交完 52）；A15-6 源码 10 条 + 真 Pinia 24 格 + 满级 afterWin 150 连拍；A15-7 core 185 模块重算 store 引用 163 处 + suppress 源判据；A15-8 5 持有态 × 5 时刻 = 25 格 + 10 项源码判据；合计约 14.0 万格（含 61,740 可达值）+ 202,500 行核对 / 源码断言 | 下限：A15-1 =201 / =5,001 / =14 / =61,740；A15-2 =22,000 / =166 / ≥21 源码；A15-3 =50,625 / =47,882 / =2,743 / =18,590 / =29,292 / =202,500 / =0 斜杠；A15-4 =32 / =24 满包 / =18 旧式高估 / =216 / =18 行囊满 / =8 真 buy；A15-5 =62 / =2 / =8 / =52；A15-6 =10 源码 / =8 际遇格 / =16 afterWin 格 / =150 连拍 / =3 maxPositive；A15-7 ≥180 模块 / =163 引用 / =1 suppress；A15-8 =25 / =10 源码 |
 | `audit16Laws.spec.ts` | 第十六轮审计修复形式化（A16 组）：D1 法宝节拍去重与图鉴、D2 凝炼台 `investedCost` 仅 level>0、D3 诸天局面五界、D4 旧筑对照天界快照含器魂、D5 `buildSources` 六类来源、D6 六路主导词条、D7 回补封顶 `healCapped`、D8 先手判定文案、D9 只补不脱守卫与既有 fuzz 守卫 | A16-1 49 件法宝（30/18/1 节拍；48 判重 / 1 不判重）+ 196 条图鉴（4 带节拍行 / 192 无）；A16-2 52 格（48 投入 / 3 记录说明 / 1 无；旧 3 格报 0/0）+ 12 格补算 + 1 账本；A16-3 547 生产源文件全扫（0 命中）+ 5 界 + 真 whatIfEquip 5 界 + compareSnaps 5 行；A16-4 36 真 Pinia 格（102 词条格 = 90 递减 + 12 非递减；72 快照等值；36 次 recordMark × 8 字段 = 288 复原检查）；A16-5 2,364 格（174 + 24 + 264 + 1,194 + 702 + 6；命中 112）+ 117 词条产出核对；A16-6 6 类 / 18 judgeKeys + 117 词条格（46 / 71）+ 25 非主导唯一键 + soulOverview 46；A16-7 441 格（45 heal：36 / 3 / 6；旧 36 格印 100% → 100%）；A16-8 87 条规则文本 + 4 条 speed 规则 + 49 格真 resolveCombat（7 平手；旧 16 错）；A16-9 512 子集 × 9 槽 = 4,608 核对 + 缺件/错槽 18 格 × 9 = 162 保留；合计约 9,400 格 / 核对 + 源码断言 | 下限：A16-1 ≥44 / =49 / =48 / =1 / =196 / =4 / =192；A16-2 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行；A16-3 ≥500 源 / =5 界 / =0 命中；A16-4 =36 / =102 / =90 / =12 / =72 / =36 / =288；A16-5 =2,364 / =112 / =117 词条 / =13 源码 / =9 push；A16-6 =6 / =18 / =117 / =46 / =71 / =25 / =46；A16-7 =441 / =45 / =36 / =3 / =6 / =36 旧；A16-8 =87 / =4 / =49 / =7 / =16 旧；A16-9 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 |
+| `audit17Laws.spec.ts` | 第十七轮审计修复形式化（A17 组）：D1 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按 `doneCount===ACHIEVEMENTS.length`、D3 名号谱提示三态、D4 `/legacy` 统一三生录且旧称只留 keywords、D5 人物页与画像流派同读 `permanentMods`、D6 `FolioPageHeader` `backText` 与落点同源、D7 道途数文案「诸道」、B2 重置确认 `lifeText` = `count+1` | A17-1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档：null 75 / steady 210 / gamble 170；explores=0 gamble 0；破境影响 0；旧式 114 格分歧）；A17-2 135 个达成集合（空 / 全 66 / 仅 62 / 66 缺一 / 66 仅一；allAchieved 仅 1 格真；候追为空未全成 5 格；旧事实 5 格 / 旧空态 134 格分歧）+ 4 custom；A17-3 29 顶名号 59 合法格（佩印 29 / 已得 29 / 未得 1）+ `titleEntryState` 4 组原始态；A17-4 17 册导航 + 3 词寻册命中 1 + 548 生产源剥注释扫描（轮回录 1 / 修仙录 1 均只在 keywords 行）+ 源码判据；A17-5 1,610 格真 Pinia（35 基座 × 46 buff；画像与 `permanentMods` 1,610 同值；`finalStats` 138 格分歧，permanent 非空 184 / final 非空 311 / 127 格 null→非空）；A17-6 408 格模型（17 背页 × 3 backLabel × 8 history；238 返回 / 170 backLabel；旧式 102 格分歧；aria 0 违规）+ 408 次真 `goBack`（204 back / 204 push）+ 真 `router.resolve` 17 个 href；A17-7 8 条 `DAO_PATHS` + 9 格真 Pinia 目标 + 寻册 2 词 + 548 源「七道」仅 events「第七道雷」1 处；A17-8 2,002 格模型（started × count 0..1000；未开局 1,001 null；旧式 1,001 格不一致）+ 1,001 格 `codexMoment`；合计约 5,800 格 / 核对 + 源码判据 | 下限：A17-1 =455 / =75 / =210 / =170 / =0 / =114 旧 / =25（样本 4）/ =30（样本 5）；A17-2 =66 / =62 / =4 custom / =135 / =1 / =5 / =5 旧 / =134 旧；A17-3 =29 / =59 / =29 / =29 / =1；A17-4 ≥500 源 / =17 册 / =1 + =1 旧称 / =3 寻册；A17-5 =1,610 / =0 分歧 / =138 / =184 / =311 / =127；A17-6 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由；A17-7 =8 / =9 目标 / =0 道途数口径 / =1「第七道雷」；A17-8 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment |
 
 ## 5. 证明
 
@@ -2047,6 +2070,79 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 9 条在定义域上通过，**未发现新反例**；未证边界见第四十六组与 §8。
 
+### 5.26 P26：第十七轮审计修复（D1–D7 与 B2，第四十七组）
+
+- **A17-1（D1）riskBias 样本门槛**：`MIN_RISK_SAMPLES = 5`，判定式
+  `riskSamples < 5 ? null : (explores > 0 && kills >= explores * 2 ? "gamble" : "steady")`，
+  `riskSamples = kills + explores`，破境次数不进样本。真 Pinia 455 格
+  （kills 0..12 × explores 0..6 × breakthroughs {0,1,2,5,9}）逐格调真 `buildIdentity()`：
+  75 格 null（全为 kills+explores≤4，含样本=4 的 25 格与仅破境的 5 格）、
+  steady 210、gamble 170；样本=5 的 30 格全非 null；explores=0 的格 0 个 gamble
+  （旧式 `0 >= 0` 会判 gamble）；同 (kills,explores) 下 5 个破境档结果完全一致
+  （0 分歧）；旧式在 114/455 格给出不同答案。边界：`4:1`→gamble、`3:2`→steady、
+  `4:2`→gamble（恰等 2×）、`5:0`→steady、`0:0`→null。
+- **A17-2（D2）全谱已成**：66 条成就（62 可量化 + 4 custom：lifespanLow / lifespan10k /
+  stone1m / realm_0_9）。135 个已达成集合（空 / 全 66 / 仅 62 / 66 个缺一条 / 66 个仅一条）
+  经真 `achievementProgressRows` + 真 `nearestAchievementRows`：`allAchieved =
+  doneCount===66` 仅全 66 为真（1 格）；候追为空但未全成恰 5 格（仅 62 时可量化全成、
+  4 条 custom 未成 → 余 4 枚；4 个「只缺一条 custom」→ 余 1 枚）；新 `achievementLeadFact`
+  写「余 N 枚未成」、空态三元式写「余 N 枚未成 —— 功名榜里逐条看条件。」、
+  `achievementLeadDescription` 写「尚有 N 枚未成…」；旧事实式在 5 格分歧、旧空态式在
+  134 格分歧。视图源码钉住 `allAchieved` / `restAchievements` / `achievementLeadFact`
+  三处定义与 `:fact="achievementLeadFact"` 接线。
+- **A17-3（D3）名号谱提示三态**：`titleBookHint` 的 `head` 按
+  `wornTitle ? "首行是佩印" : ownedCount > 0 ? "已得置顶" : "首条是未得"` 三分支。
+  29 顶名号的合法态（owned 0..29 × worn，worn⇒owned 排除 0 顶佩印）共 59 格：
+  佩印 29 / 已得 29 / 未得 1，提示与 `titleEntryState` 的佩/藏/未三态逐格一致；
+  `titleEntryState({owned:false,worn:true})` 坏档仍判 locked（未获得），不发明佩戴中。
+  源码钉住三分支三元式、`titleBookHint` 模板接线与 `titleRows` 的 worn→owned 排序，
+  旧恒写「首行是佩印」的句子不在源中。
+- **A17-4（D4）三生录**：17 条 `NAVIGATION_ENTRIES` 的 label / shortLabel / description
+  均不含旧称「轮回录 / 修仙录」；legacy 条 `label="三生录"`、`shortLabel="三生"`、
+  `to="/legacy"`、keywords 含「轮回录」「修仙录」；真 `atlasSearchResults` 对
+  「三生录 / 轮回录 / 修仙录」各恰返 1 条 `{key:"legacy", label:"三生录", to:"/legacy"}`；
+  CharacterView `/legacy` 入口与 LegacyView 页题都写「三生录」；548 个生产源
+  （`isSourceFile`，≥500）剥 HTML / 块 / 行注释后「轮回录」「修仙录」各只出现 1 次，
+  且都只在 `src/ui/navigation.ts` 的 keywords 行（Lead 已把 `samsaraAudit.ts:384`
+  的「修仙录据此成书」改为「三生录据此成书」，本组断言该文本且不含旧句）；注释里的历史
+  旧称不在本命题。
+- **A17-5（D5）流派同源**：CharacterView 与 `identityService` 源码都调
+  `detectBuild(player.permanentMods)`；`permanentMods` 块含 `...talentMods.value` 且不含
+  `buffMods` / `weatherMods` / `divinationMods`。1,610 格真 Pinia（无天赋 + 34 天赋 =
+  35 基座 × 46 种 BUFFS，now=10000，每格激活 1 种 buff）：真 `buildIdentity().roots.build`
+  与 `detectBuild(player.permanentMods)` 1,610/1,610 同值、0 分歧；同格
+  `detectBuild(player.finalStats.mods)` 与 permanentMods 在 138 格分歧
+  （127 格 permanent=null 而 final 非 null；permanent 非空 184 / final 非空 311），
+  即旧人物页读 `stats.value.mods` 时这 138 格会与画像不同源。
+- **A17-6（D6）backText**：`FolioPageHeader` 的 `backText` 五分支
+  （`!backTo || backLabel==="返回"` → `backLabel`；`back` 空 → `backLabel`；
+  `back===parentHref` → `backLabel`；否则「返回」），`parentHref` 取
+  `router.resolve({ name: backTo }).href`，模板 `aria-label` 与 `← {{ backText }}` 同源，
+  点击仍走 `goBack(router, { name: backTo })`（同一 `state?.back` 判据）。在最小浏览器桩下
+  import 真 `router` 并取 17 个导航路由的真 href（`#/`、`#/character`、`#/legacy` …）；
+  17 背页 × 3 backLabel × 8 history 状态 = 408 格模型：238 格输出「返回」/ 170 格输出
+  backLabel；backLabel=「返回」136 格恒「返回」、冷启动/无来路 136 格写 backLabel、
+  来路即父册 34 格写 backLabel、非父册来路 102 格写「返回」；旧恒写 backLabel 在 102 格
+  分歧；aria-label 408 格 0 个「返回返回」；408 次真 `goBack` 逐格核对：有来路 204 次
+  `back()` 恰一次、无来路 204 次 `push(fallback)` 恰一次且 fallback 为 `{name}`。
+- **A17-7（D7）诸道**：`DAO_PATHS` 8 条；`CELESTIAL_CHAPTERS` 的 dao 条
+  description=「诸道择一与本世道途」、keywords=[道途, 诸道, 选道, 天道]，均无「七道」；
+  `goal.ts` 的 path hint=「诸道各有一得,也各有代价;落子后须待转世再选」且源中无「七道」；
+  真 `atlasSearchResults("诸道")` 命中 `celestial:dao`、`("七道")` 为空；真 Pinia 9 格：
+  终局无道途（major=12、adventure 无解锁地界、daoSource=0）返回 `type="path"` 与上述
+  hint；8 条已选道途且道源不足各返回 `endgame` 且 hint 无七道；548 个生产源剥注释后
+  「七道」只在 `src/data/events.ts` 的「第七道雷」出现 1 处（0 处道途数口径）。
+- **A17-8（B2）重置世号**：`saveSnapshot` 用 `lifeText: \`第 ${lives + 1} 世\``
+  （`lives = player.reincarnation.count`），`!game.started` 返回 null；旧式
+  `lives > 0 ? 第 lives 世 : "初世"` 与旧「初世」字面量均不在源中；模板读
+  `saveSnapshot.lifeText`。2,002 格模型（started × count 0..1000，
+  `MAX_REINCARNATION_COUNT=1000`）：未开局 1,001 格 null、已开局 1,001 格写
+  「第 count+1 世」（含 count=1000 → 第 1,001 世）；旧式在 1,001 个已开局格全部不一致；
+  真 `codexMomentOfPlayer` 对 count 0..1000 共 1,001 格 life=count+1 且
+  `codexMomentText` 写「第 N 世 · 0 岁」；LegacyView 当前世号同写 `count + 1`。
+
+全部 8 条在定义域上通过，**未发现新反例**；未证边界见第四十七组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2631,11 +2727,24 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   代表速度值而非连续域；D9 只覆盖 9 个有装备模板槽位（`artifact` 槽由法宝另管），
   功法/法宝两段不在只补不脱域；既有 fuzz 守卫在本组只验在位与断言文本。本组未发现
   新反例。
+- **第四十七组（第十七轮审计修复，A17 组）已结清**：8 条新不变量在定义域上通过，
+  见第四十七组；定义域与枚举规模另见 §4 的 `audit17Laws.spec.ts` 行。未证边界明确划在
+  六处：D1 计数网格为 kills 0..12 / explores 0..6 / 破境 5 档（覆盖 5 样本门槛两侧与 2 倍
+  判据边界，非全部整数），负数/非整数计数由 quests sanitize 负责、不在本组；D2 的 135
+  个达成集合只覆盖空/全/可量化全成/缺一条/仅一条，不含任意子集，视图侧用等价模型 +
+  源码判据不执行 DOM；D3 的 59 格只覆盖合法 owned/worn（worn⇒owned），提示为等价模型 +
+  源码判据；D4 只扫生产源剥注释后的语料（注释里的历史旧称不在命题），寻册只测三词各 1 次；
+  D5 固定空装备/功法/洞府/灵脉/称号/师承/灵兽/命格，每格单天赋×单 buff，只比 displayName；
+  D6 在最小浏览器桩下 import 真 router 取 17 个 href，但 8 种 history 状态含 3 个代表性
+  非父册 href、不枚举任意 URL，不执行 `<FolioPageHeader>` DOM，`backTo` 为空不在格内；
+  D7 的「七道」仅允许 events.ts 序数「第七道雷」，goal 真分支需 adventure.unlocked=[]；
+  B2 的 2,002 格是 saveSnapshot 等价模型（count 0..1000 取自 `MAX_REINCARNATION_COUNT`），
+  不执行 SettingsView 模板/弹窗。本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十六组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十六组；形式化清单另见 §3/§4/§5 与第四十七组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -5162,7 +5271,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 330 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 338 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -6481,3 +6590,171 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 `package.json` / `vite.config.ts`，未提交 git。HEAD 为 `eadd63a9`，工作区开始时干净，
 没有其他 agent 的未提交改动落在本组范围内。新增 formal spec 会触发 `README.md` /
 `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。
+
+### 第四十七组（第十七轮审计修复：D1–D7 与 B2，A17 组）
+
+第十七轮「人物、名号、图鉴、建号、导航」审计（`docs/verification/copy-vs-settlement.md`
+§一百四十八）发现 D1~D7 与 B2 共八条真缺陷，产品修复落在 `fa43bc9a`；其中 D4 另有一处
+残留（`src/core/samsaraAudit.ts:384` 的传承说明仍写「修仙录据此成书」）由 Lead 在并行
+收口时改为「三生录据此成书」。此前 `src/core/audit17Residual.spec.ts` 只有源码子串与
+代表性回归；本组新增 `src/core/formal/audit17Laws.spec.ts`，把八条修复扩成显式命题 +
+有限定义域全枚举（含真 Pinia、真 `buildIdentity` / `achievementProgressRows` /
+`nearestAchievementRows` / `atlasSearchResults` / `detectBuild` / `router.resolve` /
+`goBack` / `generateCurrentGoal` / `codexMomentOfPlayer` 调用），
+**A17-1~A17-8 共 8 条正式计入清单（330 → 338）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。工作区里 `src/core/samsaraAudit.ts` 的
+未提交改动是 Lead 对本条 D4 残留的并行修复，不属于本组 diff。
+
+```text
+命题域一（D1 / A17-1）   kills 0..12 × explores 0..6 × 破境 {0,1,2,5,9} = 455 格真 Pinia
+                        真 buildIdentity()：样本不足（kills+explores<5）75 格全 null
+                        （含样本=4 的 25 格），steady 210 / gamble 170；样本=5 的 30 格
+                        全非 null；explores=0 万格 0 个 gamble；同 (kills,explores) 下
+                        5 个破境档 0 分歧；旧式在 114 格不同
+命题域二（D2 / A17-2）   ACHIEVEMENTS 66 条（62 可量化 + 4 custom：lifespanLow /
+                        lifespan10k / stone1m / realm_0_9）；135 个达成集合（空 / 全 /
+                        仅 62 / 66 缺一 / 66 仅一）经真 achievementProgressRows +
+                        nearestAchievementRows：allAchieved 仅全 66 为真（1 格），
+                        候追为空但未全成 5 格（仅 62 余 4 枚 / 缺一条 custom 余 1 枚），
+                        新 fact 写「余 N 枚未成」、空态写「余 N 枚未成 —— …」；旧事实式
+                        5 格分歧、旧空态式 134 格分歧；源码钉 allAchieved / restAchievements /
+                        achievementLeadFact 三处定义与接线
+命题域三（D3 / A17-3）   29 顶名号、59 个合法态（owned 0..29 × worn，worn⇒owned）：
+                        提示 head = 佩印 29 / 已得 29 / 未得 1，与 titleEntryState 佩/藏/未
+                        逐格一致；titleEntryState({owned:false,worn:true}) 坏档仍 locked；
+                        源码钉三分支三元式、titleBookHint 接线与 worn→owned 排序
+命题域四（D4 / A17-4）   17 册导航 label/shortLabel/description 无旧称；legacy 条
+                        label=三生录、shortLabel=三生、to=/legacy、keywords 含轮回录与
+                        修仙录；atlasSearchResults 对三词各恰 1 条 legacy；CharacterView
+                        与 LegacyView 入口/页题=三生录；548 个生产源剥注释后「轮回录」
+                        「修仙录」各 1 处且都在 navigation.ts keywords 行；samsaraAudit
+                        写「三生录据此成书」（Lead 并行修复，断言不含旧句）
+命题域五（D5 / A17-5）   无天赋 + 34 天赋 = 35 基座 × 46 种 BUFFS = 1,610 格真 Pinia：
+                        buildIdentity().roots.build 与 detectBuild(permanentMods) 1,610
+                        同值 0 分歧；同格 finalStats 在 138 格分歧（127 格 permanent=null
+                        而 final 非空；permanent 非空 184 / final 非空 311）；源码钉两处
+                        都调 detectBuild(player.permanentMods)，permanentMods 块含
+                        talentMods 且不含 buffMods / weatherMods / divinationMods
+命题域六（D6 / A17-6）   最小浏览器桩下真 router 取 17 个导航路由 href（#/、#/character、
+                        #/legacy …）；17 背页 × backLabel {人物,天界,返回} × 8 history 状态
+                        （null / {} / back null / back 空串 / back=父册 / 3 个非父册）
+                        = 408 格模型：238 返回 / 170 backLabel；返回标签 136 恒返回、
+                        冷启动 136 写 backLabel、来路即父册 34 写 backLabel、非父册来路
+                        102 写返回；旧式 102 格分歧；aria 0 违规；408 次真 goBack 逐格核对
+                        （204 back / 204 push fallback）；源码钉 backText 五分支与两处模板
+命题域七（D7 / A17-7）   DAO_PATHS 8 条；CELESTIAL_CHAPTERS dao 条 description=
+                        「诸道择一与本世道途」、keywords=[道途,诸道,选道,天道]；goal.ts
+                        path hint=「诸道各有一得,也各有代价;落子后须待转世再选」；
+                        atlasSearchResults「诸道」命中 celestial:dao、「七道」为空；
+                        真 Pinia 9 格目标（无道途 path hint 诸道 / 8 条已定 endgame 且 hint
+                        无七道）；548 生产源剥注释后「七道」仅 events「第七道雷」1 处
+命题域八（B2 / A17-8）   started × count 0..1000（MAX_REINCARNATION_COUNT）= 2,002 格
+                        模型：未开局 1,001 格 null、已开局 1,001 格写「第 count+1 世」；
+                        旧式在 1,001 个已开局格全部不一致，源中无旧「初世」；模板读
+                        saveSnapshot.lifeText；真 codexMomentOfPlayer 1,001 格
+                        life=count+1 且 codexMomentText 写「第 N 世 · 0 岁」；LegacyView
+                        当前世号同写 count+1
+```
+
+#### 不变量（A17）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A17-1 | D1 修行画像 `riskBias`：`MIN_RISK_SAMPLES=5`；`riskBias = kills+explores < 5 ? null : (explores>0 && kills>=explores*2 ? "gamble" : "steady")`；破境不进样本；仅破境恒 null；`explores=0` 样本足时恒 steady（不判 gamble）；`kills=2×explores` 恰等仍 gamble | `src/core/identityService.ts:80-84,116-129`、`fa43bc9a`（D1） | 455 格真 Pinia（kills 0..12 × explores 0..6 × breakthroughs {0,1,2,5,9}）：null 75（样本≤4）/ steady 210 / gamble 170；样本=4 25 格全 null、样本=5 30 格全非 null；explores=0 gamble 0；破境影响 0；旧式 114 格分歧；下限 =455 / =75 / =210 / =170 / =0 / =25 / =30 / =114 旧 | 真 Pinia 全枚举 + 独立期望式 + 旧式差分 | 已证（网格覆盖门槛两侧与 2 倍判据边界，非全部整数；负/非整数计数归 quests sanitize） |
+| A17-2 | D2 藏珍全谱已成：`allAchieved = doneCount===ACHIEVEMENTS.length`；`restAchievements = ACHIEVEMENTS.length - doneCount`；候追为空但未全成时 `achievementLeadFact` 写「余 N 枚未成」、空态写「余 N 枚未成 —— 功名榜里逐条看条件。」、描述写「尚有 N 枚未成…」；全 66 才写「全谱已成」；旧「候追为空即全谱已成」式在 5 格事实 / 134 格空态分歧 | `src/views/CollectionView.vue:84,111-115,683-700`、`src/core/achievementProgress.ts:128-146`、`fa43bc9a`（D2） | ACHIEVEMENTS 66（62 可量化 + 4 custom）；135 个达成集合（空/全/仅 62/66 缺一/66 仅一）；allAchieved 真 1 格；候追空而未全成 5 格；旧事实 5 格分歧、旧空态 134 格分歧；源码判据 ≥10；下限 =66 / =62 / =4 / =135 / =1 / =5 / =5 旧 / =134 旧 | 真 `achievementProgressRows` + 真 `nearestAchievementRows` + 等价视图模型 + 源码判据 | 已证（135 子集非 2^66 任意子集；视图模板不执行 DOM） |
+| A17-3 | D3 名号谱提示三态：`head = wornTitle ? "首行是佩印" : ownedCount>0 ? "已得置顶" : "首条是未得"`，`titleBookHint` 拼「共 N 顶 · ${head} · 未得的照写来路」；`titleEntryState` 四组原始 (owned,worn)：未拥有恒 locked（不发明佩戴中），已拥有佩印 active、未佩 owned，对应 佩/藏/未 | `src/views/TitlesView.vue:619-622,646-667`、`src/ui/titlesDesk.ts:74-79`、`fa43bc9a`（D3） | 29 顶名号 59 合法态（owned 0..29 × worn，worn⇒owned）：佩印 29 / 已得 29 / 未得 1；titleEntryState 4 组原始态含坏档；源码判据 ≥5；下限 =29 / =59 / =29 / =29 / =1 | 状态模型全枚举 + 真 `titleEntryState` + 源码判据 | 已证（59 格只覆盖合法态，坏档单列；提示为等价模型 + 源码，不执行 DOM） |
+| A17-4 | D4 `/legacy` 统一「三生录」：17 册导航 label/shortLabel/description 无旧称；legacy 条 label=三生录、shortLabel=三生、to=/legacy、keywords 含轮回录/修仙录；`atlasSearchResults("三生录"/"轮回录"/"修仙录")` 各恰 1 条 legacy；CharacterView `/legacy` 入口与 LegacyView 页题=三生录；samsaraAudit 说明写「三生录据此成书」；剥注释后生产源旧称各只剩导航 keywords 1 行 | `src/ui/navigation.ts:401-408`、`src/ui/atlas.ts:71-118`、`src/views/CharacterView.vue:660-663`、`src/views/LegacyView.vue:5`、`src/core/samsaraAudit.ts:384`（Lead 并行修）、`fa43bc9a`（D4） | 17 册全扫；3 词寻册各 1 命中；548 个生产源（≥500）剥 HTML/块/行注释全扫：轮回录 1 / 修仙录 1，均在 navigation.ts keywords 行；源码判据 ≥10；下限 ≥500 源 / =17 册 / =1+1 旧称 / =3 寻册 | 数据枚举 + 真 `atlasSearchResults` + 全生产源剥注释扫描 + 源码判据 | 已证（不扫 docs/spec；注释里的历史旧称不在可见文案命题；寻册只测三词各 1 次） |
+| A17-5 | D5 流派同源：CharacterView 与 identityService 都调 `detectBuild(player.permanentMods)`；永久口径块含 talentMods 且不含 buffMods / weatherMods / divinationMods；1,610 格真 Pinia 中 `buildIdentity().roots.build` 与 `detectBuild(permanentMods)` 同值，finalStats 在 138 格与 permanentMods 分歧（127 格 null→非空），证明旧人物页读 finalStats 时两处不同源 | `src/views/CharacterView.vue:998`、`src/core/identityService.ts:111`、`src/stores/player.ts:438-450`、`fa43bc9a`（D5） | 35 基座（无天赋 + 34 天赋）× 46 BUFFS = 1,610 格真 Pinia（now=10000，全激活）：画像与 permanentMods 1,610/1,610 同值 0 分歧；finalStats 138 格分歧；permanent 非空 184 / final 非空 311 / 127 格 null→非空；下限 =1,610 / =0 / =138 / =184 / =311 / =127 | 真 Pinia 全枚举 + 真 `buildIdentity` / `detectBuild` 交叉 + 源码判据 | 已证（固定空装备/功法/洞府/灵脉/称号/师承/灵兽/命格，单天赋 × 单 buff；只比 displayName） |
+| A17-6 | D6 `backText`：`!backTo || backLabel==="返回"` → backLabel；有 `history.state.back` 且≠ `router.resolve({name:backTo}).href` → 「返回」，否则 backLabel；aria-label 在 `backText==="返回"` 时恰为「返回」否则「返回${backText}」（无「返回返回」）；落点仍 `goBack(router,{name:backTo})`，与文案同一 `state?.back` 判据 | `src/components/common/FolioPageHeader.vue:29-35,219-226`、`src/router/goBack.ts`、`fa43bc9a`（D6） | 真 router 17 个导航 href；17 背页 × 3 backLabel × 8 history 状态 = 408 格：238 返回 / 170 backLabel；返回标签 136 / 冷启动 136 / 父册来路 34 / 非父册来路 102；旧式 102 格分歧；aria 0 违规；408 次真 goBack（204 back / 204 push fallback）；源码判据 ≥13；下限 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由 | 真 router.resolve + 状态模型全枚举 + 真 `goBack` 逐格调用 + 源码判据 | 已证（最小浏览器桩下 import 真 router，不启动 Web；8 状态含 3 个代表非父册 href；不执行 DOM；backTo 为空不在格内） |
+| A17-7 | D7 道途数文案：`CELESTIAL_CHAPTERS` dao 条 description=「诸道择一与本世道途」、keywords 含诸道且无七道；`goal.ts` path hint=「诸道各有一得,也各有代价;落子后须待转世再选」；`DAO_PATHS` 8 条与文案同源；`atlasSearchResults("诸道")` 命中 celestial:dao、「七道」为空；剥注释后生产源无道途数口径的「七道」 | `src/ui/navigation.ts:130-137`、`src/core/goal.ts:275-285`、`src/data/endgame.ts:27-...`、`fa43bc9a`（D7） | 8 条 DAO_PATHS；真 Pinia 9 格目标（1 无道途 path + 8 条已定 endgame）；寻册 2 词；548 个生产源（≥500）剥注释全扫「七道」恰 1 处（events.ts「第七道雷」）；源码判据 ≥7；下限 =8 / =9 / =0 道途数口径 / =1「第七道雷」 | 数据枚举 + 真 `generateCurrentGoal` 9 格 + 真 `atlasSearchResults` + 全生产源剥注释扫描 + 源码判据 | 已证（「第七道雷」序数单独允许；goal 真分支固定 major=12/adventure 无解锁地界/daoSource=0；不证首页渲染） |
+| A17-8 | B2 重置确认世号：`saveSnapshot` 未开局（`!game.started`）返回 null；已开局 `lifeText = 第 ${lives + 1} 世`（`lives = player.reincarnation.count`）；模板读 `saveSnapshot.lifeText`；源中无旧「初世」分支；LegacyView 当前世号与 `codexMomentOfPlayer` 同写 count+1 | `src/views/SettingsView.vue:539-547,684-690`、`src/ui/codexMoment.ts:44-49`、`src/views/LegacyView.vue:1211`、`src/stores/player.ts:1057`（MAX_REINCARNATION_COUNT=1000）、`fa43bc9a`（B2） | 2,002 格模型：started {false,true} × count 0..1000；未开局 1,001 格 null；已开局 1,001 格写第 count+1 世（含 1000→1001）；旧式在 1,001 个已开局格不一致；真 `codexMomentOfPlayer` 1,001 格 life=count+1 且 `codexMomentText` 写「第 N 世 · 0 岁」；源码判据 ≥7；下限 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment | 状态模型全枚举 + 真 `codexMomentOfPlayer` / `codexMomentText` 交叉 + 源码判据 | 已证（saveSnapshot 为等价模型；count 域取自 MAX_REINCARNATION_COUNT 夹取上界；不执行模板/弹窗） |
+
+#### 证明要点
+
+- **A17-1 / A17-2 的「判定与派生」**：D1 在 455 格上逐格调真 `buildIdentity()` 并独立
+  算期望式，另按 (kills,explores) 键对 5 个破境档做结果一致性检查（0 分歧），再用旧式
+  在 114 格分歧作为判别力证据。D2 先读出 66 条里 62 可量化 / 4 custom 的构成，再用真
+  `achievementProgressRows` + `nearestAchievementRows` 算 135 个集合的 done / 候追，逐格
+  对照等价视图三元式；5 格「候追空而未全成」正是旧式会误报「全谱已成」的域。
+- **A17-3 / A17-4 的「三态与册名」**：D3 用 29 顶 × owned/worn 的 59 个合法态核对提示
+  三态与 `titleEntryState` 佩/藏/未，坏档 owned=false,worn=true 单列；D4 先全枚举 17 册
+  导航字段，再用真 `atlasSearchResults` 验三词都落到 legacy，再全扫 548 个生产源（剥掉
+  HTML/块/行注释）确认旧称只留在 navigation keywords 一处——同时钉住 Lead 对
+  `samsaraAudit.ts:384` 的并行修复。
+- **A17-5 的「同源与分歧度」**：1,610 格真 Pinia 以 35 基座（无天赋 + 34 天赋）× 46
+  buff 铺开，逐格同时算 `buildIdentity().roots.build`、`detectBuild(permanentMods)`、
+  `detectBuild(finalStats.mods)`：前两者 1,610/1,610 一致，后两者 138 格分歧（127 格
+  permanent 未成流派而 final 成派），证明「人物页改读 permanentMods」不是无差别改写。
+- **A17-6 的「文案与落点」**：在最小浏览器桩下 import 真 `router`，取 17 个导航路由的
+  真 href；408 格模型逐格算 `backText` 期望值与 aria 文案并计旧式分歧；同一 408 格逐格
+  真调 `goBack`（假 router）验证「有来路 back() 恰一次 / 无来路 push(fallback) 恰一次」，
+  且 `goBack` 与 `backText` 读同一 `state?.back`（空串与 null 同判无来路）。
+- **A17-7 / A17-8 的「文案同源与世号」**：D7 用 8 条 `DAO_PATHS`、真 Pinia 9 格目标
+  （无道途 path hint 与 8 条已定 endgame）、真寻册与 548 源剥注释扫描（只留 events
+  「第七道雷」序数）四路交叉。B2 对 count 0..1000 全枚举（取自 `MAX_REINCARNATION_COUNT`
+  上界）的 2,002 格模型计旧式 1,001 格不一致，另用真 `codexMomentOfPlayer` /
+  `codexMomentText` 1,001 格核对全站当前世号口径。
+
+全部 8 条在定义域上通过，**未发现新反例**；未证边界见第四十七组与 §8。
+
+#### 未证边界与误报排除
+
+- **D1 的计数网格**：kills 0..12 / explores 0..6 / 破境 5 档覆盖门槛两侧与 2 倍判据边界，
+  不是全部整数；负/非整数计数（坏档由 quests sanitize 负责）不在本组。D1 判定只读
+  `buildIdentity().traits.riskBias`，不证画像弹窗 DOM。
+- **D2 的集合域与视图**：135 个达成集合只覆盖空/全/仅 62 可量化/缺一条/仅一条，
+  不含 2^66 任意子集；`achievementLeadFact` / `achievementLeadDescription` / 空态三元式
+  以等价模型 + 源码子串钉住，不执行 Vue 模板渲染；成就进度数只证按 `achieved` 计数
+  （counters 全 0），不证 achievementProgress 的数值进度公式。
+- **D3 的提示域**：59 格只覆盖合法 owned/worn（worn⇒owned）；坏档 owned=false,worn=true
+  单列验证 locked；提示是 `titleBookHint` 的等价转录 + 源码判据，排序按 worn→owned，
+  不证其他字段的排序稳定性；不执行 DOM。
+- **D4 的语料边界**：只扫生产源（`isSourceFile`，不含 spec / `.d.ts` / docs），先剥
+  HTML / 块 / 行注释；注释里仍可留有历史旧称（如 `ui/atlas.ts:69` 的举例注释），不算
+  可见文案；寻册只测「三生录 / 轮回录 / 修仙录」各 1 次，不证拼音与模糊搜索。Lead 的
+  `samsaraAudit.ts` 工作区修复按已修后文本断言。
+- **D5 的夹具边界**：固定空装备 / 功法 / 洞府 / 灵脉 / 称号 / 师承 / 灵兽 / 命格，
+  每格单天赋 × 单 buff、now=10000、每格激活 1 种 buff；不枚举多 buff / 多天赋 / 装备
+  组合；只比较 `displayName` 同值，不证契合度数值本身；`permanentMods` 块判据为源码
+  子串（含 talentMods、不含 buffMods / weatherMods / divinationMods）。
+- **D6 的路由桩**：最小浏览器桩（location / history / window）下 import 真 `router`
+  只为解析 17 个 hash href（`#/`、`#/character`…），不启动 Web 应用；8 种 history 状态
+  含 3 个代表性非父册 href（从 7 个候选排除父册后取前 3），不枚举任意 URL；
+  `<FolioPageHeader>` DOM 不执行，`goBack` 用假 router 真调用；`backTo` 为空（按钮不
+  渲染）不在格内；真实浏览器对 `history.state.back` 的写入不在本组（由 vue-router 自身
+  的 `goBack`/路由守卫用例负责）。
+- **D7 的文案域**：目的「七道」只允许 `src/data/events.ts` 的序数「第七道雷」；`goal`
+  真分支固定 major=WORLD_BREAK_MAJOR+3 / sub=9 / adventure 无解锁地界 / daoSource=0，
+  只证 path 与 8 条已定 endgame 两支，不证 expedition 与首页渲染；`HomeView` 只以源码
+  判据确认渲染 `currentGoal.hint`。
+- **B2 的模型域**：2,002 格是 `saveSnapshot` 的等价模型（started 为布尔、count 0..1000
+  取自 `MAX_REINCARNATION_COUNT` 夹取上界），不执行 SettingsView 模板 / 弹窗；count=1000
+  时照写第 1001 世（产品无额外上限）；`codexMomentOfPlayer` 1,001 格只证世号同写，不证
+  age 的取整域外坏值。
+- 本组**未发现新反例**。D4 的 `samsaraAudit.ts:384` 残留（原写「修仙录据此成书」）由
+  Lead 在收到本组报告后并行修复，本组按修复后文本断言并登记为已修，不列入未证边界。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit17Laws.spec.ts  8 tests 全绿 / exit=0（~3.6s）
+bun run test -- src/core/formal                      53 文件 / 484 tests 全绿 / exit=0（16.05s）
+bun run type-check                                   exit=0
+bunx vp lint src/core/formal/audit17Laws.spec.ts     0 warnings / 0 errors
+bunx vp fmt --check src/core/formal/audit17Laws.spec.ts  All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md     Success: No issues found in 1 file
+```
+
+范围证据（未提交 git，HEAD `fa43bc9a`）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit17Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit17Laws.spec.ts` 并更新本页（330 → 338 条，52 → 53 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
+工作区里 `src/core/samsaraAudit.ts` 的 1 行未提交改动是 Lead 对本组报告的 D4 残留的
+并行修复，不属于本组 diff；本组按该修复后的行为验证并已通过。新增 formal spec 会触发
+`README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档（属 Lead 维护）。

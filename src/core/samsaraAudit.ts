@@ -381,7 +381,7 @@ export const HERITAGE: HeritageRow[] = [
     id: "lives",
     name: "历世履历",
     mode: "full",
-    detail: "confirmReincarnation 里 recordLife 逐世归档,只增不改(修仙录据此成书)",
+    detail: "confirmReincarnation 里 recordLife 逐世归档,只增不改(三生录据此成书)",
     kind: "legacy",
     power: "none",
     compressesGrowth: false,
