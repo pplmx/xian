@@ -61,7 +61,10 @@ describe("D1/D2 离线材料倍率与首领掉落账", () => {
     expect(offline).toContain("ORE_DROP_CHANCE *");
     expect(offline).toContain("HERB_COUNT_MEAN");
     expect(offline).toContain("ORE_COUNT_MEAN");
-    expect(offline).toContain("modeDef.rewardMult *\n            regionEventReward");
+    expect(offline).toContain("const herbChance = Math.min(");
+    expect(offline).toContain("const oreChance = Math.min(");
+    expect(offline).toMatch(/HERB_DROP_CHANCE \*[^\n]*modeDef\.rewardMult/);
+    expect(offline).toMatch(/ORE_DROP_CHANCE \*[^\n]*modeDef\.rewardMult/);
   });
 
   it("首领 afterWin 的装备/回收进归来账", () => {

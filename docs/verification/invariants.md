@@ -38,23 +38,28 @@
 > `rewardTotal`、D5 失败弹窗的准备态条件、D6 远征推演逐胜叠层、D8 劫日按日 `reliefOf`、
 > D9 择日 `day` 不压缩、B1 区域事件 `eventMult` 进入际遇率（AR-1~AR-10，共 10 条；
 > 判据住 `src/core/formal/audit13Laws.spec.ts`）。
+> 第十四轮审计修复：D1 离线灵草/玄铁常量·倍率·钳制同源、D2 首领 `afterWin` 回执归集、
+> D3 离线会话尘账、D4 走满先合并会话再收尾、D6 首领 `battles` 计数、D7 导入保留坏档与
+> `hasSaveKeyLeftover(keepCorrupt)`、B1 重置清单披露、B2 只读页置灰、B3 导入后
+> `boot-theme` 同步、B4 镇压免折披露（A14-1~A14-11，共 11 条；
+> 判据住 `src/core/formal/audit14Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 49 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 50 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（302 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（313 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **302 条**：**292 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **313 条**：**303 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 302 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 313 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -120,6 +125,20 @@
   流派 baseOpts 源判据 + 12 个道途值；D8/D9 BreakthroughCard 源判据 + 8 目标境 × 30 日
   = 240 窗口 / 1,094 行真天时表；B1 三处装配源码与 4 个区域事件 × 44 区域 = 176 格倍率
   核对。全部通过、**未发现新反例**；未证边界见第四十三组与 §8。
+  **第四十四组新增 11 条**（A14-1~A14-11，第十四轮审计修复 D1/D2/D3/D4/D6/D7/B1/B2/B3/B4
+  正式形式化）：把 dd1cb0a9 / b20217d3 / 454863b4 / b0d4aefd / 0b3c6a6e 的修复扩成显式
+  命题与有限域全枚举 —— D1 在线掉落表 120 格 + 离线真 Pinia 128 格（120 + 8 双倍战利），
+  常量/倍率/钳制同源（灵草 51 格 / 玄铁 13 格撞钳制上限，旧公式差异 108/120 格）；D2
+  `afterWin` 回执 48 格（2 首领态 × 4 倍率 × 2 收纳态 × 3 偏向）+ 离线首领 16 局与 8 个
+  无首领基线（装备明细/回收尘/回收件逐笔差额相等，首领败不调用 `afterWin`）；D3 4 档 ×
+  2 收纳态 × 2 首领态 × 3 初始尘 = 48 局（`session.dustGain` 增量 = `summary.dust` =
+  普通战尘 + 回收/超额/首领尘）；D4 4 档 × 2 余时边界 = 8 局（4 对孪生：走满写 `lastTrip`
+  与在线同契约、清 `pendingEvent`、记 `explores`；未走满保留会话与旧回执）；D6 离线 8 局
+  以及在线 `tickExploration` 8 局（含首领 `counters.battles = summary.battles + bossBattles`）；
+  D7 73 键 × 重置/导入 = 146 格 + 删除静默失败 × 73 键 = 146 格（错误 34 / 保守成功 39）
+  另有多键组合/写入回滚/枚举不完整；B3 16 主题形 × 3 初始 × 2 版本 = 96 格 + 失败路径 19 格；
+  B1/B2/B4 14 项源码判据与真清档/真镇压免折读数。全部通过、**未发现新反例**；
+  未证边界见第四十四组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -681,6 +700,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `nameImportNoticeLaws.spec.ts` | B10/B11/B12 形式化（NL/IM/CN 组）：码点裁名 713 语料 × 22 max、nameLength 三方一致、setName 44 格真 Pinia；导入 inspect 的 90 格 exportedAt + 120 格 player 原始值 + 3,600 格全矩阵 + 9 坏文本 + 816 格 skipped 元数据；坏片提示往返 13 / 坏值 22 / 异常与键隔离 8 | NL-1 15,686 格；NL-2 713 格；NL-3 15,686 格 + 713 默认；NL-4 44 格；IM-1 90 格；IM-2 120 格；IM-3 3,609 格；IM-4 816 格；CN-1 13 格；CN-2 22 格；CN-3 8 场景；合计 >36,000 格 | 下限：NL-1 ≥15,000 / ≥700 语料 / ≥9,500 max>0 / ≥2,500 well-formed；NL-2 ≥700 / ≥400 代理对 / ≥550 孤立代理 / ≥250 无代理对；NL-3 ≥15,000 / ≥5,600 零格 / ≥6,500 饱和；NL-4 ≥40 / ≥8 / ≥30 / ≥25 / ≥2；IM-1 ≥90 / ≥45 / ≥30 / ≥60 / ≥18；IM-2 ≥120 / ≥60 / ≥16 / ≥40；IM-3 ≥3,600 / ≥1,000 / ≥100 / ≥100 / ≥100 / ≥1,200；IM-4 ≥800 / ≥200 / ≥100 / ≥100 / ≥60 / ≥30；CN-1 ≥12 / ≥10 / ≥4 / ≥17；CN-2 ≥20 / ≥22；CN-3 ≥8 |
 | `audit11Laws.spec.ts` | 第十一轮审计修复形式化（PR/PM/NT/LC/AX/BK 组）：转世灵兽清零与旧兽拒绝、结缘时刻同源与 sanitize 双向补齐、转世天赋记新世、旧账缺时刻计数与年谱分区、`apexOfDaily` 三态与列表/结算同源、`collect`/`ownTitle`/`progress.collect` 的 legacy 语义与三条旧档补录入口 | PR-1 49 格；PR-2 44 格；PM-1 132 格；PM-2 132 格；PM-3 584 格；NT-1 32 格；LC-1 2,231 格；LC-2 2,187 格；AX-1 3,072 格；AX-2 80 格；AX-3 1,028 格；BK-1 56 格；BK-2 174 格；BK-3 126 格；BK-4 272 格；BK-5 61 格；合计 10,260 格 / 检查 | 下限：PR-1 ≥49；PR-2 ≥44；PM-1 ≥132；PM-2 ≥132；PM-3 ≥584；NT-1 ≥32 + ≥32 天赋；LC-1 ≥2,231（2,187 + 42 + 2）；LC-2 ≥2,187 + 4 接线；AX-1 ≥3,072（显式 1,024 + 1,024；旧档反推 ≥512 + ≥256 + ≥256；回退 ≥128 + ≥128）；AX-2 ≥80；AX-3 ≥1,028；BK-1 ≥56；BK-2 ≥174；BK-3 ≥126；BK-4 ≥270（实际 272 = 92 + 99 + 77 + 4）；BK-5 ≥61 + ≥25 有主称号 |
 | `audit13Laws.spec.ts` | 第十三轮审计修复形式化（AR 组）：D8 逐日 `reliefOf` 与缺省固定 relief、D9 重复天时不压缩 `day`、B1 `exploreEventChance` 第 4 参倍率、D3 `exploreModeRow` 整趟产出按 `expectedWins`、D4 `rewardTotal` 进三处 expected* 与模式行、D1 `carriedHpPct` 不乘 `healMult`、D5 失败弹窗 `prepUsed` 多态、D6 推演玩家 opts / 流派 baseOpts、D8/D9 BreakthroughCard 调用源、B1 三处装配同源 | AR-1 4,536 逐日格 + 4,536 缺省格 + 530 旧口径差异格；AR-2 1,370 序列 / 6,159 行 + 72 格 / 180 行；AR-3 1,056 基准 + 7,392 倍率格；AR-4 256 格 / 1,536 字段核对；AR-5 80 格（48 格三处齐变）；AR-6 1,728 格模型 + 25 组 / 225 格真 Pinia（旧口径差异 123 格）；AR-7 18 格真 `attemptBreakthrough`；AR-8 12 个道途值；AR-9 240 窗口 / 1,094 行真天时表；AR-10 16 事件格 + 176 倍率格；合计约 19,000 格 / 检查 | 下限：AR-1 ≥4,500 / ≥4,500 / ≥500 / ≥4,500 / =756；AR-2 ≥1,350 / ≥6,000 / ≥1,500 / ≥800 / =72 格 / =180 行 / =108 重复；AR-3 ≥1,000 / ≥1,000 / ≥7,000 / ≥1,000 / =7,392；AR-4 ≥192 / ≥1,000 / ≥16 / ≥32 / ≥32 / ≥64；AR-5 =80 / ≥80 / ≥48 / ≥48；AR-6 =1,728 / ≥450 / ≥25 / ≥225 / ≥120；AR-7 =18 / =3 / =15 / =3 / =3 / =3；AR-8 ≥12；AR-9 =240 / ≥1,050 / ≥150 / ≥70；AR-10 ≥16 / ≥176 |
+| `audit14Laws.spec.ts` | 第十四轮审计修复形式化（A14 组）：D1 离线灵草/玄铁常量·倍率·钳制同源、D2 首领 `afterWin` 回执与离线归集、D3 会话尘账、D4 走满先合并再 `stopExploration('complete')`、D6 首领 `battles` 计数、D7 导入保留坏档与 `hasSaveKeyLeftover(keepCorrupt)`、B3 导入后 `boot-theme` 同步、B1 重置披露、B2 只读置灰、B4 镇压免折披露 | A14-1 在线 120 格 + 离线 128 格（旧公式差异 108/120；钳制撞顶 51 灵草 / 13 玄铁）；A14-2 回执 48 格；A14-3 离线首领 16 局 + 8 基线；A14-4 48 局；A14-5 8 局（4 对孪生）+ 在线 1 局；A14-6 离线 8 局 + 在线 8 局；A14-7 73 键 × 2 = 146 格 + 删除失败 73 键 × 2 = 146 格 + 多键/回滚/枚举 4 场景；A14-8 96 格 + 失败路径 19 格；A14-9 ~8 项；A14-10 14 项源码判据；A14-11 3 次镇压结算；合计约 950 格 / 断言 | 下限：A14-1 在线 =120、离线 =120、双倍 =8、旧差 =108/=120、钳制 =51/=13；A14-2 回执 =48、首领 24 格、有装备 ≥30、全拒有装备 ≥12；A14-3 首领局 =16、胜 =8、负 =8、回收尘差 =4、入包胜 =4；A14-4 局 =48、超额 =48、全拒 =24、首领尘 =12；A14-5 档 =4、完整 =4、未满 =4、pending 清 =4/留 =4；A14-6 离线 =8（4/4）、在线 =8（4/4）；A14-7 键 =73、矩阵 =146、删除失败 =146、重置失败 =69、导入拒绝 =34、导入接受 =39；A14-8 格 =96、有效 =18、无效 =78、auto 清 =6、覆盖 =4、异常 =19；A14-10 判据 =14 |
 
 ## 5. 证明
 
@@ -1715,6 +1735,114 @@ B59  replay.attack={m:1,e:1e308} / artifacts[0].level=1e308
 
 全部 10 条在定义域上通过，**未发现新反例**。未证边界见 §8 与第四十三组。
 
+### 5.23 P23：第十四轮审计修复（D1/D2/D3/D4/D6/D7/B1/B2/B3/B4，第四十四组）
+
+本组把 dd1cb0a9（D3/D4/D6/D7）、b20217d3（D1/D2）、454863b4（B2）、b0d4aefd（B3）与
+0b3c6a6e（B1/B4）的修复从 `src/core/audit14Residual.spec.ts` 的源码子串 / 代表性样例
+扩成显式命题 + 有限域全枚举；判据住 `src/core/formal/audit14Laws.spec.ts`，不改产品源码
+（D1 的钳制残余由 Lead 在并行收口时修复 `offline.ts` 的 `herbChance` / `oreChance`，
+本组按修复后的钳制公式验证）。固定域：`exploreEventChance = 0`、`sampleWinRateRaw = 0.5`、
+固定随机源（`next = 0.5`）、区域 `qingyun`、洞府全 0 级、无镇压区；四档覆盖
+`EXPLORE_MODES` 全部，事件态覆盖 `REGION_EVENTS` 全部 + 无事件，偏向覆盖 `BIAS_POOL`
+全部 + 无偏向。
+
+- **D1（A14-1）常量 + 倍率 + 钳制同源**：`loot.ts:48-51` 导出 `HERB_DROP_CHANCE = 0.5`、
+  `ORE_DROP_CHANCE = 0.35`、`HERB_COUNT_MEAN = 2`、`ORE_COUNT_MEAN = 1.5`，玄铁基数
+  `0.35 × 1.5 = 0.525`；`dropEntriesFor`（`loot.ts:464/469`）把 `rewardMult` 与
+  `biasChanceMult` 乘进命中率。离线 `offline.ts:648-668` 先算
+  `herbChance = Math.min(1, HERB_DROP_CHANCE × modeDef.rewardMult × regionEventReward ×
+  biasChanceMult(bias,"herb"))`、`oreChance = Math.min(1, ORE_DROP_CHANCE × ...)`，
+  再算 `Math.round(wins × chance × COUNT_MEAN × doubleMult)`。A14-1a 在 4 档 × 5 事件态 ×
+  6 偏向 = 120 格核对在线表常量/倍率/均量（含 12 个事件倍率格、20 草木偏向格、20 矿脉偏向格）；
+  A14-1b 在同一 120 格真 Pinia `settleOffline` 上核对灵草/玄铁实得与 summary 字段，另加
+  `t_tanbao`（0.05）/ `t_xingyan`（0.08）两个真实双倍战利天赋 × 4 档 = 8 格；若退回
+  D1 修复前的旧离线式（`wins × 1.0` / `wins × 0.5`，不乘模式/事件倍率），108 / 120 格会
+  给出不同读数；若退回未钳制的中间式，51 灵草格 / 13 玄铁格会给出更大读数，故钳制确实生效。
+  A14-1c 另核对在线 `expectedMaterialsPerBattle` 的钳制材料期望与源码段（常量、均量、模式、
+  区域事件、偏向、双倍、两处 `Math.min`）。
+- **D2（A14-2 / A14-3）`afterWin` 回执与离线首领归集**：`DropSummary` 增 `equipment?` /
+  `recycledEquipment?` / `recycledDust?`（`loot.ts:79-82`）；`afterWin` 在装备命中处
+  `dust += acquired.dust`、`recycledDust += acquired.dust`、
+  `recycledEquipment += acquired.recycled`、`equipment.push({ name, quality, recycled, inscription })`
+  （`loot.ts:618-627`）并随回执返回（`loot.ts:666-676`）。A14-2a 在 2 首领态 × 4 倍率
+  （1 / 1.8 / 2.4 / 3.6）× 2 收纳态（默认全收 / `smartKeep` 全拒）× 3 偏向 = 48 格上
+  调用真 `afterWin`：`recycledDust === dust`、实账器灵尘增量 `=== dust`、入包装备数 = 明细
+  未回收数、`equipsGained` 增量 = 明细长度；首领 24 格首抽保底恰 1 件；全拒且有装备的
+  格 `dust > 0` 且 `recycledEquipment` = 明细回收数。A14-3a 在 4 档 × 2 收纳态上各跑
+  「首领局（regionWins=10）」与「无首领基线（markCleared）」：首领胜恰调用一次
+  `afterWin`，归来 `equipment` 比基线多出的尾部逐项等于回执 `equipment`，
+  `recycledDust` / `recycledEquipment` 的差值分别等于回执两字段（4 档全拒各差 1 件与
+  正尘）；首领败不调用 `afterWin`、装备/回收与基线相等、会话负场 +1。
+- **D3（A14-4）离线会话尘账**：`offline.ts:439` 的 `trip` 增 `dust: 0`，四处累计
+  `trip.dust`：普通战 `battleDust`（`:680`）、逐件装备回收 `res.dust`（`:700`）、
+  超额装备折算 `dust`（`:708`）、首领 `drops.dust`（`:844`）；合并会话处写
+  `dustGain: current.dustGain + trip.dust`（`:890`）。A14-4a 在 4 档 × 2 收纳态 ×
+  2 首领态 × 3 初始尘（0 / 7 / 123）= 48 局真 `settleOffline` 上验证：
+  `session.dustGain = 初始尘 + summary.dust`、`summary.dust = round(wins×0.3×doubleMult) + summary.recycledDust`；
+  48 局均有超额折算尘，24 局（全拒）含回收尘，12 局（全拒 +
+  首领胜）含首领回执尘 > 0（入包首领回执尘为 0）。
+- **D4（A14-5）走满先合并再收尾**：`offline.ts:879-899` 先以 `const current =
+  adventure.session ?? session` 合并本段 `wins/losses/events/stoneGain/expGain/itemGain/
+  wudaoGain/dustGain/nextBattleAt` 进会话，再在 `if (simSec >= remainSec)` 调
+  `stopExploration("complete")`（`:896`），不再手写 `setSession(null)` 或 `track("explores")`。
+  A14-5a 对 4 档 × 2 余时边界（`remainSec = effSec = 216s` 恰好走满 / `217s` 未满）跑
+  4 对孪生真 Pinia：未满局保留合并会话、旧 `lastTrip` 哨兵与 `pendingEventId`，合并
+  `wins/losses/events/stoneGain/dustGain` 与初始值 + `summary` 一致；走满局会话清空、
+  `pendingEventId` 清空、`lastTrip` 的 `reason/regionName/battles/record/haul/events/
+  counted` 逐字段等于用孪生合并会话按在线同式 `sessionRecordText` / `sessionHaulText`
+  计算的值、`explores` 计数 +1、notes 含「之行圆满结束」。A14-5b 直接对同一形状会话调
+  在线 `stopExploration("complete")` 复核同一契约，并用源码下标断言「合并 setSession <
+  `if (simSec >= remainSec)` < `stopExploration("complete")`」。
+- **D6（A14-6）首领战 `battles` 计数**：离线首领分支在 `bossFights += 1` 后、`fightFoe`
+  前无条件 `track("battles")`（`offline.ts:826-828`），胜/败两臂共用；在线 `runBattle`
+  在 `if (result.win)` 之前无条件 `track("battles")`（`exploration.ts:450`），首领胜另
+  `track("bossKills")`（`:484`）。A14-6a 在 4 档 × 胜负 = 8 局离线首领战上验证
+  `counters.battles = summary.battles + summary.bossBattles = 18 + 1 = 19`、
+  `counters.kills = summary.wins + summary.bossWins`、`counters.bossKills = summary.bossWins`，
+  并核对首领胜/败并入会话胜/负；A14-6b 用真 `tickExploration` 在 4 档 × 胜负 = 8 局在线
+  首领战上核对 `battles` 恰 +1、`kills/bossKills` 只在胜时 +1；A14-6c 钉住两处 caller 位置。
+- **D7（A14-7）导入保留坏档、重置全清与 `keepCorrupt`**：`hasSaveKeyLeftover(keepCorrupt)`
+  与 `clearOwnedSaveKeys(keepCorrupt)` 都以 `!key.startsWith("corrupt.") &&
+  !key.startsWith(`${SAVE_PREFIX}notice.corrupt`)` 过滤保留键（`storage.ts:146-155,177-202`）；
+  `applyImportPayload` 的清理与失败回收都传 `true`（`:949,976`）；`clearAllSave` 仍调用
+  `clearOwnedSaveKeys()` 全清（`:996`）。A14-7a 以 17 分片 × {当前/旧前缀/`corrupt.`当前/
+  `corrupt.`旧前缀} + `notice.corrupt` + 2 个设备偏好 + 2 个域外键 = 73 键，逐键跑重置与
+  真 `importSaveText` 146 格：重置清 69 个本作键、留 4 个偏好/域外键；导入留 39 个
+  （坏档 34 + 提示 1 + 偏好 2 + 域外 2）、清 34 个旧主键/旧前缀键（含旧 `game` 被新值替换）。
+  A14-7b 对每个键注入「删除静默失败」：重置 69 个本作键全部如实失败并回滚、4 个域外键
+  不受影响；导入 34 个非坏档本作键失败回滚，而 34 个 `corrupt.*`、1 个提示键、4 个偏好/
+  域外键共 39 格仍成功——这正是 `hasSaveKeyLeftover(keepCorrupt)` 跳过保留键的语义。
+  A14-7c 另证多键组合（坏档与提示全保留 → 重置全清）、写入一次失败后旧档/坏档/提示
+  逐键原样恢复、以及 `key()` 枚举返回 null 时导入与重置都保守拒绝且不破坏旧档。
+- **B3（A14-8）导入后首帧主题锁**：`importSaveText` 先 `migrate(parsed)`（`save.ts:103`），
+  成功后 `applyImportPayload(migrated)`（`:104`），再读 `migrated.data.settings?.theme`
+  （`:106`）：仅 `auto/light/dark` 调 `syncBootTheme`（`:108`；`theme.ts:32-41`：auto 删键、
+  light/dark 写 `xuanshu.boot-theme`）。A14-8a 在 16 种 settings/theme 形状（含缺 settings、
+  非对象 settings、大小写/数字/布尔/数组/对象 theme）× 3 个初始 boot 值（无 / light / dark）
+  × 2 个存档版本（1 迁移到 2 / 2）= 96 格上验证：18 个有效值格同步（auto 清键 6 格、
+  light/dark 覆盖 4 格），78 个无效形状格保持原值；游戏分片确实写入。A14-8b 另证：
+  12 个失败导入格 + 3 个写入失败格不动 boot 键；boot 键首次写入失败被 `syncBootTheme`
+  静默吞掉（导入仍成功 1 格）；直接调用 `syncBootTheme` 3 格；源码顺序为 migrate →
+  applyImportPayload → 读迁移后 theme → syncBootTheme。
+- **B1（A14-9）重置披露**：`SettingsView.vue:536-563` 的 `data-reset-loses` 内恰四条
+  （已历世数 / 此世境界 / 随魂道果 / 本机设置），本机设置行写明「主题、音量、触感等恢复默认」；
+  `stores/settings.ts` 确有 `theme`（auto）、`musicVol`（50）、`sfxVol`（70）、
+  `hapticsOn`（true）四类字段且 `PERSISTED_STORES` 含 `settings`；真 `clearAllSave` 删除
+  `xuanshu.settings` 分片、不动 `xuanshu.boot-theme` 设备偏好键，披露与清档事实同源。
+- **B2（A14-10）只读置灰**：`SettingsView.vue` 全文恰 2 处 `:disabled="saveReader"`
+  （导入按钮 `:360`、清档按钮 `:377`）；导出按钮无 disabled 且旁注写明可导出备份（`:382-384`）；
+  `openReset`（`:849-850`）与 `triggerImport`（`:882-883`）首行都是 `if (saveReader.value)
+  return;`；`confirmReset` 保留只读失败回执（`:867`）。14 项源码判据全部命中。
+- **B4（A14-11）镇压免折披露**：`offline.ts:401` 的归来行含「镇压诸域仍有余韵(镇守收益免
+  0.9 挂机折扣)」，与 `OFFLINE_EFFICIENCY = 0.9` 同值；`offline.ts:381` 以
+  `settleSuppressedRegions(capSec, rng, cultTimeline, suppressEndMs)` 结算，`capSec`
+  取自 `idle.cappedMs / 1000`（`:219`）而非 `effSec = idle.effectiveMs / 1000`（`:220`）。
+  A14-11 在假时钟固定 T 下真 Pinia 跑 1h 镇压：summary 含该披露行与正灵石，读数与同初态
+  直接 `settleSuppressedRegions(3600)` 在 1e-9 内相等，且严格大于 0.9h 参照（`3240`）并
+  相对差 > 5%——即未吃 0.9 挂机折扣。
+
+全部 11 条在定义域上通过，**未发现新反例**。未证边界见 §8 与第四十四组。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2258,11 +2386,25 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   30 日 = 240 窗口（不是 10 年日历全集）；B1 只证 `exploreEventChance` 公式与三处装配
   源码，不在真实 tick 上采样事件数，且倍率域取非负（0..3），负倍率与 `eventLuck < -1`
   使基率变负的域外形状不在本组。本组未发现新反例。
+- **第四十四组（第十四轮审计修复，A14 组）已结清**：11 条新不变量在定义域上通过，
+  见第四十四组；定义域与枚举规模另见 §4 的 `audit14Laws.spec.ts` 行。未证边界明确划在
+  六处：D1 的钳制已由 Lead 在并行收口时修进 `offline.ts`（本组按钳制后公式验证，
+  51 灵草格 / 13 玄铁格撞顶），但在线掉落层的随机掷骰分布 / 逐场抽样不在本组，只证
+  期望公式与常量/倍率/钳制同源；D2 的智能收纳「腾位」情形（新件入包、旧件化尘）未枚举，
+  `recycledEquipment` 会大于明细里 `recycled:true` 的条数，本组只覆盖默认全收与全拒域；
+  D3 的际遇/镇压器灵尘不进 `trip.dust`（与在线 `session` 只记战斗尘同口径），本组用
+  `exploreEventChance=0` 且无镇压区的域隔离，不把 `session.dustGain = summary.dust` 推广到
+  有际遇/镇压尘的档；D4 的 `lastTrip.haul` 修为等字段用「未走满孪生」会话做独立参考，
+  不重算修为/灵气时间线，且事件流被钉成 0；D7 不覆盖 Storage 原型被改写、枚举返回重复键、
+  `getItem` 抛错等域外 WebView 形状（只覆盖 `key()` 返回 null 的枚举不完整保守拒绝）；
+  B1/B2/B4 的视图侧是源码块判据 + 真存储/真 Pinia 行为交叉，不执行 DOM/真浏览器渲染
+  （layout-check / ui-smoke 负责），B3 只证导入路径的同键同步，不证刷新后首帧实际着色。
+  本组未发现新反例。
 - 仍未覆盖：公共库 `packages/engine` 的内部实现（只经本仓入口 `gnumNumeric` 验）、
   分母 >8 的指数（`1/3`、`1/10` 等没有精确真值）、`powN` 的单调性只有网格实测而非定理
   （§6.10）；视图层批量结算与坏档修形的「应不应该修」属于产品决策，不在形式化域内。
 
-## 9. 反例搜猎（`src/core/fuzz/`，第二至四十三组）
+## 9. 反例搜猎（`src/core/fuzz/`，第二至四十四组）
 
 > 本节不属于上面 150 条清单：来源是「先选输入空间、再对抗搜索」的 fuzz，不是
 > `src/core/formal/` 的有限域证明。各组的真缺陷都按「旧实现红 → 修根因 → 新实现绿」
@@ -4789,7 +4931,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 302 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 313 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -5662,3 +5804,145 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 `package.json` / `vite.config.ts`，未提交 git。deps 无新增；并行任务若改动其他文件不在
 本组 diff 内。新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数
 漂移，按范围未改那两份文档（属 Lead 维护）。
+
+### 第四十四组（第十四轮审计修复：D1/D2/D3/D4/D6/D7/B1/B2/B3/B4，A14 组）
+
+第十四轮「存档 / 导入导出 / 重置 / 离线归来」同源审计
+（`docs/verification/copy-vs-settlement.md` §一百二十~§一百二十五）修复了十条真缺陷
+与五条边界；其中 D1/D2/D3/D4/D6/D7/B1/B2/B3/B4 的修复分别落在 `dd1cb0a9`（D3/D4/D6/D7）、
+`b20217d3`（D1/D2）、`454863b4`（B2）、`b0d4aefd`（B3）与 `0b3c6a6e`（B1/B4）。此前
+`src/core/audit14Residual.spec.ts` 只有源码子串 / 代表性样例；本组新增
+`src/core/formal/audit14Laws.spec.ts`，把十条修复扩成显式命题 + 有限定义域全枚举，
+**A14-1~A14-11 共 11 条正式计入清单（302 → 313）**。D1 的钳制残余由 Lead 在并行收口时
+修进 `src/core/offline.ts`（`herbChance` / `oreChance` 先钳到 `[0,1]`），本组按修复后的
+钳制公式验证；本组未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git
+（D5 已回退未修，不在本组选题内；B5 为注释修正，未单独形式化）。
+
+```text
+命题域一（D1 / A14-1）  离线灵草/玄铁 = round(wins × min(1, 常量 × 模式 × 区域事件 × 偏向)
+                        × 均量 × 福缘期望)；常量 0.5/0.35/2/1.5，玄铁基数 0.35×1.5=0.525；
+                        在线 dropEntriesFor 同常量/倍率/钳制
+命题域二（D2 / A14-2）  afterWin 回执 equipment / recycledDust / recycledEquipment 与实账一致
+命题域三（D2 / A14-3）  离线首领胜把三笔并入 equipmentGained/recycled，首领败不调用 afterWin
+命题域四（D3 / A14-4）  trip.dust 累计普通战/回收/超额折算/首领四笔，合并写
+                        session.dustGain = 初始尘 + summary.dust；summary.dust = 普通战尘 + recycledDust
+命题域五（D4 / A14-5）  走满先合并会话再 stopExploration("complete")：lastTrip 六字段、
+                        pendingEvent 清空、explores +1；未走满保留会话与旧回执
+命题域六（D6 / A14-6）  离线首领（胜负两臂）track("battles") 与在线 runBattle 同一条；
+                        counters.battles = summary.battles + summary.bossBattles
+命题域七（D7 / A14-7）  导入保留 corrupt.* / notice.corrupt 且 hasSaveKeyLeftover(true) 跳过它们；
+                        重置全清；删除失败/写入失败/枚举不完整各自回滚或保守拒绝
+命题域八（B3 / A14-8）  importSaveText 读迁移后的 settings.theme（仅 auto/light/dark）同步 boot-theme；
+                        无效 theme / 失败导入不动旧键
+命题域九（B1 / A14-9）  重置清单含本机设置四条，且真 clearAllSave 清 xuanshu.settings 分片
+命题域十（B2 / A14-10）  只读页恰两处 :disabled="saveReader"（导入/清档），导出不禁用，
+                        两个入口函数首行守 saveReader，旁注说明回主标签页
+命题域十一（B4 / A14-11） 镇压免 0.9 折扣披露与 OFFLINE_EFFICIENCY 同值、结算走 capSec 非 effSec
+```
+
+#### 不变量（A14）
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A14-1 | D1 离线灵草/玄铁：`herbChance = min(1, HERB_DROP_CHANCE × modeDef.rewardMult × regionEventReward × biasChanceMult(bias,"herb"))`、`oreChance = min(1, ORE_DROP_CHANCE × ...)`；`herbGain = round(wins × herbChance × HERB_COUNT_MEAN × doubleMult)`、`oreGain = round(wins × oreChance × ORE_COUNT_MEAN × doubleMult)`；常量 0.5/0.35/2/1.5，玄铁基数 0.35×1.5=0.525；在线 `dropEntriesFor` 同常量/倍率/均量，掉落层同钳制；4 档 × 5 事件态 × 6 偏向 = 120 格真 Pinia + 2 天赋（0.05/0.08）× 4 档 = 8 格与参考逐格相等；旧离线式差异 108/120 格；51 灵草格 / 13 玄铁格命中钳制、未钳制中间式在这些格上全部给出更大读数 | `src/core/loot.ts:48-51,464-469`、`src/core/offline.ts:648-668`（含 Lead 钳制收口）、`b20217d3` | 在线表 120 格；离线真 Pinia 128 格（120 + 8）；旧公式差 108/120；钳制撞顶 51/13；源码断言 13 条；下限 =120 / =120 / =8 / =108 / =120 / =51 / =13 | 真 Pinia `settleOffline` 全网格 + 独立期望式 + 在线表读取 + 旧/未钳制差分 + 源码段断言 | 已证 |
+| A14-2 | D2 `afterWin` 回执：`recycledDust === dust`、实账 dust 增量 `=== dust`、入包件数 = 明细未回收数、`recycledEquipment` 与合计回收一致；首领首抽保底 1 件 | `src/core/loot.ts:76-82,523-528,618-627,666-676`、`b20217d3` | 真 afterWin 2 首领态 × 4 倍率 × 2 收纳态 × 3 偏向 = 48 格（首领 24 格均有 1 件；有装备 ≥30 格；全拒有装备 ≥12 格；回执尘合计 >0）；下限 =48 / =24 / ≥30 / ≥12 | 真 `afterWin` 实账对照（dust/装备/计数逐笔）+ 源码判据 | 已证（腾位旧件口径见边界） |
+| A14-3 | D2 离线首领归集：首领胜把 `drops.equipment` 逐件 push 进 `equipmentGained`、`recycled.dust += drops.recycledDust ?? 0`、`recycled.equipment += drops.recycledEquipment ?? 0`；归来 `equipment` 尾部逐项等于回执 `equipment`，`recycledDust`/`recycledEquipment` 相对无首领基线差值分别等于回执两字段；首领败不调用 `afterWin`、装备/回收同基线、会话负场 +1 | `src/core/offline.ts:840-848`、`src/core/loot.ts:666-676`、`b20217d3` | 4 档 × 2 收纳态 × 胜负 = 16 局 + 8 个无首领基线（胜 8 / 负 8；回收尘差 4 / 入包胜 4）；下限 =16 / =8 / =8 / =4 / =4 | 真 Pinia 首领局 vs 基线逐字段差分 + 源码 10 条 | 已证（腾位旧件口径见边界） |
+| A14-4 | D3 离线会话尘账：`trip.dust` 累计普通战尘、逐件回收尘、超额装备折算尘、首领 `drops.dust` 四笔；合并会话写 `session.dustGain = 初始 dustGain + trip.dust`；本域内 `summary.dust = round(wins×0.3×doubleMult) + summary.recycledDust` 且与 `session.dustGain` 增量相等 | `src/core/offline.ts:439,679-681,698-710,840-848,886-891`、`dd1cb0a9` | 4 档 × 2 收纳态 × 2 首领态 × 3 初始尘 = 48 局真 Pinia；48 格含超额折算尘、24 格全拒回收、12 格首领回执尘 >0；`trip.dust +=` 源码 4 处；下限 =48 / =48 / =24 / =12 / =4 | 真 Pinia `settleOffline` 全网格 + 会话/总账逐格闭合 + 源码累计点 | 已证（际遇/镇压尘边界） |
+| A14-5 | D4 走满先合并会话再 `stopExploration("complete")`：走满后 `session=null`、`pendingEventId=null`、`lastTrip` 为 `{reason:"complete", regionName, battles, record, haul, events, counted:true}` 且各字段等于用合并会话按在线同式 `sessionRecordText`/`sessionHaulText` 计算的值、`explores +1`；未走满保留会话、旧 `lastTrip` 与 `pendingEventId`；源码顺序「合并 `setSession` < `if (simSec >= remainSec)` < `stopExploration("complete")`」，无手写 `setSession(null)` / `track("explores")` | `src/core/offline.ts:879-899`、`src/core/exploration.ts:197-252`、`dd1cb0a9` | 4 档 × 2 余时边界（`remainSec = effSec = 216s` / `217s`）= 4 对孪生真 Pinia（8 局：4 完整 / 4 未满；pending 清 4 / 留 4）+ 在线 `stopExploration` 1 局；下限 =4 档 / =4 / =4 / =4 / =4 | 成对孪生真 Pinia + 在线同函数契约对照 + 源码下标断言 | 已证（haul 修为见边界） |
+| A14-6 | D6 首领战 `battles` 计数：离线首领分支（胜/败两臂）与在线 `runBattle`（胜分支之前）都无条件 `track("battles")`；离线 `counters.battles = summary.battles + summary.bossBattles = 18 + 1 = 19`、`kills = summary.wins + summary.bossWins`、`bossKills = summary.bossWins`；在线 `tickExploration` 首领战恰 +1、胜时 kills/bossKills +1、败时不增；离线普通战与首领战各有 1 处 `track("battles")` | `src/core/offline.ts:826-828,688`、`src/core/exploration.ts:450,484`、`dd1cb0a9` | 离线 4 档 × 胜负 = 8 局（4 胜 / 4 败）+ 在线 `tickExploration` 4 档 × 胜负 = 8 局（4/4）+ 源码位置；下限 =8 / =4 / =4 / =8 / =4 / =4 | 真 Pinia 离线计数对照 + 真在线 `tickExploration` 状态转移 + 源码调用点位置 | 已证 |
+| A14-7 | D7 导入保留 `corrupt.*` 与 `xuanshu.notice.corrupt`、重置全清、`hasSaveKeyLeftover(keepCorrupt)` 跳过保留键：73 键（17 分片 × {当前,旧前缀,`corrupt.`当前,`corrupt.`旧前缀} + 提示键 + 2 设备偏好 + 2 域外键）；重置清 69 个本作键留 4 个偏好/域外；导入留 39 个（坏档 34 + 提示 1 + 偏好 2 + 域外 2）清 34 个旧分片；删除静默失败时重置 69 个本作键全失败回滚、导入对 34 个非坏档本作键拒绝回滚而对 39 个坏档/提示/偏好/域外键成功；多键组合导入保留坏档+重置全清；写入一次失败逐键原子恢复；枚举不完整（`key()` 返回 null）导入/重置保守拒绝且不破坏旧档 | `src/utils/storage.ts:146-155,177-202,937-1010`、`dd1cb0a9` | 73 键 × （重置+导入）= 146 格；删除失败 73 键 × （重置+导入）= 146 格（重置失败 69/成功 4；导入拒绝 34/接受 39）；另 4 个组合场景；源码/键类断言；下限 =73 / =146 / =146 / =69 / =39 / =34 | 内存 `localStorage` 桩全键域矩阵 + 删除/写入失败注入 + 真 `importSaveText` / `clearAllSave` / `clearSaveRollbackFailed` | 已证（枚举异常形见边界） |
+| A14-8 | B3 导入后 `boot-theme` 按迁移后 `settings.theme` 同步：`importSaveText` 先 `migrate` → `applyImportPayload(migrated)` → 读 `migrated.data.settings?.theme`，仅 `auto/light/dark` 调 `syncBootTheme`（auto 删键、light/dark 写 `xuanshu.boot-theme`）；16 种 settings/theme 形状 × 3 初始 boot 值 × 2 存档版本（1→2 迁移 / 2）= 96 格：18 有效格同步（auto 清键 6、覆盖 4），78 无效形状格保持原值；坏输入 12 格、写入失败 3 格、boot 键写失败被吞 1 格均不动旧值（后者导入仍成功）；直接 `syncBootTheme` 3 格 | `src/core/save.ts:94-111`、`src/core/theme.ts:32-41`、`b0d4aefd` | 96 格主题矩阵 + 19 格失败/异常路径 + 源码顺序 8 项；下限 =96 / =18 / =78 / =6 / =4 / =19 | 真 `importSaveText` + 内存 `localStorage` 桩 + 版本 1/2 迁移 + 源码顺序/条件断言 | 已证（首帧 DOM 着色见边界） |
+| A14-9 | B1 重置确认披露本机设置会恢复默认：`data-reset-loses` 内恰四条（已历世数/此世境界/随魂道果/本机设置），本机设置行写「主题、音量、触感等恢复默认」；settings store 确有 `theme`（auto）/`musicVol`（50）/`sfxVol`（70）/`hapticsOn`（true）且 `PERSISTED_STORES` 含 `settings`；真 `clearAllSave` 删除 `xuanshu.settings` 分片、不动 `xuanshu.boot-theme` | `src/views/SettingsView.vue:536-563`、`src/stores/settings.ts:7-42`、`src/utils/storage.ts:988-1005`、`0b3c6a6e` | 披露块 4 条 + 4 个 store 字段默认值 + 1 组真清档（settings/player/boot-theme 三键）；下限 =4 条 / ≥4 字段 / 1 组 | 源码块断言 + 真 Pinia 默认值 + 真 `clearAllSave` 键域行为 | 已证（源码披露） |
+| A14-10 | B2 只读页导入/清档置灰与函数守卫：全文恰 2 处 `:disabled="saveReader"`（导入/清档），导出按钮不禁用；旁注在 `v-if="saveReader"` 下写「本页只读(另一处正在写入)」「可导出备份」「导入与清档请回到主标签页操作」；`openReset` / `triggerImport` 首行 `if (saveReader.value) return;`；`confirmReset` 保留只读失败回执；`saveReader` 来自 `@/core/singleWriter` | `src/views/SettingsView.vue:355-386,849-851,866-884`、`454863b4` | 14 项源码判据（2 处禁用 + 3 按钮标签 + 3 句旁注 + 导入语句 + 2 个函数守卫 + 确认失败回执）；下限 =14（精确） | 模板/函数段源码判据（不执行 DOM） | 已证（源判据） |
+| A14-11 | B4 离线镇压收益免 0.9 挂机折扣披露与结算同源：`OFFLINE_EFFICIENCY = 0.9`，note 含「镇压诸域仍有余韵(镇守收益免 0.9 挂机折扣)」；`settleSuppressedRegions(capSec, rng, cultTimeline, suppressEndMs)` 用 `capSec = idle.cappedMs/1000` 而非 `effSec = idle.effectiveMs/1000`；假时钟 1h 镇压真 Pinia：summary 含披露行与正灵石，读数与直接 `settleSuppressedRegions(3600)` 在 1e-9 内相等、严格大于 `3240`（0.9h）参照且相对差 >5% | `src/core/offline.ts:219-220,368-381,397-403`、`src/core/suppress.ts:376`、`0b3c6a6e` | 1 组真 Pinia 1h 镇压 + 2 组直调参照（3600s / 3240s）+ 8 项源码/常量断言；下限 =3 次结算 / ≥8 项断言 | 源码/常量对齐 + 真 Pinia 免折读数与直调参照差分（假时钟 T 固定） | 已证 |
+
+#### 证明要点
+
+- **A14-1 的钳制同源**：离线 `herbChance/oreChance` 与在线 `dropEntriesFor` 的命中率
+  都乘 `modeDef.rewardMult × regionEventReward × biasChanceMult`，且两边都在掷骰/期望前
+  钳到 `[0,1]`；离线再乘 `HERB_COUNT_MEAN/ORE_COUNT_MEAN` 与 `doubleMult`。逐格比对
+  120 格在线表与 120 格真 Pinia 离线读数，51 灵草格 / 13 玄铁格命中钳制；把这些格的
+  命中率换回未钳制中间式会得到更大读数，旧式（`wins×1.0`/`wins×0.5`）在 108/120 格
+  不同，证明判据具有判别力。8 格真实双倍战利天赋验证 `doubleMult` 乘在钳制之后。
+- **A14-2 / A14-3 的回执与归集**：`afterWin` 的 `dust` 只来自装备折算（`acquired.dust`），
+  `recycledDust` 同步累加同一笔；全拒域每件都走 `acquired.recycled`，故回执三字段可被
+  实账逐笔验证；离线侧用「无首领基线」消去普通战装备/回收，保留同一随机流与同一初始态，
+  首领胜新增的尾部装备明细与回收差额因此可归因到回执，首领败则不调用 `afterWin`。
+- **A14-4 的四笔尘**：`trip.dust` 在 `offline.ts` 只有四个 `+=` 点（普通战、逐件回收、
+  超额折算、首领回执）；本域无事件（`exploreEventChance=0`）且无镇压区、洞府 0 级，
+  `summary.dust` 恰由普通战尘与 `recycledDust` 组成，而合并处把 `trip.dust` 加到初始
+  `session.dustGain`，故 48 格上恒等成立。
+- **A14-5 的孪生对照**：`remainSec = effSec` 与 `effSec + 1s` 只差 1 秒边界，二者
+  `simSec = min(effSec, remainSec)` 同为 `216s`、fights/事件/会话累计完全一致；未满局
+  保留下来的合并会话即走满局收尾前的同一份会话，`lastTrip` 的 `record`/`haul`/`battles`/
+  `events` 逐字段对照因此独立于修为/物价公式；`pendingEventId` 由 `stopExploration`
+  统一清空，`explores` 计数只 +1。
+- **A14-6 的双路同源**：离线普通战与首领战分别调用 `track("battles", battles)` 与
+  `track("battles")`；在线 `runBattle` 在胜负分支前无条件记一场，故离线首领无论胜败都
+  使 `counters.battles` 恰为 `summary.battles + summary.bossBattles`，在线首领战恰 +1。
+- **A14-7 的键域矩阵**：`hasSaveKeyLeftover(keepCorrupt)` 与 `clearOwnedSaveKeys(keepCorrupt)`
+  用同一过滤式；逐键注入删除失败可区分「非坏档本作键残留 → 拒绝/失败」与「坏档/提示/
+  偏好/域外键 → 遭保留或根本不扫描 → 成功」，从而钉死 D7 修复时最容易漏的
+  `hasSaveKeyLeftover` 同步参数（此前曾出现「有坏档备份时导入恒失败」）。
+- **A14-8 的迁移顺序**：源码下标证明 `migrate` 在 `applyImportPayload` 之前、读取
+  `settings.theme` 在 apply 之后、`syncBootTheme` 只接三种合法值；矩阵覆盖 JSON 可达的
+  16 种 settings/theme 形状与版本 1 迁移，失败路径不写 boot 键（写 boot 键失败则被
+  `syncBootTheme` 内部吞掉，导入仍成功）。
+- **A14-9/A14-10/A14-11 的披露与行为**：B1 用真 `clearAllSave` 清 `xuanshu.settings`
+  验证「设置回默认」不是空话；B2 用模板中恰好两处禁用与两个函数首行守卫钉住只读入口，
+  导出按钮保持可用；B4 用假时钟固定 1h 镇压读数，同时以 `3600s` 与 `0.9×` 的 `3240s`
+  直接参照区分免折与 9 折，并核对披露文案数字来自 `OFFLINE_EFFICIENCY` 的同一常量值。
+
+#### 未证边界与误报排除
+
+- **D1 的钳制已收口、随机分布不在本组**：在线掉落层把命中率钳到 `[0,1]`，离线现已
+  同样先钳制；A14-1 只证期望公式与常量/倍率/钳制同源，不重证在线逐场掷骰的概率分布
+  （既有 `loot.spec` / `engineDropsParity.spec` 负责），也不含 `doubleDropRate` 超过 1
+  的域外形状（离线与在线均钳到 1）。
+- **D2 的腾位旧件**：`smartKeep` 启用且行囊满、判定新件值得保留时，`acquireEquipment`
+  会挤掉旧件并返回 `recycled: 1`，此时明细里的新件标 `recycled: false` 而
+  `recycledEquipment` 计的是被挤旧件；回执与实账仍一致，但
+  「`recycledEquipment === equipment.filter(recycled).length`」只在本组「默认全收 / 全拒」
+  域成立，腾位域未枚举。
+- **D3 的际遇/镇压尘**：际遇与镇压产生的器灵尘只并入 `recycled`，不进 `trip.dust`
+  （在线 `session` 也只记战斗/首领尘，同一口径）；故 `session.dustGain = summary.dust`
+  只在本组无事件、无镇压区的域成立，有际遇/镇压尘时两者会差出那部分。
+- **D4 的修为/事件**：`lastTrip.haul` 的修为/灵气字段用未走满孪生会话做参考，不重算
+  修为两截时间线；固定 `exploreEventChance = 0` 隔离际遇流，`pendingEventId` 只以
+  `ev_spring` 验证收尾清空/未满保留，不证事件超时自动结算与 `lastTrip` 的交互。
+- **D7 的域外 WebView 形状**：只证 `key()` 返回 null 的枚举不完整保守拒绝；未覆盖
+  Storage 原型被改写、枚举返回重复键、`getItem` 抛错、`removeItem` 抛错等域外形状
+  （其中 `getItem`/`removeItem` 部分由既有判据与 D8 负责）。
+- **B1/B2/B3/B4 的渲染侧**：B1/B2/B4 为源码块判据 + 真存储/真 Pinia 行为交叉，
+  不执行 Vue 模板渲染或真浏览器（布局、置灰视觉、弹窗交互由 layout-check / ui-smoke 守）；
+  B3 只证导入路径同步了 `xuanshu.boot-theme`，不证刷新后 `index.html` 首帧实际着色。
+- 本组**未发现新反例**；第十四轮已由 Lead 修复的 D1/D2/D3/D4/D6/D7/B1/B2/B3/B4 十条均由
+  上述 11 条有限域 / 源码组合命题覆盖；D5 已回退未修，本组未形式化、未引用其修改；
+  B5（`savePlatform` 注释语义）为纯注释，仅由既有残差判据守。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit14Laws.spec.ts  21 tests 全绿 / exit=0（2.08s；前跑 1.41s~2.29s）
+bun run test -- src/core/formal                               50 文件 / 431 tests 全绿 / exit=0（15.30s）
+bun run type-check                                           exit=0
+bunx vp lint src/core/formal/audit14Laws.spec.ts             Found 0 warnings and 0 errors
+bunx vp fmt --check src/core/formal/audit14Laws.spec.ts      All matched files use the correct format
+bunx rumdl check docs/verification/invariants.md             Success: No issues found in 1 file
+```
+
+范围证据（未提交 git）：
+
+```text
+$ git status --short -- src/core/formal docs/verification/invariants.md
+ M docs/verification/invariants.md
+?? src/core/formal/audit14Laws.spec.ts
+```
+
+本组只新增 `src/core/formal/audit14Laws.spec.ts` 并更新本页；未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。工作区里 `src/core/offline.ts` 与
+`src/core/audit14Residual.spec.ts` 的未提交改动是 Lead 并行收口 D1 钳制残余
+（`herbChance` / `oreChance` 先钳到 `[0,1]`），不属于本组 diff；本组 spec 按该修复后的
+钳制公式验证并已通过。deps 无新增；并行任务若改动其他文件不在本组 diff 内。新增 formal
+spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围未改那两份文档
+（属 Lead 维护）。
