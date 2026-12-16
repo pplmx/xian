@@ -8423,3 +8423,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   其余 →「清档没有执行 —— 浏览器拒绝改动存档」。
 - `audit14Residual.spec` 用「部分 remove 成功 + 恢复 setItem 双失败」的真 localStorage
   桩验证 `clearAllSave=false` 且 `rollbackFailed=true`，并补视图判据。
+
+## 第八十二批：只读页导出/暂停不误报（第十四轮 D9）
+
+- 只读页导出成功后写 `settings.lastExportAt`、打开重置/导入时 `engine.pause()`
+  会戳分片触发「本页只读 —— 这一步没有保存」；导出本身其实成功。
+- 修复：`onExport` 只在 `!saveReader.value` 时记导出时间；`syncEnginePause` 在只读页
+  直接 return；卸载兜底与读文件迟到的 `engine.resume()` 也只读页跳过。
+- `audit14Residual.spec` 补源判据。

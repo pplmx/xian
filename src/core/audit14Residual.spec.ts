@@ -113,3 +113,12 @@ describe("D8 清档回滚失败回执", () => {
     expect(view).toContain("清档没有执行 —— 浏览器拒绝改动存档");
   });
 });
+
+describe("D9 只读页导出/暂停不误报", () => {
+  it("导出记账与 pause/resume 都先让开只读页", () => {
+    const view = readSource("src/views/SettingsView.vue");
+    expect(view).toContain("if (!err && !saveReader.value) settings.lastExportAt = Date.now()");
+    expect(view).toContain("if (settingsDisposed || saveReader.value) return;");
+    expect(view).toContain("if (!saveReader.value) engine.resume();");
+  });
+});

@@ -807,7 +807,9 @@ let settingsDisposed = false;
  * 另一个还开着的引擎放行（D1）。
  */
 function syncEnginePause(): void {
-  if (settingsDisposed) return;
+  // 只读页(多标签后来者)不跑引擎也不该写盘：pause/resume 会戳 active 分片触发
+  // 「本页只读 —— 这一步没有保存」误报（D9）
+  if (settingsDisposed || saveReader.value) return;
   if (resetConfirm.value || importConfirm.value || importReading.value) engine.pause();
   else engine.resume();
 }
@@ -825,7 +827,7 @@ function onExport(): void {
   // 等于用一行「今天」把玩家骗过去,那比不提醒更糟。
   void exportSaveToDevice()
     .then((err) => {
-      if (!err) settings.lastExportAt = Date.now();
+      if (!err && !saveReader.value) settings.lastExportAt = Date.now();
     })
     .catch(() => ui.toast("导出没能完成,请稍后再试", "warn"));
 }
@@ -860,7 +862,7 @@ function confirmReset(): void {
 onUnmounted(() => {
   settingsDisposed = true;
   unsubscribeSaveFailure();
-  engine.resume();
+  if (!saveReader.value) engine.resume();
 });
 
 function triggerImport(): void {
@@ -877,7 +879,7 @@ function onFilePicked(e: Event): void {
   syncEnginePause();
   reader.onload = () => {
     if (settingsDisposed) {
-      engine.resume();
+      if (!saveReader.value) engine.resume();
       return;
     }
     pendingImport.value = String(reader.result ?? "");
