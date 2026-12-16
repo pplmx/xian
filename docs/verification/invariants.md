@@ -72,6 +72,11 @@
 > B19-1 `changingAt` 1..6 且唯一校验、B19-2 秒级 `heartbeat` 让 `activeDivination`
 > 按拍过期且暂停不敲、B19-3 伤门 desc 写明残血按实际与 `playerStartHpPct=0.85`
 > （A19-1~A19-7，共 7 条；判据住 `src/core/formal/audit19Laws.spec.ts`）。
+> 第二十轮审计修复：D20-1 满级阶段先判 `atMaxRealm`、D20-2 满级丹药/洞府巡游修为走
+> `routeCultGain`（`suppress` 留边界）、D20-3 本境字样不重复圆满、D20-4 灵气消耗方去炼丹、
+> D20-5 满级仍报充盈、D20-6 闭关前瞻走 `cultSpeedAfterExtra` 软阈、D20-7 过期心魔/伤势
+> 只认 `activeBuffs` 且倒计时走 `gameNow()`、D20-8 `formatRate` 非有限值给「--」
+> （A20-1~A20-8，共 8 条；判据住 `src/core/formal/audit20Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
 > 所有检查在 `src/core/formal/*.spec.ts`（共 55 个文件），不修改任何产品源码。
@@ -79,16 +84,16 @@
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（350 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（358 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **350 条**：**340 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **358 条**：**348 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 350 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 358 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -229,6 +234,12 @@
   280 格全 null（旧式 280 全非空）；心跳每拍 +1、过期一拍即散、未开局/暂停不敲；伤门
   6 基准 × 21 携带 = 126 格 min 全等。全部在定义域上通过，**未发现新反例**；未证边界见
   第四十九组与 §8。
+  **第五十组新增 8 条**（A20-1~A20-8，第二十轮审计修复 D20-1~D20-8）：
+  atMaxRealm 优先于 expFull（16 格枚举 + 真 Pinia 满级 exp=0）、满级丹药/洞府巡游修为
+  走 `routeCultGain`（suppress 留边界）、本境字样不重复圆满、灵气消耗方撮去炼丹、
+  满级仍报充盈、闭关前瞻走 `cultSpeedAfterExtra` 软阈（125 格）、过期心魔/伤势只认
+  `activeBuffs` 且倒计时走 `gameNow()`、`formatRate` 非有限值给「--」。全部通过，
+  **未发现新反例**；未证边界见第五十组与 §8。
   **第三十六组新增 11 条**（DC-1~DC-11，今日天道无题日与跨零点翻页）：把 3824e53f 的
   两处日期可达修复扩成显式命题与有限域 —— 123 日（2027-05-01..2027-08-31）候选轨迹
   全枚举（363 条候选行、122 有题日 / 1 无题日、42 首位通过 / 80 条掠过注记、
@@ -795,6 +806,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit16Laws.spec.ts` | 第十六轮审计修复形式化（A16 组）：D1 法宝节拍去重与图鉴、D2 凝炼台 `investedCost` 仅 level>0、D3 诸天局面五界、D4 旧筑对照天界快照含器魂、D5 `buildSources` 六类来源、D6 六路主导词条、D7 回补封顶 `healCapped`、D8 先手判定文案、D9 只补不脱守卫与既有 fuzz 守卫 | A16-1 49 件法宝（30/18/1 节拍；48 判重 / 1 不判重）+ 196 条图鉴（4 带节拍行 / 192 无）；A16-2 52 格（48 投入 / 3 记录说明 / 1 无；旧 3 格报 0/0）+ 12 格补算 + 1 账本；A16-3 547 生产源文件全扫（0 命中）+ 5 界 + 真 whatIfEquip 5 界 + compareSnaps 5 行；A16-4 36 真 Pinia 格（102 词条格 = 90 递减 + 12 非递减；72 快照等值；36 次 recordMark × 8 字段 = 288 复原检查）；A16-5 2,364 格（174 + 24 + 264 + 1,194 + 702 + 6；命中 112）+ 117 词条产出核对；A16-6 6 类 / 18 judgeKeys + 117 词条格（46 / 71）+ 25 非主导唯一键 + soulOverview 46；A16-7 441 格（45 heal：36 / 3 / 6；旧 36 格印 100% → 100%）；A16-8 87 条规则文本 + 4 条 speed 规则 + 49 格真 resolveCombat（7 平手；旧 16 错）；A16-9 512 子集 × 9 槽 = 4,608 核对 + 缺件/错槽 18 格 × 9 = 162 保留；合计约 9,400 格 / 核对 + 源码断言 | 下限：A16-1 ≥44 / =49 / =48 / =1 / =196 / =4 / =192；A16-2 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行；A16-3 ≥500 源 / =5 界 / =0 命中；A16-4 =36 / =102 / =90 / =12 / =72 / =36 / =288；A16-5 =2,364 / =112 / =117 词条 / =13 源码 / =9 push；A16-6 =6 / =18 / =117 / =46 / =71 / =25 / =46；A16-7 =441 / =45 / =36 / =3 / =6 / =36 旧；A16-8 =87 / =4 / =49 / =7 / =16 旧；A16-9 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 |
 | `audit17Laws.spec.ts` | 第十七轮审计修复形式化（A17 组）：D1 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按 `doneCount===ACHIEVEMENTS.length`、D3 名号谱提示三态、D4 `/legacy` 统一三生录且旧称只留 keywords、D5 人物页与画像流派同读 `permanentMods`、D6 `FolioPageHeader` `backText` 与落点同源、D7 道途数文案「诸道」、B2 重置确认 `lifeText` = `count+1` | A17-1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档：null 75 / steady 210 / gamble 170；explores=0 gamble 0；破境影响 0；旧式 114 格分歧）；A17-2 135 个达成集合（空 / 全 66 / 仅 62 / 66 缺一 / 66 仅一；allAchieved 仅 1 格真；候追为空未全成 5 格；旧事实 5 格 / 旧空态 134 格分歧）+ 4 custom；A17-3 29 顶名号 59 合法格（佩印 29 / 已得 29 / 未得 1）+ `titleEntryState` 4 组原始态；A17-4 17 册导航 + 3 词寻册命中 1 + 548 生产源剥注释扫描（轮回录 1 / 修仙录 1 均只在 keywords 行）+ 源码判据；A17-5 1,610 格真 Pinia（35 基座 × 46 buff；画像与 `permanentMods` 1,610 同值；`finalStats` 138 格分歧，permanent 非空 184 / final 非空 311 / 127 格 null→非空）；A17-6 408 格模型（17 背页 × 3 backLabel × 8 history；238 返回 / 170 backLabel；旧式 102 格分歧；aria 0 违规）+ 408 次真 `goBack`（204 back / 204 push）+ 真 `router.resolve` 17 个 href；A17-7 8 条 `DAO_PATHS` + 9 格真 Pinia 目标 + 寻册 2 词 + 548 源「七道」仅 events「第七道雷」1 处；A17-8 2,002 格模型（started × count 0..1000；未开局 1,001 null；旧式 1,001 格不一致）+ 1,001 格 `codexMoment`；合计约 5,800 格 / 核对 + 源码判据 | 下限：A17-1 =455 / =75 / =210 / =170 / =0 / =114 旧 / =25（样本 4）/ =30（样本 5）；A17-2 =66 / =62 / =4 custom / =135 / =1 / =5 / =5 旧 / =134 旧；A17-3 =29 / =59 / =29 / =29 / =1；A17-4 ≥500 源 / =17 册 / =1 + =1 旧称 / =3 寻册；A17-5 =1,610 / =0 分歧 / =138 / =184 / =311 / =127；A17-6 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由；A17-7 =8 / =9 目标 / =0 道途数口径 / =1「第七道雷」；A17-8 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment |
 | `audit18Laws.spec.ts` | 第十八轮审计修复形式化（A18 组）：D3 `keptHerbOnFail` 同式 / 取整 / [0, 投入] 夹取，D2 `detailId` + computed 新鲜度，D1 灵草坊 `top` 层与 `openHerbShop` 清 `detailId`，B1 批量 `count<=1`（既有 B26），B2 未定主脉单脉上限 30（复核） | A18-1 4,352,442 格网格（herb 0..600 × 102 skill × 71 mod；整数 0 值、越界 0 值、上夹 415,842 / 下夹 706,505；旧引擎式 612,000 格 / 旧界面式 612,479 格 / 两旧式 490 格分歧）+ 4,468,233 格实际配方域（77 配方 × 2,001 exp × 29 mod；旧引擎 0 分歧 / 旧界面 1,739 分歧）+ 真 Pinia 真 `useBrewing` 真 `runCraft` 31=31；A18-2 40 格模型（4 配方 × 5 初始 × 2 补草；旧快照 16 格 stale）+ 真 Pinia 8 格 + 548 源扫描；A18-3 5 状态/14 转移存活模型（旧 1 态视觉顶层≠栈顶层、新 0 态）+ 真 `modalStack` + 548 源扫描；A18-4 真 Pinia count -3/0/1 各 1 炉、5 开 5 炉 + 548 源扫描；A18-5 7 脉 × 2 阶段 = 14 格真 Pinia（49 格 30 / 7 格 70 / 42 格 30）+ 1 格灵石不足不认主 + 548 源扫描 | 下限：A18-1 =4,352,442 / =0 越界 / =415,842 / =706,505 / =612,000 旧引擎 / =612,479 旧界面 / =490 旧两式 / =4,468,233 / =1,739 旧界面 / 真 Pinia 31=31；A18-2 =40 / =16 旧 / =8 真 / =548 源 / =5 清 `detailId`；A18-3 =5 状态 / =14 转移 / =1 旧失配 / =0 新失配 / =548 源；A18-4 =3 边界 / =1 炉 / =5 炉 / =548 源；A18-5 =14 / =49 / =7 / =42 / =1 门 / =548 源 |
+| `audit20Laws.spec.ts` | 第二十轮审计修复形式化（A20 组）：D20-1 满级阶段优先、D20-2 满级修为走熔真、D20-3 本境字样、D20-4 灵气消耗方、D20-5 满级充盈、D20-6 闭关前瞻软阈、D20-7 过期心魔/伤势、D20-8 formatRate 占位 | A20-1 16 格枚举 + 真 Pinia 满级（exp=0/expFull=false/atMaxRealm=true）→ 大道已尽、旧式吐纳中；A20-2 三源扫描 + 真 Pinia 满级服聚气散 exp 不变/道源余数；A20-3 真 Pinia 末层 subName=圆满 + 源码判据；A20-4 文案扫描 + craftPill 前后 qi 不变；A20-5 满级 qiRich 两态 cultivationSpeed 差 = QI_RICH_BONUS；A20-6 125 格 cultSpeedAfterExtra（旧式超阈分歧）；A20-7 过期/未过期真 Pinia 三判据 + gameNow；A20-8 formatRate/formatPercent/formatDuration 占位一致 | 下限：A20-1 =16 / 真 Pinia 1；A20-2 =3 文件 / 真 Pinia 1；A20-3 =1；A20-4 =1 文案 / =0 qi 差；A20-5 =差 QI_RICH_BONUS；A20-6 =125 / >0 旧分歧；A20-7 =3 判据 / =1 倒计时；A20-8 =3 占位 |
 | `audit19Laws.spec.ts` | 第十九轮审计修复形式化（A19 组）：D19-1 卦画翻转、D19-2 分册说明与寻册、D19-3 星象 world 跳转与历练页两路、D19-4 命格之力文案与 48 格 fateMods 同值、B19-1 changingAt 1..6 唯一校验、B19-2 秒级心跳与暂停不敲、B19-3 伤门文案与 withCarriedHp min | A19-1 64 卦 × 64 动爻 = 4,096 格（翻转后 0 错位；直画 4,032 格错位 / 56 基卦；8 对称卦 / 8 对称动爻集）+ 泰首阴末阳 + 549 源扫描；A19-2 3 分册精确描述/关键词 + 旧三词（残页/九星空、天时归 home）+ 15 词寻册 15 中 + 549 源扫描；A19-3 真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）+ 28 日四界各 7 日 + 549 源扫描；A19-4 4 真实灵根 × 12 世 = 48 格（12 宫 / 14 星 / 13 词条，最大差 6.94e-18，39 布局 / 14 命主 / 38 份不同 JSON；真 Pinia 48 格一致）+ 549 源扫描；A19-5 合法 4 × 64 = 256 格（4 静卦 / 252 之卦）+ 非法 40 + 204 + 36 = 280 格全 null（旧式 280 全非空）+ readingFromState 三例 + 549 源扫描；A19-6 心跳序列 0/4/0/1 + 真 Pinia 过期一拍即散 / 未过期保留 / totalPlaySec 兜底 + 引擎未开局 / 暂停不敲 + 549 源扫描；A19-7 8 门唯伤门 0.85 + 6 基准 × 21 携带 = 126 格 0 分歧（伤门 3 上限 / 17 残血 / 1 相等）+ 549 源扫描 | 下限：A19-1 =4,096 / =0 新错 / =4,032 旧 / =56 旧基 / =8 对称 / =549 源；A19-2 =15 / =15 中 / =0 旧描述 / =549 源；A19-3 =80 / =20 / =60 / =7×4 / =549 源；A19-4 =48 / =39 / =14 / =6.94e-18 / =549 源；A19-5 =256 / =280 / =280 旧 / =51 非法对 / =549 源；A19-6 =4 / =0 / =10 / =1 / =5 秒 / =549 源；A19-7 =126 / =0 分歧 / =3 / =17 / =1 / =549 源 |
 
 ## 5. 证明
@@ -2290,6 +2302,34 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 7 条在定义域上通过，**未发现新反例**；未证边界见第四十九组与 §8。
 
+### 5.29 P29：第二十轮审计修复（D20-1~D20-8，第五十组）
+
+- **A20-1（D20-1）满级阶段**：`cultivationStageOf` 把 `atMaxRealm` 提到 `expFull` 之前；
+  16 格枚举（atMaxRealm × expFull × breakthroughReady × injured）中 atMaxRealm 为真 8 格
+  一律 full/大道已尽，其余 8 格与原分支一致；真 Pinia 满级（major=MAX_MAJOR / sub=SUB_LEVELS-1
+  / exp=gn(0)）读到 expFull=false、atMaxRealm=true，旧式（无 atMaxRealm 优先）落 flow/吐纳中。
+- **A20-2（D20-2）满级修为走熔真**：pillService 两处（expSecs/expFixed）与 earlyGameService
+  洞府巡游修为改走 `routeCultGain`；真 Pinia 满级服聚气散（expFixed 30）exp 不变、
+  daoSource 不变（不足一枚只累积余数）；suppress.ts 仍 `player.gainExp(expGain)`（与
+  A15-7 同一未证边界，未改）。
+- **A20-3（D20-3）本境字样**：真 Pinia 末层 subName === "圆满"；模板判
+  `player.subName !== "圆满"` 后才拼「· 圆满」。
+- **A20-4（D20-4）灵气消耗方**：`CultivationView` 文案改「突破、引气静养与面壁会消耗它」；
+  真 Pinia craftPill 前后 resources.qi 相等。
+- **A20-5（D20-5）满级仍报充盈**：满级时 qiRich=false/true 的 computeFinalStats
+  cultivationSpeed 差 = QI_RICH_BONUS；卷首渲染「充盈 · 修炼加成」、「对满级玩家毫无意义」
+  已删。
+- **A20-6（D20-6）闭关前瞻软阈**：mod 0..6（步长 0.25）× extra {0,0.5,1,1.5,2} = 125 格，
+  `cultSpeedAfterExtra(cap(mod), extra) === cap(mod + extra)`；旧式 `current + extra` 在
+  超阈格给出更大值；RetreatCard 调 `cultSpeedAfterExtra` 且不再 `return mult + r`。
+- **A20-7（D20-7）过期心魔/伤势**：真 Pinia 写入 endsAt 已过的 curse_xinmo / injury，
+  hasHeartDemon / heartDemonSpan / isInjured 均为否；未过期时均为真；faceWall.ts 读
+  activeBuffs、倒计时读 gameNow()，qiRepair.ts 读 activeBuffs。
+- **A20-8（D20-8）formatRate 非有限**：Infinity / -Infinity / NaN 均返回「--」，与
+  formatPercent / formatDuration 一致；有限值仍「N/秒」。
+
+全部 8 条在定义域上通过，**未发现新反例**；未证边界见第五十组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2895,6 +2935,12 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   任意点击序列，视觉顶层按 z 类与模板顺序判定，真 `modalStack` 只证栈序不证渲染；B1/B2
   为既有边界复核，B1 的 `count<=1` 行为未改，B2 未定主脉 30 是引擎 `capOf` 语义而非
   首投前 70 的承诺，未做真浏览器巡游。本组未发现新反例。
+- **第五十组（第二十轮审计修复，A20 组）已结清**：8 条新不变量在定义域上通过，
+  见第五十组；定义域与枚举规模另见 §4 的 `audit20Laws.spec.ts` 行。未证边界：A20-1 只枚举
+  16 格输入组合、真 Pinia 单点；A20-2 只证路线与满级单次服丹（余数累积未跨多枚），
+  suppress 未改是既有边界；A20-3 为源码判据；A20-4 只证一条丹药；A20-5 只证 computeFinalStats
+  两态差，不证整页渲染；A20-6 网格为 mod 0..6 步长 0.25 × 5 个 extra；A20-7 用假时钟写
+  buffs 数组、不证引擎 prune 时序；A20-8 只覆盖三种非有限输入。
 - **第四十九组（第十九轮审计修复，A19 组）已结清**：7 条新不变量在定义域上通过，
   见第四十九组；定义域与枚举规模另见 §4 的 `audit19Laws.spec.ts` 行。未证边界明确划在
   七处：A19-1 只证视图翻转表达式与模板顺序（不挂载 Vue 组件、不执行 DOM/CSS），且不枚举
@@ -5442,7 +5488,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 350 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 358 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -7178,3 +7224,58 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
 新增 formal spec 会触发 `README.md` / `docs/development.md` 的 spec 计数漂移，按范围
 未改那两份文档（属 Lead 维护）。
+
+### 第五十组（第二十轮审计修复：D20-1~D20-8，A20 组）
+
+第二十轮「修行页与内观台」审计（`docs/verification/copy-vs-settlement.md` §一百六十四）
+发现 D20-1~D20-8；产品修复落在 `058e28b6`。本组新增 `src/core/formal/audit20Laws.spec.ts`，
+把八条修复扩成显式命题与有限域检查。
+
+**A20-1~A20-8 共 8 条正式计入清单（350 → 358）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A20-1 | `cultivationStageOf` 先判 `atMaxRealm` 再判 `expFull`：atMaxRealm 为真时一律 `{ key: "full", label: "大道已尽" }`；其余 8 格保持原分支（gate / full / injured / flow）；真 Pinia 满级 exp=0 时 expFull=false 而 atMaxRealm=true，新式判大道已尽、旧式（子集）判吐纳中 | `src/core/cultivationStage.ts:44-77`、`src/views/CultivationView.vue:666-670,190-200`、`058e28b6`（D20-1） | 16 格枚举（atMaxRealm × expFull × breakthroughReady × injured）+ 真 Pinia 满级 1 格（major=MAX_MAJOR / sub=SUB_LEVELS-1 / exp=gn(0)）；模板断言 `expBarValue` / 「已至大道尽头 · 余修尽数入炉炼作道源」 | 真 `cultivationStageOf` 全组合 + 真 Pinia + 源码判据 | 已证（不挂载 Vue、不证整页 DOM） |
+| A20-2 | `pillService` 两处（expSecs / expFixed）与 `earlyGameService` 洞府巡游修为均走 `routeCultGain`；真 Pinia 满级服聚气散 exp 不变、daoSource 不变（余数）；`suppress.ts` 仍 `player.gainExp(expGain)`（未改，与 A15-7 同边界）；源码不含 `player.gainExp(`（pill/early） | `src/core/pillService.ts:110-124`、`src/core/earlyGameService.ts:503`、`src/core/suppress.ts:473`、`058e28b6`（D20-2） | 三源布尔扫描 + 真 Pinia 满级服丹 1 格（exp 前后 JSON 相等、daoSource 相等）；满级回执含「余修尽数入炉」 | 源码扫描 + 真 Pinia `usePill` + 模板/回执文本 | 已证（单枚丹、只证 exp/daoSource 两点；suppress 未改登记边界） |
+| A20-3 | 末层 `subName === "圆满"`；模板 `player.subName !== "圆满"` 后才拼「· 圆满」 | `src/views/CultivationView.vue:68`、`058e28b6`（D20-3） | 真 Pinia 末层 1 格 + 源码判据 | 真 Pinia + 源码 | 已证（源码判据，不执行模板） |
+| A20-4 | 灵气消耗方文案为「突破、引气静养与面壁会消耗它」、不含「突破、疗伤与炼丹会消耗它」；`craftPill` 前后 `resources.qi` 相等 | `src/views/CultivationView.vue:817,784`、`src/core/pillService.ts`、`058e28b6`（D20-4） | 文案源码 2 条 + 真 Pinia 炼丹 1 格（qi 前后相等） | 源码扫描 + 真 Pinia `craftPill` | 已证（只证一条丹药） |
+| A20-5 | 满级时 `computeFinalStats(qiRich=true).mods.cultivationSpeed − (qiRich=false) = QI_RICH_BONUS`（经软阈）；卷首渲染「充盈 · 修炼加成」，删除「对满级玩家毫无意义」 | `src/core/statsCalc.ts:109-156`、`src/views/CultivationView.vue:112-130`、`058e28b6`（D20-5） | 真 Pinia 满级 1 格（两态差 = QI_RICH_BONUS）+ 文案源码 2 条 | 真 `computeFinalStats` + 源码判据 | 已证（不挂载 Vue、不证整页渲染） |
+| A20-6 | `cultSpeedAfterExtra(cap(mod), extra) = cap(mod + extra)`（`cap` 为 CULT_SPEED_SOFT_CAP_T / 0.5 折算）；旧式 `current + extra` 在超阈格给出更大值；RetreatCard 调 `cultSpeedAfterExtra` 且不再 `return ... mult + r` | `src/core/statsCalc.ts:92-101`、`src/components/cultivation/RetreatCard.vue:158-170`、`058e28b6`（D20-6） | mod 0..6（步长 0.25）× extra {0,0.5,1,1.5,2} = 125 格；旧式分歧 >0；源码 2 条 | 真 `cultSpeedAfterExtra` 全网格 + 参考软阈 + 源码 | 已证（有限网格 + 源码；不证 RetreatCard 渲染） |
+| A20-7 | `hasHeartDemon` / `heartDemonSpan` / `isInjured` 只认 `activeBuffs`：过期未 prune 的 `curse_xinmo` / `injury` 均为否（heartDemonSpan 为 null、faceWallView hasHeartDemon=false），未过期均为真；`faceWall.ts` 读 activeBuffs 且倒计时走 `gameNow()`，`qiRepair.ts` 读 activeBuffs | `src/core/faceWall.ts:157-173`、`src/core/qiRepair.ts:25-28`、`src/stores/cultivation.ts:167,223`、`058e28b6`（D20-7） | 假时钟真 Pinia 2 格（过期/未过期各 3 判据）+ 源码 3 条 | 真 Pinia `activeBuffs` + 假时钟 + 源码 | 已证（直接写 buffs 数组，不证引擎 prune 时序） |
+| A20-8 | `formatRate` 对 ±Infinity / NaN 返回「--」，与 `formatPercent` / `formatDuration` 同占位；有限值仍「N/秒」 | `src/utils/format.ts:120-129`、`058e28b6`（D20-8） | 3 个非有限值 × 3 个格式函数 + 2 个有限值 | 真格式函数 | 已证（三种非有限输入） |
+
+#### 证明要点
+
+- **A20-1 的「满级阶段」**：16 格枚举逐格断言：atMaxRealm 为真 8 格一律 full/大道已尽，
+  其余 8 格按 expFull/breakthroughReady/injured 走 gate/full/injured/flow；真 Pinia 满级
+  （exp=gn(0)）使 expFull=false，无 atMaxRealm 的旧式调用落 flow，带 atMaxRealm 的新式落
+  full/大道已尽；模板断言 `expBarValue` 与「已至大道尽头 · 余修尽数入炉炼作道源」。
+- **A20-2 的「熔真入口」**：pillService/earlyGameService 的 `player.gainExp(` 均为 0 命中且
+  `routeCultGain(` 命中；suppress.ts 仍 `player.gainExp(expGain);` 且无 `routeCultGain`；
+  真 Pinia 满级服一枚聚气散（expFixed 30）前后 exp JSON 全等、daoSource 仍为 0（只累积余数）。
+- **A20-6 的「软阈前瞻」**：`cap(v) = v > 5 ? 5 + (v − 5) × 0.5 : v`；125 格中
+  `cultSpeedAfterExtra(cap(mod), extra)` 与 `cap(mod + extra)` 全等；旧式 `cap(mod) + extra`
+  在超阈格严格更大；RetreatCard 源码含 `cultSpeedAfterExtra` 且不含 `return … mult + r`。
+
+#### 未证边界与误报排除
+
+- **A20-1**：只枚举 16 格输入组合 + 真 Pinia 单点，不挂载 Vue 组件、不执行模板/DOM。
+- **A20-2**：只证源码路线与满级单枚服丹的两个点（exp/daoSource）；多枚累积余数、洞府巡游
+  运行时未全枚举；`suppress.ts` 仍直写 `gainExp`（与 A15-7 同，未改，属登记边界）。
+- **A20-3/A20-4**：源码判据为主；A20-4 只证一条丹药的 qi 不变。
+- **A20-5**：只证 `computeFinalStats` 两态差，不证满级卷首整页渲染。
+- **A20-6**：mod 网格为 0..6 步长 0.25、extra 5 个值，非全部实数；不证 RetreatCard 渲染。
+- **A20-7**：假时钟直接写 `cultivation.buffs`，不证引擎 prune 时序或真实墙钟。
+- **A20-8**：只覆盖 ±Infinity / NaN 三种非有限输入。
+- 本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit20Laws.spec.ts  10 tests 全绿 / exit=0
+bun run type-check                                    exit=0
+```
+
+本组新增 `src/core/formal/audit20Laws.spec.ts` 并更新本页（350 → 358 条，55 → 56 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
