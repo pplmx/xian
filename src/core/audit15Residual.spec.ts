@@ -57,3 +57,15 @@ describe("B6 师承契合显示与档位同源", () => {
     expect(svc).toContain("const band = mentorAffinityBand(affinity)");
   });
 });
+
+describe("B2 只读页空货架不再报换货时钟", () => {
+  it("只读态给出只读说明，不承诺时辰到自换新", () => {
+    const view = readSource("src/views/MarketView.vue");
+    expect(view).toContain("本页只读 —— 货架空着，回主标签页换货。");
+    expect(view).toContain("saveReader ? '只读' : `换货 ${formatCountdown(remainingSec)}`");
+    expect(view).toContain(
+      'if (saveReader.value) {\n    return {\n      tab: "shelf" as const,\n      mark: "只读",',
+    );
+    expect(view).toContain('if (saveReader.value) {\n    return { label: "只读", text: "本页只读"');
+  });
+});

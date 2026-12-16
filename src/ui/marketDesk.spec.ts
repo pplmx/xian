@@ -37,7 +37,7 @@ describe("坊市的倒计时不许在首屏报三遍", () => {
     const view = source("src/views/MarketView.vue");
     /* 账首那处留着(它是本册读数) */
     expect(view, "货架章首仍要报真实换货时钟").toContain(
-      ':meta="`换货 ${formatCountdown(remainingSec)}`"',
+      ":meta=\"saveReader ? '只读' : `换货 ${formatCountdown(remainingSec)}`\"",
     );
     /*
      * 按「从 id 起到下一个 id 或数组结束」切一格 —— 不能用 `}: {`,
@@ -228,7 +228,7 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
       /eyebrow="第壹册 · 换货"[\s\S]*title="本架货目"[\s\S]*:score-value="marketPulse\.availableGoods"[\s\S]*:score-suffix="`\/ \$\{marketPulse\.goodsTotal\} 件`"/,
     );
     expect(heads[0], "货架章首报真实换货时钟").toContain(
-      ':meta="`换货 ${formatCountdown(remainingSec)}`"',
+      ":meta=\"saveReader ? '只读' : `换货 ${formatCountdown(remainingSec)}`\"",
     );
     expect(heads[0], "货架章首与册口读同一份可买真值").toContain(
       ':data-market-book-value="marketPulse.availableGoods"',

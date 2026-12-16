@@ -993,14 +993,17 @@ describe("不变量 A15-7：D5 未收口的 suppress 边界与 layeringAudit 引
 // A15-8 · A15 相关观测边界（B2）：只读 / 空货架空态的 0 / 0 与 0 秒换新
 // =====================================================================================
 
-describe("不变量 A15-8（观测边界，未改产品）：B2 只读/空货架的 0 / 0 件与 0 秒换新", () => {
+describe("不变量 A15-8：B2 只读/空货架与普通空货架的零态口径", () => {
   it("源码判据：空货架零态文案与只读页不换架守卫都在", () => {
     const view = readSource("src/views/MarketView.vue");
     const marketStore = readSource("src/stores/market.ts");
     expect(view).toContain('score-label="可买"');
     expect(view).toContain(':score-suffix="`/ ${marketPulse.goodsTotal} 件`"');
-    expect(view).toContain(':meta="`换货 ${formatCountdown(remainingSec)}`"');
+    expect(view).toContain(
+      ":meta=\"saveReader ? '只读' : `换货 ${formatCountdown(remainingSec)}`\"",
+    );
     expect(view).toContain(': "一架未动"');
+    expect(view).toContain("本页只读 —— 货架空着，回主标签页换货。");
     expect(view).toContain("货架空着 —— 时辰一到自会换新。");
     expect(view).toContain('title: "这一市暂无现成可做"');
     expect(view).toContain("detail: `下一架货在 ${formatCountdown(remainingSec.value)} 后换新`");

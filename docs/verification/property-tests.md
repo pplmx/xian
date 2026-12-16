@@ -8490,3 +8490,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - 显示走 `mentorAffinityText`（同一舍入后 `toFixed(2)`，0.205 显 0.21）；`MentorDialog`
   的 `is-qing`/`is-cinnabar` 改按 `affinityBand` 判色，不再用未舍入阈值。
 - `audit15Residual.spec` 补边界值与源判据（0.2027/0.1976 均平平，0.205 相合，-0.206 相悖）。
+
+## 第八十九批：只读页空货架不再报换货时钟（第十五轮 B2）
+
+- 只读页 `market.sync` 被拦，货架常为空；此前同屏出现「换货 00分00秒」「下一架货在
+  00分00秒 后换新」与「货架空着 —— 时辰一到自会换新」。
+- 修复：`MarketView` 顶部时钟、市况导语、货架章描述/meta、空货架文案都按 `saveReader`
+  切到「本页只读」口径：不报拟时钟、不承诺换货，指向回主标签页；可导出备份。
+- `audit15Residual.spec` 补源判据。

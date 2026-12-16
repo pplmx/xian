@@ -66,6 +66,7 @@ import { useRouteTab } from "@/composables/useRouteTab";
 import { MARKET_CHAPTERS } from "@/ui/navigation";
 import { clampPercent } from "@/utils/unitRatio";
 import { BAG_CAPACITY, SECS_PER_HOUR } from "@/data/constants";
+import { saveReader } from "@/core/singleWriter";
 
 const market = useMarketStore();
 const bounty = useBountyStore();
@@ -137,6 +138,10 @@ watch(marketTab, () => {
 
 /** 顶栏只报当前这一册的时钟；切到悬赏后仍挂货架倒计时会像另一本账。 */
 const headerClock = computed(() => {
+  // 只读页(多标签后来者)不换货也不换榜（B2）：别再报 00分00秒 的拟时钟
+  if (saveReader.value) {
+    return { label: "只读", text: "本页只读", title: "另一处正在写入本档" };
+  }
   if (marketTab.value === "bounty") {
     return {
       label: "换榜",
@@ -221,6 +226,14 @@ const marketLedgerRows = computed(() => [
 /** 眼下最先能落手的一件事；只读同一份市况，不再另算一套「看起来可做」。 */
 const marketLead = computed(() => {
   const p = marketPulse.value;
+  if (saveReader.value) {
+    return {
+      tab: "shelf" as const,
+      mark: "只读",
+      title: "本页只读",
+      detail: "可导出备份；买卖与换货请回主标签页",
+    };
+  }
   if (p.claimableBounties > 0) {
     return {
       tab: "bounty" as const,
@@ -702,11 +715,15 @@ function bountyReady(o: BountySlot): boolean {
           data-market-book-head="shelf"
           eyebrow="第壹册 · 换货"
           title="本架货目"
-          description="时辰一到自会换新；买不起或行囊满，都在摊签上列出差额。"
+          :description="
+            saveReader
+              ? '本页只读 —— 可导出备份；买卖与换货请回主标签页。'
+              : '时辰一到自会换新；买不起或行囊满，都在摊签上列出差额。'
+          "
           score-label="可买"
           :score-value="marketPulse.availableGoods"
           :score-suffix="`/ ${marketPulse.goodsTotal} 件`"
-          :meta="`换货 ${formatCountdown(remainingSec)}`"
+          :meta="saveReader ? '只读' : `换货 ${formatCountdown(remainingSec)}`"
           :data-market-book-value="marketPulse.availableGoods"
           :data-market-book-total="marketPulse.goodsTotal"
         />
@@ -934,7 +951,11 @@ function bountyReady(o: BountySlot): boolean {
             </section>
           </article>
           <p v-if="market.stock.length === 0" class="market-book__empty">
-            货架空着 —— 时辰一到自会换新。
+            {{
+              saveReader
+                ? "本页只读 —— 货架空着，回主标签页换货。"
+                : "货架空着 —— 时辰一到自会换新。"
+            }}
           </p>
         </div>
       </section>
