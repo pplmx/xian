@@ -625,7 +625,7 @@ import { useGameStore } from "@/stores/game";
 import { useUiStore } from "@/stores/ui";
 import { engine } from "@/core/engine";
 import { saveReader } from "@/core/singleWriter";
-import { forgetCorruptedNotice } from "@/utils/storage";
+import { clearSaveRollbackFailed, forgetCorruptedNotice } from "@/utils/storage";
 import {
   finishSaveImport,
   importSaveText,
@@ -849,7 +849,9 @@ function confirmReset(): void {
   ui.toast(
     saveReader.value
       ? "本页只读 —— 清档没有执行,请回到另一处操作。"
-      : "清档没有执行 —— 浏览器拒绝改动存档。请刷新后重试。",
+      : clearSaveRollbackFailed()
+        ? "清档失败，且旧档未能恢复 —— 请勿刷新页面，先尝试导出备份或联系排查。"
+        : "清档没有执行 —— 浏览器拒绝改动存档。请刷新后重试。",
     "warn",
   );
 }

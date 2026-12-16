@@ -167,7 +167,15 @@ function hasSaveKeyLeftover(keepCorrupt = false): boolean {
  * 删除过程中任何一档没清干净，都要把已经删掉的分片按快照恢复再回报失败：
  * 否则清档返回 false，盘上却已少了几片，玩家按提示刷新只会看到更坏的半档（D4）。
  */
+let lastClearRollbackFailed = false;
+
+/** 上一次清档失败时，旧档是否也没能恢复（D8：UI 别再说「清档没有执行」） */
+export function clearSaveRollbackFailed(): boolean {
+  return lastClearRollbackFailed;
+}
+
 function clearOwnedSaveKeys(keepCorrupt = false): boolean {
+  lastClearRollbackFailed = false;
   if (writesBlocked) return false;
   const backup = new Map<string, string | null>();
   const keys = scanSaveKeys().keys.filter(
@@ -190,7 +198,7 @@ function clearOwnedSaveKeys(keepCorrupt = false): boolean {
     }
   }
   if (!hasSaveKeyLeftover(keepCorrupt)) return true;
-  restoreOwnedSaveKeys(backup);
+  lastClearRollbackFailed = !restoreOwnedSaveKeys(backup);
   return false;
 }
 

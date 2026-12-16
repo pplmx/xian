@@ -1,7 +1,7 @@
 /**
  * 第十四轮审计（存档/导入导出/重置/离线归来）已修项 D3~D7 的源判据。
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 
 describe("D6 离线首领也记 battles", () => {
@@ -73,5 +73,43 @@ describe("D1/D2 离线材料倍率与首领掉落账", () => {
     expect(offline).toContain("for (const g of drops.equipment ?? []) equipmentGained.push(g)");
     expect(offline).toContain("recycled.dust += drops.recycledDust ?? 0");
     expect(offline).toContain("recycled.equipment += drops.recycledEquipment ?? 0");
+  });
+});
+
+describe("D8 清档回滚失败回执", () => {
+  it("removeItem 与恢复 setItem 双失败：clearAllSave=false 且 rollbackFailed=true", async () => {
+    const storage = await import("@/utils/storage");
+    const disk = new Map<string, string>([
+      [storage.storageKey("player"), "old-player"],
+      [storage.storageKey("game"), "old-game"],
+    ]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: () => {
+        throw new Error("quota");
+      },
+      removeItem: (k: string) => {
+        if (k.endsWith("player")) disk.delete(k);
+        else throw new Error("denied");
+      },
+      key: (i: number) => [...disk.keys()][i] ?? null,
+      get length() {
+        return disk.size;
+      },
+      clear: () => disk.clear(),
+    });
+    try {
+      expect(storage.clearAllSave(), "清档失败却回报成功").toBe(false);
+      expect(storage.clearSaveRollbackFailed(), "旧档已丢却仍报「清档没有执行」").toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("SettingsView 区分「没有执行」与「旧档未能恢复」", () => {
+    const view = readSource("src/views/SettingsView.vue");
+    expect(view).toContain("clearSaveRollbackFailed()");
+    expect(view).toContain("清档失败，且旧档未能恢复");
+    expect(view).toContain("清档没有执行 —— 浏览器拒绝改动存档");
   });
 });

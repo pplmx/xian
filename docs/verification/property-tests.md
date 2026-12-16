@@ -8414,3 +8414,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   回执；离线首领胜利把装备明细、回收件数与回收尘并入 `equipmentGained`/`recycled`，
   归来账不再漏首领那件。
 - `audit14Residual.spec` 补两条源判据。
+
+## 第八十一批：清档回滚失败回执（第十四轮 D8）
+
+- `clearOwnedSaveKeys` 记录 `lastClearRollbackFailed = !restoreOwnedSaveKeys(backup)`；
+  新增 `clearSaveRollbackFailed()`。`SettingsView` 的失败提示区分：
+  只读页 →「本页只读」；旧档未能恢复 →「清档失败，且旧档未能恢复 —— 请勿刷新」；
+  其余 →「清档没有执行 —— 浏览器拒绝改动存档」。
+- `audit14Residual.spec` 用「部分 remove 成功 + 恢复 setItem 双失败」的真 localStorage
+  桩验证 `clearAllSave=false` 且 `rollbackFailed=true`，并补视图判据。
