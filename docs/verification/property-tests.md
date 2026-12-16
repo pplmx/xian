@@ -8566,3 +8566,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   出现「随身 4 / 1」。
 - `loadouts.sanitize` 截到 `MAX_LOADOUTS`：坏档不再显示「已存 7 / 6」。
 - `audit16Residual.spec` 补源判据。
+
+## 第九十七批：真传跨世之缘不重演（第十六轮 B4/B5）
+
+- **B4 继承羁绊不算本世功业**：`OwnedApprentice` 增可选 `karmaInherited`；`sync` 的 starter
+  在 `rebirthKarma > 0` 时记下这个数；`resetForRebirth` 按 `bond - karmaInherited` 取最高，
+  继承的那 100 不再每世自动重凝。
+- **B5 未带走之缘不丢**：若转世时弟子列表为空（本世未进过门庭、`sync` 未跑），
+  `resetForRebirth` 保留原 `rebirthKarma`，不覆盖成 0；有弟子时照旧按本世重算。
+- `audit16Residual.spec` 补源判据。

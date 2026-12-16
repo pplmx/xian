@@ -141,3 +141,14 @@ describe("第十六轮边界 B3 坏档法宝超席位与快照上限", () => {
     expect(lo).toContain("list.value = clean.slice(0, MAX_LOADOUTS)");
   });
 });
+
+describe("第十六轮边界 B4/B5 真传跨世之缘不重演、转世不丢未带走之缘", () => {
+  it("starter 的继承羁绊记进 karmaInherited；resetForRebirth 扣掉继承截再判真传", () => {
+    const src = readSource("src/stores/apprentice.ts");
+    expect(src).toContain("karmaInherited: rebirthKarma.value");
+    expect(src).toContain("appr.bond - (appr.karmaInherited ?? 0)");
+    expect(src).toContain("if (apprentices.value.length === 0)");
+    const svc = readSource("src/core/apprenticeService.ts");
+    expect(svc).toContain("karmaInherited?: number;");
+  });
+});

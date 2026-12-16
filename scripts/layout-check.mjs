@@ -15123,10 +15123,13 @@ async function taskArtifactBeat() {
     const rows = await page.evaluate(() => {
       return [...document.querySelectorAll("[data-artifact-row]")].map((row) => {
         const beat = row.querySelector("[data-artifact-beat]");
+        const text = (row.textContent || "").replace(/\s+/g, " ").trim();
+        // 节拍已写进神通说明时不再重复摆一枚 span（D1）；此时从说明里取那一句
+        const descBeat = /(每 \d+ 回合|随身常在)/.exec(text)?.[1] ?? "";
         return {
           id: row.getAttribute("data-artifact-row"),
-          beat: beat ? (beat.textContent || "").replace(/\s+/g, " ").trim() : "",
-          text: (row.textContent || "").replace(/\s+/g, " ").trim(),
+          beat: beat ? (beat.textContent || "").replace(/\s+/g, " ").trim() : descBeat,
+          text,
         };
       });
     });
@@ -31211,10 +31214,10 @@ async function taskLegacyHistoryOverflow() {
         failures.push(`[320] 历世足迹漏出占位符 —— «${foot.head}»`);
       } else if (!/共 30 世/.test(foot.head)) {
         failures.push(`[320] 历世足迹没报清世数 —— «${foot.head}»`);
-      } else if (!/比首世深 5 境/.test(foot.trendText)) {
+      } else if (!/比起点深 5 境/.test(foot.trendText)) {
         failures.push(
           `[320] 历世足迹的走向与夹具对不上 —— «${foot.trendText}»` +
-            `(夹具 major = 3 + (i % 6),首世 3 / 末世 8,应为「比首世深 5 境」)`,
+            `(夹具 major = 3 + (i % 6),首世 3 / 末世 8,应为「比起点深 5 境」)`,
         );
       } else if (!/is-up/.test(foot.trendCls)) {
         failures.push(`[320] 历世足迹涨了却没走「涨」的色 —— «${foot.trendCls}»`);

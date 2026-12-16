@@ -125,6 +125,10 @@ export const useApprenticeStore = defineStore(
         seen.add(uid);
         const level = clampLevel("level" in raw ? raw.level : 1);
         const bond = clampBond("bond" in raw ? raw.bond : 0);
+        const karmaInherited = Math.min(
+          bond,
+          Math.max(0, asNonNegInt("karmaInherited" in raw ? raw.karmaInherited : 0, 0)),
+        );
         let task: OwnedApprentice["task"] = null;
         if ("task" in raw && raw.task && typeof raw.task === "object") {
           const t = raw.task as {
@@ -175,7 +179,14 @@ export const useApprenticeStore = defineStore(
             };
           }
         }
-        clean.push({ uid, archId, level, bond, task });
+        clean.push({
+          uid,
+          archId,
+          level,
+          bond,
+          task,
+          ...(karmaInherited > 0 ? { karmaInherited } : {}),
+        });
       }
       apprentices.value = clean;
     }
@@ -194,6 +205,7 @@ export const useApprenticeStore = defineStore(
             archId: STARTER_APPRENTICE,
             level: 1,
             bond: rebirthKarma.value,
+            ...(rebirthKarma.value > 0 ? { karmaInherited: rebirthKarma.value } : {}),
             task: null,
           },
         ];
@@ -270,9 +282,24 @@ export const useApprenticeStore = defineStore(
      * 弟子本体不复活,只落 rebirthKarma 这一丝「老仆相寻」的缘。
      */
     function resetForRebirth(): void {
+      /*
+       * 继承来的那一截羁绊不算本世教出的真传（B4）：否则 starter 一开局就带 100，
+       * 未派一活再转世又凝 100，每世重演。
+       */
       let max = 0;
-      for (const appr of apprentices.value) max = Math.max(max, appr.bond);
-      rebirthKarma.value = max >= BOND_TRUECODE_MIN ? BOND_TRUECODE_MIN : 0;
+      for (const appr of apprentices.value) {
+        max = Math.max(max, appr.bond - (appr.karmaInherited ?? 0));
+      }
+      const condensed = max >= BOND_TRUECODE_MIN ? BOND_TRUECODE_MIN : 0;
+      /*
+       * 本世没进过门庭（转世后 sync 未跑、弟子仍为空）时，上一世凝下的缘还没被
+       * starter 带走，不能在这里覆盖成 0（B5）。
+       */
+      if (apprentices.value.length === 0) {
+        // 保留原 rebirthKarma；本世没有新弟子自然也没有新缘
+      } else {
+        rebirthKarma.value = condensed;
+      }
       apprentices.value = [];
     }
 

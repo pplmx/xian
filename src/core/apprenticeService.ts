@@ -28,6 +28,12 @@ export interface OwnedApprentice {
   level: number;
   /** 累计完工趟数 —— 羁绊位阶的依据(纯 flavor,不给产出/时长加成) */
   bond: number;
+  /**
+   * 开局从上一世 `rebirthKarma` 继承来的羁绊数（B4）。
+   * 只用于转世凝缘：继承的那一截不算「本世教出的真传」，否则每世 starter 一开局
+   * 就带 100 羁绊、未派一活再转世又凝 100，与「一次性携带，不每世重演」冲突。
+   */
+  karmaInherited?: number;
   task: {
     spec: ApprenticeSpec;
     startAt: number;
