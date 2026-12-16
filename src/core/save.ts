@@ -1,6 +1,7 @@
 /**
  * 存档服务 —— 导出 / 导入 / 重置 / 迁移
  */
+import { syncBootTheme } from "./theme";
 import {
   applyImportPayload,
   buildExportSnapshot,
@@ -98,8 +99,14 @@ export function importSaveText(text: string): string | null {
   }
   const error = validateImportPayload(parsed);
   if (error) return error;
+  const migrated = migrate(parsed as ExportPayload);
   try {
-    applyImportPayload(migrate(parsed as ExportPayload));
+    applyImportPayload(migrated);
+    // 导入后首帧也要按新档的主题走：同步 boot-theme，免得刷新先闪一下旧主题（B3）
+    const importedTheme = (migrated.data.settings as { theme?: unknown } | undefined)?.theme;
+    if (importedTheme === "auto" || importedTheme === "light" || importedTheme === "dark") {
+      syncBootTheme(importedTheme);
+    }
   } catch (e) {
     // 原子导入已回滚旧档,写明「原档还在」,免得玩家以为存档没了
     return e instanceof Error ? e.message : "写入存档失败,浏览器存储可能不可用";

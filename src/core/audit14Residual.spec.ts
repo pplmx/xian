@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, vi } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import { importSaveText } from "./save";
 
 describe("D6 离线首领也记 battles", () => {
   it("offline 首领战 track(battles) 与在线同源", () => {
@@ -130,5 +131,34 @@ describe("第十四轮边界 B2 只读页导入/重置置灰", () => {
     expect(view).toContain("可导出备份；导入与清档请回到主标签页操作");
     expect(view).toContain("function openReset(): void {\n  if (saveReader.value) return;");
     expect(view).toContain("function triggerImport(): void {\n  if (saveReader.value) return;");
+  });
+});
+
+describe("第十四轮边界 B3 导入后首帧主题", () => {
+  it("导入带夜间设置的档后，boot-theme 同步为 dark", async () => {
+    const storage = await import("@/utils/storage");
+    const disk = new Map<string, string>([["xuanshu.boot-theme", "light"]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => void disk.set(k, v),
+      removeItem: (k: string) => void disk.delete(k),
+      key: (i: number) => [...disk.keys()][i] ?? null,
+      get length() {
+        return disk.size;
+      },
+      clear: () => disk.clear(),
+    });
+    try {
+      const payload = JSON.stringify({
+        game: "xuanshu",
+        version: storage.SAVE_VERSION,
+        exportedAt: 0,
+        data: { game: { started: false }, settings: { theme: "dark" } },
+      });
+      expect(importSaveText(payload), "导入失败").toBeNull();
+      expect(disk.get("xuanshu.boot-theme"), "导入后首帧仍按旧主题").toBe("dark");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

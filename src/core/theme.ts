@@ -29,7 +29,7 @@ function syncChromeColor(dark: boolean): void {
  * 存档分片是加密的,首帧读不到;主题偏好不是敏感数据,单独落一枚不加密小键。
  * auto 不写(首帧按系统偏好走);键字面量与 head 内联脚本同一枚。 */
 const BOOT_THEME_KEY = "xuanshu.boot-theme";
-function syncBootTheme(theme: "auto" | "light" | "dark"): void {
+export function syncBootTheme(theme: "auto" | "light" | "dark"): void {
   try {
     if (typeof localStorage === "undefined") return;
     if (theme === "auto") localStorage.removeItem(BOOT_THEME_KEY);

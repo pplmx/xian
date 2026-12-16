@@ -8438,3 +8438,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   现在两钮 `:disabled="saveReader"`，旁注「本页只读（另一处正在写入）—— 可导出备份；
   导入与清档请回到主标签页操作」；`triggerImport`/`openReset` 也先守 `saveReader`。
 - `audit14Residual.spec` 补源判据。
+
+## 第八十四批：导入后首帧主题锁（第十四轮 B3）
+
+- 导入的档可能带着与当前不同的 `settings.theme`；首帧主题锁 `xuanshu.boot-theme`
+  原先保持旧值，刷新会先闪一下旧主题再被 Pinia 拉回。
+- 修复：`syncBootTheme` 导出；`importSaveText` 在 `applyImportPayload` 成功后读取
+  迁移后 `data.settings.theme`（仅 `auto`/`light`/`dark`）并同步 `boot-theme`。
+- `audit14Residual.spec` 用真 `importSaveText` + localStorage 桩验证导入夜间档后
+  `boot-theme = dark`。
