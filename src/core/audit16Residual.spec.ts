@@ -110,3 +110,13 @@ describe("第十六轮边界 B1 契合缺口不显示 0%", () => {
     }
   });
 });
+
+describe("第十六轮边界 B4/B5 器魂口径与取舍弹窗", () => {
+  it("合计深度注明原始和；散置形意弹窗三席满时可在此卸下一席", () => {
+    const view = readSource("src/views/SoulsView.vue");
+    expect(view).toContain("合计深度 ${soulPulse.totalDepth.toFixed(2)}(三枚原始和)");
+    expect(view).toContain("data-soul-idle-swap");
+    expect(view).toContain(':data-soul-idle-unequip="soul.uid"');
+    expect(view).toContain("三席已满,先在此卸下一席:");
+  });
+});

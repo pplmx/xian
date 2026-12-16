@@ -86,7 +86,7 @@
                  * 而这个数是 souls.spec 一直在用的量尺，此前没有一处说给人听。
                  */
                 activeModText
-                  ? `${soulPulse.activeCount}/${soulPulse.slotTotal} 席 · 合计深度 ${soulPulse.totalDepth.toFixed(2)} / ${soulPulse.baseDepth}`
+                  ? `${soulPulse.activeCount}/${soulPulse.slotTotal} 席 · 合计深度 ${soulPulse.totalDepth.toFixed(2)}(三枚原始和) / ${soulPulse.baseDepth}`
                   : `${soulPulse.activeCount}/${soulPulse.slotTotal} 席 · 尚无形意`
               }}
             </span>
@@ -398,6 +398,25 @@
 
     <!-- 散置形意 -->
     <BaseModal :open="idleOpen" title="散置形意" @close="idleOpen = false">
+      <div
+        v-if="soulPulse.slotsFull"
+        class="mb-2 rounded-[2px] border border-ink/10 px-2.5 py-2"
+        data-soul-idle-swap
+      >
+        <p class="text-note text-ink-faint">三席已满,先在此卸下一席:</p>
+        <div class="mt-1.5 flex flex-wrap gap-1">
+          <button
+            v-for="soul in endgame.activeSouls"
+            :key="`swap-${soul.uid}`"
+            type="button"
+            class="chip-ink min-h-[28px] !whitespace-normal text-center t-note text-ink-soft active:scale-95"
+            :data-soul-idle-unequip="soul.uid"
+            @click="removeSoul(soul.uid)"
+          >
+            卸下 {{ soulLabel(soul) }}
+          </button>
+        </div>
+      </div>
       <div
         v-if="idleSoulRows.length > 0"
         :data-soul-idle-total="idleSoulRows.length"
