@@ -154,7 +154,7 @@ describe("坊市案 · 市桥图先立意，三册再落到摊签", () => {
     expect(view, "兵刃预览仍读确定性实例").toContain("marketEquipInstance(s, market.stockedAt)");
     expect(view, "买不起要列尚差").toContain("尚差 ${formatGN(stoneShort(slot.price))} 石");
     expect(view, "行囊满要置灰").toContain("slot.kind === 'equipment' && inventory.bagFull");
-    expect(view, "行囊满要就地改口").toContain('"行囊已满"');
+    expect(view, "行囊满要就地改口并列腾位格数").toContain("行囊已满 · 尚差 ${bagShort()} 格");
     expect(view, "售料不足也要列差").toContain("尚差 ${herbSellShort} 灵草");
     expect(view, "售铁不足也要列差").toContain("尚差 ${oreSellShort} 玄铁");
   });

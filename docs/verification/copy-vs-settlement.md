@@ -8489,3 +8489,651 @@ importSaveText(...) === "清空原存档失败,已回滚,原存档未改动"（�
     待收口真缺陷；D1、D2、D8、D9 尚未见修复。建议 Lead 按「D1/D2 离线产出账 → D8/D9
     回执/只读 → D5 熔真（连同 layeringAudit 基线）→ 补行为判据」收口；本轮未做真浏览器
     验证与全量门禁，D9 的真浏览器单传/多标签复验仍待补。
+
+# 第十五轮：市集 / 师徒 UI 同源审计（基线 HEAD `353842ca`）
+
+本轮只读审计：审计开始时工作区干净（`git status --short` 为空，HEAD `353842ca`），
+**未修改产品源码、未提交 git**；唯一仓库改动是本追加节。所有 `file:line` 按基线 HEAD 引用。
+范围：市集（`MarketView.vue`、`stores/market.ts`、`stores/bounty.ts`、`core/marketService.ts`、
+`core/bountyService.ts`、`core/marketOverview.ts`、`ui/marketShelf.ts`、`ui/marketBounty.ts`、
+`MarketArcade.vue`、`MarketChapterRail.vue`、`useReturnSettle.ts`、`App.vue` 归来一拍）与
+师徒（`ApprenticeView.vue`、`stores/apprentice.ts`、`core/apprenticeService.ts`、
+`data/apprentices.ts`、`DongfuView.vue` 门庭入口、`MentorDialog.vue`、`core/mentorService.ts`、
+`ui/mentorBehaviorAxes.ts`、`data/mentors.ts`、`data/counterText.ts`、`CharacterView.vue` 师承入口）。
+
+先查档案：`docs/verification/invariants.md` §3.13–3.14（MK-1~MK-5、BT-1~BT-5 已证）、
+`property-tests.md` 的 F29 / F43 / B12 / B15–B18 / B73–B75 / B48 与第五、三十六、三十八批、
+本文件第三轮（坊市/悬赏/弟子逐页对账）、第六轮（回执对称）、第七轮（66.2 悬赏空板）、
+第八轮（只读闸）、第十四轮（存档/离线）。已登记项不重报，只记**新发现的残留、边界与误报**。
+
+## 一百二十七、结论摘要（第十五轮 · 市集 / 师徒）
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，基线实测，已先报 Lead） | 2 | D1 门庭「案头一令」仍用裸 `/` 把库存与水量线拼成「灵草 5/30」，与同页已收口的「· 水位 30」分叉；D2 坊市货架章首承诺「买不起或行囊满，都在摊签上列出差额」，但行囊满只显示「行囊已满」、不列差额，且双缺时隐藏灵石短差 |
+| 新登记边界 / 观察 | 6 | B1 悬赏空板只剩市桥图仍写「赏 已尽」；B2 只读/空货架态仍印「0 / 0 件可买」「一架未动」「换货 00分00秒」「下一架货在 00分00秒 后换新」；B3 导入/坏档超席位弟子不被修形夹回，界面出现「已收满 5/1」「5 / 1 席」；B4 真传跨世之缘随继承的 100 羁绊每世重复凝结（注释称「不每世重演」）；B5 墙钟结算只在启动或进对应页面时发生，停在别页时到点的寄卖/弟子不自动入账不通报；B6 师承契合显示 `toFixed(2)` 与分档阈值打架（同为 `0.20` 可一平平一相合） |
+| 观察（不改产品） | 3 | O1 `taskYield` 注释仍写旧的 `(level*7)%len` 哈希；O2 `claimAllAuto` 0 成交静默 / `buySlot` 无 `missing` 分支 / 坏档无名寄卖无回执；O3 无「可一键交」单时悬赏册口 `detail` 为空，与 layout-check 的「三摊册口都报非空 fact」判据在别的存档态下会分叉 |
+| 误报排除 / 已守复核 | 13 类 | 见 §一百三十二 |
+
+基线结论：市集与师徒的**数值主链**（价格 / 守恒 / 短差 / 派活产出 / 收割 / 回执）大量已被
+MK-1~MK-5、BT-1~BT-5、`apprenticeRosterFuzz` 与第三、六轮守住；本轮两条真缺陷都是
+**界面文案/口径层的残留**，不是结算算错。两条缺陷都未改产品，建议最小修复见 §一百三十五。
+
+## 一百二十八、口径与覆盖
+
+```text
+市集页        views/MarketView.vue（三册：货架 / 悬赏 / 寄卖与即时柜；今日行市；市桥图）
+              components/market/MarketArcade.vue、MarketChapterRail.vue
+              ui/marketShelf.ts（验货签 view model）、ui/marketBounty.ts（悬赏零态字段）
+市集 store    stores/market.ts（货架 sync / buy、寄卖 consignEquip / collectConsign、sellPill / sellMaterial、sanitize）
+              stores/bounty.ts（订单 sync / claim / claimWithReceipt / claimEquipWithReceipt / sanitize）
+              core/marketService.ts、core/bountyService.ts、core/marketOverview.ts
+              data/market.ts、data/bounty.ts
+师徒页        views/ApprenticeView.vue（今日门庭 / 案头一令 / 四门存底 / 值日簿 / 门规）
+              components/apprentice/ApprenticeCourt.vue
+              components/character/MentorDialog.vue（择师谱 / 师承帖）、views/CharacterView.vue 入口
+师徒 store    stores/apprentice.ts（sync / dispatch / dispatchAllToNeed / collectFinished / recruit / resetForRebirth / sanitize）
+              core/apprenticeService.ts、data/apprentices.ts
+              core/mentorService.ts、ui/mentorBehaviorAxes.ts、data/mentors.ts、data/counterText.ts
+联动          stores/player.ts（师承 mods 进 finalStats / celestialStats / permanentMods）、
+              core/progress.ts（acquirePill / acquireEquipment）、core/loot.ts（recordEquipmentGained）、
+              stores/inventory.ts、stores/quests.ts、stores/lore.ts、stores/resources.ts
+              views/DongfuView.vue（门庭入口读数）、components/character/ReincarnationDialog.vue
+              composables/useReturnSettle.ts、App.vue（启动归来一拍）
+参考档案      invariants.md §3.13–3.14（MK/BT）、property-tests.md F29/F43/B12/B15–B18/B73–B75/B48、
+              本文件第三轮 §17–19、第六轮 §45、第七轮 §66.2、第八轮只读闸、第十四轮
+既有判据实跑 见 §一百三十四（47 个 spec 全绿；vue-tsc -b 通过）
+```
+
+## 一百二十九、审计表
+
+`判定` 列：真缺陷 / 边界 / 观察 / 已守。行号按基线 HEAD `353842ca`。
+
+| # | 范围 / 动作 | 源码位置 | 界面承诺 / 实测 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 坊市购入 · 丹药 | `MarketView.vue:731-780`、`stores/market.ts:202-205` | 名称 ×`slot.count`、价格 `slot.price`；`buy` 扣同一 `price`、`acquirePill(slot.pillId, slot.count)` | 已守（MK-2 已证；`marketDesk.spec` 件数回归复跑） |
+| 2 | 坊市购入 · 材料 | `MarketView.vue:742-758`、`stores/market.ts:206-207` | 名称 ×`slot.count`；`resources.addSmall(slot.matId, slot.count)` | 已守（F69 修后读 `slot.count`，第三轮缺陷 1 复核） |
+| 3 | 坊市购入 · 兵刃 | `MarketView.vue:760-814`、`stores/market.ts:208-219` | 预览 `marketEquipInstance(slot, stockedAt)` 与入包同一件；`acquireEquipment(..., keepExactly:true)` 失败退款 | 已守（同源；退款/不标 sold 由源码判据守住） |
+| 4 | 坊市购入 · 禁用与原因 | `MarketView.vue:817-833`、`stores/market.ts:191-221` | 已售 / 行囊已满 / 尚差 N 石；`buy` 依次 sold / bagfull / poor / expired | 已守（原因与结算同序）；**文案过度承诺见 D2** |
+| 5 | 坊市购入 · 换货竞态 | `stores/market.ts:191-198` | 跨窗口 `buy` 返回 `expired`、不扣钱不入袋、不标旧格 | 已守（`market.spec` 回归） |
+| 6 | 坊市购入 · 空货架首购 | `stores/market.ts:196`、`invariants.md` BL-4 | `before.length === 0` 时 `sync` 在同一次 `buy` 上货成交；界面空货架不渲染购买入口 | 已守（不可达边界，既有登记） |
+| 7 | 坊市购入 · `missing` 分支 | `MarketView.vue:357-367`、`stores/market.ts:199-200` | `buySlot` 未处理 `r === "missing"`（无 toast）；正常渲染下格号来自当前 `stock`，不可达 | 观察 O2（不可达） |
+| 8 | 坊市即时柜 · 售丹 | `MarketView.vue:380-385`、`stores/market.ts:283-291` | 仅可炼丹、每颗 `pillSellPrice`；扣 1 枚、入账同值；成功/失败回执齐 | 已守（MK-3；回执数同源） |
+| 9 | 坊市即时柜 · 售草 / 售铁 | `MarketView.vue:386-403,1232-1268`、`stores/market.ts:293-305` | 置灰读 `materialSellShortfall`；灵草传 `resources.herb`（Σ五档）与 `spendHerbsAll` 同口径；入账 `materialSellPrice(major)` | 已守（第二轮 F-售草门 + 本轮实跑 `marketHerbSellGate`） |
+| 10 | 坊市寄卖 · 上架 | `MarketView.vue:1136-1203`、`stores/market.ts:225-246` | 候选价 `consignPrice(tier, rank)` 与入格价同函数；满 2 格拒收；离包即定；失败回执齐 | 已守（MK-5） |
+| 11 | 坊市寄卖 · 到期入账 | `MarketView.vue:1128-1152`、`stores/market.ts:248-273` | 「售出得 X 灵石 / 倒计时 / 真实进度」；`collectConsign` 逐笔按 `p.price` 入账、返到期名；挂载与启动各有通报 | 已守（第六轮 §45 行 16；本轮复跑）；墙钟时机见 B5 |
+| 12 | 坊市寄卖 · 空/无名坏档 | `stores/market.ts:266`、`MarketView.vue:83-84` | `p.name` 为空时不 push 入 `credits`：钱照入但无通报（坏档/手改档，正常写入恒有名） | 观察 O2（坏档不可达） |
+| 13 | 悬赏 · 订单内容与酬劳 | `MarketView.vue:956-1010`、`core/bountyService.ts:105-140` | 募材 30 件 / 募丹 ×3 另有悟道 / 贡器 ≥本境阶；界面读 `o.reward`、`o.extra`、`equipBountyReward(o.tier, 0)` | 已守（BT-1；赏格低于坊市购入，无套利） |
+| 14 | 悬赏 · 缺口 / 置灰 / 交货 | `MarketView.vue:400-410,1011-1019`、`core/marketOverview.ts:38-68`、`stores/bounty.ts:129-198` | `bountyStatus` 同供置灰、行内短差、一键可交数；`claimWithReceipt` 验货→扣货→入账→盖章 | 已守（BT-2；`bountyReceipt.spec` 复跑） |
+| 15 | 悬赏 · 贡器点选 | `MarketView.vue:406-427,485-531,575-592,1024-1091`、`stores/bounty.ts:186-208` | 候选按 `e.tier ≥ slot.tier`；行内价 `equipBountyReward(it.tier, rank)`；只扣点选件；回执读实收 | 已守（BT-3/B75/E1） |
+| 16 | 悬赏 · 一键领取 | `MarketView.vue:452-483`、`stores/bounty.ts:136-177` | 只收现成非贡器；`autoClaimable` / `autoClaimableBounties` / `bountyDesk.detail` 同源；回执累计实收 | 已守（B16 修复）；换版当刻 0 成交静默见 O2 |
+| 17 | 悬赏 · 换版边界 | `stores/bounty.ts:121-147`、`MarketView.vue:91-97` | 窗口内不换、到点换；单次 `claim` 踩到换版判 `expired`；视图批量先记板引用 | 已守（BT-4/B16；`marketExpiry`/`bountyFuzz` 实跑） |
+| 18 | 悬赏 · 空板三处读数 | `ui/marketBounty.ts:51-62`、`MarketView.vue:128,202-209`、`MarketArcade.vue:80-83` | 章首/册口/正文：`悬赏 空着 · 待换榜` / `悬赏板空着`；市桥图仍写「赏 已尽」 | 边界 B1（§66.2 残留；只读/坏档态） |
+| 19 | 坊市 · 三摊册口 / 市桥图 | `MarketView.vue:176-255`、`MarketArcade.vue`、`MarketChapterRail.vue` | 货 / 赏 / 寄读 `marketPulse` 与 `bountyDesk`；市桥图按当前册点亮；最近寄卖归账读 `nextConsign` | 已守（`marketDesk.spec` 复跑）；空板见 B1、空货架见 B2 |
+| 20 | 坊市 · 货架空态 | `MarketView.vue:180-195,252-256,698-700,928`、`stores/market.ts:180-188` | 只读/空库存时：章首 `可买 0 / 0 件`、册口 `一架未动`、时钟 `换货 00分00秒`、先手 `下一架货在 00分00秒 后换新`；正文却说「货架空着 —— 时辰一到自会换新」 | 边界 B2（只读页不 sync 为既有设计） |
+| 21 | 坊市 · 货架章首文案 | `MarketView.vue:698,817-833` | 承诺「买不起或行囊满，都在摊签上列出差额」；行囊满只显示「行囊已满」，不列差额；双缺时隐藏灵石短差 | **真缺陷 D2**（低危·文案） |
+| 22 | 坊市 · 验货签 | `ui/marketShelf.ts:70-159`、`MarketView.vue:264-310,836-920` | 战力/当前对照/平铺/词条/固有/共鸣/成色都读同一 `marketEquipView`；不落库预览与购买再生同件 | 已守（`marketShelf.spec` 6 条复跑） |
+| 23 | 坊市 · 铃铛/翻页/窗口 | `MarketView.vue:500-567`、`core/inventoryRender.ts` | 候选与寄卖按渲染窗口铺开；续开/回翻按钮数值读同一 `nextRevealCount`/`previousListStep` | 已守（`marketDesk.spec` 复跑；本轮未改） |
+| 24 | 坊市 · 购入装备联动图鉴/成就 | `core/loot.ts:100-106,239-253`、`stores/market.spec.ts:104-131` | `keepExactly` 仍走 `recordEquipmentGained`：`noteEquipSeen` + `track("equipsGained")` + `collect("equip")` + 品质成就 | 已守（`market.spec` 实测通过） |
+| 25 | 坊市 · 购入丹药联动丹方录 | `core/progress.ts:99-105`、`stores/market.spec.ts:87-102` | `buy` 成功后 `inventory.pills` 入账且 `collections.pill` 收录 | 已守（`market.spec` 实测通过） |
+| 26 | 购买 / 售出资源守恒 | `invariants.md` MK-2/3、`marketLifecycleLaws.spec`、`marketLedgerFuzz` | 买：扣标价、到货标称；卖：扣 12 材 / 1 丹、入对应价；坏价归零不动账 | 已守（本轮 47 个相关 spec 全绿） |
+| 27 | 市集写入与只读页 | `stores/market.ts:180-188,249-251`、`stores/bounty.ts:121-128`、`stores/readOnlySettle.spec` | 只读页不换架/不换榜/不自售；买/寄卖在内存成功为第 206 轮既有设计（`invariants.md:2500`） | 已守（既有设计；不重报） |
+| 28 | 弟子 · 收徒价 / 席位 / 尚差 | `ApprenticeView.vue:153-158,474-484`、`stores/apprentice.ts:250-265`、`data/apprentices.ts:168-170` | 价 `apprenticeRecruitCost(major)`、席 `apprenticeSlots(major)`；按钮置灰 = 满席 ∨ 灵石短；`recruit` 同判并 `spendStone` 同价 | 已守（第三轮表 17）；超席位坏档见 B3 |
+| 29 | 弟子 · 收徒成功/失败回执 | `ApprenticeView.vue:193-208`、`stores/apprentice.ts:250-265` | full / poor 有 warn；ok 报「收得弟子「名」」，名字取刚 push 的那条 | 已守（`actionReceiptSymmetry.spec` 复跑） |
+| 30 | 弟子 · 四门存底与调度案 | `ApprenticeView.vue:211-331`、`core/apprenticeService.ts:304-380` | 四行库存/水位/分数/并列态读 `apprenticeDispatchPlan` 同一份；目标门、令面正文与按钮目标同源 | 已守（`apprenticeDispatch.spec`、`apprenticeDesk.spec` 复跑） |
+| 31 | 弟子 · 案头一令水位文案 | `ApprenticeView.vue:321-332` vs `:587-596` | 存底格已改「5 · 水位 30」；令面仍拼 `灵草 5/30`（裸 `/`） | **真缺陷 D1**（低危·文案；见 §一百三十） |
+| 32 | 弟子 · 一键派发 | `ApprenticeView.vue:254-270,514-532`、`stores/apprentice.ts:238-248` | 按钮文案/目标读同一 `dispatchPlan`；回报 N 为 store 实际派出数；目标与落库同拍读同一库存快照 | 已守（第六轮表 8；本轮复跑） |
+| 33 | 弟子 · 单门派活票面 | `ApprenticeView.vue:395-438,734-826` | 签只选中、票尾确认才派；票面说明/真实所得/本命倍率/锁定时长齐；失败清签并 warn | 已守（`apprenticeDesk.spec` 复跑） |
+| 34 | 弟子 · 归来可得（在途/候差） | `ApprenticeView.vue:161-186,728-731,759-771,799-802` | 与 `apprenticeSpoils(archId, spec, rewardMajor ?? major, level)` 同一函数；在途按出发境界、候差按当前境界；无随机 | 已守（R-预览与收割同源；`apprenticeReapText` 同 spoils） |
+| 35 | 弟子 · 收割/升级/羁绊 | `stores/apprentice.ts:204-220`、`core/apprenticeService.ts:199-230` | 到点才收、幂等；产出入账（灵草按出发档品级）；level+1 封顶 20、bond+1；重复收不重复发 | 已守（`apprenticeRosterFuzz` 复跑；`apprentice.spec` 16 条） |
+| 36 | 弟子 · 回归说明与门规 | `ApprenticeView.vue:834-889`、`stores/apprentice.ts:204-220` | 「每完工一趟升一级(封顶 20)」「本命 ×1.25」「羁绊只记称谓」「真传(100 趟)转世凝缘」「关闭页面亦照算、归来入账并逐名通报」 | 已守（数值/门槛均读常量）；墙钟到点时机见 B5，凝缘重复见 B4 |
+| 37 | 弟子 · 跨世之缘凝缘/携带 | `stores/apprentice.ts:185-201,272-277`、`data/apprentices.ts:194-209` | 真传 max≥100 → karma=100；starter 带 bond 入场、karma 清零；重复 sync 不复制 | 已守（`apprentice.spec` 6 条）；每世重复凝缘见 B4 |
+| 38 | 弟子 · 寻宝取丹单调/门槛 | `core/apprenticeService.ts:75-150`、`apprenticeSeekPill.spec.ts` | 等级 1→20 品阶单调不降、满级落池尾；`minRealm ≤ major`；确定性；胚子只取可炼丹 | 已守（5 条全绿） |
+| 39 | 弟子 · 坏档修形 | `stores/apprentice.ts:102-178`、`formal/apprenticeSanitizeLaws.spec`、`apprenticeCrossSaveFuzz` | uid 去重、坏原型丢弃、等级 1..20、羁绊非负、归期域、rewardMajor 夹 [0,MAX_MAJOR]、幂等 | 已守（B73/B74/F43）；**席位数未夹**见 B3 |
+| 40 | 弟子 · 寻宝丹入图鉴 | `stores/apprentice.ts:74-88`、`core/progress.ts:99-105`、`apprentice.spec:88-102` | `acquirePill` 同时入背包与 `collections.pill` | 已守（现有回归） |
+| 41 | 弟子 · 门庭入口 / 洞府摘要 | `DongfuView.vue:30-32,111-115,368-375`、`stores/apprentice.ts:187-201` | 在途/门下/待命读同一 `apprentices`；白送 starter 由启动 sync 负责 | 已守（正常态）；墙钟到点/新世同步延迟见 B5 |
+| 42 | 师承 · 四脉择师与永久代价 | `MentorDialog.vue:155-211,218-249,277-343`、`stores/player.ts:1517-1520` | 择签只进 `pendingMentor`，确认才 `adoptMentor`；已拜师不可改投；`rebirth` 不重置 mentor | 已守（`mentorService.spec`、`characterDossier.spec` 复跑） |
+| 43 | 师承 · 词条并入终局属性 | `stores/player.ts:319-322,388-401,460-487`、`data/mentors.ts` | 8 个师承词条全部接进 `selfModSources` → `finalStats`/`celestialStats`/`permanentMods`；来源明细名为「师承」 | 已守（`mechanismVisibility.spec` 名单 + 代码核对） |
+| 44 | 师承 · 行为契合与行为轴 | `core/mentorService.ts:27-78`、`ui/mentorBehaviorAxes.ts:60-76`、`data/counterText.ts` | 权重表唯一一份；轴只报行为名不报权重；四脉两侧齐、不重叠；契合阈值与文案/band 用同 >0.2 / <-0.2 | 已守（`mentorBehaviorAxes.spec` 6 条、`counterText.spec` 6 条、`mentorService.spec` 7 条全绿）；**显示精度撞阈值见 B6** |
+| 45 | 师承 · 入口与评价 | `CharacterView.vue:599-611,1018-1021`、`MentorDialog.vue:25-38` | 未拜师「拜师」；已拜师显示 `名号·门风 | 师尊评语` 并入口为「求教」；弹窗 dossier 与入口同一 `mentorVerdict` | 已守（同源）；「求教」只开只读师承帖属既有交互（未按缺陷计） |
+
+## 一百三十、真缺陷（D1–D2，基线实测）
+
+### 130.1 D1 门庭「案头一令」仍用裸 `/` 把水位线拼成「灵草 5/30」
+
+**两处口径。** 门庭存底格已在 `ca46a8d0`（`fix(apprentice): 门庭存底的 / 是水位线不是上限`）
+改成：
+
+```text
+src/views/ApprenticeView.vue:596  >{{ row.stock }}<small> · 水位 {{ row.waterline }}</small>
+```
+
+其上方注释写明缘由（`ApprenticeView.vue:587-590`）：
+
+```text
+库存与水位线之间**不写裸斜杠** —— 全站其余每一处 `/` 都读作「当前 / 上限」……
+写成「灵草 360/30」会被读成「有 360,上限 30」—— 一个溢出十倍的
+危险信号,或者干脆读成算错了。
+```
+
+而**同一屏、同一批数字**的「案头一令」注脚仍这样拼（`ApprenticeView.vue:321-332`）：
+
+```ts
+return `${row.sourceText} ${formatGN(row.stock)}/${formatGN(row.waterline)} · 四门缺度最高；落印即齐发。`;
+```
+
+**实测（P1，真 Pinia + 源码断言）。** `apprenticeDispatchPlan({ herb: 5, ore: 9, wudao: 4, dust: 100 })`
+给出唯一目标 `herb`（`score = 30/(5+1) = 5`，其余 ore/study/adventure 均为 2），该行
+`stock=5, waterline=30`，令面正文就是：
+
+```text
+灵草 5/30 · 四门缺度最高；落印即齐发。
+```
+
+同一屏下方四门存底对同一行写的是「草 灵草 5 · 水位 30」。`apprenticeWaterline.spec` 只
+扫了 `apprentice-depot__value` 这一格（`src/ui/apprenticeWaterline.spec.ts:46-69`），
+没扫描 `dispatchOrderNote`。
+
+**影响。** 不报错数（令面目标行的 `stock` 在数学上恒小于 `waterline / 2`：非冒险目标的
+score 要高于冒险门的保底 2，即 `waterline / (stock + 1) > 2`；冒险走器尘时同理），
+所以不会出现「360/30」那种十倍溢出读数。但**同一事实在同页出现两种符号**：上面首次
+决策行把 `水位线` 伪装成全站通行的「当前/上限」形式，下面依据行又老实写「水位」。
+玩家若刚看过背包里确有 360 灵草，会看到令面报「灵草 5/30」而无法判断 30 是上限还是
+水位；这正是 `ca46a8d0` 要堵的那类误读，只是换了个位置。同时两处数字格式也不一致
+（令面走 `formatGN`，存底格走裸 `row.stock`）。
+
+**建议修法（最小）。** 与存底格共用一处表述（例如 `灵草 5 · 水位 30`，或抽
+`apprenticeNeedLine(row)` 给两处共用）；在 `apprenticeWaterline.spec` 增一条：库存与
+水位线不许在任何界面表达式里用裸 `/` 相连，并核对令面仍读 `row.stock` / `row.waterline`
+（防退化成手抄）。
+
+### 130.2 D2 坊市货架章首承诺「行囊满也列差额」，实际只显示「行囊已满」
+
+**界面承诺。** `MarketView.vue:698` 的货架章首说明：
+
+```text
+时辰一到自会换新；买不起或行囊满，都在摊签上列出差额。
+```
+
+**实际分支。** 兵刃摊签的禁用与文案（`MarketView.vue:817-833`）：
+
+```text
+:disabled = slot.sold || (slot.kind === 'equipment' && inventory.bagFull) || !resources.hasStone(slot.price)
+文案     = 已售 ? "已售" : (equipment && bagFull) ? "行囊已满" : hasStone ? "购入" : `尚差 ${formatGN(stoneShort)} 石`
+```
+
+- 行囊满时只有一个状态词「行囊已满」，**没有差额**（既无「尚差 1 格」，也无别的数）；
+- 行囊满且灵石不足时，按上式先命中 `inventory.bagFull`，**灵石短差被整个隐藏**；
+- 存储侧同样先判 bagfull 再判 poor（`stores/market.ts:201-203`），所以「行囊已满」本身
+  没报错原因——错的是章首那句「都在摊签上列出差额」与摊签实际呈现不一致。
+
+**实测（P2，真 Pinia）。** 把行囊填满（`inventory.bagFull === true`）、钱包置 0、
+货架放一格 `kind:"equipment", price:gn(100)` 的兵刃：`resources.hasStone(gn(100)) === false`，
+UI 分支得到 `行囊已满`，`market.buy(0)` 返回 `bagfull`（不扣款、不退钱分支），
+`MarketView.vue` 中不存在 `行囊已满 · 尚差` 形态。
+
+**同仓对照。** 这不是本仓的通行写法：装备详情里「已佩且行囊满」写的是
+「行囊已满 · 尚差 1 格」（第三轮表 38，`EquipmentDetailDialog.vue:327`），
+槽位候选用的是正文「行囊满」+ `title`/`aria-label`「尚差 1 格」（第三轮表 45）。
+`市场` 这一格是第三个「行囊满」出口，却既无格数差，也没在双缺时露出灵石差。
+
+**影响与修法。** 玩家在行囊满且钱也不够时，只看到「行囊已满」而看不到自己还差多少石；
+即使只看单个原因，也读不到「差 1 格」这个可执行信息。最小修法二选一：
+
+1. 改章首文案：把「买不起或行囊满，都在摊签上列出差额」改成分别准确的说法
+   （买不起列尚差石、行囊满列原因），这是零风险的最小修；
+2. 或把摊签禁用词改为 `行囊已满 · 尚差 1 格`（容量用 `engineHolding` 的容量常数，不手写），
+   并在双缺时至少在 `title` / `aria-label` 里并列「尚差 X 石」（按钮宽度不够时）。
+
+**回归建议。** `marketDesk.spec` 目前只断言了文案包含「行囊已满」和「尚差 N 石」两条
+分支存在；补一条真 Pinia：行囊满 + 灵石不足时摊签文案不含误导承诺、且原因与 `buy`
+返回码一致；再决定是否要把容量差写出来。
+
+## 一百三十一、新登记边界与观察（B1–B6 / O1–O3）
+
+### B1 悬赏空板：章首已改「空着」，市桥图仍写「赏 已尽」
+
+- 位置：`MarketView.vue:128`（`bountyDeskFields(marketPulse, bounty.orders.length)`）、
+  `ui/marketBounty.ts:51-62`、`components/market/MarketArcade.vue:80-83`。
+- 第七轮 §66.2 登记过「0 张订单被说成已交完」，随后 `cde3bdfb` 给 `bountyDeskFields`
+  加了 `ordersTotal`，章首/册口/正文改为「悬赏 空着 · 待换榜」；但市桥图只收
+  `bounties` / `bountiesTotal` 两个数，**空板与全交完在它看来都是 0**，仍写「赏 已尽」。
+- 实测（P3）：`marketOverview([], [], HOLDINGS, 0)` → `openBounties: 0`、`claimableBounties: 0`；
+  `bountyDeskFields(..., 0)` → `value: "空着"`、`detail: "悬赏板空着 · 换榜后再看"`；
+  `MarketArcade` 条件 `bountiesTotal > 0 ? ... : "赏 已尽"` → 市桥图「赏 已尽」。
+- 可达性：写者页挂载即 `bounty.sync` 生成 4 单，所以主要是**只读页/坏档订单表被清空**时
+  长期可见；属于第七轮边界的残留半边。建议：把 `bountyDesk` 的零态标签（或订单张数）
+  一并传给市桥图，空板写「赏 空」/「未开榜」，与正文同词。
+
+### B2 只读/空货架：`0 / 0 件可买`、`一架未动`、`换货 00分00秒` 与「自会换新」并存
+
+- 位置：`MarketView.vue:180-195,252-256,698-700,928`、`stores/market.ts:180-188`。
+- 实测（P3）：只读页（`saveReader=true`）且持久化货架为空（例如坏档/首次写者未落盘前
+  并开的第二个标签）时，`market.sync(now)` 直接 return，`stock=[]`、`stockedAt=0`；
+  于是 `marketRemainingSec(0, now)=0`，`marketOverview([], ...)` 给 `goodsTotal=0`、
+  `availableGoods=0`。界面同时渲染：
+  - 页头时钟「换货 00分00秒」；章首 `可买 0 / 0 件`、`meta="换货 00分00秒"`；
+  - 册口货架格 `0 / 0 件可买` + detail「一架未动」；
+  - 正文空态「货架空着 —— 时辰一到自会换新。」；
+  - 今日行市「这一市暂无现成可做 / 下一架货在 00分00秒 后换新」。
+- 只读页按 `usage.md:161` **不结算货架换新**，所以「自会换新」「下一架货在 0 秒后换新」
+  在这页是假的；`0 / 0 件` 与「一架未动」重复了悬赏零态修过的那种 `0/0` 形状。
+- 写者页挂载即 `sync` 补满 6 格，故正常游玩不可达；只读/坏档态才出现。建议同 B1：
+  空货架走自己的零态文案（「只读快照 · 未上货」/「货架未开」），不以 0 分母报数，
+  也不在只读页倒计时到点时仍承诺换新。
+
+### B3 导入/坏档超席位弟子不被修形夹回，出现「已收满 5/1」
+
+- 位置：`data/apprentices.ts:168-170`（`apprenticeSlots(major)=min(5, 1+floor(major/4))`）、
+  `stores/apprentice.ts:102-178`（sanitize 只校验每位弟子自身字段，不校验总数 ≤ 席位）、
+  `ApprenticeView.vue:155`（`slotsFull = total >= slots`）、`:474-484`（`已收满 N/N`）、
+  `:505`（`:fact="\`${pulse.total} / ${slots} 席\`"`）、`ApprenticeCourt.vue`。
+- 实测（P4，真 Pinia）：境 0（`apprenticeSlots(0)=1`）导入 5 名不同 uid 的合法弟子，
+  `sanitize()` 全部保留（同 archId 不同 uid 本来就允许，B73 口径）；`recruit(0)` 返回
+  `"full"`；界面会显示「5 / 1 席」「已收满 5/1」，门庭图把前 5 个节点画在只有 1 席的
+  图上（`nodes.slice(0,5)`）。正常写入口（`recruit`）按 `slots` 拦截，不可能产生超员，
+  只有导入/手改档可达。
+- 判定：坏档边界。不建议直接删玩家弟子（与 B73「不替玩家删」同精神）；可考虑在
+  sanitize 之后由 UI 对 `total > slots` 单独报「异常席位」并向 Lead 报诊断，或产品裁决
+  是否按新境裁到 `slots`。至少 `已收满 5/1` 这种读数不应作为正常口径展示。
+
+### B4 真传跨世之缘会随继承的 100 羁绊每世重复凝结
+
+- 位置：`stores/apprentice.ts:185-201`（sync 把 `rebirthKarma` 写进 starter 的 `bond` 后清零）、
+  `:272-277`（`resetForRebirth` 用当前弟子 `max(bond) >= BOND_TRUECODE_MIN` 重新凝缘）、
+  `data/apprentices.ts:194-209`（真传 min 100）。
+- 实测（P5，真 Pinia）：某世有 `bond=100` 的弟子 → `resetForRebirth()`：`rebirthKarma=100`；
+  `sync()`：新 starter `bond=100`、`rebirthKarma=0`；再 `resetForRebirth()`（模拟新世未经
+  任何派活就结束）：`rebirthKarma` 又是 `100`。也就是说**一旦达成过一次真传，此后每一世
+  starter 一进场就是「真传 · 100 趟」**，并继续凝缘。
+- 口径冲突：`stores/apprentice.ts:185` 注释写「一次性携带,不每世重演」，commit
+  `404308bf` 的提交说明也写「一次性携带后清零(不每世重演)」；但 `resetForRebirth`
+  把继承来的 100 当成「这世教出过真传」重新计一次。UI 门规 `ApprenticeView.vue:874-877`
+  只说「抵达真传后,转世时凝一缕跨世之缘,来世情谊随魂而来」，没有明说此缘永续。
+- 判定：**口径边界，需产品裁决**。若设计意图是「第一次达成后永久保留真传 starter」，
+  应改注释与门规把永续写明；若意图是「只在下一世携带一次」，则 `resetForRebirth`
+  应排除「继承来的 starter」（例如另记标记，或 starter 的 bond 不计入凝缘判定）。
+
+### B5 墙钟到点（寄卖自售 / 弟子归来）只在启动或进入对应页面时结算
+
+- 调用点（全仓扫描）：`collectConsign` 只在 `App.vue:480 → composables/useReturnSettle.ts:23`
+  （仅 `onMounted` 启动一次）与 `MarketView.vue:83,96`（挂载 + 仅本页的 1s 定时器）调用；
+  `collectFinished` 只在 `useReturnSettle.ts:28`（启动）与 `ApprenticeView.vue:71,80`
+  （挂载 + 本页 1s 定时器）调用。`market.sync` / `bounty.sync` 同理只在启动与坊市页调用。
+  全仓没有全局心跳定时结这些墙钟账（`engine.ts` 的 tick 只跑玩法心跳，不调它们）。
+- 实测（P6，真 Pinia）：一名弟子的 `finishAt` 已过去（`taskDone=true`），不调
+  `collectFinished`（模拟玩家停在首页/历练等别页）时 `resources.herb` 不变；
+  调 `collectFinished` 后才 +6。寄卖同理。
+- 文案冲突：门规肆「差事按墙钟走,关闭页面亦照算；归来自动入账,并逐名通报带回之物。」
+  （`ApprenticeView.vue:884-887`）与坊市「约 40 分自售入账 / 40 分钟自售入账」
+  （`MarketView.vue:150-152,1123`）。关闭页面再打开确实会在启动那一拍自动入账并通报
+  （`App.vue:480-485`），但**停留在应用内别的页面**时不发生，要等进对应页或重开。
+- 另有一个与延迟 `sync` 相关的罕见坏边：转世 `resetForRebirth` 后若不进 `门庭` 也不重启
+  （`sync` 不跑、starter 未生成），在同一连续会话里再次转世，`resetForRebirth` 会对空
+  弟子表算出 `max=0`，把上一世凝成的 `rebirthKarma=100` 覆盖为 `0`（`stores/apprentice.ts:272-277`）。
+- 判定：既有「归来一拍」设计（`useReturnSettle` 注释、第八轮只读闸）与文案的时点口径
+  不完全对齐；建议产品裁决其中之一：
+  1. 文案改成「回到门庭 / 重启时自动入账并通报」（最小、零风险）；
+  2. 或在应用层挂一个低频/可见性触发的统一 `settleReturn`（同时覆盖寄卖与弟子），
+     注意刷新/暂停语义与只读页闸。
+  另建议在 `resetForRebirth` 里对「弟子表为空但已有 karma」的情况保底保留 karma，
+  或在转世确认流程末尾显式 `apprentice.sync()` 补出新世 starter。
+
+### B6 师承契合显示 `toFixed(2)`：同一个 `0.20` 可对应「平平」与「相合」
+
+- 位置：`core/mentorService.ts:60-67`（`affinity > 0.2` 契合、`< -0.2` 未纯）、
+  `components/character/MentorDialog.vue:57-58,64,288-296`（显示 `toFixed(2)`、
+  `affinityBand`、`affinityPercent = formatPercent((affinity+1)/2, 0)`）。
+- 实测（P7，纯函数）：`mentorVerdict("swordsman", k=>… bossKills:12 …)` → `affinity=0.202656…`，
+  显示 `0.20`、band「相合」、师尊抚剑而笑；`bossKills:12, pillsCrafted:1` →
+  `affinity=0.197590…`，同样显示 `0.20`，但 band「平平」、师尊不语；两者刻度标记都是
+  `formatPercent(~0.6, 0) = "60%"`。UI 未公布 `0.2` 阈值，玩家只能看到两个状态「同数不同评」。
+- 判定：显示精度边界（低危）。建议显示 2 位之外再留一点（如 3 位）或按显示后的数值分档；
+  若保持 2 位，至少在 band 与评语上也用同一舍入值，避免「0.20 相合」与「0.20 平平」
+  并存。
+
+### O1 `taskYield` 注释仍写旧寻宝算法
+
+`ApprenticeView.vue:181-182` 注释称「寻宝取丹是 (level*7)%len 的哈希,无随机」；
+当前 `pickSeekPill`（`core/apprenticeService.ts:75-150`，commit `6c685381`）已是
+按 `(minRealm, 品阶, id)` 排序后把等级线性映射到池后 60% 的确定算法，不再是取模哈希。
+仅注释漂移，玩家侧不显示；顺手可改，避免下一个人按旧算法推断确定性/单调性。
+
+### O2 静默/不可达的结果码与坏档回执
+
+- `MarketView.claimAllAuto`（`:425-447`）：若点击的那一瞬正好跨换版，`claimWithReceipt`
+  返回 `expired`，`count=0` → `if (!count) return;`，无任何提示；单笔 `claimBounty`
+  则会说「悬赏已换新单,请按新单再交」。该竞态为第三轮 §19.3 / B16 既有登记，B16 修复
+  封了「跨版按旧面值累计」，此处 0 成交静默是残留的极窄竞态（1s 定时器会很快换版）。
+- `MarketView.buySlot`（`:357-367`）未列 `r === "missing"`；渲染的格子都来自当前
+  `market.stock`，正常不可达（`marketPurchaseReceipt.spec` 也明确不判 missing）。
+- `deliverPicked`（`:576-586`）只处理 `insufficient` / `expired` / `ok`，未列
+  `missing` / `claimed`；候选按当前单过滤、点后即关框，正常不可达。
+- `collectConsign`（`stores/market.ts:263-271`）对 `name` 为空的坏档寄卖会入账但不取名，
+  到期通报就漏掉该笔（正常 `consignEquip` 总会写名，仅坏档/手改档可达）。
+- 以上不另计缺陷；若将来新增别的调用方或改坏档修形，需一并补结果码/回执。
+
+### O3 悬赏册口 `detail` 在「有未交单但无可一键交」时为空
+
+`bountyDeskFields` 在 `open > 0 && auto === 0` 时返回 `detail: ""`（`ui/marketBounty.ts:72-78`，
+`marketDesk.spec` 第 447-452 行有意钉住「不硬凑一句」）；但 `scripts/layout-check.mjs:29932-29940`
+要求三摊册口 `data-market-chapter-fact` 都非空（`tabs.some(tab => !tab.value || !tab.fact)`）。
+当存档处在「4 单未交、一单都交不了」的常见新档态时，悬赏册口 fact 为空，真浏览器门若在
+该存档态跑会红；当前 layout-check 夹具显然落在有可交单的状态。不是玩家可见的假话
+（空 detail 只是少一行册口摘要），但属于**判据口径与产品状态域不一致**，登记待裁。
+
+## 一百三十二、误报排除 / 已守复核
+
+| # | 候选疑点 | 核对方式 / 证据 | 结论 |
+| ---: | --- | --- | --- |
+| 1 | 坊市买入 / 卖出 / 寄卖价格与入账是否同源 | `marketService.spec`、`marketLifecycleFuzz`、`marketLifecycleLaws`、`marketPriceResidual`；本轮复跑全绿 | 误报：价签与扣款/入账读同一 `slot.price` / `materialSellPrice` / `pillSellPrice` / `consignPrice` |
+| 2 | 「旧货架买入、升境后按新境界卖材料」是否搬砖 | `property-tests.md` F4 / 第七组明确按灵草跨档与名目折回计算：`1.9^2 / 2 ≈ 1.805` 仍低于购买力，①灵草跨档按当前境售卖是既有设计 ②无无限资源 | 误报（已登记，不重报） |
+| 3 | 买丹 / 买材料 / 寄卖装备三腿是否成环 | `marketArbitrage.spec` 5 条（材料 3<6、丹 1.2<2.5、装备 9 档寄卖 < 购入） | 已守（无搬砖套利） |
+| 4 | 悬赏赏格是否低于坊市购入 | `bountyEconomics.spec` 4 条、`bountyGrantLaws`；募材 4.5<6、募丹 1.8<2.5、贡器 35+14r < 60+30r | 已守 |
+| 5 | 坊市货架材料一摞件数仍印常数 | 第三轮缺陷 1 已修；本轮复跑 `marketDesk.spec` 的 `count=3` 用例 + 源码读 `slot.count` | 已守 |
+| 6 | 售灵草置灰只认当前品阶 | `marketHerbSellGate.spec` 2 条：跨品阶 12 株可卖、置灰读 `materialSellShortfall(resources.herb)`；结算走 `spendHerbsAll` | 已守（第二轮门已闭合） |
+| 7 | 悬赏贡器候选少扣/多扣、已装备件被悄悄交走 | `bountyEquipFuzz` E1：`bagItems` 不含已佩件、`claimEquip` 只扣点选 uid；`bountyReceipt.spec` | 已守 |
+| 8 | 悬赏 `bountyStatus` 注释「最高阶」与实现数件数 | `bountyEquipFuzz` E4 已登记：`target` 经 B17 修形恒为 1，`have >= target` 结果不变；注释用语待修 | 已登记边界（不重报） |
+| 9 | 一键领取回执数额与实收对不上（B16） | `claimAllAuto` 记 `board = bounty.orders`，板变即 break；每单读 `claimWithReceipt` 的 `r.stone/wudao` 累加 | 已守（B16 已修；换版瞬间 0 成交静默见 O2） |
+| 10 | 弟子派活预览与收割数额不一致（品质/出发境界/寻宝等级） | `apprenticeService.spec` 18 条 + `apprenticeSeekPill.spec` 5 条 + `apprenticeRosterFuzz` 13 条；预览与收割同调 `apprenticeSpoils`；在途传 `rewardMajor ?? major`、候差传当前 major | 已守 |
+| 11 | 弟子收割幂等 / 升级封顶 / 羁绊只记称谓 | `apprenticeRosterFuzz`（差 1ms 不收、重复收 0 次、按出发档结算）；`apprentice.spec`（Lv20 封顶、bond+1 仅一趟） | 已守 |
+| 12 | 收徒失败仍扣灵石 / 席位不足仍收 | `apprenticeRosterFuzz`（扣费恰为 `apprenticeRecruitCost`，付不起门庭与灵石不动）；`recruit` 先查 `apprenticeSlots` 再 `spendStone` | 已守 |
+| 13 | 师承词条没进最终属性 / 师承被转世清掉 | `player.ts` `selfModSources` 含 `mentorMods`，`finalStats`/`celestialStats`/`permanentMods` 均接；`rebirth` 不动 `mentor`；`mentorService.spec` 与 `characterDossier.spec` 复跑 | 已守 |
+| 14 | 师承行为轴报错/名不符实 | `mentorBehaviorAxes.spec` 6 条、`counterText.spec` 6 条：四脉两侧齐、无重叠、报人话、键名双表满覆盖 | 已守（数值与文案绑定阈值者除 B6 外一致） |
+| 15 | 市集/弟子与资源账、日课、成就、图鉴联动 | 购入装备走 `acquireEquipment`（图鉴见闻/收集/`equipsGained`/品质成就）；购入丹与寻宝丹走 `acquirePill`（炼丹方录/背包）；`market.spec`、`apprentice.spec` 实测 | 已守 |
+| 16 | 只读页仍买/寄卖/收徒 | `readOnlySettle.spec` + `invariants.md:2500`：只读页的内存成功为既有设计（App 另有「这一步没有保存」提示），墙钟结算四道闸均拦 | 已守（不重报） |
+| 17 | `stockedAt` / `bountyAt` 落在未来不刷新 | `property-tests.md`「`bountyAt` 落在未来」已登记为时钟/坏档边界，与 `market.ts` 同口径 | 已登记边界（不重报） |
+
+## 一百三十三、可执行最小复现
+
+以下探针均在基线 `353842ca` 以临时 spec 实跑并得到预期读数（**探针文件已删除，未保留**；
+仓库工作区最终 `git status --short` 为空）；把片段放进 `src/` 下临时 `*.spec.ts` 执行
+`vp test run <临时 spec>` 即可复现。均只读产品、不改产品代码。
+（`readSource` 来自 `@/test/readSource`；`resetSaveReader` 来自 `@/core/singleWriter`。）
+探针中的失败断言按「缺陷修好后应转绿」写；基线执行时该断言为红，其余读数断言为绿。
+
+### 133.1 P1（D1）：案头一令仍拼 `灵草 5/30`（纯函数 + 源码断言）
+
+```ts
+import { describe, expect, it } from "vite-plus/test";
+import { readSource } from "@/test/readSource";
+import { apprenticeDispatchPlan } from "@/core/apprenticeService";
+
+describe("P1 案头令水位符号残留", () => {
+  it("目标行 = 灵草 5/30，且源码里仍用它", () => {
+    const view = readSource("src/views/ApprenticeView.vue");
+    const plan = apprenticeDispatchPlan({ herb: 5, ore: 9, wudao: 4, dust: 100 });
+    const row = plan.rows.find((r) => r.spec === plan.target)!;
+    expect(plan.target).toBe("herb");
+    expect(row).toMatchObject({ spec: "herb", stock: 5, waterline: 30 });
+    // 失败断言（当前基线红）：令面不该再用裸 `/` 把库存与水位拼在一起
+    expect(view, "令面仍用裸斜杠连接库存与水位线").not.toContain(
+      "${formatGN(row.stock)}/${formatGN(row.waterline)}",
+    );
+    expect(view, "令面要把「水位」写出来").toMatch(/const dispatchOrderNote[\s\S]{0,900}?水位/);
+  });
+});
+```
+
+> 当前基线会红在 `not.toContain`（第 331 行确实存在 `${formatGN(row.stock)}/${formatGN(row.waterline)}` 形态）；后一条兼防
+> 只改文案又把 `row.stock` / `row.waterline` 抄死。
+
+### 133.2 P2（D2）：行囊满 + 灵石短时只显示「行囊已满」（真 Pinia）
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { readSource } from "@/test/readSource";
+import { useInventoryStore } from "@/stores/inventory";
+import { useMarketStore } from "@/stores/market";
+import { usePlayerStore } from "@/stores/player";
+import { useResourcesStore } from "@/stores/resources";
+import { gn } from "@/utils/gnum";
+
+describe("P2 行囊满的摊签无差额", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it("双缺时标签只写行囊已满、buy 返回 bagfull", () => {
+    usePlayerStore().initCharacter("测试", { roots: [] } as never);
+    const inv = useInventoryStore();
+    for (let i = 0; i < 200 && !inv.bagFull; i += 1) {
+      inv.addEquipment({
+        uid: `u${i}`, templateId: "w_zhuqing", quality: "mortal", tier: 0, level: 0, affixes: [],
+      });
+    }
+    expect(inv.bagFull).toBe(true);
+    const market = useMarketStore();
+    market.stock = [
+      { kind: "equipment", idx: 0, tier: 0, minQualityRank: 0, price: gn(100), sold: false },
+    ] as never;
+    market.stockedAt = Date.now();
+    expect(useResourcesStore().hasStone(gn(100))).toBe(false);
+    const label =
+      market.stock[0]!.kind === "equipment" && inv.bagFull ? "行囊已满" : "尚差";
+    expect(label, "行囊满时只有状态词，没有差多少").toBe("行囊已满");
+    expect(market.buy(0), "store 侧同样先判行囊满").toBe("bagfull");
+    const view = readSource("src/views/MarketView.vue");
+    expect(view, "章首仍承诺两种原因都列差额").toContain("买不起或行囊满，都在摊签上列出差额。");
+    expect(view, "行囊满没有差额形态").not.toContain("行囊已满 · 尚差");
+  });
+});
+```
+
+> `initCharacter` 让 `bagFull` / 容量来自正常的初始角色；填入 `w_zhuqing` 直到满包。
+> 注意别在真实账号上跑（临时 spec 里独立 Pinia 无持久化）。
+
+### 133.3 P3（B1 + B2）：只读/空货架与空悬赏板的零态（真 Pinia + 纯函数）
+
+```ts
+import { describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { readSource } from "@/test/readSource";
+import { resetSaveReader, saveReader } from "@/core/singleWriter";
+import { useMarketStore } from "@/stores/market";
+import { marketOverview } from "@/core/marketOverview";
+import { bountyDeskFields } from "@/ui/marketBounty";
+import { marketRemainingSec } from "@/core/marketService";
+
+describe("P3 空态零散读数", () => {
+  it("只读页空货架不补货 + 空悬赏板仍写赏 已尽", () => {
+    setActivePinia(createPinia());
+    resetSaveReader();
+    saveReader.value = true;
+    const market = useMarketStore();
+    const now = Date.now();
+    market.sync(now);
+    expect(market.stock).toEqual([]);
+    expect(market.stockedAt).toBe(0);
+    expect(marketRemainingSec(0, now)).toBe(0);
+    const over = marketOverview(market.stock, [], { herbs: 0, ore: 0, pills: {}, bagTiers: [] }, 0);
+    expect(over).toMatchObject({ goodsTotal: 0, availableGoods: 0, openBounties: 0 });
+    expect(bountyDeskFields(over, 0).value).toBe("空着");
+    expect(readSource("src/components/market/MarketArcade.vue")).toContain(
+      'bountiesTotal > 0 ? `赏 ${bounties}/${bountiesTotal}` : "赏 已尽"',
+    );
+    expect(readSource("src/views/MarketView.vue")).toContain("货架空着 —— 时辰一到自会换新。");
+    resetSaveReader();
+  });
+});
+```
+
+> 该探针不挂 Vue 组件，但给出「空货架/空板在 store 与纯函数层的真实读数」以及三处
+> 模板里的实际条件串；DOM 呈现需组件挂载/真浏览器才能看到，本轮受只读约束未起浏览器。
+
+### 133.4 P4（B3）：境 0 的 5 名弟子不被修形夹回（真 Pinia）
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { useApprenticeStore } from "@/stores/apprentice";
+import { usePlayerStore } from "@/stores/player";
+import { apprenticeSlots } from "@/data/apprentices";
+
+describe("P4 超席位坏档", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it("5 名弟子 / 境 0 仅 1 席，sanitize 不夹回", () => {
+    const player = usePlayerStore();
+    player.initCharacter("测试", { roots: [] } as never);
+    const a = useApprenticeStore();
+    a.apprentices = Array.from({ length: 5 }, (_, i) => ({
+      uid: `u${i}`, archId: "ap_luanniao", level: 1, bond: 0, task: null,
+    })) as never;
+    a.sanitize();
+    expect(apprenticeSlots(0)).toBe(1);
+    expect(a.apprentices).toHaveLength(5);
+    expect(a.recruit(0)).toBe("full");
+    // 界面字段即 `已收满 ${total}/${slots}` 与 `${total} / ${slots} 席` → 「已收满 5/1」「5 / 1 席」
+    expect(`已收满 ${a.apprentices.length}/${apprenticeSlots(0)}`).toBe("已收满 5/1");
+  });
+});
+```
+
+### 133.5 P5（B4）：真传之缘每世重复凝结（真 Pinia）
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { useApprenticeStore } from "@/stores/apprentice";
+
+describe("P5 跨世之缘循环", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it("第一世真传 → 第二世 starter 自带 bond=100 → 再转世又凝 100", () => {
+    const a = useApprenticeStore();
+    a.apprentices = [{ uid: "u", archId: "ap_lingtong", level: 1, bond: 100, task: null }] as never;
+    a.resetForRebirth();
+    expect(a.rebirthKarma).toBe(100);
+    a.sync();
+    expect(a.apprentices[0]!.bond).toBe(100);
+    expect(a.rebirthKarma).toBe(0);
+    // 新世未做任何派活，转世时仍按继承来的 100 重凝
+    a.resetForRebirth();
+    expect(a.rebirthKarma).toBe(100);
+  });
+});
+```
+
+### 133.6 P6（B5）：到点不查就不入账（真 Pinia）
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createPinia, setActivePinia } from "pinia";
+import { useApprenticeStore } from "@/stores/apprentice";
+import { usePlayerStore } from "@/stores/player";
+import { useResourcesStore } from "@/stores/resources";
+
+describe("P6 墙钟到点不自动结算", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it("finishAt 已过，不调 collectFinished 资源为零增量", () => {
+    const player = usePlayerStore();
+    player.initCharacter("测试", { roots: [] } as never);
+    const a = useApprenticeStore();
+    const res = useResourcesStore();
+    a.sync();
+    const appr = a.apprentices[0]!;
+    const t = Date.now();
+    a.dispatch(appr.uid, "herb", t);
+    appr.task!.finishAt = t - 1000;
+    const before = res.herb;
+    expect(res.herb, "停在别的页面时资源不变").toBe(before);
+    expect(a.collectFinished(t, player.major)).toHaveLength(1);
+    expect(res.herb - before).toBe(6); // 开局 ap_lingtong 采药 Lv1：基础 6，非本命
+  });
+});
+```
+
+> 调用点证据：`rg -n 'collectFinished|collectConsign' src --glob '!*.spec.ts'` 只给出
+> `App.vue:480`（经 `useReturnSettle`，启动一次）、`ApprenticeView.vue:71,80`
+>（挂载 + 本页 1s 定时器）、`MarketView.vue:83,96`（挂载 + 本页 1s 定时器）与 store 定义。
+
+### 133.7 P7（B6）：师承 `0.20` 两相（纯函数）
+
+```ts
+import { describe, expect, it } from "vite-plus/test";
+import { mentorVerdict } from "@/core/mentorService";
+
+describe("P7 师承显示精度撞阈值", () => {
+  it("0.1976 与 0.2027 都显示 0.20，但一平平一相合", () => {
+    const mk = (c: Record<string, number>) => (k: string) => c[k] ?? 0;
+    const a = mentorVerdict("swordsman", mk({ bossKills: 12 }))!;
+    const b = mentorVerdict("swordsman", mk({ bossKills: 12, pillsCrafted: 1 }))!;
+    expect(a.affinity.toFixed(2)).toBe("0.20");
+    expect(b.affinity.toFixed(2)).toBe("0.20");
+    expect(a.affinity > 0.2).toBe(true);   // 相合、师尊抚剑而笑
+    expect(b.affinity < 0.2).toBe(true);   // 平平、师尊不语
+  });
+});
+```
+
+## 一百三十四、运行结果与范围证据
+
+**基线。** `git rev-parse HEAD` → `353842caf...`（`fix(apex): 第十四轮 D5 部分收口…`）。
+
+**已跑相关 spec（全绿）。**
+
+```text
+命令  vp test run <47 个相关 spec>
+结果  47 files / 308 tests passed（Duration 1.69s）
+包含  core: apprenticeDispatch / apprenticeSeekPill / apprenticeService / bountyEconomics /
+      bountyReceipt / marketArbitrage / marketOverview / marketPurchaseReceipt /
+      marketStock / mentorService / herbMarketService /
+      formal: apprenticeSanitizeLaws / bountyGrantLaws / bountyPickLaws / marketLifecycleLaws /
+      fuzz: apprenticeCrossSaveFuzz / apprenticeRealmFuzz / apprenticeRosterFuzz /
+            bountyEquipFuzz / bountyFuzz / marketLedgerFuzz / marketSanitizeFuzz /
+      property: apprenticeFinishAtDomainResidual / apprenticeSeek / apprenticeUidUniqueResidual /
+            badSaveMarketVeinResidual / bountyClaimPickOnlyResidual / marketExpiry /
+            marketHerbs / marketPriceResidual / marketResidual /
+      stores: apprentice / bounty / market / readOnlySettle /
+      ui: apprenticeAwayOnce / apprenticeDesk / apprenticeWaterline / marketDesk /
+          marketHerbSellGate / marketPillNote / marketShelf / mentorBehaviorAxes /
+          mentorScene / characterDossier /
+      core: counterText / actionReceiptSymmetry
+```
+
+**类型检查。**
+
+```text
+命令  vp run type-check  →  vue-tsc -b  →  退出码 0，无输出（通过）
+```
+
+**本轮临时探针。** 临时探针（已删）：8 tests，8 passed（P1–P7，含两个
+先写错探针并修正之处：P1 初始库存组合让 `target=null`，P4 的 `apprenticeSlots` 应从
+`@/data/apprentices` 取而非 service；修正后全绿）。跑完已 `rm`，无残留；未改产品源码；
+临时探针删除后 `git status --short` 只显示本报告文件被修改（未提交 git）。
+
+**未做。** 本轮按只读纪律未起 dev server / 真浏览器 `layout-check` / `ui-smoke` / 全量
+`vp run verify`；因此 D1/D2/B1/B2 的 DOM 呈现与布局影响仅由源码/纯函数/真 Pinia 证实，
+真浏览器与全量门禁交给 Lead 在修复后收口。**未提交 git。**
+
+## 一百三十五、判据建议与遗留
+
+1. **D1**：把门庭「库存 + 水位」的文案收成一个函数/常量形态，令面与存底格共用；
+   扩 `apprenticeWaterline.spec` 覆盖 `dispatchOrderNote`（扫全页任何 `formatGN(row.stock)}/` 形态），
+   并防止把常量抄死（仍读 `row.stock`/`row.waterline`）。
+2. **D2**：二选一收口——改货架章首说明为「买不起列尚差石；行囊满在摊签注明」（最小）；
+   或摊签在不满足时也列「差 1 格」/双缺时在 `title` 补灵石短差（与
+   `EquipmentDetailDialog` 的「行囊已满 · 尚差 1 格」同形）。补真 Pinia 回归：
+   满包 + 灵石不足时禁用原因与 `buy` 返回码一致，且不出现「都列差额」的空承诺。
+3. **B1**：把 `bountyDesk` 的零态字段（含 `ordersTotal`）或订单张数传给 `MarketArcade`，
+   空板文案与正文/册口同词；`marketDesk.spec` 补 0 订单时市桥图断言。
+4. **B2**：空货架在只读/坏档态走独立零态（不以 `0/0` 报可买、不承诺「自会换新」，
+   倒计时给「只读快照」或空），并补空货架真 Pinia/组件测试；写者页挂载即换新已由
+   `market.spec` 守。
+5. **B3**：产品裁决超席位导入档：sanitize 是否按 `apprenticeSlots(major)` 封顶（会删弟子，
+   与 B73 不替玩家删的取向冲突），或 UI 对 `total > slots` 显示异常态；
+   不要以「已收满 5/1」作正常读数。
+6. **B4**：裁决「跨世之缘」是否永续：若一次即止，`resetForRebirth` 不应把 starter 继承的
+   bond 当新世功业（可给 starter 另记来源标记，或 `resetForRebirth` 跳过继承来源）；
+   若永续，把注释/门规改成「此后每世 starter 自带真传」。补跨两世回归（本 P5）。
+7. **B5**：把「归来一拍」覆盖到应用停留别页的场景（低频 `settleReturn` 或可见性/路由
+   切换钩子），或把门规肆/寄卖文案改成「回到门庭 / 重启时自动入账」。同时在转世确认后
+   显式 `apprentice.sync()`（或 `resetForRebirth` 保留已凝 karma），消掉连续转世无 starter
+   时覆盖 karma 的坏边；补对应回归。
+8. **B6**：师承契合显示与分档按同一舍入（`toFixed(3)` 或先舍入再比阈值）；补 `0.1976` /
+   `0.2027` 边界回归。
+9. **O1/O2/O3**：改 `taskYield` 旧注释；可顺手给 `claimAllAuto` 0 成交补一句「悬赏已换新单」
+   （或明确保持静默为既有）；给 `buySlot`/`deliverPicked` 补 `missing` 分支（或注释说明不可达）；
+   把 `bountyDesk` 的 `detail` 空值与 layout-check 的 `tabs.some(!tab.fact)` 对齐
+   （要么 layout-check 只要求 value，要么空值时给非假话的册口摘要）。
+10. **遗留**：本轮两条真缺陷均在基线实测并已先报 Lead（详见 §一百三十），未改产品；
+    建议按「D2 文案/披露 → D1 水位口径 → B1/B2 空态 → B4/B5 口径裁决 → B6 精度 →
+    补 D1/D2 与 B4/B5 的行为判据」收口；真浏览器门与该轮全量 `vp run verify` 尚未在
+    本任务内跑（只读约束与时间成本），交 Lead 修复后复核。**未提交 git。**

@@ -1,0 +1,33 @@
+/**
+ * 第十五轮审计（市集/师徒）已修项 D1 / D2 / B1 的源判据。
+ */
+import { describe, expect, it } from "vite-plus/test";
+import { readSource } from "@/test/readSource";
+
+describe("D1 令面水位文案与存底格同口径", () => {
+  it("案头一令不再把库存/水位拼成裸斜杠", () => {
+    const view = readSource("src/views/ApprenticeView.vue");
+    expect(view).toContain("${formatGN(row.stock)} · 水位 ${formatGN(row.waterline)}");
+    expect(view, "令面仍用裸斜杠").not.toContain(
+      "${formatGN(row.stock)}/${formatGN(row.waterline)}",
+    );
+  });
+});
+
+describe("D2 市集摊签列出差额", () => {
+  it("行囊满时给出腾位格数，兼报灵石短差", () => {
+    const view = readSource("src/views/MarketView.vue");
+    expect(view).toContain("BAG_CAPACITY");
+    expect(view).toContain("行囊已满 · 尚差 ${bagShort()} 格");
+    expect(view).toContain("行囊已满 · 尚差 ${formatGN(stoneShort(slot.price))} 石");
+    expect(view).toContain("function bagShort(): number");
+  });
+});
+
+describe("B1 悬赏空板与章首同词", () => {
+  it("市桥图说写「赏 空着」，不再写「赏 已尽」", () => {
+    const src = readSource("src/components/market/MarketArcade.vue");
+    expect(src).toContain('"赏 空着"');
+    expect(src).not.toContain('"赏 已尽"');
+  });
+});

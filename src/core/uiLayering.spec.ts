@@ -2443,7 +2443,7 @@ describe("界面分层 · 浮层只有一个出处", () => {
     expect(market?.src, "装备买入行囊满要置灰(bagFull)").toContain(
       "slot.kind === 'equipment' && inventory.bagFull",
     );
-    expect(market?.src, "置灰时要就地改口「行囊已满」").toContain('"行囊已满"');
+    expect(market?.src, "置灰时要就地改口「行囊已满」").toContain("行囊已满 · 尚差");
   });
 
   it("炼丹灵石不足列「尚差 N 石」 —— 与灵草臂同族,不许只报需求值", () => {

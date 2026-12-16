@@ -328,7 +328,7 @@ const dispatchOrderNote = computed(() => {
   if (row.resource === null) {
     return `「${row.name}」走灵石兜底,不耗库存；落印即齐发。`;
   }
-  return `${row.sourceText} ${formatGN(row.stock)}/${formatGN(row.waterline)} · 四门缺度最高；落印即齐发。`;
+  return `${row.sourceText} ${formatGN(row.stock)} · 水位 ${formatGN(row.waterline)} · 四门缺度最高；落印即齐发。`;
 });
 const dispatchActionLabel = computed(() => {
   if (pulse.value.total === 0) return "待收徒";

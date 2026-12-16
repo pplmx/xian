@@ -65,7 +65,7 @@ import MarketChapterRail from "@/components/market/MarketChapterRail.vue";
 import { useRouteTab } from "@/composables/useRouteTab";
 import { MARKET_CHAPTERS } from "@/ui/navigation";
 import { clampPercent } from "@/utils/unitRatio";
-import { SECS_PER_HOUR } from "@/data/constants";
+import { BAG_CAPACITY, SECS_PER_HOUR } from "@/data/constants";
 
 const market = useMarketStore();
 const bounty = useBountyStore();
@@ -367,6 +367,10 @@ function buySlot(idx: number): void {
 /** 购入短差:买得起念全价,付不起换口「尚差 X 石」 */
 function stoneShort(cost: GNum): number {
   return Math.max(0, toNum(cost) - toNum(resources.spiritStone));
+}
+/** 行囊满时还要腾几格（正常满包为 1；导入超载档按实际超出算） */
+function bagShort(): number {
+  return Math.max(1, inventory.items.length - BAG_CAPACITY + 1);
 }
 function consign(uid: string): void {
   const item = inventory.bagItems.find((it) => it.uid === uid);
@@ -825,7 +829,9 @@ function bountyReady(o: BountySlot): boolean {
                   slot.sold
                     ? "已售"
                     : slot.kind === "equipment" && inventory.bagFull
-                      ? "行囊已满"
+                      ? resources.hasStone(slot.price)
+                        ? `行囊已满 · 尚差 ${bagShort()} 格`
+                        : `行囊已满 · 尚差 ${formatGN(stoneShort(slot.price))} 石`
                       : resources.hasStone(slot.price)
                         ? "购入"
                         : `尚差 ${formatGN(stoneShort(slot.price))} 石`

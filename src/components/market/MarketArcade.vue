@@ -78,9 +78,10 @@
       <!--
         赏摊的「总数」是**未交单数**（core/marketOverview），四单全交后归零。
         照旧拼 N/M 会印出「赏 0/0」——与正文「本期已交完」打架，故零态换口。
+        空板与章首「悬赏 空着 · 待换榜」同词（B1），不再说「已尽」。
       -->
       <span class="tabular">{{
-        bountiesTotal > 0 ? `赏 ${bounties}/${bountiesTotal}` : "赏 已尽"
+        bountiesTotal > 0 ? `赏 ${bounties}/${bountiesTotal}` : "赏 空着"
       }}</span>
       <span class="tabular">寄 {{ consign }}/{{ consignSlots }}</span>
     </span>
