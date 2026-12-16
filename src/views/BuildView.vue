@@ -18,7 +18,7 @@
           <template v-else>
             <span>道途未成</span>
             <span>最近 {{ closest.style.name }}</span>
-            <span>尚差 {{ formatPercent(closestGap, 0) }}</span>
+            <span>尚差 {{ buildGapPercent(closestGap) }}</span>
           </template>
         </p>
       </template>
@@ -453,6 +453,7 @@ import { applyLoadout, captureLoadout, deleteLoadout } from "@/core/loadoutServi
 import { useLoadoutsStore, MAX_LOADOUTS } from "@/stores/loadouts";
 import { clipName } from "@/utils/nameLimit";
 import { cnNumber, formatPercent } from "@/utils/format";
+import { buildGapPercent } from "@/ui/buildGapText";
 import { firstNewVisibleIndex, listWindow, nextListLimit } from "@/core/listRender";
 import { buildCoreGaps, buildStageMeter } from "@/ui/buildDesk";
 import { STAT_NAMES } from "@/data/statNames";
@@ -509,7 +510,7 @@ const stageGapText = computed(() => {
    */
   if (stageMeter.value.gap <= 0) return "已至大成，此路不再有新的识别门槛。";
   const next = aff >= STYLE_MATURE_AFFINITY ? "大成" : "成形";
-  return `距${next}还差 ${formatPercent(stageMeter.value.gap, 0)} 契合。`;
+  return `距${next}还差 ${buildGapPercent(stageMeter.value.gap)} 契合。`;
 });
 
 const powerRating = computed(() => ratePower(player.finalStats));

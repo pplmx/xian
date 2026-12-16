@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
 import { ARTIFACTS } from "@/data/artifacts";
+import { buildGapPercent } from "@/ui/buildGapText";
 import { artifactBeatIsRedundant, artifactBeatText } from "@/ui/artifactBeat";
 
 describe("D1 法宝节拍不重复、图鉴不偷省", () => {
@@ -93,6 +94,19 @@ describe("D5 成路于来源补齐", () => {
       "player.fateMods",
     ]) {
       expect(src, `buildSources 漏来源：${needle}`).toContain(needle);
+    }
+  });
+});
+
+describe("第十六轮边界 B1 契合缺口不显示 0%", () => {
+  it("正缺口不足 1% 时给一位小数或 <0.1%，不写尚差 0%", () => {
+    expect(buildGapPercent(0)).toBe("0%");
+    expect(buildGapPercent(0.25)).toBe("25%");
+    expect(buildGapPercent(0.004)).toBe("0.4%");
+    expect(buildGapPercent(0.0004)).toBe("<0.1%");
+    for (const file of ["src/views/BuildView.vue", "src/components/build/BuildDiscovery.vue"]) {
+      const src = readSource(file);
+      expect(src).toContain("buildGapPercent(");
     }
   });
 });

@@ -36,7 +36,7 @@
       <p>
         <span>{{ hasTrace ? "距雏形" : "下一步" }}</span>
         <strong :class="{ tabular: hasTrace }">{{
-          hasTrace ? formatPercent(closestGap, 0) : "先取一枚"
+          hasTrace ? buildGapPercent(closestGap) : "先取一枚"
         }}</strong>
       </p>
     </div>
@@ -149,6 +149,7 @@ import {
 } from "@/core/buildDetect";
 import { STAT_NAMES } from "@/data/statNames";
 import { cnNumber, formatPercent } from "@/utils/format";
+import { buildGapPercent } from "@/ui/buildGapText";
 import LedgerHeader from "@/components/common/LedgerHeader.vue";
 import ProgressBar from "@/components/common/ProgressBar.vue";
 
@@ -173,7 +174,7 @@ const closestGap = computed(() => Math.max(0, STYLE_EMERGENCE_AFFINITY - closest
  * 那时已经跨过 25%，而这句话还在说「跨过便会成路」。
  * 与首页道途卡那个「进度 100% 还说继续寻找」是同一个形状。
  */
-const closestGapText = computed(() => `${formatPercent(closestGap.value, 0)} 契合`);
+const closestGapText = computed(() => `${buildGapPercent(closestGap.value)} 契合`);
 
 function rowGap(row: BuildAffinityRow): number {
   return Math.max(0, STYLE_EMERGENCE_AFFINITY - row.affinity);
@@ -181,7 +182,7 @@ function rowGap(row: BuildAffinityRow): number {
 
 function rowGapText(row: BuildAffinityRow): string {
   const gap = rowGap(row);
-  return gap > 0 ? `尚差 ${formatPercent(gap, 0)}` : "可被识别为雏形";
+  return gap > 0 ? `尚差 ${buildGapPercent(gap)}` : "可被识别为雏形";
 }
 
 function rowProgress(row: BuildAffinityRow): number {

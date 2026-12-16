@@ -8532,3 +8532,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   功法悟道分支（「悟道·X」）、称号（「称号·X」）、师承（「师承·X」）、灵兽
   （`COMPANION_SYSTEM.modsOf`，名「灵兽·X」）、命盘（`player.fateMods`，名「命盘」）。
 - `audit16Residual.spec` 补六类来源源判据。
+
+## 第九十三批：契合缺口不显示「0%」（第十六轮边界 B1）
+
+- 旧：`BuildView` 的「尚差 N%」、`stageGapText` 的「距成形还差 N%」与
+  `BuildDiscovery` 的 rowGap/closestGap 都用 `formatPercent(gap, 0)`；正缺口小于
+  0.5% 时显示成「尚差 0%」「距成形还差 0%」。
+- 修复：新增 `ui/buildGapText.buildGapPercent` —— 正缺口先看整数百分比，为 0% 时改给
+  一位小数；仍舍入成 0% 的写「<0.1%」；这三处都改走它。
+- `audit16Residual.spec` 补 0 / 25% / 0.4% / <0.1% 与两文件源判据。
