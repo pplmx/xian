@@ -253,7 +253,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { usePlayerStore } from "@/stores/player";
 import { useQuestsStore } from "@/stores/quests";
-import { mentorChoices, mentorVerdict } from "@/core/mentorService";
+import { mentorAffinityBand, mentorChoices, mentorVerdict } from "@/core/mentorService";
 import { mentorHint } from "@/core/fortuneChain";
 import { modsPills, modsText } from "@/data/statNames";
 import type { MentorDef, MentorId } from "@/data/mentors";
@@ -285,12 +285,7 @@ const pendingMentor = computed(
 );
 const mentorSeal = computed(() => mentorVer.value?.mentor?.name.slice(0, 1) ?? "");
 
-const affinityBand = computed(() => {
-  const affinity = mentorVer.value?.affinity ?? 0;
-  if (affinity > 0.2) return "相合";
-  if (affinity < -0.2) return "相悖";
-  return "平平";
-});
+const affinityBand = computed(() => mentorAffinityBand(mentorVer.value?.affinity ?? 0));
 const affinityPercent = computed(() => {
   const affinity = mentorVer.value?.affinity ?? 0;
   return formatPercent((affinity + 1) / 2, 0);

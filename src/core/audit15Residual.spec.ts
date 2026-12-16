@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import { readSource } from "@/test/readSource";
+import { mentorAffinityBand } from "./mentorService";
 
 describe("D1 令面水位文案与存底格同口径", () => {
   it("案头一令不再把库存/水位拼成裸斜杠", () => {
@@ -29,5 +30,22 @@ describe("B1 悬赏空板与章首同词", () => {
     const src = readSource("src/components/market/MarketArcade.vue");
     expect(src).toContain('"赏 空着"');
     expect(src).not.toContain('"赏 已尽"');
+  });
+});
+
+describe("B6 师承契合显示与档位同源", () => {
+  it("0.2027 / 0.1976 都显示 0.20 且同为「平平」；越显示阈值才判相合", () => {
+    expect(mentorAffinityBand(0.2027)).toBe("平平");
+    expect(mentorAffinityBand(0.1976)).toBe("平平");
+    expect(mentorAffinityBand(0.205)).toBe("相合");
+    expect(mentorAffinityBand(-0.2027)).toBe("平平");
+    expect(mentorAffinityBand(-0.206)).toBe("相悖");
+  });
+
+  it("MentorDialog 与 mentorVerdict 共用同一档位函数", () => {
+    const dialog = readSource("src/components/character/MentorDialog.vue");
+    expect(dialog).toContain("mentorAffinityBand(mentorVer.value?.affinity ?? 0)");
+    const svc = readSource("src/core/mentorService.ts");
+    expect(svc).toContain("const band = mentorAffinityBand(affinity)");
   });
 });

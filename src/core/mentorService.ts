@@ -39,6 +39,20 @@ export const MENTOR_WEIGHTS: Record<MentorId, Partial<Record<string, number>>> =
  * `STATEFUL_CORE` 名单点名要求只许减),代价是「测这个叙事函数要先建一整套 Pinia」,
  * 而这函数本身跟状态没关系 —— 给它计数器就能算。
  */
+export type MentorAffinityBand = "相合" | "平平" | "相悖";
+
+/**
+ * 行为契合的档位 —— 与界面显示到两位小数的那一个数同源（B6）。
+ * 0.2027 与 0.1976 都显示「0.20」；若按未舍入值判档，会同屏出现
+ * 「0.20 相合」与「0.20 平平」。故先舍入到显示精度，再判 > 0.2 / < -0.2。
+ */
+export function mentorAffinityBand(affinity: number): MentorAffinityBand {
+  const shown = Math.round(affinity * 100) / 100;
+  if (shown > 0.2) return "相合";
+  if (shown < -0.2) return "相悖";
+  return "平平";
+}
+
 export function mentorVerdict(
   mentorId: MentorId | null,
   counter: (key: string) => number,
@@ -61,9 +75,10 @@ export function mentorVerdict(
   const affinity = Math.max(-1, Math.min(1, raw));
 
   let line: string;
-  if (affinity > 0.2) {
+  const band = mentorAffinityBand(affinity);
+  if (band === "相合") {
     line = def.narrative.aligned;
-  } else if (affinity < -0.2) {
+  } else if (band === "相悖") {
     line = def.narrative.unaligned;
   } else {
     line = "师尊不语,只是静静看着你。";

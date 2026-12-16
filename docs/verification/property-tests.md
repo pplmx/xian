@@ -8478,3 +8478,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B1 悬赏空板**：`MarketArcade` 空板文案由「赏 已尽」改为「赏 空着」，与章首
   「悬赏 空着 · 待换榜」同词。
 - `audit15Residual.spec`（3 条）守源判据。
+
+## 第八十八批：师承契合显示与档位同源（第十五轮 B6）
+
+- 旧：`MentorDialog` 显示 `toFixed(2)`，档位与 `mentorVerdict` 文案却按未舍入值判 `> 0.2 / < -0.2`，
+  0.2027 与 0.1976 同显「0.20」却一「相合」一「平平」。
+- 修复：`mentorService` 新增 `mentorAffinityBand`，先舍入到两位小数（界面精度）再判档；
+  `mentorVerdict` 与 `MentorDialog` 共用它，显示、档位与师尊评价同源。
+- `audit15Residual.spec` 补边界值与源判据（0.2027/0.1976 均平平，0.205 相合，-0.206 相悖）。
