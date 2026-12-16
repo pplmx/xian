@@ -8524,3 +8524,11 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   的槽位不许把当前装备剥下来」，故保留 `applyLoadout` 的只补不脱；改在构筑快照
   工具条写明「旧快照缺的装备槽不会剥下当前已穿」，消除「整套还原」的误读。
 - `audit16Residual.spec` 补 D4 源判据 + D9「只补不脱」文案与守卫判据。
+
+## 第九十二批：成路于来源补齐（第十六轮 D5）
+
+- `buildSources` 原先只扫功法 base/perLevel、法宝被动、天赋；只靠装备核心词条成路时
+  「成路于」返回空。现补：装备（逐件 `resolveEquipStats(item).mods`，名「装备·X」）、
+  功法悟道分支（「悟道·X」）、称号（「称号·X」）、师承（「师承·X」）、灵兽
+  （`COMPANION_SYSTEM.modsOf`，名「灵兽·X」）、命盘（`player.fateMods`，名「命盘」）。
+- `audit16Residual.spec` 补六类来源源判据。

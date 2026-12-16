@@ -3,8 +3,15 @@
  */
 import type { AnyStatKey, StatMods } from "@/types";
 import { artifactDef } from "@/data/artifacts";
+import { equipmentTemplate } from "@/data/equipment";
 import { gongfaDef } from "@/data/gongfa";
+import { gongfaBranchDef } from "@/data/gongfaBranches";
+import { mentorDef } from "@/data/mentors";
+import { petDef } from "@/data/pets";
 import { talentDef } from "@/data/talents";
+import { titleDef } from "@/data/titles";
+import { resolveEquipStats } from "./equipGen";
+import { COMPANION_SYSTEM } from "./engineWorld";
 import { useCultivationStore } from "@/stores/cultivation";
 import { useInventoryStore } from "@/stores/inventory";
 import { usePlayerStore } from "@/stores/player";
@@ -218,5 +225,25 @@ export function buildSources(style: BuildStyleDef): string[] {
     const def = talentDef(id);
     if (def && hasCore(def.mods)) names.push(`天赋·${def.name}`);
   }
+  // 以下来源（D5）：只靠装备/悟道分支/称号/师承/灵兽/命盘成路时，成路于也要报得出
+  for (const item of inventory.equippedItems) {
+    if (hasCore(resolveEquipStats(item).mods)) {
+      names.push(`装备·${equipmentTemplate(item.templateId)?.name ?? "装备"}`);
+    }
+  }
+  for (const [gid, bid] of Object.entries(cultivation.gongfaBranch)) {
+    const branch = gongfaBranchDef(bid);
+    const gf = gongfaDef(gid);
+    if (branch && gf && hasCore(branch.mods)) names.push(`悟道·${gf.name}`);
+  }
+  const title = player.titleId ? titleDef(player.titleId) : undefined;
+  if (title && hasCore(title.mods)) names.push(`称号·${title.name}`);
+  const mentor = player.mentor ? mentorDef(player.mentor) : undefined;
+  if (mentor && hasCore(mentor.mods)) names.push(`师承·${mentor.name}`);
+  const pet = player.petId ? petDef(player.petId) : undefined;
+  if (pet && player.petId && hasCore(COMPANION_SYSTEM.modsOf(player.petId))) {
+    names.push(`灵兽·${pet.name}`);
+  }
+  if (hasCore(player.fateMods)) names.push("命盘");
   return names;
 }

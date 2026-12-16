@@ -80,3 +80,19 @@ describe("D4/D9 旧筑对照基准与换装卸空槽", () => {
     expect(src, "D9 已裁决：只补不脱是跨世旧快照的刻意守卫").not.toContain("wantedSlots.has(slot)");
   });
 });
+
+describe("D5 成路于来源补齐", () => {
+  it("装备/悟道分支/称号/师承/灵兽/命盘都进 buildSources", () => {
+    const src = readSource("src/core/buildDetect.ts");
+    for (const needle of [
+      "resolveEquipStats(item).mods",
+      "gongfaBranchDef(bid)",
+      "titleDef(player.titleId)",
+      "mentorDef(player.mentor)",
+      "COMPANION_SYSTEM.modsOf(player.petId)",
+      "player.fateMods",
+    ]) {
+      expect(src, `buildSources 漏来源：${needle}`).toContain(needle);
+    }
+  });
+});
