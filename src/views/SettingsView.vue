@@ -686,7 +686,7 @@ const saveSnapshot = computed(() => {
   const lives = player.reincarnation.count;
   const fruit = player.reincarnation.daoFruit;
   return {
-    lifeText: lives > 0 ? `第 ${lives} 世` : "初世",
+    lifeText: `第 ${lives + 1} 世`,
     realmText: player.realmName,
     fruitText: fruit > 0 ? `${formatNum(fruit)} 枚` : "尚无",
   };

@@ -616,9 +616,10 @@ const petBookOpen = ref(false);
 const titleBookBodyId = "name-beast-title-book-body";
 const petBookBodyId = "name-beast-pet-book-body";
 /** 账行上那一句读法 —— 章首已经报过计数,这里只讲怎么读,不再复述比数 */
-const titleBookHint = computed(
-  () => `共 ${titleRows.value.length} 顶 · 首行是佩印 · 未得的照写来路`,
-);
+const titleBookHint = computed(() => {
+  const head = wornTitle.value ? "首行是佩印" : ownedCount.value > 0 ? "已得置顶" : "首条是未得";
+  return `共 ${titleRows.value.length} 顶 · ${head} · 未得的照写来路`;
+});
 const petBookHint = computed(() => `相伴置顶 · 按命途聚 · 品阶降序`);
 
 /*

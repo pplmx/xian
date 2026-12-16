@@ -79,6 +79,9 @@ const DAO_EPITHETS: Record<string, string> = {
   zhenyue: "镇岳",
 };
 
+/** 判读风险取向所需的最少击杀+历练次数 —— 一两次行动不足以写成性情 */
+export const MIN_RISK_SAMPLES = 5;
+
 export function buildIdentity(): CultivatorIdentity {
   const player = usePlayerStore();
   const quests = useQuestsStore();
@@ -110,12 +113,18 @@ export function buildIdentity(): CultivatorIdentity {
   if (build) adjectives.push(build.style.name.replace("流", ""));
   if (mentor) adjectives.push(mentor.name);
   if (build?.secondary) adjectives.push(`${build.secondary.style.name.replace("流", "")}辅`);
-  // 风险倾向:以击杀/突破占比推断(攻坚型 vs 稳扎型)
+  // 风险倾向:只认击杀与历练两类行迹，样本够且历练非零才判
+  // （一次行动不算性情；破境次数不参与，0/0 时也不能判 gamble）
   const kills = quests.counter("kills");
   const explores = quests.counter("explores");
   const breakthroughs = quests.counter("breakthroughs");
+  const riskSamples = kills + explores;
   const riskBias: "gamble" | "steady" | null =
-    kills + explores + breakthroughs > 0 ? (kills >= explores * 2 ? "gamble" : "steady") : null;
+    riskSamples < MIN_RISK_SAMPLES
+      ? null
+      : explores > 0 && kills >= explores * 2
+        ? "gamble"
+        : "steady";
 
   // ---- 称谓 ----
   const daoKey = endgame.daoPath;

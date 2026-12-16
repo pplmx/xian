@@ -131,8 +131,8 @@ export const CELESTIAL_CHAPTERS = [
   {
     id: "dao",
     label: "道途",
-    description: "七道择一与本世道途",
-    keywords: ["道途", "七道", "选道", "天道"],
+    description: "诸道择一与本世道途",
+    keywords: ["道途", "诸道", "选道", "天道"],
   },
   {
     id: "exped",
@@ -399,12 +399,12 @@ export const NAVIGATION_SECTIONS: readonly NavigationSection[] = [
     },
     {
       name: "legacy",
-      label: "轮回录",
-      shortLabel: "轮回",
+      label: "三生录",
+      shortLabel: "三生",
       description: "历世、道果与遗产",
       icon: "watch",
       to: "/legacy",
-      keywords: ["转世", "轮回", "道果", "宿慧", "前世", "历世"],
+      keywords: ["转世", "轮回", "道果", "宿慧", "前世", "历世", "轮回录", "修仙录"],
       chapters: LEGACY_CHAPTERS,
     },
     {

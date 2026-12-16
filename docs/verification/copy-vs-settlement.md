@@ -10046,3 +10046,499 @@ describe("P13 坏档 loadouts 可超过 MAX_LOADOUTS，卷首报 7 / 6", () => {
     建议按「D1 节拍单源 → D2 淬养账 → D4 对照基准 → D9 空槽裁决 → D3/D5/D6/D7/D8
     文案 → B1–B5 边界」收口；真浏览器门与该轮全量 `vp run verify` 尚未在本任务内跑
     （只读约束与时间成本），交 Lead 修复后复核。**未提交 git。**
+
+# 第十七轮：人物 / 名号 / 图鉴 / 建号 / 欢迎 / 导航展示层同源审计（基线 HEAD `293fc931`）
+
+## 一百四十五、结论摘要（第十七轮 · 人物 / 名号 / 图鉴 / 建号 / 欢迎 / 导航）
+
+本轮只读审计：未改产品源码，未提交 git；唯一仓库改动是本文件。所有 `file:line` 按基线
+HEAD `293fc931`（`fix(layout-check): 法宝欠料账/画像灵兽/行年续开三处夹具与量法收口`）。
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead，未改产品） | 7 | D1 修行画像 riskBias 一次行动即定论且破境被判「惯以险求胜」；D2 藏珍 4 个 custom 未达成却报「全谱已成」；D3 名号谱开谱提示恒写「首行是佩印」；D4 `/legacy` 一页三名（修仙录 / 轮回录 / 三生录）且搜不到；D5「流派」在人物页与画像弹窗两处不同源；D6 返回按钮写「← 人物」却按历史退回任意来路；D7 导航/目标文案写死「七道」，`DAO_PATHS` 实为 8 条 |
+| 新登记边界 / 待裁决 | 3 | B1 画像机缘（≤3）/悟道分支（≤2）静默截断；B2 重置确认「已历世数」比全站当前世号少 1；B3 名号/灵兽双契总览 `dot` 为「未集齐」常亮、无读屏文案 |
+| 误报排除 / 已守复核 | 11 类 | 底栏五签命名、RealmCodex 已渡+脚下+尚余自洽、29 顶名号/44 只灵兽/16 路方向、建号字数硬编码（既有 B10）、入山契勾选门与草稿校验、CreateView 重复点击/额度禁用、Welcome 导入回执与转场定时器、routeAdmit 准入、useRouteTab 离场保护、`titleEntryState` 已先守 owned（既有 66.3 已修）、导航 signals 三处同源 |
+
+六条真缺陷的共同形状：**界面上的一个名称 / 结论，与它背后的数据源或另一处同名读数对不上**。
+
+```text
+D1 画像说「一次偶然不写成性情」，riskBias 只看总和 >0，破境一次即写成「惯以险求胜」
+D2 藏珍「全谱已成」只问 nearest(target!==null) 是否为空，4 枚 custom 未达成也算已成
+D3 名号谱说「首行是佩印」，而 titleRows 排序只把 worn 置顶，无 worn 时首行是首枚「未获得」
+D4 同一册在玄枢图叫轮回录、人物页叫修仙录、页题叫三生录，寻册只认轮回录
+D5「流派」一处读 finalStats（含 buff/天时），一处读 permanentMods（不含），同屏两个答案
+D6 按钮标签指明目的地「人物」，goBack 却优先 history.back() 回到任意来处
+D7 玄枢图分册描述与首页目标 hint 写「七道」，数据 DAO_PATHS 是 8 条
+```
+
+## 一百四十六、口径与覆盖
+
+```text
+任务        第十七轮 UI 同源审计：人物 / 名号 / 图鉴 / 建号 / 欢迎 / 导航
+人物        CharacterView.vue、IdentityDialog.vue、characterDesk.ts、characterDossier.spec
+            core/identityService.ts、stores/player.ts（finalStats / permanentMods / sanitize）
+            ui/companionTime.ts、ui/elementGains.ts、ui/reincarnationDesk.ts
+名号        TitlesView.vue、NameBeastSwitch.vue、ui/titlesDesk.ts
+            core/titleProgress.ts、core/achievementProgress.ts、data/{titles,pets,achievements}
+图鉴        CollectionView.vue、CollectionCabinet.vue、AchievementEntry.vue、ui/collectionDesk.ts
+            core/collectionProgress.ts、ui/codex.ts、stores/quests.ts（新得/时刻/清账）
+建号/欢迎   WelcomeView.vue、CreateView.vue、OpeningPact.vue、openingDesk.spec 等
+            router/guard.ts、stores/game.ts（createProfile / createRerolls / sanitize）
+导航        BottomNavigation.vue、DesktopSpine.vue、NavigationAtlas.vue
+            ui/navigation.ts、ui/atlas.ts、ui/folioArrival.ts、ui/folioMasthead.spec
+            router/goBack.ts、composables/{useNavigationSignals,useRouteTab}.ts
+            ui/identityScene.spec、ui/openingStepCount.spec、ui/openingConsentGate.spec
+```
+
+## 一百四十七、审计表
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 人物页总案：战力权重 / 占战力比 / 灵根 / 寿元 / 资质地板 | `CharacterView.vue:69-277,809-863`；`player.ts` finalStats/lifespanMax | 三围、权重与占比同读 `POWER_WEIGHTS` 与 `mulN`；寿元余数 = `lifespanMax - age`，raw realm lifespan 不参与；地板读 `aptitudeFloorBrief` 同一函数 | 已守（`characterDossier.spec` / `characterDesk.spec` 复跑） |
+| 2 | 人物页行藏四组与来源明细 | `CharacterView.vue:282-520,893-996`；`ui/characterDesk.ts:64-215` | 四组键覆盖 `STAT_NAMES`，值与 `isSoftCapped` / `breakdown` 读 finalStats；空组不上账，全册与来源弹窗同源 | 已守 |
+| 3 | 人物页卷末九行目录 / 入口计数 | `CharacterView.vue:527-693,1009-1010` | 九行；藏珍行用 `achievementCounts` + `collectionProgressOverviewFromCodex`，与藏珍页同一份九册 | 已守 |
+| 4 | 修行画像：称谓 / 根因 / 机缘 / 灵兽 / 三数 / 道龄 | `IdentityDialog.vue:1-160,195-270`；`identityService.ts` | 四根因、机缘事件原文、灵兽姓名性格、三数读 `quests.counter`、道龄读 `game.totalPlaySec`；但风险判词见 #5 | **D1**（风险判词）、**B1**（机缘/悟道截断） |
+| 5 | 风险倾向 `riskBias` 判定 | `identityService.ts:113-118`；`IdentityDialog.vue:248-260` | 界面 hint「不把一次偶然写成性情」；实现 `sum>0 ? (kills >= explores*2 ? gamble : steady) : null`。仅 `breakthroughs=1` → `0>=0` → gamble，判词「杀伐多于历练」；仅 `kills=1` 同样成「惯以险求胜」 | **真缺陷 D1** |
+| 6 | 修行画像「流派」根因 | `identityService.ts:107-108`；`CharacterView.vue:998` | 人物页流派读 `finalStats.mods`（含丹药/天时/在身之卦），画像读 `permanentMods`（排除瞬态）；给 `buff_pofu` 后人物页「背水流」而画像「未定」 | **真缺陷 D5**（同名两口径） |
+| 7 | 修行画像机缘 / 悟道根因上限 | `identityService.ts:26,91,100-104` | 机缘 `.slice(0,3)`、悟道 `.slice(0,2)`，界面只说「取过的路，留下印记」不提示仅列前几条；>3 个 take 后第 4 条及以后消失 | **边界 B1** |
+| 8 | 名号页双契总览当前 / 刻度 / 进度 | `TitlesView.vue:706-716,806-838`；`ui/titlesDesk.ts:41-50` | 计数读 `quests.titlesOwned` / `collections.pet`，`nameBeastMeter` 夹取、全收才 complete；进度条刻度与徽标同源 | 已守 |
+| 9 | 名号/灵兽行态与佩戴/唤伴 | `ui/titlesDesk.ts:74-115`；`TitlesView.vue:645-668,705-720,755-790` | `titleEntryState` 已先守 owned（与前轮 66.3 不同，现已修）；`petEntryState` 同顺序；按钮只给 owned 行，操作后重置分页并回焦 | 已守 |
+| 10 | 名号谱开谱提示 | `TitlesView.vue:619-621,644-658` | 提示恒为「共 N 顶 · 首行是佩印 · 未得的照写来路」；`titleRows` 按 `worn` 再 `owned` 排序，新档 `titleId=null` 且无拥有时首行是首枚「未获得」 | **真缺陷 D3** |
+| 11 | 双契总览 `dot` | `TitlesView.vue:822,835`；`NameBeastSwitch.vue:33` | `dot: !meter.complete`：未集齐即常亮，`aria-hidden` 且无 sr-only 说明；与全站「朱点 = 此刻有事」语义不同 | **边界 B3** |
+| 12 | 名号 → 成就进度 / 下一顶 | `TitlesView.vue:636-642,695-702`；`core/titleProgress.ts:22-75`；`core/achievementProgress.ts` | 29 顶都有来源（实测 rows=29）；下一顶仅在未拥有中按进度排序；进度读同一 `achievementProgressRows` | 已守 |
+| 13 | 藏珍页成就章「全谱已成」 | `CollectionView.vue:85,113,680-685`；`core/achievementProgress.ts:131-146` | `nearestAchievementRows` 只收 `target!==null`；4 个 custom 成就（`a_lifelow` / `a_lifespan` / `a_rich` / `a_lianqi_full`）无 target。完成 62/66（其余全达成）时 nearest=[]，页面报「全谱已成」并显示空态，而功名榜仍写 62/66 与未达成项 | **真缺陷 D2** |
+| 14 | 藏珍「十六路」方向与计数 | `CollectionView.vue:164`；`ui/achievementHint.ts`；`ui/collectionDesk.ts` | 实测 66 枚成就归 16 个方向，与文案「这十六路」一致；方向标记表 16 项全覆盖 | 已守 |
+| 15 | 藏珍新得 / 清账 / 九柜 | `CollectionView.vue:612-645,875-953,1060-1112`；`stores/quests.ts:240-277` | `isEntryNew` / `hasCollectionNew` 同用 `collectedAt > lastCollectionViewAt`；离开且开过收藏页才 `markCollectionSeen`（既有 W1）；九柜计数读同一九册装配 | 已守（既有边界复核） |
+| 16 | 欢迎页 / 入山契 / 草稿 | `WelcomeView.vue:1-215`；`OpeningPact.vue`；`openingDesk.spec` / `openingConsentGate.spec` | 首屏数字读 `WORLDS` / `REALMS`；未勾选署印禁用 + 函数再挡；每次开契清勾选；导入失败 toast + `engine.resume`；转场 timer 已在 `onUnmounted` 清理 | 已守 |
+| 17 | 建号页：道号 / 字数 / 灵根 / 重掷 / 缓存草稿 | `CreateView.vue:29-155,190-265`；`stores/game.ts:15-101`；`utils/nameLimit.ts` | 输入按码点 `clipName`；`validCreateProfile` 防坏草稿；`starting` 防重复点击；额度尽时按钮灰 +「额度已尽」；`begin` 先写档后转场 | 已守；`hint="最多八字"` 写死为既有 B10 复核 |
+| 18 | 路由准入 | `router/guard.ts:25-38` | 有档时 welcome/create→home；无档未同意隐私只留 welcome；无档已同意只放行 create | 已守（`guard.spec` 6 条） |
+| 19 | 底部导航 / 书脊 / 玄枢图选中态与 signals | `BottomNavigation.vue`；`DesktopSpine.vue`；`NavigationAtlas.vue`；`useNavigationSignals.ts`；`ui/atlas.ts` | 底栏 5 签 `data-dock-current` 与 `route.name` 同源，`aria-current` 交 RouterLink；新货/可破境三处同读一份；玄枢图当前册与搜索「在」标同源 | 已守（navigation/atlas/desktopSpine spec 复跑） |
+| 20 | 底栏命名「背包 / 人物」 vs 册名「行囊 / 道躯」 | `BottomNavigation.vue:108-115`；`ui/navigation.ts` 关键词；design.md:489-495 | 底栏用口语名，册名与寻册关键词已登记（「背包」「人物」能搜到对应册） | 误报排除（有意设计） |
+| 21 | 返回按钮读屏名与落点 | `FolioPageHeader.vue:29-35`；`router/goBack.ts:15-19`；`TitlesView.vue:7-8` 等 5 页 `back-to="character" back-label="人物"` | 标签明示「人物」，但 `goBack` 有 `history.state.back` 就 `history.back()`：从 `/celestial` 进 `/titles` 点「← 人物」回 `/celestial`。design.md:534「左侧返回只报父册」，落点不保证父册 | **真缺陷 D6** |
+| 22 | `/legacy` 页面名称三处不一致 | `ui/navigation.ts:402`；`CharacterView.vue:662`；`LegacyView.vue:5`；`ui/atlas.ts` | 玄枢图 label「轮回录」、人物页入口「修仙录」、页题「三生录」；`atlasSearchResults("三生录")` 与 `("修仙录")` 均为空，只有「轮回录」命中 | **真缺陷 D4** |
+| 23 | 道途数量文案 | `ui/navigation.ts:134-135`；`core/goal.ts:280`；`HomeView.vue:160`；`data/endgame.ts:27` | 玄枢图分册描述「七道择一与本世道途」、关键词「七道」，首页目标 hint「七道各有一得…」；`DAO_PATHS` 实测 8 条（`daoPathCoverage.spec:366` 断言 8） | **真缺陷 D7** |
+| 24 | 界域志卷首读数闭合 | `RealmCodexView.vue:12-13,53-57,869-876`；`ui/realmCodexDesk.ts:131-156` | 实测 major 0/1/8/9/20 均满足 `已渡 + 脚下(1) + 尚余 = 21`，卷目与章首同读 `realmOverview` | 已守 |
+| 25 | 众生来源数字：名号 29 / 灵兽 44 / 方向 16 / 成就 66 | `data/titles.ts`、`data/pets.ts`、`data/achievements.ts` | 实测 29 顶名号全有成就来源；44 只灵兽；66 枚成就（4 custom）；16 方向 | 已守 |
+| 26 | 重置确认「已历世数」 | `SettingsView.vue:686-692,546-547` | `lifeText: lives > 0 ? 第 ${lives} 世 : 初世`，`lives = reincarnation.count`（已转世次数）；全站当前世号是 `count + 1`（LegacyView:1211 / codexMoment）。count=1 时重置框报「第 1 世」，而实际正在第 2 世；design.md:14777 示例也是「第 2 世」 | **边界 B2** |
+| 27 | 既有 66.3（`titleEntryState` 不守 owned） | `ui/titlesDesk.ts:74-79` | 现实现第一行 `if (!row.owned) return locked`，先于 `worn`；`titlesDesk.spec` 已断言 `{owned:false,worn:true}` → 未获得 | 已修 / 已守（复核） |
+
+## 一百四十八、真缺陷（D1–D7，基线实测）
+
+### 148.1 D1 修行画像行止判词：一次行动即定论，破境一次被判「杀伐多于历练」
+
+**位置。** `src/core/identityService.ts:113-118`、`src/components/character/IdentityDialog.vue:130,248-255`。
+
+**界面。** 行迹三数章首 hint 写「只看累计事实，不把一次偶然写成性情」；判词两档：
+`gamble` →「杀伐多于历练，此修士惯以险求胜。」、`steady` →「行止更偏循序渐进…」。
+
+**真值。** 判定式：
+
+```ts
+const riskBias = kills + explores + breakthroughs > 0
+  ? (kills >= explores * 2 ? "gamble" : "steady")
+  : null;
+```
+
+门槛只是三项之和 > 0。破境一次后 `kills=0, explores=0, breakthroughs=1`，`0 >= 0*2` 为真，
+直接判 `gamble`，判词写「杀伐多于历练」——而杀伐为 0、历练为 0。击杀一次
+（`kills=1`）同样得到「惯以险求胜」。同屏三数明明摆着「杀伐 0 / 历练 0 / 破境 1」，
+判词却把它们概括成杀伐多于历练。
+
+**影响。** 新玩家第一次破境（开局几步内必然发生）就在画像里被写成「以险求胜」；
+判词、叙事句子「偏好以险求胜」与三数读数直接打架，且 `IdentityDialog` 的 hint 承诺
+「不把一次偶然写成性情」。
+
+**复现。** P1（真 Pinia：`quests.inc("kills",1)` / `quests.inc("breakthroughs",1)`）。
+**建议。** 要么把门槛提到能支撑「惯」的样本量（例如总行动 ≥ N 且杀伐占比高于阈值），
+要么 `gamble` 只在 `kills > explores` 时成立、其余由独立分支说「样本尚浅」；同时让判词
+按实际两个数生成（不要写死「杀伐多于历练」），并补「仅破境一次」「仅击杀一次」
+「破境 10 次 0 击杀」几条判据。
+
+### 148.2 D2 藏珍「全谱已成」把 4 枚无进度条成就漏判为已完成
+
+**位置。** `src/views/CollectionView.vue:85,113,680-685`；`src/core/achievementProgress.ts:131-146`；
+`src/data/achievements.ts:171,178,181,188`。
+
+**界面。** 功名榜行动章章首 fact：`nearestAchievements.length > 0 ? "${N} 枚候追" : "全谱已成"`；
+空态句「全谱已成，往后的路只看你怎么走。」；`achievementLeadDescription` 同判据。
+
+**真值。** `nearestAchievementRows` 只保留 `!row.done && row.target !== null`；4 枚
+`cond.type === "custom"` 成就（`a_lifelow` / `a_lifespan` / `a_rich` / `a_lianqi_full`）
+在 `conditionProgress` 走默认分支 `target=null`。于是当 62 枚都有数值进度的达成、这 4 枚
+未达成时：`doneCount=62/66`，`nearestAchievements=[]`，章节仍判「全谱已成」并显示空态。
+
+**影响。** 玩家还差 4 枚功名（寿元 / 百万灵石 / 炼气圆满），首屏却说「全谱已成」，
+而下方榜牌与章首计数仍写 62/66，「已全谱已成」与计数同屏打架。
+
+**复现。** P3（纯函数 `achievementProgressRows` + `nearestAchievementRows`，断言 62/66
+与 nearest 为空；源码断言视图判据）。
+
+**建议。** 「是否全谱已成」只读 `doneCount === ACHIEVEMENTS.length`（或
+`achievementCounts`），不要借 nearest 是否为空判断；空态文案同时区分「全成」与
+「无可量化目标的未成」；补一条「仅剩 custom 未成」判据。
+
+### 148.3 D3 名号谱开谱提示恒写「首行是佩印」，新档首行并非佩印
+
+**位置。** `src/views/TitlesView.vue:619-620`（提示）、`:644-658`（排序）。
+
+**界面。** 账行提示「共 N 顶 · 首行是佩印 · 未得的照写来路」；排序
+`Number(b.worn) - Number(a.worn) || Number(b.owned) - Number(a.owned)`。
+
+**真值。** 新档 `player.titleId=null` 且 `quests.titlesOwned=[]`，所有行 `worn=false`，
+首行是原表第一顶（`ti_churu` / 初入仙途），行态 `locked · 未获得`。实测排序后
+`rows[0].worn === false`、`state.state === "locked"`，提示却仍说「首行是佩印」。
+
+**影响。** 玩家开谱前读到的读法说明与实际排序不符；有佩印时准确，无佩印时误导。
+
+**复现。** P4（纯函数 `titleProgressRows` + `titleEntryState` + 与视图相同排序，
+断言首行 locked 且视图含那句固定文案）。
+
+**建议。** 按 `wornTitle` 是否存在切换文案（如「未佩时已得在前，未得照写来路」），
+或写成「佩印置顶 · 已得次之 · 未得照写来路」；补有/无佩印两态判据。
+
+### 148.4 D4 `/legacy` 一页三名：玄枢图「轮回录」、人物页「修仙录」、页题「三生录」，寻册搜不到
+
+**位置。** `src/ui/navigation.ts:401-408`（`label: "轮回录"`、`keywords` 无 三生录/修仙录）；
+`src/views/CharacterView.vue:662`（入口标题「修仙录」）；`src/views/LegacyView.vue:5`（`title="三生录"`）。
+
+**实测。** 玄枢图、书脊、翻页播报读 `navigation.ts` 的「轮回录」；人物页入口读
+「修仙录」；点进去页头是「三生录」。`atlasSearchResults("轮回录")` → `["legacy"]`，
+`atlasSearchResults("三生录")` / `("修仙录")` 均为 `[]`。
+
+**影响。** 玩家在人物页看到「修仙录」，去玄枢图/书脊搜「修仙录」搜不到；进去后页头
+改名「三生录」；设计文档 1344 行记的是「轮回录收成一册『三生录』」，说明页题是改名后
+的正式名，导航与人物页入口是改名前的旧称（见提交 `7934f781`）。这是三处展示名不同源。
+
+**复现。** P5（`atlasSearchResults` 纯函数 + 三处源码/数据断言）。
+
+**建议。** 以页题「三生录」为唯一册名，改 `navigation.ts` 的 `label`/`keywords`
+与 `CharacterView` 入口标题，并把「修仙录 / 轮回录」保留为寻册旧称；同步
+`docs/design.md` 里仍写「修仙录 / 轮回录」的位置与相关断言。
+
+### 148.5 D5 同名「流派」两处不同源：人物页含丹药/天时，画像只算永久源
+
+**位置。** `src/views/CharacterView.vue:998`（`detectBuild(stats.value.mods)`，stats = `player.finalStats`）；
+`src/core/identityService.ts:107-108`（`detectBuild(player.permanentMods)`）。
+
+**承诺。** 两处都向玩家显示同一个词「流派」：人物页卷首 meta「道途（流派）」
+与卷末「流派」入口副行 `build.displayName`；画像卷一「此身所历 · 流派」根因与叙事
+「以 X 立身」。`identityService` 注释说明画像用 `permanentMods` 是有意的（避免被
+瞬态顶起回落），但界面没有一句说明两处口径不同。
+
+**实测（P6）。** 真 Pinia 给 `cultivation.addBuff("buff_pofu", now)`（破釜沉舟：
+`lowHpDamage+0.3, lowHpReduction+0.15`，正好是背水流两条核心）：
+
+```text
+CharacterView  detectBuild(finalStats.mods)     → 背水流 · 0.55（成路）
+IdentityDialog detectBuild(permanentMods)       → null（流派「未定」，叙事无「立身」句）
+```
+
+**影响。** 同一屏可达的两处（人物页 → 修行画像）对同一角色给出「背水流」与「未定」。
+这是瞬态 buff/天时/在身之卦能达成的正常状态，不是坏档。
+
+**复现。** P6（真 Pinia + `detectBuild`）。
+**建议。** 产品裁决：要么画像的根因/叙事也标「当前流派」并读 `finalStats`（保留一段
+单独的「长期流派」另说），要么统一读 `permanentMods` 并在人物页/画像明确该口径只算
+永久源（不必让两处同名却不同义）；补一条「带 buff 时两处流派读数同源或明确标注」判据。
+
+### 148.6 D6 返回按钮标签写「← 人物」，有历史时却退回任意来路
+
+**位置。** `src/components/common/FolioPageHeader.vue:29-35`；`src/router/goBack.ts:15-19`；
+5 个页面 `back-to="character"` + `back-label="人物"`（TitlesView:7-8、RealmCodexView:6-7、
+CollectionView:11-12、LegacyView:7-8、BuildView:7-8）；`design.md:534`「左侧返回只报父册」。
+
+**实测（P7）。** 从 `/celestial` 导航到 `/titles` 后点击左上角「← 人物」：
+`goBack` 看到 `history.state.back` 非空，执行 `router.back()`，落回 `/celestial`；
+按钮标签和读屏名都是「返回人物」。新标签直开 `/titles` 时 `back` 为空才 `push({name:"character"})`。
+
+**影响。** 返回按钮的可见文字与 `aria-label` 声明目的地为「人物」，实际落点取决于
+来路，且不保证是「人物」；冷启动与站内跳转两条路径语义不一致。
+
+**复现。** P7（纯函数 `goBack` + stub `window.history.state={back:"/celestial"}`，
+断言 `back()` 被调用、`push` 未被调用；源码断言 5 页 `back-label="人物"`）。
+
+**建议。** 二选一并统一：若按 design 所述返回父册，始终 `push({name: backTo})`（或让
+`goBack` 忽略 `history.back`）；若保留历史返回，把标签改成不承诺目的地的「返回」并
+去掉 `back-label="人物"`。补「有来路 / 冷启动」×「标签与落点」判据。
+
+### 148.7 D7 道途数文案写死「七道」，数据是 8 条
+
+**位置。** `src/ui/navigation.ts:130-136`（`CELESTIAL_CHAPTERS` 的 `dao`：
+`description: "七道择一与本世道途"`、`keywords` 含「七道」）；`src/core/goal.ts:280`
+（未立道途时的 hint「七道各有一得,也各有代价…」，经 `HomeView.vue:160` 渲染）；
+`src/data/endgame.ts:27` 的 `DAO_PATHS` 实测 8 条；`src/core/daoPathCoverage.spec.ts:366`
+断言 `DAO_PATHS.length === 8`；`docs/design.md:883` 写「八条道途」、`CelestialView.vue:209`
+写「八条道途各有一得、各有一失」。
+
+**实测（P8）。** `DAO_PATHS.length === 8`（剑、镇岳、长生、天机、杀伐、连珠、借势、血河）；
+玄枢图分册说明与首页目标 hint 仍写「七道」。`CelestialView.vue:120` 仅注释写七道（不出屏）。
+
+**影响。** 玩家在玄枢图「道途」分册说明和首页目标卡读到「七道」，点进天界道途变成
+「八条道途」、实际 8 个选项。
+
+**复现。** P8（数据 + 导航描述 + 源码断言）。
+**建议。** 用 `DAO_PATHS.length` 派生或改为「诸道择一」，并把关键词「七道」保留为寻册
+旧称但不再写进描述；同步 `goal.ts:280` 文案（或改成「诸道」）。补一条数据↔文案同源判据。
+
+## 一百四十九、新登记边界与观察（B1–B3）
+
+### 149.1 B1 修行画像机缘（≤3）/悟道分支（≤2）静默截断
+
+`identityService.ts:89-95` 对 `fortuneChoices` 取 `take` 后 `.slice(0,3)`；
+`:100-104` 对 `gongfaBranch` 取 `.slice(0,2)`。玩家可取多条机缘、满级多部功法各择一分支。
+界面「机缘落印」副题只写「取过的路，留下印记」，悟道行只印前两条；超出部分无任何
+「另有 N 条」提示，也无处查看全量。属展示层静默截断（不影响结算：`fortuneChoices`
+全量仍在存档里）。建议副题带总数或补「查看更多」，或明确说明画像只记前几条。
+
+### 149.2 B2 重置确认「已历世数」比当前世号少 1
+
+`SettingsView.vue:686-692`：`const lives = player.reincarnation.count;
+lifeText: lives > 0 ? \`第 ${lives} 世\` : "初世"`。`reincarnation.count` 是**已完成转世次数**，
+全站当前世号统一是 `count + 1`（`LegacyView.vue:1211`、`codexMoment.ts:48`、
+`ReincarnationDialog.vue:846`）。因此 count=1 时重置框写「第 1 世」，而同一玩家在
+LegacyView / 道历里是「第 2 世」；`design.md:14777` 的示例也是「已历世数 第 2 世」。
+`core/resetDisclosure.spec` 只核字段接线与标签存在，不核 ±1。属文案差一（损失清单
+仍真实，不涉及数值结算），建议改为 `第 ${lives + 1} 世` 或标签与文案统一为「已转世 N 次」。
+
+### 149.3 B3 名号/灵兽双契总览的 `dot` 是「未集齐」而非「有事待办」
+
+`TitlesView.vue:822,835`：`dot: !titleMeter.complete` / `dot: !petMeter.complete`。
+全站其余朱点都是「此刻有当下之事」：`InventoryView:817` 可炼丹、`CelestialView:744`
+今日天道未做、`RealmCodexView:745` 卦在身、`CollectionView:949` 有新得。名号/灵兽这里
+把「收集未圆满」画成永久亮着的点，且 `NameBeastSwitch.vue:33` 上 `aria-hidden="true"`
+无 sr-only（无 `有新得`/`待佩` 说明）。属低危展示语义边界，建议干脆移除，或改为真正
+的待办信号（如「有未佩名号」「可结契」）并带读屏文案。
+
+## 一百五十、误报排除 / 已守复核
+
+1. **底栏「背包 / 人物」与册名「行囊 / 道躯」不同名**：`ui/navigation.ts` 的关键词
+   已登记「背包」「人物」，`ui/atlas.spec` 断言 `atlasSearchResults("背包")==["inventory"]`、
+   `("人物")==["character"]`；design.md:489-495 明确底栏用口语五签。不是缺陷。
+2. **`titleEntryState` 不守 owned（前轮边界 66.3）**：本轮复核 `ui/titlesDesk.ts:74-79`
+   已先 `if (!row.owned) return locked`，再判 worn；已修，不再登记。
+3. **RealmCodex 卷首数字对不上总和**：`passed + 1 + remaining = total`，footnote 设计
+   把脚下这一境单列（`ui/realmCodexDesk.ts:141-148`）；实测 major 0/1/8/9/20 全部闭合。
+4. **结构数字**：名号 29、灵兽 44、成就 66、方向 16（`这十六路`）、名号来源 29/29 均与
+   数据一致。
+5. **建号页「最多八字」与 `nameFact`**：属既有 B10（`nameLimit.spec` 已守码点裁切与
+   `PLAYER_NAME_MAX` 同源；提示字面量 8 与 `NAME_MAX` 仍双账，按既有登记不复报）。
+6. **入山契勾选门 / 再想想清勾选**：`OpeningPact.vue` `:disabled="!agreed"` 与
+   `confirmPact` 二次拦截，`watch(open)` 重置；`openingConsentGate.spec` 通过。
+7. **建号页重复点击 / 重掷额度**：`starting` 先置真且按钮禁用；`rerollExhausted` 禁用并
+   显示「额度已尽」；`spendCreateReroll` 返回 false 时 `reroll` 直接 return。
+8. **坏 `createProfile` 草稿**：`stores/game.ts:15-35` 的 `validCreateProfile` 校验 roots
+   元素 / gradeName / growthMult，坏形状置 null 后由 `CreateView` 重掷（前轮 D3 已修）。
+9. **欢迎页导入 / 转场**：失败有 `reader.onerror` toast + `engine.resume()`；成功走
+   `finishSaveImport`；转场 timer 在 `onUnmounted` 清理（既有 W1 已收）。
+10. **底栏/书脊/玄枢图 signals**：`useNavigationSignals` 同读 `inventory.newItemCount` 与
+    `breakthroughInfo().ready`；玄枢图卷签/册目/搜索结果共用 `atlasEntryCueOf`。
+11. **`useRouteTab` 离场保护**：`ownRouteName` 阻止旧页回写新页 query；`navigation.spec`
+    与 `routeTabStateFuzz.spec` 覆盖。
+
+## 一百五十一、可执行最小复现
+
+以下临时探针在基线 HEAD `293fc931` 上实跑全绿（4 个临时 spec / 13 tests，跑完已删）。
+
+### P1（D1）：真 Pinia · 一次行动决定 riskBias
+
+```ts
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { resetPinia } from "@/test/specKit";
+import { useQuestsStore } from "@/stores/quests";
+import { buildIdentity } from "@/core/identityService";
+import { readSource } from "@/test/readSource";
+
+describe("P1 riskBias 一次行动即定论", () => {
+  beforeEach(resetPinia);
+  it("仅击杀一次 → gamble「惯以险求胜」", () => {
+    useQuestsStore().inc("kills", 1);
+    const id = buildIdentity();
+    expect(id.traits.riskBias).toBe("gamble");
+    expect(id.narrative).toContain("偏好以险求胜");
+    expect(readSource("src/components/character/IdentityDialog.vue")).toContain(
+      "不把一次偶然写成性情",
+    );
+  });
+  it("仅破境一次 → 仍 gamble，判词说「杀伐多于历练」", () => {
+    resetPinia();
+    useQuestsStore().inc("breakthroughs", 1);
+    const id = buildIdentity();
+    expect(id.traits.counters).toEqual({ kills: 0, explores: 0, breakthroughs: 1 });
+    expect(id.traits.riskBias).toBe("gamble");
+    expect(id.narrative).toContain("偏好以险求胜");
+    expect(readSource("src/components/character/IdentityDialog.vue")).toContain(
+      "杀伐多于历练，此修士惯以险求胜。",
+    );
+  });
+});
+```
+
+### P2（B1）：真 Pinia · 第 4 个机缘被静默丢弃
+
+```ts
+const ids = FORTUNE_EVENTS.slice(0, 4).map((e) => e.id);
+usePlayerStore().setFortuneChoices(
+  Object.fromEntries(ids.map((id) => [id, "take" as const])) as never,
+);
+const id = buildIdentity();
+expect(id.roots.fortunes).toHaveLength(3);
+expect(id.roots.fortunes.map((f) => f.id)).toEqual(ids.slice(0, 3));
+const dialog = readSource("src/components/character/IdentityDialog.vue");
+expect(dialog).toContain("取过的路，留下印记");
+expect(dialog).not.toContain("最多");
+```
+
+### P3（D2）：纯函数 · 62/66 仍报「全谱已成」
+
+```ts
+import { ACHIEVEMENTS } from "@/data/achievements";
+import {
+  achievementProgressRows,
+  nearestAchievementRows,
+} from "@/core/achievementProgress";
+
+const customIds = ACHIEVEMENTS.filter((a) => a.cond.type === "custom").map((a) => a.id);
+expect(customIds).toHaveLength(4);
+const doneIds = ACHIEVEMENTS.filter((a) => a.cond.type !== "custom").map((a) => a.id);
+const rows = achievementProgressRows(ACHIEVEMENTS, {
+  achieved: doneIds,
+  counters: {},
+  major: 0,
+  maxQualityRank: 0,
+});
+expect(rows.filter((r) => r.done).length).toBe(62);
+expect(ACHIEVEMENTS.length).toBe(66);
+expect(nearestAchievementRows(rows, 3)).toHaveLength(0);
+const view = readSource("src/views/CollectionView.vue");
+expect(view).toContain(
+  "nearestAchievements.length > 0 ? `${nearestAchievements.length} 枚候追` : '全谱已成'",
+);
+expect(view).toContain("全谱已成，往后的路只看你怎么走。");
+```
+
+### P4（D3）：纯函数 · 无佩印时首行不是佩印
+
+```ts
+import { titleProgressRows } from "@/core/titleProgress";
+import { titleEntryState } from "@/ui/titlesDesk";
+import { TITLES } from "@/data/titles";
+
+const player = usePlayerStore();
+const quests = useQuestsStore();
+expect(player.titleId).toBeNull();
+const rows = titleProgressRows(TITLES, ACHIEVEMENTS, {
+  achieved: [], counters: {}, major: 0, maxQualityRank: 0,
+}).map((row) => {
+  const owned = quests.titlesOwned.includes(row.def.id);
+  const worn = player.titleId === row.def.id;
+  return { ...row, owned, worn, state: titleEntryState({ owned, worn }) };
+}).sort((a, b) => Number(b.worn) - Number(a.worn) || Number(b.owned) - Number(a.owned));
+expect(rows[0]!.worn).toBe(false);
+expect(rows[0]!.state.state).toBe("locked");
+expect(readSource("src/views/TitlesView.vue")).toContain(
+  "`共 ${titleRows.value.length} 顶 · 首行是佩印 · 未得的照写来路`",
+);
+```
+
+### P5（D4）：纯函数 · 一页三名搜不到
+
+```ts
+import { atlasSearchResults } from "@/ui/atlas";
+import { NAVIGATION_ENTRIES } from "@/ui/navigation";
+
+expect(NAVIGATION_ENTRIES.find((e) => e.name === "legacy")?.label).toBe("轮回录");
+expect(atlasSearchResults("轮回录").map((r) => r.entry.name)).toEqual(["legacy"]);
+expect(atlasSearchResults("三生录")).toEqual([]);
+expect(atlasSearchResults("修仙录")).toEqual([]);
+expect(readSource("src/views/LegacyView.vue")).toContain('title="三生录"');
+expect(readSource("src/views/CharacterView.vue")).toContain('title="修仙录"');
+```
+
+### P6（D5）：真 Pinia · buff 让两处「流派」分叉
+
+```ts
+const player = usePlayerStore();
+const cul = useCultivationStore();
+expect(detectBuild(player.finalStats.mods)).toBeNull();
+expect(buildIdentity().roots.build).toBeNull();
+cul.addBuff("buff_pofu", Date.now());
+expect(detectBuild(player.finalStats.mods)?.style.id).toBe("beishui");
+expect(buildIdentity().roots.build).toBeNull();
+```
+
+### P7（D6）：纯函数 · 标签「人物」却回历史来路
+
+```ts
+vi.stubGlobal("window", { history: { state: { back: "/celestial" } } });
+const router = { back: vi.fn(), push: vi.fn() };
+goBack(router as unknown as Router, { name: "character" });
+expect(router.back).toHaveBeenCalledTimes(1);
+expect(router.push).not.toHaveBeenCalled();
+expect(readSource("src/views/TitlesView.vue")).toContain('back-to="character"');
+expect(readSource("src/views/TitlesView.vue")).toContain('back-label="人物"');
+```
+
+### P8（D7）：数据 ↔ 文案 · 八条道途写成七道
+
+```ts
+import { DAO_PATHS } from "@/data/endgame";
+import { CELESTIAL_CHAPTERS } from "@/ui/navigation";
+
+expect(DAO_PATHS.length).toBe(8);
+expect(CELESTIAL_CHAPTERS.find((c) => c.id === "dao")!.description).toBe("七道择一与本世道途");
+expect(readSource("src/core/goal.ts")).toContain("七道各有一得,也各有代价");
+```
+
+## 一百五十二、运行结果与范围证据
+
+**基线。** `git rev-parse HEAD` → `293fc93133e1d6547a801e32288a42749373ab87`
+（`fix(layout-check): 法宝欠料账/画像灵兽/行年续开三处夹具与量法收口`）。审计开始时工作区干净。
+
+**临时探针（已删）。** 4 个临时 spec（`src/audit17*.probe.spec.ts`）合计 13 tests 全绿
+（含 `audit17b` 的错误复现替身 P5/P6/P7 与 `audit17d` 的界域志闭合），覆盖 D1–D7 与 B1；
+首版 P1 曾误期「仅破境一次 → steady」，实测是 `gamble`（0 >= 0），已按实测修正并写入
+D1；删除后 `git status --short` 无未跟踪残留。
+
+**相关 spec（全绿）。** 33 files / 259 tests passed（Duration 0.78s）：
+
+```text
+core: identityService / identityRiskHint / identity / achievementProgress / achievementHint /
+      titleProgress / collectionProgress / engineUnlocks / nameLimit / uiSmokeBackNav /
+      resetDisclosure
+router: goBack / guard
+ui: characterDesk / characterDossier / titlesDesk / collectionDesk / navigation / atlas /
+    desktopSpine / folioMasthead / achievementSeal / onboardingFlowGate / openingDesk /
+    openingStepCount / openingConsentGate / folioOpening / openingGift / realmCodexDesk /
+    legacyDesk / companionTime / identityScene / lifeChronicle
+```
+
+**类型检查。**
+
+```text
+命令  vp run type-check → vue-tsc -b → 退出码 0，无输出（通过；指示探针删除后复跑）
+```
+
+**未做。** 按只读纪律未起 dev server / 真浏览器 `layout-check` / `ui-smoke` / 全量
+`vp run verify`；D1–D7 的 DOM 呈现与布局影响仅由源码 / 纯函数 / 真 Pinia 证实，真浏览器
+与全量门禁交 Lead 修复后复核。**未提交 git。**
+
+## 一百五十三、判据建议与遗留
+
+1. **D1**：给 `riskBias` 加最小样本约束、修正 `kills >= explores * 2` 在 `explores=0`
+   时的退化，并让判词按真实比值生成；补「仅破境一次 / 仅击杀一次 / 破境多次 0 击杀」判据。
+2. **D2**：「全谱已成」改读 `doneCount === ACHIEVEMENTS.length`（或 `achievementCounts`），
+   不要用 nearest 空判；区分「无可量化目标」与「全成」；补「只剩 custom 未成」判据。
+3. **D3**：`titleBookHint` 按是否有 worn 切换文案或改为中性读法；补两态断言。
+4. **D4**：以「三生录」为唯一册名改 `navigation.ts` 与 `CharacterView` 入口，旧称进
+   keywords；更新引用旧名的文档与 spec。
+5. **D5**：产品裁决「流派」口径——统一读源或在两处明示「永久 / 当前」；补带 buff 的
+   同源判据。
+6. **D6**：二选一——返回恒回父册（按 design 534），或标签改为不承诺目的地的「返回」；
+   补有来路/冷启动 × 标签与落点判据。
+7. **D7**：道途数从 `DAO_PATHS.length` 派生或改「诸道」；同步关键词与 `goal.ts` 文案。
+8. **B1–B3**：B1 画像副题带总数或明说截断；B2 重置框世号改 `count + 1` 或「已转世 N 次」；
+   B3 双契总览 dot 移除或改真正待办并补读屏。
+9. **遗留**：本轮 7 条真缺陷已先报 Lead（见消息），均未改产品；D1–D7 建议按
+   「D7 道途数 → D4 册名 → D2 全谱已成 → D1 判词 → D6 返回 → D3 提示 → D5 流派口径」
+   收口，真浏览器巡游与全量 `vp run verify` 交 Lead 修复后复核。**未提交 git。**

@@ -81,9 +81,7 @@
             eyebrow="功名状 · 按完成比例"
             title="眼下可追"
             :hint="achievementLeadDescription"
-            :fact="
-              nearestAchievements.length > 0 ? `${nearestAchievements.length} 枚候追` : '全谱已成'
-            "
+            :fact="achievementLeadFact"
           />
 
           <div v-if="nearestAchievements.length" class="achievement-briefing__targets">
@@ -110,7 +108,13 @@
               <span class="achievement-target__arrow" aria-hidden="true">›</span>
             </button>
           </div>
-          <p v-else class="achievement-briefing__empty">全谱已成，往后的路只看你怎么走。</p>
+          <p v-else class="achievement-briefing__empty">
+            {{
+              allAchieved
+                ? "全谱已成，往后的路只看你怎么走。"
+                : `余 ${restAchievements} 枚未成 —— 功名榜里逐条看条件。`
+            }}
+          </p>
         </section>
 
         <section
@@ -677,11 +681,22 @@ const achievementRows = computed<AchievementRow[]>(() =>
 );
 
 const doneCount = computed(() => achievementRows.value.filter((row) => row.done).length);
+const allAchieved = computed(() => doneCount.value === ACHIEVEMENTS.length);
+const restAchievements = computed(() => ACHIEVEMENTS.length - doneCount.value);
 const nearestAchievements = computed(() => nearestAchievementRows(achievementRows.value, 3));
 const achievementLeadDescription = computed(() =>
   nearestAchievements.value.length > 0
     ? "先做最近的一枚；点它，落到对应功名榜牌与条目。"
-    : "全谱已成，往后的路只看你怎么走。",
+    : allAchieved.value
+      ? "全谱已成，往后的路只看你怎么走。"
+      : `尚有 ${restAchievements.value} 枚未成，进度条件不逐项量化；到功名榜里逐条看。`,
+);
+const achievementLeadFact = computed(() =>
+  nearestAchievements.value.length > 0
+    ? `${nearestAchievements.value.length} 枚候追`
+    : allAchieved.value
+      ? "全谱已成"
+      : `余 ${restAchievements.value} 枚未成`,
 );
 
 /**

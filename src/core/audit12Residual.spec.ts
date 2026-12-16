@@ -61,7 +61,7 @@ describe("D5/D6/D7 设置与导航文案/指针", () => {
 
   it("返回按钮 aria-label 不出现「返回返回」", () => {
     const header = readSource("src/components/common/FolioPageHeader.vue");
-    expect(header).toContain("backLabel === '返回' ? '返回'");
+    expect(header).toContain("backText === '返回' ? '返回'");
   });
 
   it("桌面书脊只在精细指针上显示快捷键", () => {

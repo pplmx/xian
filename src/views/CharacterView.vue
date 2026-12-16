@@ -659,13 +659,13 @@
               <CharacterIndexRow
                 to="/legacy"
                 icon="book"
-                title="修仙录"
+                title="三生录"
                 action="展卷"
                 sub="画像 · 节点 · 我的纪录——这一部只写你自己"
               />
 
               <!--
-              界域志:与修仙录同级 —— 一部写你,一部写这条路从哪来。
+              界域志:与三生录同级 —— 一部写你,一部写这条路从哪来。
               这一册装着两半:界域/典籍是「来路」(只读),周易/紫微/星象/奇门是「术数四门」
               (有当下,问卦就在里面) —— 副题要把两半都说出来,否则想找问卦的人根本不会点进来。
             -->
@@ -995,7 +995,7 @@ const softCappedNotes = computed(() =>
     .map((r) => `${r.label}(超出按 ${formatPercent(SOFT_CAPS[r.key]?.diminish ?? 1, 0)} 计入)`),
 );
 
-const build = computed(() => detectBuild(stats.value.mods));
+const build = computed(() => detectBuild(player.permanentMods));
 
 const currentTitleName = computed(() =>
   player.titleId ? titleDef(player.titleId)?.name : undefined,

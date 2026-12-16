@@ -215,7 +215,6 @@ const INTERNAL_ONLY: Readonly<Record<string, string>> = {
   "player.mentorMods": "师承词条，经 finalStats 上界面",
   "player.petMods": "灵兽词条，经 finalStats 上界面",
   "player.fateModsValue": "命格词条，经 finalStats 上界面",
-  "player.permanentMods": "跨世永久词条，经 finalStats 上界面",
   "player.chart": "紫微命盘，经 CharacterView 的命格区上界面",
   "quests.peakQualityRank": "拾得的最高品质档，经 qualityPeakStores 供界面",
   "quests.collectedAt": "各图鉴条目的收集时刻，给排序用",

@@ -29,10 +29,10 @@
         v-if="backTo"
         type="button"
         class="tap-row -my-1.5 min-h-7 py-1.5 text-body text-ink-faint active:text-ink-soft"
-        :aria-label="backLabel === '返回' ? '返回' : `返回${backLabel}`"
+        :aria-label="backText === '返回' ? '返回' : `返回${backText}`"
         @click="goBack(router, { name: backTo })"
       >
-        ← {{ backLabel }}
+        ← {{ backText }}
       </button>
       <div data-folio-position class="flex min-w-0 items-center gap-1.5">
         <span
@@ -209,6 +209,21 @@ const props = withDefaults(
 
 const route = useRoute();
 const router = useRouter();
+/**
+ * 返回控件上写什么 —— 与落点同源（D6）。
+ *
+ * 有站内来路时 goBack 会退回来路（不一定是父册）：此时写「返回」，
+ * 不再用「人物 / 天界」承诺一个到不了的目的地；冷启动或来路正是父册时
+ * 才报 backLabel。
+ */
+const backText = computed(() => {
+  if (!props.backTo || props.backLabel === "返回") return props.backLabel;
+  const state = window.history.state as { back?: string | null } | null;
+  const back = state?.back ?? null;
+  if (!back) return props.backLabel;
+  const parentHref = router.resolve({ name: props.backTo }).href;
+  return back === parentHref ? props.backLabel : "返回";
+});
 /** compact 档的观象弹框是否打开 */
 const visualOpen = ref(false);
 /** 眉批那一句 —— 与全站共用同一份判定,不在各页各算一次 */

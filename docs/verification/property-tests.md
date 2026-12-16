@@ -8600,3 +8600,20 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   永远量不到「再看 N 笔」入口。`__legacyRegisterFold` 夹具补 10 条真功法 id 的第 3 世
   收录时刻；真浏览器点「再看」后行数增加。
 - 复跑 `layout-check` 0 失败、`check:ui` 全绿；全量 1175 spec 全绿。
+
+## 第一百批：人物/名号/图鉴/建号/导航审计（第十七轮 D1~D7、B2）
+
+- **D1 riskBias**：只在 `kills + explores >= MIN_RISK_SAMPLES(5)` 且 `explores > 0` 时判，
+  破境不计入；仅破境一次或击杀一次不再写成「惯以险求胜」。
+- **D2 藏珍「全谱已成」**：改以 `doneCount === ACHIEVEMENTS.length` 判定，候追为空但
+  仍有未成项时写「余 N 枚未成」；不再用 nearest 空误报全成。
+- **D3 名号谱提示**：有佩印写「首行是佩印」，否则「已得置顶」或「首条是未得」。
+- **D4 册名**：`/legacy` 统一叫「三生录」（玄枢图 label、人物页入口），旧称「轮回录 /
+  修仙录」留在 keywords 里仍可搜。
+- **D5 流派同源**：人物页 `detectBuild` 改读 `player.permanentMods`，与修行画像同源；
+  `mechanismVisibility` 的 `player.permanentMods` 登记销账。
+- **D6 返回文案**：`FolioPageHeader` 新增 `backText`：有站内来路且不是父册时写「返回」，
+  不再用「人物 / 天界」承诺到不了的目的地。
+- **D7 道途数量**：玄枢图描述/关键词与首页目标 hint 的「七道」改「诸道」。
+- **B2 重置世号**：`lifeText` 改 `第 ${lives + 1} 世`，与全站当前世号一致。
+- `audit17Residual.spec`（8 条）守上述回归。

@@ -205,7 +205,7 @@ describe("行迹 · 尚浅之后去做什么", () => {
      * `identityService`（`… > 0`），而不是被搬进视图。
      */
     expect(SERVICE, "identityService 里那条门槛不见了 —— 判据③的前提变了").toMatch(
-      /kills \+ explores \+ breakthroughs > 0/,
+      /riskSamples < MIN_RISK_SAMPLES/,
     );
   });
 });

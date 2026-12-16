@@ -277,7 +277,7 @@ export function generateCurrentGoal(
       return {
         type: "path",
         text: "立下此世的道途",
-        hint: "七道各有一得,也各有代价;落子后须待转世再选",
+        hint: "诸道各有一得,也各有代价;落子后须待转世再选",
         destination: { to: "/celestial", label: "去天界" },
       };
     }
