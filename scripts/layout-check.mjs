@@ -13504,17 +13504,27 @@ async function taskNameLimit() {
       const typed = exists
         ? await page.evaluate(() => {
             const el = document.querySelector('input[aria-label*="构筑"]');
-            return el ? { value: el.value, maxLength: el.maxLength, len: el.value.length } : null;
+            return el
+              ? {
+                  value: el.value,
+                  maxLength: el.maxLength,
+                  // B10 起构筑名按码点裁剪（clipName），UTF-16 maxlength 会把 emoji 切坏；
+                  // 这里按码点数，不按 code unit 数
+                  len: [...el.value].length,
+                }
+              : null;
           })
         : null;
       if (!typed) {
         failures.push("[390] 起名上限:找不到构筑命名输入框");
       } else {
-        if (typed.maxLength !== 8) {
-          failures.push(`[390] 起名上限:输入框的 maxLength 是 ${typed.maxLength},该是 8`);
-        }
         if (typed.len > 8) {
           failures.push(`[390] 起名上限:敲了十二个字,输入框收了 ${typed.len} 个 «${typed.value}»`);
+        }
+        if (typed.maxLength !== -1 && typed.maxLength !== 8) {
+          failures.push(
+            `[390] 起名上限:输入框的 maxLength 是 ${typed.maxLength},该是 8 或不设(按码点裁)`,
+          );
         }
       }
     }
@@ -13523,7 +13533,7 @@ async function taskNameLimit() {
       failures.push(`[390] 起名上限页面异常:${[...new Set(pageErrors)].join(" | ")}`);
     }
     if (failures.length === 0) {
-      console.log("\n起名上限:构筑命名框 maxLength=8,超长输入被拦在八位");
+      console.log("\n起名上限:构筑命名框按码点拦在八位(B10 clipName)");
     } else {
       console.log(`\n起名上限[未通过]:${JSON.stringify({ failures })}`);
     }
@@ -18908,8 +18918,11 @@ async function taskExploreModes() {
       const EVENT_NAME_AT_FIXTURE = (() => {
         const src = readFileSync(join(ROOT, "src/core/regionEvent.ts"), "utf8");
         // major 9 = 真仙 = 仙界带 —— 取 worlds.immortal 那个名字
+        // 数据用工厂 ev("yaochao", …) 构造，不写 id: 字段；两种写法都认
         const block =
-          /id:\s*"yaochao"[\s\S]*?worlds:\s*\{[\s\S]*?immortal:\s*\{\s*name:\s*"([^"]+)"/.exec(src);
+          /(?:id:\s*"yaochao"|ev\(\s*"yaochao")[\s\S]*?immortal:\s*\{\s*name:\s*"([^"]+)"/.exec(
+            src,
+          );
         return block?.[1] ?? "";
       })();
       if (!EVENT_NAME_AT_FIXTURE) {

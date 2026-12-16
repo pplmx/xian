@@ -8575,3 +8575,15 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B5 未带走之缘不丢**：若转世时弟子列表为空（本世未进过门庭、`sync` 未跑），
   `resetForRebirth` 保留原 `rebirthKarma`，不覆盖成 0；有弟子时照旧按本世重算。
 - `audit16Residual.spec` 补源判据。
+
+## 第九十八批：layout-check 两处过期量法收口（第十六轮 B1/B2 后）
+
+- **起名上限**：`BuildView` 的构筑命名输入框按 B10 是「`@input` 里 `clipName` 按码点裁」，
+  不设 UTF-16 `maxlength`（`audit10Residual.spec` 明确守 `:maxlength="NAME_MAX"` 不得出现）；
+  layout-check 原判据要求 `maxLength === 8`，改为按码点数（`[...el.value].length`）判
+  八位上限，`maxLength` 只允许 -1 或 8。
+- **出行模式窗的整趟账**：layout-check 从 `regionEvent.ts` 取「妖潮」仙界名时只认
+  `id: "yaochao"` 写法，而数据用 `ev("yaochao", …)` 工厂构造；正则改为两种写法都认，
+  不再抛异常。
+- 复跑 `layout-check` 后失败由 7 项降至 5 项（余下 5 项是既有历史欠账：法宝欠料账两处、
+  identity 两处、行年续开一处），本轮未引入新失败。
