@@ -53,3 +53,15 @@ export function pillCraftCost(id: string): PillCraftCost | null {
 export function salvageRatio(skill: number): number {
   return 0.2 + 0.3 * Math.min(1, skill / 100);
 }
+
+/**
+ * 炸炉保下的灵草株数（整株，夹在 [0, 投入]）—— 结算与炉前预览共用这一条算式。
+ *
+ * 契约：两处浮点乘法的结合顺序必须一致，否则同一炉在炉前写 32、炸炉回执报 31。
+ * 引擎此前写 `floor(投入 × 技艺率 × (1+护料))`，界面写 `floor(投入 × (技艺率 × (1+护料)))`
+ * —— 同一数学式，浮点结果不同。保料上限是「全保」，实扣下限是 0。
+ */
+export function keptHerbOnFail(herb: number, skill: number, craftSalvage: number): number {
+  const kept = Math.floor(herb * salvageRatio(skill) * (1 + craftSalvage));
+  return Math.min(herb, Math.max(0, kept));
+}

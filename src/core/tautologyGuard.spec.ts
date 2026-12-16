@@ -117,6 +117,7 @@ const EXEMPT_SUBJECTS = [
   "stoneByTier(tier, amount).m", // 掉落表的产出尾数
   "sanitized", // asNonNegInt 的返回值,负值即清洗失败
   "clippedValue", // asNumberRecord 裁剪后的每个值,负值即裁剪失败
+  "kept", // 炸炉保料株数夹在 [0, 投入],负值即取整/符号错
   // ⑥ 第二轮形式化验证:战斗遥测 / 经济比值 / 事件门槛 / 抽样测度的值域下界
   "combatValue", // 战报六个累计量转数后不得为负
   "stats[key]", // 战报计数器的整数下界

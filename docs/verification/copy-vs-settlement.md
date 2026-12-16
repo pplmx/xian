@@ -10542,3 +10542,320 @@ ui: characterDesk / characterDossier / titlesDesk / collectionDesk / navigation 
 9. **遗留**：本轮 7 条真缺陷已先报 Lead（见消息），均未改产品；D1–D7 建议按
    「D7 道途数 → D4 册名 → D2 全谱已成 → D1 判词 → D6 返回 → D3 提示 → D5 流派口径」
    收口，真浏览器巡游与全量 `vp run verify` 交 Lead 修复后复核。**未提交 git。**
+
+## 一百五十四、结论摘要（第十八轮 · 洞府营造 / 灵脉 / 炼丹炉 / 技艺）
+
+本轮只读审计：未改产品源码，未提交 git；唯一仓库改动是本文件。所有 `file:line` 按基线
+HEAD `7cacb255`（`fix(identity/titles): 第十七轮 B1/B3：画像截断披露与双契朱点`）。
+
+| 判定 | 数量 | 条目 |
+| --- | ---: | --- |
+| 真缺陷（新发现，已先报 Lead，未改产品） | 3 | D1 灵草坊被开炉列表/配方详情遮住；D2 配方详情行是快照，补完草后按钮仍禁用；D3 炸炉保料预览与实算差 1 株（浮点结合顺序） |
+| 新登记边界 / 待裁决 | 2 | B1 `craftPillBatch(id, count<=1)` 仍开一炉（既有 B26 复核）；B2 无主脉时 `veinCap` 按副脉 30 回报，首投后即变主脉 70 |
+| 误报排除 / 已守复核 | 12 类 | 营造造价/效果/上限/差额、连升预演与实扣、离线档位与 9 折注、灵脉容量/主副上限/改立主脉/重置、配方门槛与藏经阁补账、成功率/双成率、批量丹药等价、技艺进度与宿慧折算、图鉴/任务/成就回执、连投回执 |
+
+本轮三条真缺陷集中在**开炉弹窗这一扇窗内部的状态与层级**，不是数值算出第二本账。
+
+```text
+D1 灵草坊在 DOM 里排在开炉弹窗之前（同 z-50）；配方详情还带 top(z-60)
+   → 从详情点「灵草坊可补 ›」打开的灵草坊被压在下面，看不见却占着 Esc 栈顶层
+D2 detailRow 存的是点开当刻的行对象，recipeRows 重算后新对象不回流
+   → 买了草回来，详情里的 shortHerb/shortText/按钮 disabled 全是旧的
+D3 useBrewing 先算比值再乘草数，engineCraft 先乘草数再乘比值，floor 前差 1 ulp
+   → 炉前「炸炉返草 ~32 株」而炸炉回执「保得 ×31」
+```
+
+## 一百五十五、口径与覆盖
+
+```text
+任务        第十八轮 UI 同源审计：洞府营造 / 灵脉 / 炼丹炉 / 技艺
+营造        DongfuView.vue、BuildingLedgerRow.vue、DongfuAtlas.vue
+            core/buildingService.ts、core/engineFacilities.ts、stores/dongfu.ts
+            data/buildings.ts、ui/dongfuDesk.ts、ui/offlineYieldNote.ts
+灵脉        components/dongfu/VeinInvestCard.vue、core/veinService.ts、core/engineVeins.ts
+            data/veins.ts、ui/veinText.ts、packages/engine/src/points.ts
+炼丹        BrewingDialog.vue、InventoryView.vue、composables/useBrewing.ts
+            core/{pillService,craftability,engineCraft,pillCraftNumbers,pillRecipeLedger,loreService,dongfu? no}.ts
+            data/{pills,crafting,herbs}.ts、ui/itemText.ts、ui/codex.ts、core/shortfallDisclosure.spec
+技艺/翻方   core/loreService.ts、core/recipeGate.ts、stores/lore.ts、ui/skillInsightDesk.ts
+            LegacyView.vue、EquipmentDetailDialog.vue、data/crafting.ts
+早期玩法    data/earlyGame.ts、core/earlyGameService.ts、ui/earlyGameText.ts
+联动        core/progress.ts（acquirePill/collect/track）、stores/quests.ts、data/{achievements,quests}.ts
+```
+
+## 一百五十六、审计表
+
+| # | 范围 / 动作 | 源码位置 | 承诺 / 实测对照 | 判定与结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | 建筑升级造价 / 玄铁首级豁免 | `buildingService.ts:96-137`；`engineFacilities.ts:124-133`；`BuildingLedgerRow.vue:76-90` | 费用同取 `buildingUpgradeInfoOf` 的 costs；0→1 不掏玄铁、1 级起 ore = costOre×(lv+1)；按钮与「眼前一锤」同读 | 已守 |
+| 2 | 按钮禁用与差额 | `buildingService.ts:104-128`；`BuildingLedgerRow.vue:79-100`；`DongfuView.vue:455-461` | 灵石/玄铁双缺并列「尚差 X 石 · Y 铁」；洞府辖限另给 `needMansionLevel` 脚注；realm/top/mansion 分档由 `blockedBy` 判定，不按文案认 | 已守（`buildingService.spec` / `shortfallDisclosure.spec`） |
+| 3 | 建筑等级上限与洞府闸门 | `engineFacilities.ts:47-57,74-100`；`stores/dongfu.ts:76-80` | cap = min(品类上限, (mansion+1)×5)；洞府自身不受闸门；`allDongfuMaxed` 与卡面同一个 cap；卡面读数同源 | 已守 |
+| 4 | 升级效果「现 / 将」配对 | `buildingService.ts:54-77`；`BuildingLedgerRow.vue:238-252` | 「现」取 `rows[0].current`、「将」取 `rows[0].next`，同一项前后；跨 6 座逐级扫无错位（`buildingPairing.spec`） | 已守 |
+| 5 | 连升 ×5 预演与实扣 | `buildingService.ts:200-280`；`BuildingLedgerRow.vue:244-252` | 预演逐级递减模拟余额；实扣逐级复用同一判定；随机/余额边界 `dongfuBuildFuzz.spec` 全绿；技能本人再跑 `array 4→` 预演=实扣 | 已守 |
+| 6 | 连升按级计 `buildingUpgrades` | `buildingService.ts:184,223`；`data/achievements.ts:151-154`；`data/quests.ts:63` | 单升 +1、连升 +levelsGained；与「累计升级建筑 N 次」口径一致，不拖慢成就 | 已守 |
+| 7 | 每时藏收与离线 9 折注 | `engineFacilities.ts:155-180`；`ui/offlineYieldNote.ts:44-62`；`DongfuView.vue:83-108,171-178` | 每时藏收 = `buildingRates` 实时全额；注写「此数为实时全额；离线按 9 折」且指向「离线存续」；离线存续区同读 `OFFLINE_EFFICIENCY` | 已守（先登记 B4 镇压免折口径不在本页） |
+| 8 | 洞府离线档位 | `ui/dongfuDesk.ts:76-92`；`DongfuView.vue:152-170,377-386` | 当前档由 `offlineCapHours` 反推，超表尾仍唯一现档；下一档取 future 首项；读屏 `aria-current` 与 sr-only 齐 | 已守（`dongfuDesk.spec`） |
+| 9 | 合府加成 | `stores/dongfu.ts:54-57`；`DongfuView.vue:78-82,388` | 读 `buildingMods`（子账合并）→ `modsText`；`modsText` 已过滤 0 值；子账非 finalStats 已于前轮登记，不重复列缺陷 | 已守 / 误报排除 |
+| 10 | 灵脉 x/y、费用、短差 | `VeinInvestCard.vue:17-88,140-217`；`veinService.ts:35-48`；`engineVeins.ts:39-80` | x/y 同读 `dongfu.veinPoints` 与 `veinCap`（引擎 `capOf`）；费用 `veinPointCostAt(playerTier())`；短差用 `toNum` 比较；总容量已满优先于尚差石 | 已守 |
+| 11 | 灵脉首投成主 / 改立主脉 / 超额保留 | `engineVeins.ts:39-90`；`VeinInvestCard.vue:72-88,200-222`；`packages/engine/src/points.ts` | 首投成功才认主；换主仅改 `main`、点数不动；原主超 30 点明示「超额保留」且不可再投；连投逐点复用 `investVeinIn` 账同源 | 已守 |
+| 12 | 灵脉重置（转世） | `stores/dongfu.ts:195-202`；`stores/player.ts:946`；`core/samsaraAudit.ts:211-216` | `resetForRebirth` 清空七作与 `veinPoints/veinMain`，与轮回预告「灵脉重置」一致；宿慧/认知保留 | 已守 |
+| 13 | 灵脉效果行与参悟折扣 | `ui/veinText.ts:17-30`；`data/veins.ts:48-50`；`core/gongfaService.ts:161` | 效果行现算 `perPoint×points`；寒冥走 `insightDiscountOf` 封顶，卡片「当前加成」与功法成本同入口 | 已守 |
+| 14 | 配方门槛（已知 / 翻方） | `core/recipeGate.ts:54-57`；`loreService.ts:333-354,454-500`；`craftability.ts:171-172` | 翻方看 `minRealm` + 阶位上限，不看炉子；旧档补账按旧口径炉子等级，属于一次性迁移（`recipeGate.spec` 已守） | 已守 |
+| 15 | 藏经阁读书顺序与 ETA | `loreService.ts:287-324,364-423`；`useBrewing.ts:113-122`；`BuildingLedgerRow.vue:261-270` | `studyEta` 与 `studyStepOnce` 同一「先补最生、再求索新方」序；`nextInSec` 已扣 `studyFrac`；修到通晓与翻新方都按同一 rate；`studyTick` 大步循环不溢出 | 已守 |
+| 16 | 藏经阁「丹方皆已了然」 | `BuildingLedgerRow.vue:265`；`loreService.ts:318-322` | `studyEta` 在 `found` 为空时返回 `nextInSec=0`，卡片据此说「丹方皆已了然」；`studyTick` 同判据清 `studyFrac` | 已守 |
+| 17 | 开炉成功率 / 越阶 / 弱点 | `craftability.ts:97-191`；`engineCraft.ts:58-64`；`BrewingDialog.vue:359-409` | 详情百分比读 `able.successRate`；越阶、短板来自同一 `Craftability`；`runCraft` 同函数取 rate 再夹 [0,1] | 已守 |
+| 18 | 双成率预览与掷骰 | `engineCraft.ts:33-46,94-95`；`useBrewing.ts:137-138`；`BrewingDialog.vue:378-382` | 预览读 `alchemyBonusCapped`；引擎同用 `alchemyBonus` + `bonusCap` 夹 0.8；安神/炉子/词条经 `finalStats` 同路 | 已守（`pillBatch.spec` 7 条） |
+| 19 | 浴火丹心 / 合体守拙保底 | `engineCraft.ts:60-73`；`useBrewing.ts:139-160`；`BrewingDialog.vue:392-396,428` | 预览余量 = `craftGuaranteeCrafts - heritageUses.danxin`；引擎 `consumeHeritageUse("danxin", guaranteed)` 同值；首败全保同步显示 | 已守 |
+| 20 | 炸炉保料预览 vs 实算 | `useBrewing.ts:148-160`；`engineCraft.ts:82-90`；`pillService.ts:301-310` | 预览 `Math.floor(herb × (salvageRatio × (1+mod)))`，引擎 `Math.floor(herb × salvageRatio × (1+mod))`；浮点结合顺序不同，`p_xingchi` 46 草 × skill 78.26 × mod 0.6 → 预览 32、实算 31 | **真缺陷 D3** |
+| 21 | 炼后技长与配方掌握 | `pillService.ts:230-244,292-298`；`stores/lore.ts:140-167` | 成功 10 / 失败 6 ×(1+rank×0.35)×(1+craftExpGain)；炸炉 `addRecipeMastery(+0.02)`；成功不加掌握（文案已如实） | 已守 |
+| 22 | 批量炼丹等价与回执 | `pillService.ts:332-370`；`pillBatch.spec`；`alchemyBatchFuzz.spec` | 逐炉 `craftPill(id, true)`，累计 rounds/made/failed/salvaged；料尽而止；回执成/败炉数与枚数分列；`count<=1` 走单次 = 既有 B26 | 已守 / 边界 B1 |
+| 23 | 材料双缺与灵草坊入口 | `useBrewing.ts:161-176`；`BrewingDialog.vue:397-405` | `shortText` 并列「缺某品，持 a/b」与「灵石尚差 N 石」；缺草时给「灵草坊可补 ›」 | 已守（但入口被遮挡，见 D1） |
+| 24 | 丹方详情行刷新 | `BrewingDialog.vue:156-164,315-430,487,574-576`；`useBrewing.ts:130-203` | `detailRow = ref(BrewRecipeRow)` 存点开当刻对象；`recipeRows` 重算产生新对象不回流；买草后 `shortHerb` 仍 true、按钮仍禁用 | **真缺陷 D2** |
+| 25 | 灵草坊层级 | `InventoryView.vue:672-679`；`HerbShopDialog.vue:3`；`BrewingDialog.vue:3,315,402`；`BaseModal.vue:7` | B(列表) 与 C(详情 `top`) 均打开时点「灵草坊可补」，灵草坊 DOM 在开炉弹窗之前、同 z-50，被详情 z-60 盖住；Esc 栈顶层却是灵草坊 | **真缺陷 D1** |
+| 26 | 丹方册分章与已得/缺张 | `pillRecipeLedger.ts:98-158`；`useBrewing.ts:222-250`；`BrewingDialog.vue:74-235` | 分组按 `minRealm`；已知判据 `mastery>0` 与 `knownRecipes` 同；`missing = total-known`；从低到高缺张只报数不泄名 | 已守 |
+| 27 | 技艺等级 / 境地 / 进度 | `data/crafting.ts:78-136`；`useBrewing.ts:256-268`；`BrewingDialog.vue:286-296`；`LegacyView.vue:401-421` | 同读 `skillLevelFromExp` → `skillStageName/Progress/NextStageName`；生疏至大成、到大成返 null；进度条 `formatPercent(...,0)` 与「本境 N%」同值 | 已守 |
+| 28 | 技艺×宿慧折算 | `ui/skillInsightDesk.ts:92-119`；`ui/loreInsightByKind.ts:84-110`；`samsaraService.ts:77-86` | 两者均 `Σ skillLevelFromExp / INSIGHT_SKILL_DIV`；`loreInsight` 对五项之和 floor，`skillInsightDesk` 单项 floor（单列卡只报此项）；`SKILL_IDS` 同遍历，坏值按 0 | 已守（边界：单项 floor 与五项 floor 可差 1，见 误报排除） |
+| 29 | 灵材认知与配方认知提示 | `loreService.ts:115-197`；`useBrewing.ts:163-176`；`InventoryView.vue:1208-1224` | 识材/药性/通晓三档与 `LORE_MAX=3` 一致；`pillMasteryText` 如实写「藏经阁钻研、炸炉长记性」，不写成功长掌握 | 已守 |
+| 30 | 资源账 / 任务 / 成就 / 图鉴联动 | `progress.ts:99-105,399-416`；`pillService.ts:154-157,314-315`；`loreService.ts:260-264`；`ui/codex.ts:503-530,595-625` | 炼成走 `acquirePill`（入包+图鉴）、`track("pillsCrafted", produced)`、`track("pillsFailed")`；失败不计 pillsCrafted；服丹 `pillsUsed`+`collect`；图鉴品阶与 `recipeMastery` 直读 | 已守 |
+| 31 | 灵草坊购草 | `useHerbShop.ts:22-64`；`herbMarketService.ts:38-52`；`HerbShopDialog.vue` | 单价×株数同 `mulN(gn(price), herbs)`；短差 `price*10 - 余额`；置灰与 `buyHerbs` 同一 `hasStone` | 已守（既有第三轮 44 号复核） |
+| 32 | 前期玩法（洞府巡游 / 顿悟 / 突破准备） | `data/earlyGame.ts`；`earlyGameService.ts`；`ui/earlyGameText.ts`；`BreakthroughCard.vue:198-250` | 选项数值由 `reward`/`penalty` 与 buff 本体现算（无手写数）；突破准备价格/时长/加成读 `BREAKTHROUGH_PREP_OPTIONS`；按钮置灰并列尚差 | 已守 |
+| 33 | 前期玩法时间窗与暂停 | `earlyGameService.ts:41-51,94-108,420-546`；`engine.ts:389-392` | 顿悟 60s / 巡游 120s 用 `gameNow`，暂停顺延；冷却与「今日已巡」持久化在 player；`try dedicated inspect` 见 B2 | 已守 / 边界 B2 |
+
+## 一百五十七、真缺陷（D1–D3，基线实测）
+
+### 157.1 D1 灵草坊被开炉列表/配方详情遮住
+
+**位置。** `src/views/InventoryView.vue:672-679`、`src/components/inventory/HerbShopDialog.vue:3`、
+`src/components/inventory/BrewingDialog.vue:3,315,402`、`src/components/common/BaseModal.vue:7`。
+
+**现象。** 丹方详情里缺草时显示「· 灵草坊可补 ›」（`BrewingDialog.vue:399-404`），点它只
+`emit("open-herb-shop")`，父页把 `marketOpen = true`。但三件事叠加：
+
+```text
+1. HerbShopDialog 在 InventoryView 模板里排在 BrewingDialog 之前（:673 vs :676），
+   两者的 BaseModal 都用 Teleport 到 body、同为 z-50 → 后挂载的 BrewingDialog 在上；
+2. 配方详情那扇 BaseModal 带 top（z-60），更高；
+3. open-herb-shop 不清 detailRow，也不关 craftOpen
+```
+
+于是灵草坊确实打开了（`marketOpen=true`），但在视觉与点击上都压在开炉列表 / 详情之下，
+玩家看到的仍是原屏；而 `BaseModal` 的 Esc/返回栈把最后打开的灵草坊当顶层，按 Esc 先关掉
+这扇看不见的窗，再按一次才轮到看得见的那扇 —— 「Esc 没反应 / 按两下才关」。
+
+**最小复现（真 Pinia / 源码 + `modalStack` 真实调用，临时 spec 已删）：**
+
+```ts
+const inv = readSource("src/views/InventoryView.vue");
+expect(inv.indexOf("<HerbShopDialog")).toBeLessThan(inv.indexOf("<BrewingDialog")); // true
+const shop = readSource("src/components/inventory/HerbShopDialog.vue");
+expect(shop).toContain('<BaseModal :open="open" title="灵草坊"');
+expect(shop).not.toContain(" top ");
+const brew = readSource("src/components/inventory/BrewingDialog.vue");
+expect(brew).toMatch(/<BaseModal :open="detailRow !== null"[\s\S]{0,120}\btop\b/);
+const log: string[] = [];
+const lower: ModalEntry = { closable: true, close: () => log.push("list") };
+const detail: ModalEntry = { closable: true, close: () => log.push("detail") };
+const herb: ModalEntry = { closable: true, close: () => log.push("herb") };
+pushModal(lower); pushModal(detail); pushModal(herb);
+closeTopModal();
+expect(log).toEqual(["herb"]); // 顶层是看不见的灵草坊
+```
+
+**建议。** 三选一并统一：① `HerbShopDialog` 也加 `top` 且挂在 `BrewingDialog` 之后；
+② 点「灵草坊可补」时先 `detailRow=null` 再开灵草坊（或把灵草坊做成三层 `top`）；
+③ 灵草坊不开新层、改为同一浮层内切页。任选其一都要同时覆盖「开炉列表已开」与「配方详情已开」两态。
+
+### 157.2 D2 配方详情行是快照，补完草后按钮仍禁用
+
+**位置。** `src/components/inventory/BrewingDialog.vue:315-430,487,574-576`；
+`src/composables/useBrewing.ts:130-203,222-250`。
+
+**现象。** `openRecipe(row)` 把 `recipeRows` 当刻的 `BrewRecipeRow` 对象存进
+`detailRow`（`ref<BrewRecipeRow | null>`）。`shortHerb/shortStone/shortText/stock/overflow`、
+`able.successRate`、`guaranteeLeft` 都是 `recipeRows` 这个 computed 每次重算生成的新对象上的
+字段；`detailRow` 持有的是旧对象，买草/服丹/炼丹后不会跟着换。玩家在详情里点
+「灵草坊可补 ›」买完草，回到（或按 Esc 回到）仍开着的详情：`shortHerb` 仍是 true，
+页脚「炼制 / 连炼」仍 disabled，shortText 仍写「缺某品，持 0/4」，要关掉详情重新点开才更新。
+
+**最小复现（真 Pinia，临时 spec 已删）：**
+
+```ts
+setActivePinia(createPinia());
+const lore = useLoreStore();
+lore.addRecipeMastery("p_jvqisan", 1);
+const { recipeLedgerGroups } = useBrewing();
+const captured = recipeLedgerGroups.value.flatMap(g => g.knownRows)
+  .find(r => r.def.id === "p_jvqisan")!;      // 打开详情时存下的就是它
+expect(captured.shortHerb).toBe(true);
+useResourcesStore().grantHerbs(400, 1);
+useResourcesStore().addStone(gn(1e9));
+const fresh = recipeLedgerGroups.value.flatMap(g => g.knownRows)
+  .find(r => r.def.id === "p_jvqisan")!;
+expect(captured.shortHerb).toBe(true);        // 详情仍禁用
+expect(fresh.shortHerb).toBe(false);          // 重算后的行已可炼
+```
+
+**建议。** `detailRow` 改存 `detailId: ref<string | null>`，模板经 computed 从
+`recipeRows`（或 `recipeLedgerGroups`）按 id 取当前行；或 `watch(recipeRows)` 用同 id 回填。
+同时 `shouzhuoLeft/keptHerb` 等随购买/炼丹变化的读数也会随之刷新。
+
+### 157.3 D3 炸炉保料预览与实算差 1 株（浮点结合顺序）
+
+**位置。** `src/composables/useBrewing.ts:148-160`；`src/core/engineCraft.ts:82-90`。
+
+**现象。** 炉前「炸炉返草 ~N 株」按
+
+```ts
+Math.floor(cost.herb * (salvageRatio(able.skill) * (1 + craftSalvage)))
+```
+
+算，而 `engineCraft.spentOnFail` 实际按
+
+```ts
+Math.floor(cost.herb * salvageRatio(skill) * (1 + craftSalvage))
+```
+
+算。两种浮点结合顺序差 1 ulp，落在整数边界时 floor 结果差 1。真 Pinia：技艺全项
+`exp=2160`（skill≈78.26086956521738，恰来自 `100*e/(e+600)`）、`buff_dingxin`（+0.5）+
+一条 `sal2` roll=0 的词条（+0.1）→ `craftSalvage=0.6`，配方 `p_xingchi`（46 草）：
+`salvageRatio×1.6 = 0.6956521739130435`，两式分别 32 / 31。炉前写「炸炉返草 ~32 株」，
+炸炉回执写「残料尚存,保得灵草 ×31」，差的这一株是「预览比实算多承诺」。
+
+**最小复现（真 Pinia + 真 `runCraft`，临时 spec 已删）：**
+
+```ts
+const ID = "p_xingchi"; // herb: 46
+const lore = useLoreStore();
+lore.addRecipeMastery(ID, 1);
+for (const s of SKILL_IDS) lore.addSkillExp(s, 2160);
+usePlayerStore().major = 10;
+useCultivationStore().addBuff("buff_dingxin", Date.now());
+// 一条 sal2 roll=0 的项链经 addEquipment/equip 入身（craftSalvage += 0.1）
+const { recipeLedgerGroups } = useBrewing();
+const row = recipeLedgerGroups.value.flatMap(g => g.knownRows).find(r => r.def.id === ID)!;
+const out = runCraft(ID, { pillId: ID, canPay: true }, new RandomService(() => 0.999999));
+const engineKept = pillCraftCost(ID)!.herb - (spentOf(out, "herb") as number);
+expect(row.keptHerb).toBe(engineKept); // 实测 32 vs 31 → 红
+```
+
+**建议。** 抽一个共享函数（例如 `salvageOf(costHerb, skill, mod)` 放 `core/pillCraftNumbers`），
+`engineCraft.spentOnFail` 与 `useBrewing.keptHerb` 都调用它，消除结合顺序第二份写法；
+若还想彻底排除边界抖动，在共享函数里对乘积加一个极小 epsilon 或约定用同一表达式求值。
+
+## 一百五十八、新登记边界与观察
+
+### 158.1 B1 `craftPillBatch(id, count<=1)` 仍开一炉（既有 B26）
+
+`pillService.ts:336-343` 对 `count <= 1` 直接走 `craftPill(id)`，包括 `count = 0` 或负数。
+`docs/verification/invariants.md` 的 **B26** 与 `alchemyBatchFuzz.spec:216-217` 已登记；
+UI 只传 `PILL_BATCH = 5`，当前不可达。本轮复核成立，不重复列缺陷。
+
+### 158.2 B2 未定主脉时单脉上限显示 30
+
+`VeinInvestCard.vue:186-188` 的 `cap()` 读 `veinCap(id)` → 引擎 `capOf(state, id)` 在
+`state.main === null` 时按副脉返回 30（`veinCap("gather")=30` 已有 `veinService.spec` 断言），
+首投成功后该脉的 `cap` 变 70。界面读同一函数、显示会随主脉变，属引擎既定规则；
+仅提示此处读数是「引擎此刻上限」而非承诺，不列缺陷。
+
+### 158.3 O1 技艺单项宿慧 floor 与五项合计 floor 可差 1
+
+`skillInsightDesk(lore.skillExp).insight = Math.floor(levelSum / 20)`；
+`loreInsightByKind` 的 `skill = levelSum / 20`（不取整），`loreInsight` 对五项之和取 floor。
+当其余四项给整数（灵材/丹方/器谱/敌手权重均为整数）而技艺部分含小数时，五项之和的 floor
+与单项 floor 可能差 1（例如 0.9 的技艺 + 0 其余 = 0/1）。修仙录总览与技艺块分别展示，
+不构成同屏矛盾；若要严格相加，可把 `skillInsightDesk` 改为用 `loreInsightByKind` 或让
+`loreInsightByKind.skill` 也 floor（需产品决定，本轮未改）。
+
+### 158.4 O2 `useBrewing` 调用 `useNow()` 在纯测试环境告警
+
+`useNow` 用 `useGameClock` 注册生命周期钩子；非组件 setup 调用时（spec 里直接调
+`useBrewing()`）会打印 Vue warning，不影响返回值与判据。已有 `useBrewing.spec` 同形，
+属测试环境噪音。
+
+## 一百五十九、误报排除 / 已守复核
+
+1. **建筑差额定档不靠文案。** `buildingUpgradeInfo` 的 `blockedBy` 走 `blockedKindOf` +
+   `mansionShortfallOf`；`BuildingLedgerRow` 按档位给「洞府升至 N 级」脚注；`shortfallDisclosure.spec`
+   复核全绿。`firstBlockedReason` 跳过已满建筑，报的是真正阻因。
+2. **连升回执的级数/石/铁。** `buildingUpgradeN` 逐级累计 `info.stone/ore` 与 store 前后级差，
+   回执由 `levelsGained`、`stone`、`ore` 拼成；`dongfuBuildFuzz` + `buildingService.spec` 全绿。
+   预演用模拟余额递减（F23 已修），本人再跑 `array 4→` 预演=实扣。
+3. **合府加成 ≠ finalStats 不是缺陷。** 该行标题是子账「合府加成」，读 `buildingMods`；
+   前轮 §26 已登记；贪软顶只发生在 `finalStats` 合并，子账不声称等于面板终值。
+4. **灵脉容量与超额保留。** `veinService.ts` 逐点调用 `investVeinIn`，首投自动认主只在成功时生效；
+   换主不清点、超副脉上限部分保留且不可再投，卡面按 `surplusPoints` 明示 —— 与引擎 `points.ts`
+   的四条结构规则一致；`veinService.spec` 全绿。灵脉转世重置与 `samsaraAudit` 清单一致。
+5. **藏经阁补账与翻方两套门槛不是矛盾。** `seedLoreIfNeeded` 的旧口径炉子迁移已在
+   `recipeGate.ts` 文件头与 `recipeGate.spec` 钉住一次；`studiableRecipes` 不看 `alchemyLevel`，
+   新老档同一批翻方；`loreService.spec` 的「金丹期挂机终能翻出灵乳」保持绿。
+6. **丹方掌握来源与文案。** `pillMasteryText`（InventoryView:1214-1224）如实写「藏经阁钻研、
+   炸炉也长记性」，不写「多炼几炉便通晓」；`addRecipeMastery` 调用点全仓仅 `studyRecipe`、
+   `studyStepOnce`、炸炉 +0.02；成功炼制只经 `acquirePill` 收录图鉴，不加掌握 —— 与文案一致。
+7. **成功率/双成率/必成预览与掷骰。** 预览 `able.successRate`、`alchemyBonusCapped`、丹心余量
+   分别与 `RUNNER` 的 `rate`、`bonus`+`bonusCap`、`consumeHeritageUse("danxin", guaranteed)`
+   同源；`pillBatch.spec` 7 条（顶破 0.8、buff 提升读数等）全绿。
+8. **批量炼丹/服丹与连点等价。** `craftPillBatch` 逐炉 `craftPill(id, true)` 累计 rounds/made/
+   failed/salvaged，`pillBatch.spec` 14 条与 `alchemyBatchFuzz.spec` 11 条全绿；`count<=1`
+   属既有 B26 边界。
+9. **灵草跨品阶不混用。** `pillCraftCost` 按 `herbGradeOfMajor(minRealm)` 给品阶，`craftPill`
+   用 `hasHerbs(品阶)`/`spendHerbs(品阶)` 收付；`BrewingDialog` 逐品列出持有，`shortText`
+   点名缺哪品；`alchemySalvageFuzz` 4 条全绿（保料夹回投入）。
+10. **炸炉/成功回执与计数。** 失败：`track("pillsFailed")`、不 `acquirePill`、`salvaged=kept`；
+    成功：`acquirePill(id, produced)`、`track("pillsCrafted", produced)`（双成按枚数）、
+    回执区分双成；`collect` 经 `acquirePill` 进图鉴，`counterText`/成就阈值与之同键。
+11. **技艺进度与宿慧展示。** `skillStageName/Progress/NextStageName` 同读 `SKILL_STAGES`；
+    `LegacyView` 与 `BrewingDialog` 同用 `skillLevelFromExp`；`skillInsightDesk.spec`、
+    `loreInsightByKind.spec` 全绿；单项 floor 的 1 点差见 O1。
+12. **前期玩法数值全部派生。** `earlyGameText` 从 buff/reward/penalty 现算，`dataTextAudit`
+   及 `earlyGameBuffs.spec` 守「desc 不带数字」；突破准备价格/时长/加成读同一选项表，
+   付不起列「尚差 N 石」；洞府巡游/顿悟窗口用 `gameNow` 且暂停顺延。
+
+## 一百六十、可执行最小复现（汇总）
+
+以上 D1–D3 已在「一百五十七」各给一段最小复现（D1 源码顺序 + real `modalStack`，
+D2 真 Pinia，D3 真 Pinia + 真 `runCraft`）。三段均落在临时探针（已删）
+实跑过再删除；复跑方式：建临时 `*.spec.ts`，粘贴对应片段后
+`vp test run <临时 spec>`。
+
+## 一百六十一、运行结果与范围证据
+
+**基线。** `git rev-parse --short HEAD` → `7cacb255`；审计开始与结束时 `git status --short`
+均无未跟踪/修改（除本报告行）。
+
+**临时探针（已删）。** 该探针实跑 3 条：D1/D2 绿（证实源码顺序与
+快照陈旧），D3 按预期红（`expected 32 to be 31`）。删除后无残留。
+
+**相关 spec（全绿）。** 17 files / 184 tests passed：
+
+```text
+core: buildingService / veinService / pillBatch / pillRecipeLedger / loreService /
+      craftability / recipeGate / buildingCardSource / shortfallDisclosure /
+      fuzz/dongfuBuildFuzz / fuzz/alchemySalvageFuzz / fuzz/alchemyBatchFuzz
+composables: useBrewing
+ui: dongfuDesk / skillInsightDesk / veinText
+stores: dongfu
+```
+
+**类型检查。**
+
+```text
+命令  vp run type-check → vue-tsc -b → 退出码 0（D1–D3 均未改产品源码，未新增类型错误）
+```
+
+**未做。** 按只读纪律未起 dev server / 真浏览器 `layout-check` / `ui-smoke` / 全量 `vp run verify`；
+D1 的 DOM 遮挡与 D2 的交互刷新仅由源码、`modalStack` 真调用与真 Pinia 证实，真浏览器走查与全量门禁
+交 Lead 修复后复核。**未提交 git。**
+
+## 一百六十二、判据建议与遗留
+
+1. **D1**：把灵草坊调到 `BrewingDialog` 之后并给 `top`，或点「灵草坊可补」时先关详情；
+   补一条「开炉列表/详情打开时 opened herb shop 的 z 层高于两者」的判据（可测 `BaseModal` 的
+   `top` 属性与模板顺序 / `modalStack` 顺序）。
+2. **D2**：`detailRow` 改存 id、从 `recipeRows` 实时取行（或 watch 回填）；补「缺草时开详情 →
+   发草 → 详情 shortHerb=false、炼制按钮可用、shortText=null」的真 Pinia + 组件逻辑判据。
+   （注意：本轮未装 @vue/test-utils，最小判据可直接测 `useBrewing` + 源码断言模板按 id 取行。）
+3. **D3**：把保料算式抽成 `core/pillCraftNumbers` 唯一函数，`engineCraft` 与 `useBrewing` 同调；
+   补「同输入下 row.keptHerb === cost.herb - spentOf(runCraft).herb」的边界判据（含
+   `p_xingchi` / exp 2160 / mod 0.6 这组已被实测命中的组合）。
+4. **遗留**：D1–D3 已先报 Lead（见消息），均未改产品；B1（既有 B26）、B2 与 O1/O2 只登记；
+   真浏览器巡游与全量 `vp run verify` 留待修复后复核。**未提交 git。**

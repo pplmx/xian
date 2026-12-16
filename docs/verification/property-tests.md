@@ -8626,3 +8626,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B3 名号/灵兽双契朱点**：`TitlesView` 去掉 `dot: !complete`（未集齐常亮、无读屏语义），
   避免与全站「朱点=当下有事」冲突。
 - `audit17Residual.spec` 补源判据。
+
+## 第一百零二批：炼丹药炉与灵草坊（第十八轮审计 D1~D3）
+
+- **D1 灵草坊层级**：`HerbShopDialog` 走 `top`（z-60）；配方详情里的「灵草坊可补」先收起
+  详情（`openHerbShop` 清 `detailId`）再打开灵草坊，Esc 栈不再把看不见的灵草坊当顶层。
+- **D2 配方详情新鲜度**：`BrewingDialog` 改存 `detailId`，`detailRow` 从当前 `recipes`
+  现读 —— 补草后 `shortHerb`/`keptHerb` 随 store 重算，不再停留在点开当刻的快照。
+- **D3 炸炉保料同式**：抽 `keptHerbOnFail(herb, skill, craftSalvage)`（`pillCraftNumbers`），
+  `engineCraft.spentOnFail` 与 `useBrewing.keptHerb` 共用；消除两边浮点结合顺序差 1 株。
+- `audit18Residual.spec`（4 条）守上述回归。

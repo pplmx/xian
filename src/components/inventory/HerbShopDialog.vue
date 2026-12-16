@@ -1,6 +1,6 @@
 <template>
   <!-- 灵草坊(ISS-306):灵石购草 —— 五品明码标价,只进不出 -->
-  <BaseModal :open="open" title="灵草坊" @close="emit('close')">
+  <BaseModal :open="open" title="灵草坊" top @close="emit('close')">
     <p class="mb-3 t-body leading-relaxed text-ink-faint">
       灵石买草,童叟无欺。<span class="text-ink-soft">草比石贵</span
       >——高一品贵十倍;每品的持有、单价与落处都摊在下面,闲石多时再图一炉高品。

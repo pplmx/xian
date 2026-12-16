@@ -15,7 +15,7 @@ import type { CraftCost, CraftOutcome } from "wanxiang-engine";
 import type { Rng } from "wanxiang-engine";
 import { createRecipeRunner } from "wanxiang-engine";
 import { craftability } from "./craftability";
-import { pillCraftCost, salvageRatio } from "./pillCraftNumbers";
+import { keptHerbOnFail, pillCraftCost } from "./pillCraftNumbers";
 import { modOf } from "./statsCalc";
 import { craftGuaranteeCrafts } from "./heritageEffects";
 import { usePlayerStore } from "@/stores/player";
@@ -79,13 +79,10 @@ const RUNNER = createRecipeRunner<CraftCtx, number | GNum>({
        * 变负数，`spendHerbs` 静默拒收，而回执照样报「保得灵草 ×N」（N > 投入）。
        * 保料上限就是「全保」，实扣下限就是 0。
        */
-      const kept = Math.min(
+      const kept = keptHerbOnFail(
         cost.amount as number,
-        Math.floor(
-          (cost.amount as number) *
-            salvageRatio(craftability(ctx.pillId)?.skill ?? 0) *
-            (1 + modOf(usePlayerStore().finalStats.mods, "craftSalvage")),
-        ),
+        craftability(ctx.pillId)?.skill ?? 0,
+        modOf(usePlayerStore().finalStats.mods, "craftSalvage"),
       );
       return (cost.amount as number) - kept;
     }

@@ -399,7 +399,7 @@
         <button
           v-if="detailRow.shortHerb"
           class="underline active:opacity-60"
-          @click="emit('open-herb-shop')"
+          @click="openHerbShop"
         >
           · 灵草坊可补 ›
         </button>
@@ -471,7 +471,9 @@ const {
   pillFuncText,
   recipeLedgerGroups,
   recipeMeter,
+  recipes,
 } = useBrewing();
+const recipeRows = computed(() => new Map(recipes.value.map((row) => [row.def.id, row])));
 
 /**
  * 百工技艺默认合着 —— 它是额外知识,不是此刻的决定。
@@ -483,8 +485,17 @@ const skillsOpen = ref(false);
 /** 炉前搜已得方名:方子一旦上手得多照单海搜,输入即滤(空白显示全部) */
 const recipeQuery = ref("");
 
-/** 点开的是哪一炉 —— 详情浮层的唯一状态 */
-const detailRow = ref<BrewRecipeRow | null>(null);
+/**
+ * 点开的是哪一炉 —— 详情浮层的唯一状态。
+ *
+ * 只存 id：`recipeRows` 随 store 重算会出新对象，若存的是点开当刻那一份行快照，
+ * 补完灵草后详情里的 `shortHerb` / `keptHerb` 不会更新 —— 按钮继续禁用、仍报缺草。
+ * `detailRow` 因此从当前 `recipeRows` 现读。
+ */
+const detailId = ref<string | null>(null);
+const detailRow = computed(() =>
+  detailId.value === null ? null : (recipeRows.value.get(detailId.value) ?? null),
+);
 
 /**
  * 此刻展开的是哪一章 —— **一次只开一章**。
@@ -561,7 +572,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) {
-      detailRow.value = null;
+      detailId.value = null;
       return;
     }
     skillsOpen.value = false;
@@ -572,11 +583,17 @@ watch(
 );
 
 function openRecipe(row: BrewRecipeRow): void {
-  detailRow.value = row;
+  detailId.value = row.def.id;
 }
 
 function closeRecipe(): void {
-  detailRow.value = null;
+  detailId.value = null;
+}
+
+/** 「灵草坊可补」：先收起配方详情，再把灵草坊交给主文件打开 */
+function openHerbShop(): void {
+  detailId.value = null;
+  emit("open-herb-shop");
 }
 
 /**
@@ -585,13 +602,13 @@ function closeRecipe(): void {
  */
 function craftOne(id: string): void {
   brewOne(id);
-  detailRow.value = null;
+  detailId.value = null;
   focusRecipeRowById(id);
 }
 
 function craftMany(id: string): void {
   brewBatch(id);
-  detailRow.value = null;
+  detailId.value = null;
   focusRecipeRowById(id);
 }
 
