@@ -554,6 +554,10 @@
             <dt class="text-ink-soft">随魂道果</dt>
             <dd class="tabular text-ink">{{ saveSnapshot.fruitText }}</dd>
           </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <dt class="text-ink-soft">本机设置</dt>
+            <dd class="text-ink">主题、音量、触感等恢复默认</dd>
+          </div>
         </div>
       </dl>
       <template #footer>

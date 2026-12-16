@@ -8447,3 +8447,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   迁移后 `data.settings.theme`（仅 `auto`/`light`/`dark`）并同步 `boot-theme`。
 - `audit14Residual.spec` 用真 `importSaveText` + localStorage 桩验证导入夜间档后
   `boot-theme = dark`。
+
+## 第八十五批：第十四轮边界 B1/B4/B5
+
+- **B1 重置清单**：重置确认「这一按会抹掉」增加「本机设置 —— 主题、音量、触感等恢复默认」，
+  与 `clearAllSave` 清掉 `xuanshu.settings` 分片的事实一致。
+- **B4 离线镇压收益口径**：归来卷轴的镇压行改「镇压诸域仍有余韵(镇守收益免 0.9 挂机折扣)」，
+  与设计「镇压免折、但仍受洞府离线上限」同源；普通材料/历练 9 折不再让人误以为镇守也折。
+- **B5 导出返回语义注释**：`savePlatform.exportSaveToDevice` 注释改为「失败返回错误提示,
+  成功返回 null（不完整导出返回 incomplete 警告）」，不再与实现相反。
+- `audit14Residual.spec` 补三条源判据。

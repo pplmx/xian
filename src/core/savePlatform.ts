@@ -25,7 +25,7 @@ function incompleteWarning(skipped: string[]): string | null {
   return `存档分片「${names}」不可用(读不出或形状不完整),这份备份不完整`;
 }
 
-/** 本机存档导出:按平台落到可被用户取走的地方,成功返回提示,失败返回 null */
+/** 本机存档导出:按平台落到可被用户取走的地方；失败返回错误提示,成功返回 null（不完整导出返回 incomplete 警告） */
 export async function exportSaveToDevice(): Promise<string | null> {
   const { text, skipped } = exportSaveSnapshot();
   const incomplete = incompleteWarning(skipped);

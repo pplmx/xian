@@ -162,3 +162,22 @@ describe("第十四轮边界 B3 导入后首帧主题", () => {
     }
   });
 });
+
+describe("第十四轮边界 B1/B4/B5", () => {
+  it("重置清单披露本机设置会恢复默认", () => {
+    const view = readSource("src/views/SettingsView.vue");
+    expect(view).toContain('<dt class="text-ink-soft">本机设置</dt>');
+    expect(view).toContain("主题、音量、触感等恢复默认");
+  });
+
+  it("离线镇压收益注明免 0.9 挂机折扣", () => {
+    const offline = readSource("src/core/offline.ts");
+    expect(offline).toContain("镇压诸域仍有余韵(镇守收益免 0.9 挂机折扣)");
+  });
+
+  it("导出返回语义注释与实现一致", () => {
+    const src = readSource("src/core/savePlatform.ts");
+    expect(src).toContain("失败返回错误提示,成功返回 null（不完整导出返回 incomplete 警告）");
+    expect(src).not.toContain("成功返回提示,失败返回 null");
+  });
+});

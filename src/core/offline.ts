@@ -398,7 +398,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
       ? ""
       : ` · 道韵修为 +${formatGN(suppressYield.expGain)}`;
     notes.push(
-      `镇压诸域仍有余韵:灵石 +${formatGN(suppressYield.stone)}${extra ? ` · ${extra}` : ""}${dao}`,
+      `镇压诸域仍有余韵(镇守收益免 0.9 挂机折扣):灵石 +${formatGN(suppressYield.stone)}${extra ? ` · ${extra}` : ""}${dao}`,
     );
     equipmentGained.push(...suppressYield.equipment);
     recycled.dust += suppressYield.recycledDust;
