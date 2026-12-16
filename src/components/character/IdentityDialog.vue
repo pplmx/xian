@@ -78,13 +78,20 @@
             >
               {{ row.value || "未定" }}
             </span>
+            <span v-if="row.extra" class="sr-only">{{ row.extra }}</span>
           </p>
         </div>
 
         <section class="identity-fortunes" data-identity-fortunes>
           <p class="identity-subhead">
             <span>机缘落印</span>
-            <small>{{ identity.roots.fortunes.length ? "取过的路，留下印记" : "尚无" }}</small>
+            <small>{{
+              identity.roots.fortunes.length
+                ? identity.roots.fortunesTotal > identity.roots.fortunes.length
+                  ? `取过的路，留下印记 · 另 ${identity.roots.fortunesTotal - identity.roots.fortunes.length} 枚未列`
+                  : "取过的路，留下印记"
+                : "尚无"
+            }}</small>
           </p>
           <div v-if="identity.roots.fortunes.length" class="identity-fortune-list">
             <article
@@ -204,11 +211,20 @@ const identityRoots = computed(() => {
     {
       key: "mentor",
       label: "师承",
+      extra: "",
       value: roots?.mentor ? `${roots.mentor.name} · ${roots.mentor.title}` : "",
     },
-    { key: "dao", label: "道途", value: roots?.daoPath ?? "" },
-    { key: "build", label: "流派", value: roots?.build ?? "" },
-    { key: "branch", label: "悟道", value: roots?.branches.join("、") ?? "" },
+    { key: "dao", label: "道途", value: roots?.daoPath ?? "", extra: "" },
+    { key: "build", label: "流派", value: roots?.build ?? "", extra: "" },
+    {
+      key: "branch",
+      label: "悟道",
+      value: roots?.branches.join("、") ?? "",
+      extra:
+        roots && roots.branchesTotal > roots.branches.length
+          ? `另 ${roots.branchesTotal - roots.branches.length} 条未列`
+          : "",
+    },
   ];
 });
 

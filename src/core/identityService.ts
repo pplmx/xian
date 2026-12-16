@@ -25,12 +25,16 @@ import { gongfaBranchDef } from "@/data/gongfaBranches";
 export interface IdentityRoots {
   /** 机缘印记:取过的机缘(最多 3 条) */
   fortunes: { id: string; title: string; line: string }[];
+  /** 取过的机缘总数 —— 超过 3 条时界面照实说「另有 N 枚」 */
+  fortunesTotal: number;
   /** 师承 */
   mentor: { name: string; title: string } | null;
   /** 道途 */
   daoPath: string | null;
   /** 功法分支(最多 2 条) */
   branches: string[];
+  /** 已择的功法分支总数 —— 超过 2 条时界面照实说「另有 N 条」 */
+  branchesTotal: number;
   /** 相伴灵兽:姓名、性格与来由都从灵兽表现读 */
   pet: {
     id: string;
@@ -89,22 +93,20 @@ export function buildIdentity(): CultivatorIdentity {
   const cultivation = useCultivationStore();
 
   // ---- 根因 ----
-  const fortunes = Object.entries(player.fortuneChoices)
-    .filter(([, c]) => c === "take")
-    .slice(0, 3)
-    .map(([id]) => {
-      const def = eventDef(id);
-      return { id, title: def?.title ?? "机缘", line: def?.text ?? "" };
-    });
+  const takenFortunes = Object.entries(player.fortuneChoices).filter(([, c]) => c === "take");
+  const fortunes = takenFortunes.slice(0, 3).map(([id]) => {
+    const def = eventDef(id);
+    return { id, title: def?.title ?? "机缘", line: def?.text ?? "" };
+  });
 
   const mentor = player.mentor ? (mentorDef(player.mentor) ?? null) : null;
   const pet = player.petId ? petDef(player.petId) : undefined;
 
   // 功法分支名(最多 2 条)
-  const branches = Object.values(cultivation.gongfaBranch)
+  const allBranches = Object.values(cultivation.gongfaBranch)
     .map((id) => gongfaBranchDef(id)?.name)
-    .filter((x): x is string => x !== undefined)
-    .slice(0, 2);
+    .filter((x): x is string => x !== undefined);
+  const branches = allBranches.slice(0, 2);
 
   // ---- 倾向 ----
   // 写照自称「历史归纳」,流派别被瞬态(天时/在身之卦/增益)顶起又回落 —— 用转世恒定源 permanentMods
@@ -144,9 +146,11 @@ export function buildIdentity(): CultivatorIdentity {
   return {
     roots: {
       fortunes,
+      fortunesTotal: takenFortunes.length,
       mentor: mentor ? { name: mentor.name, title: mentor.title } : null,
       daoPath: daoName,
       branches,
+      branchesTotal: allBranches.length,
       pet: pet
         ? {
             id: pet.id,

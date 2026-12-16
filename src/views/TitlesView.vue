@@ -820,7 +820,6 @@ const nameBeastChoices = computed<NameBeastChoice<"title" | "pet">[]>(() => {
       ratio: titleMeter.value.ratio,
       note: titleNote,
       complete: titleMeter.value.complete,
-      dot: !titleMeter.value.complete,
     },
     {
       id: "pet",
@@ -833,7 +832,6 @@ const nameBeastChoices = computed<NameBeastChoice<"title" | "pet">[]>(() => {
       ratio: petMeter.value.ratio,
       note: petNote,
       complete: petMeter.value.complete,
-      dot: !petMeter.value.complete,
     },
   ];
 });

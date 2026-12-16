@@ -8617,3 +8617,12 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D7 道途数量**：玄枢图描述/关键词与首页目标 hint 的「七道」改「诸道」。
 - **B2 重置世号**：`lifeText` 改 `第 ${lives + 1} 世`，与全站当前世号一致。
 - `audit17Residual.spec`（8 条）守上述回归。
+
+## 第一百零一批：画像截断披露与双契朱点（第十七轮 B1/B3）
+
+- **B1 画像根因截断**：`IdentityRoots` 增 `fortunesTotal` / `branchesTotal`；`IdentityDialog`
+  在机缘超过 3 枚时副题写「另 N 枚未列」，悟道超过 2 条时给 sr-only「另 N 条未列」，
+  不再静默切片。
+- **B3 名号/灵兽双契朱点**：`TitlesView` 去掉 `dot: !complete`（未集齐常亮、无读屏语义），
+  避免与全站「朱点=当下有事」冲突。
+- `audit17Residual.spec` 补源判据。

@@ -91,3 +91,20 @@ describe("B2 重置确认世号与全站一致", () => {
     expect(readSource("src/views/SettingsView.vue")).toContain("lifeText: `第 ${lives + 1} 世`");
   });
 });
+
+describe("第十七轮边界 B1/B3 收口", () => {
+  it("画像副题/悟道在截断时说明「另有 N 未列」，不再静默切片", () => {
+    const svc = readSource("src/core/identityService.ts");
+    expect(svc).toContain("fortunesTotal: takenFortunes.length");
+    expect(svc).toContain("branchesTotal: allBranches.length");
+    const dialog = readSource("src/components/character/IdentityDialog.vue");
+    expect(dialog).toContain("未列");
+    expect(dialog).toContain("identity.roots.fortunesTotal > identity.roots.fortunes.length");
+  });
+
+  it("名号/灵兽双契总览不再用未集齐当朱点（常亮非待办）", () => {
+    const view = readSource("src/views/TitlesView.vue");
+    expect(view).not.toContain("dot: !titleMeter.value.complete");
+    expect(view).not.toContain("dot: !petMeter.value.complete");
+  });
+});
