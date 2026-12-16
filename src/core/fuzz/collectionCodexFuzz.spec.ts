@@ -270,6 +270,9 @@ describe("藏珍九柜 · 合法态", () => {
   it("收录一条后的「新得 → 看过了」闭环", () => {
     const quests = useQuestsStore();
     const event = EVENTS[0]!;
+    // 收录取 Date.now() 与看过的时刻同毫秒时，`ts > lastCollectionViewAt` 不成立——
+    // 这是真实时钟粒度边界；把「上次看过」放到明确过去，量的是闭环本身而不是毫秒巧合。
+    quests.lastCollectionViewAt = Date.now() - 1000;
     expect(quests.collect("event", event.id, { life: 1, age: 5 })).toBe(true);
     expect(quests.isEntryNew("event", event.id), "刚收录的不算新得").toBe(true);
     expect(quests.hasCollectionNew, "人物页的「有未看新得」没亮").toBe(true);

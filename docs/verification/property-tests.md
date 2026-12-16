@@ -8587,3 +8587,16 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
   不再抛异常。
 - 复跑 `layout-check` 后失败由 7 项降至 5 项（余下 5 项是既有历史欠账：法宝欠料账两处、
   identity 两处、行年续开一处），本轮未引入新失败。
+
+## 第九十九批：layout-check 三处过期夹具/量法收口（余下 5 项全清）
+
+- **法宝欠料账两处**：判据原要求 `shortfallSegments.length === 2`，但代码按「只列真短
+  的那一样」只印一段（`尚差 灵石 X` 或 `尚差 悟道点 X`）。改为 1~2 段，并加反判据
+  「不许印『尚差 … 0』」。
+- **修行画像灵兽空白**：夹具只设 `player.petId`、没把 `pet_qingyu` 放进
+  `quests.collections.pet`；B82 拥有性守卫下 `identityService` 读不到性格与来由。
+  夹具补 `collections.pet: ["pet_qingyu"]`。
+- **行年卷内续开**：`showcaseSlices` 此世只有 3 笔，未超 `CHRONICLE_ROW_BATCH`（8），
+  永远量不到「再看 N 笔」入口。`__legacyRegisterFold` 夹具补 10 条真功法 id 的第 3 世
+  收录时刻；真浏览器点「再看」后行数增加。
+- 复跑 `layout-check` 0 失败、`check:ui` 全绿；全量 1175 spec 全绿。

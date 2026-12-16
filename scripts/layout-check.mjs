@@ -8368,10 +8368,14 @@ async function taskArtifactRefine() {
         (segment) =>
           segment.scrollWidth > segment.clientWidth + 1 || !segment.box || segment.box.height > 26,
       ) ||
-      shortfall390.shortfallSegments.length !== 2 ||
+      shortfall390.shortfallSegments.length < 1 ||
+      shortfall390.shortfallSegments.length > 2 ||
       shortfall390.shortfallSegments.some(
         (segment) =>
           segment.scrollWidth > segment.clientWidth + 1 || !segment.box || segment.box.height > 26,
+      ) ||
+      shortfall390.shortfallSegments.some((segment) =>
+        /尚差\s*(悟道点\s*0|灵石\s*0)(?!\d)/.test(segment.text),
       )
     ) {
       failures.push(`[390] 法宝欠料账没有把动作与差额锁在同一行:${JSON.stringify(shortfall390)}`);
@@ -8442,10 +8446,14 @@ async function taskArtifactRefine() {
         (segment) =>
           segment.scrollWidth > segment.clientWidth + 1 || !segment.box || segment.box.height > 26,
       ) ||
-      shortfall195.shortfallSegments.length !== 2 ||
+      shortfall195.shortfallSegments.length < 1 ||
+      shortfall195.shortfallSegments.length > 2 ||
       shortfall195.shortfallSegments.some(
         (segment) =>
           segment.scrollWidth > segment.clientWidth + 1 || !segment.box || segment.box.height > 26,
+      ) ||
+      shortfall195.shortfallSegments.some((segment) =>
+        /尚差\s*(悟道点\s*0|灵石\s*0)(?!\d)/.test(segment.text),
       )
     ) {
       failures.push(`[195] 法宝欠料账把动作或差额裁掉了:${JSON.stringify(shortfall195)}`);
@@ -21758,7 +21766,12 @@ async function taskIdentityFolio() {
       ft_meteor_iron: "take",
     };
     slices.player.petId = "pet_qingyu";
-    slices.quests.counters = { kills: 214, explores: 38, breakthroughs: 9 };
+    // B82 拥有性守卫：petId 指向已结缘的灵兽才有性格与来由（collections.pet 是凭据）
+    slices.quests = {
+      ...slices.quests,
+      collections: { ...slices.quests?.collections, pet: ["pet_qingyu"] },
+      counters: { kills: 214, explores: 38, breakthroughs: 9 },
+    };
     /*
      * 道龄夹具:种一个**确定的**活跃时长(45 天),判据才能拿它对着读。
      * 用 45 天而不是几小时 —— 一天以上那条取整分支(「N 天」不带小时)
@@ -30355,7 +30368,30 @@ async function taskLegacyRegisterFold() {
     hasTouch: true,
   });
   try {
-    await seedSave(ctx, showcaseSlices("light"), "__legacyRegisterFold");
+    /*
+     * 行年「卷内续开」要真的续开：单世超过 CHRONICLE_ROW_BATCH（8 行）才会出现
+     * 「再看 N 笔」入口；showcaseSlices 默认此世只有 3 笔，永远量不到续开。
+     * 故往此世（第 3 世）补一批真功法 id 的收录时刻 —— 名字解析得出来，
+     * 不给夹具编假 id。
+     */
+    const legacySlices = showcaseSlices("light");
+    {
+      const q = legacySlices.quests;
+      const extra = GONGFA.filter((g) => !q.collections.gongfa.includes(g.id)).slice(0, 10);
+      q.collections = {
+        ...q.collections,
+        gongfa: [...q.collections.gongfa, ...extra.map((g) => g.id)],
+      };
+      q.collectedAt = {
+        ...q.collectedAt,
+        ...Object.fromEntries(extra.map((g) => [`gongfa:${g.id}`, Date.now()])),
+      };
+      q.collectedMoment = {
+        ...q.collectedMoment,
+        ...Object.fromEntries(extra.map((g, i) => [`gongfa:${g.id}`, { life: 3, age: 10 + i }])),
+      };
+    }
+    await seedSave(ctx, legacySlices, "__legacyRegisterFold");
     const page = await ctx.newPage();
     await page.addInitScript(() => {
       Math.random = () => 1;
