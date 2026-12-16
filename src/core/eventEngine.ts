@@ -1,6 +1,7 @@
 /**
  * 事件引擎 —— 挑选事件 / 结算选项 / 应用效果
  */
+import { routeCultGain } from "@/stores/apexCultivation";
 import type { EventChoice, EventDef, EventEffect, QualityId, RegionDef } from "@/types";
 import { RandomService, rng } from "@/utils/random";
 import { formatGN, formatNum, formatPercent, formatYears } from "@/utils/format";
@@ -313,7 +314,7 @@ function applyEffect(effect: EventEffect, ctx: EventApplyContext): AppliedEventE
     case "exp": {
       // 与丹药、一场遭遇同一把尺子:等效闭关时长,封顶不满一层(见 formulas.expFromSecs)
       const v = expFromSecs(player.expReq, effect.secs, player.cultPerSec, INSTANT_EXP_LAYER_CAP);
-      player.gainExp(v);
+      routeCultGain(v);
       return applied(`修为 +${formatGN(v)}`);
     }
     case "material":

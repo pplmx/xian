@@ -1,6 +1,7 @@
 /**
  * 掉落服务 —— 战斗胜利后的奖励结算
  */
+import { routeCultGain } from "@/stores/apexCultivation";
 import type { ArtifactDef, EquipmentInstance, GNum, QualityId, RegionDef } from "@/types";
 import { rng } from "@/utils/random";
 import { add, gnZero, isZero } from "@/utils/gnum";
@@ -561,7 +562,7 @@ export function afterWin(
   const expSecs =
     BATTLE_EXP_SECS * rewardMult * (isBoss ? 4 : 1) * doubled * (1 + modOf(mods, "expGain"));
   const exp = expFromSecs(player.expReq, expSecs, player.cultPerSec, INSTANT_EXP_LAYER_CAP);
-  player.gainExp(exp);
+  routeCultGain(exp);
 
   // 装备的品质倾向:品质 luck 并入灵兽性格的掉落倾向 ——
   // 贪宝(dropLuck>0)更易出稀有,谨慎(dropLuck<0)则稍稍寻常 —— 图鉴承诺,此处兑现

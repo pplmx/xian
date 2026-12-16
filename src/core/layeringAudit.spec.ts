@@ -133,7 +133,11 @@ const STATEFUL_CORE = new Set<string>([
 // `player` 取灵气容量上限（代价与静养同一条口径:标称容量 × 比例）。
 // 与 qiRepair.ts 完全同构 —— 那一份也读这三个。**新增的是第二条路，不是第二个口径**:
 // 代价仍是 `qiRepairCost() × FACE_WALL_QI_MULT`，没有另起算式。
-const CORE_STORE_SITES = 161;
+// 161 → 163:loot.afterWin 与 eventEngine 的满级修为改走 routeCultGain（D5 部分）。
+// 它们原本直接 player.gainExp，满级余修会白涨而不熔道源；统一入口是 apexCultivation.ts
+// 唯一接 store 的地方。suppress.ts 的第三处因离线镇守道韵形式化不变量仍守 exp 口径，
+// 留待后续连同 OT-7/TL-6a 判据一起收口。
+const CORE_STORE_SITES = 163;
 /**
  * core 用例里需要 Pinia 的文件数基线(只许减)—— 「core 逻辑绑在 Pinia 上」的硬读数
  *

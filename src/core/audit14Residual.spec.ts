@@ -184,3 +184,13 @@ describe("第十四轮边界 B1/B4/B5", () => {
     expect(src).not.toContain("成功返回提示,失败返回 null");
   });
 });
+
+describe("D5 满级修为入口（loot/eventEngine 已收口）", () => {
+  it("afterWin 与际遇修为走 routeCultGain；suppress 暂留后续收口", () => {
+    for (const file of ["src/core/loot.ts", "src/core/eventEngine.ts"]) {
+      const src = readSource(file);
+      expect(src, `${file} 仍直接 gainExp`).not.toContain("player.gainExp(");
+      expect(src).toContain("routeCultGain(");
+    }
+  });
+});

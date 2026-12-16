@@ -8457,3 +8457,13 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B5 导出返回语义注释**：`savePlatform.exportSaveToDevice` 注释改为「失败返回错误提示,
   成功返回 null（不完整导出返回 incomplete 警告）」，不再与实现相反。
 - `audit14Residual.spec` 补三条源判据。
+
+## 第八十六批：满级修为入口 D5（loot/eventEngine 已收口）
+
+- `loot.afterWin` 的战斗修为与 `eventEngine` 的际遇修为改走 `routeCultGain`：
+  满级余修入大道熔炉进道源，不再白涨 `exp`；`layeringAudit` 的 `CORE_STORE_SITES`
+  161→163 并注明同一入口的调用点。
+- 第三处 `suppress.ts` 的镇守道韵尚未收口：`offlineTimelineLaws`/`productionChunkingFuzz`/
+  `suppressCultTimelineResidual` 三份形式化/属性判据仍以「末境 exp 只剩镇守道韵」为读数；
+  改动会要求连同 OT-7 / TL-6a 重立，登记为遗留，不在本轮强改。
+- `audit14Residual.spec` 补 loot/eventEngine 两处源判据。
