@@ -354,7 +354,12 @@
 
             <div class="settings-archive__actions">
               <button class="btn-seal !text-body" type="button" @click="onExport">导出存档</button>
-              <button class="btn-ghost !text-body" type="button" @click="triggerImport">
+              <button
+                class="btn-ghost !text-body"
+                type="button"
+                :disabled="saveReader"
+                @click="triggerImport"
+              >
                 导入存档
               </button>
               <input
@@ -369,10 +374,14 @@
             <button
               class="settings-archive__reset btn-ghost !text-body"
               type="button"
+              :disabled="saveReader"
               @click="openReset"
             >
               散尽修为，重入轮回(清空存档)
             </button>
+            <p v-if="saveReader" class="settings-register__note">
+              本页只读(另一处正在写入)—— 可导出备份；导入与清档请回到主标签页操作。
+            </p>
 
             <!-- iOS 专属:装到主屏幕才躲得过系统清存储(非 iOS 不显示,见组件注释) -->
             <InstallToHomeNotice permanent class="settings-register__install" />
@@ -834,6 +843,7 @@ function onExport(): void {
 
 // ---- 重置流程:弹窗期间暂停心跳,取消则恢复 ----
 function openReset(): void {
+  if (saveReader.value) return;
   resetConfirm.value = true;
   syncEnginePause();
 }
@@ -866,6 +876,7 @@ onUnmounted(() => {
 });
 
 function triggerImport(): void {
+  if (saveReader.value) return;
   fileInput.value?.click();
 }
 

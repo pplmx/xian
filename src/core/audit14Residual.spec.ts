@@ -122,3 +122,13 @@ describe("D9 只读页导出/暂停不误报", () => {
     expect(view).toContain("if (!saveReader.value) engine.resume();");
   });
 });
+
+describe("第十四轮边界 B2 只读页导入/重置置灰", () => {
+  it("导入/清档按钮置灰并提示回主标签页，函数内也守只读", () => {
+    const view = readSource("src/views/SettingsView.vue");
+    expect(view).toContain(':disabled="saveReader"');
+    expect(view).toContain("可导出备份；导入与清档请回到主标签页操作");
+    expect(view).toContain("function openReset(): void {\n  if (saveReader.value) return;");
+    expect(view).toContain("function triggerImport(): void {\n  if (saveReader.value) return;");
+  });
+});

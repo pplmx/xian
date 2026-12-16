@@ -8431,3 +8431,10 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - 修复：`onExport` 只在 `!saveReader.value` 时记导出时间；`syncEnginePause` 在只读页
   直接 return；卸载兜底与读文件迟到的 `engine.resume()` 也只读页跳过。
 - `audit14Residual.spec` 补源判据。
+
+## 第八十三批：只读页导入/清档置灰（第十四轮 B2）
+
+- 只读页（另一标签页正在写入）此前导入与清空按钮仍可点，点了才被拦或误报。
+  现在两钮 `:disabled="saveReader"`，旁注「本页只读（另一处正在写入）—— 可导出备份；
+  导入与清档请回到主标签页操作」；`triggerImport`/`openReset` 也先守 `saveReader`。
+- `audit14Residual.spec` 补源判据。
