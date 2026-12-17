@@ -85,23 +85,28 @@
 > `FolioPageHeader` 返回文案归一化去 `#` 比、D22-3 顶栏灵石用途去悬赏补真出口、
 > D22-4 顶栏灵气浮层 `note` 与修炼页同源、B22-1 书脊世号 `count+1`、B22-2 寻册分册
 > 结果带册级待办章（A22-1~A22-6，共 6 条；判据住 `src/core/formal/audit22Laws.spec.ts`）。
+> 第二十三轮审计修复：D23-1 `BondDialog` 外层门覆盖常态足迹/际遇（4 态 × 4 组合 16 格）、
+> D23-2 离线首领胜 `clearRegionAndUnlockNext(regionId,false)` 不抽道侣待决（真 Pinia
+> `settleOffline`）、D23-3 预览与 aria 报钳后实际增量（事件 42 格 + 意图 15 格）、
+> D23-4 已殁/已离 `nextGateHint()` 为 null 且写入拒绝、三衡/共历/meterAria 改口
+> （A23-1~A23-4，共 4 条；判据住 `src/core/formal/audit23Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 58 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 59 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（371 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（375 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **371 条**：**361 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **375 条**：**365 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 371 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 375 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -252,6 +257,12 @@
   `spendStone`）、顶栏灵气 note 与修炼页同源（144 格真 Pinia）、书脊世号 `count+1`
   （1,001 格）、寻册分册结果带册级待办章（26 分册 × 8 组 + 整册 17×8）。全部通过，
   **未发现新反例**；未证边界见第五十二组与 §8。
+  **第五十三组新增 4 条**（A23-1~A23-4，第二十三轮审计修复 D23-1~D23-4）：
+  足迹/际遇常态门（4 态 × 4 组合 = 16 格模型 + 真 `useBondOverview` 4 Witness）、
+  离线首领胜不抽道侣待决（真 Pinia `settleOffline` 4 场景 + 生产源 3 处 / 2 文件）、
+  预览/aria 报钳后增量（事件 42 格 × 3 维 + 意图 15 格 × 3 维 + 真 `advanceBond`/`respondIntent`）、
+  已殁/已离不再承诺下一阶（9 格拒接 + 模板 8 格 + `meterAria` 36 格）。全部通过，
+  **未发现新反例**；未证边界见第五十三组与 §8。
   **第五十组新增 8 条**（A20-1~A20-8，第二十轮审计修复 D20-1~D20-8）：
   atMaxRealm 优先于 expFull（16 格枚举 + 真 Pinia 满级 exp=0）、满级丹药/洞府巡游修为
   走 `routeCultGain`（suppress 留边界）、本境字样不重复圆满、灵气消耗方撮去炼丹、
@@ -826,6 +837,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit18Laws.spec.ts` | 第十八轮审计修复形式化（A18 组）：D3 `keptHerbOnFail` 同式 / 取整 / [0, 投入] 夹取，D2 `detailId` + computed 新鲜度，D1 灵草坊 `top` 层与 `openHerbShop` 清 `detailId`，B1 批量 `count<=1`（既有 B26），B2 未定主脉单脉上限 30（复核） | A18-1 4,352,442 格网格（herb 0..600 × 102 skill × 71 mod；整数 0 值、越界 0 值、上夹 415,842 / 下夹 706,505；旧引擎式 612,000 格 / 旧界面式 612,479 格 / 两旧式 490 格分歧）+ 4,468,233 格实际配方域（77 配方 × 2,001 exp × 29 mod；旧引擎 0 分歧 / 旧界面 1,739 分歧）+ 真 Pinia 真 `useBrewing` 真 `runCraft` 31=31；A18-2 40 格模型（4 配方 × 5 初始 × 2 补草；旧快照 16 格 stale）+ 真 Pinia 8 格 + 548 源扫描；A18-3 5 状态/14 转移存活模型（旧 1 态视觉顶层≠栈顶层、新 0 态）+ 真 `modalStack` + 548 源扫描；A18-4 真 Pinia count -3/0/1 各 1 炉、5 开 5 炉 + 548 源扫描；A18-5 7 脉 × 2 阶段 = 14 格真 Pinia（49 格 30 / 7 格 70 / 42 格 30）+ 1 格灵石不足不认主 + 548 源扫描 | 下限：A18-1 =4,352,442 / =0 越界 / =415,842 / =706,505 / =612,000 旧引擎 / =612,479 旧界面 / =490 旧两式 / =4,468,233 / =1,739 旧界面 / 真 Pinia 31=31；A18-2 =40 / =16 旧 / =8 真 / =548 源 / =5 清 `detailId`；A18-3 =5 状态 / =14 转移 / =1 旧失配 / =0 新失配 / =548 源；A18-4 =3 边界 / =1 炉 / =5 炉 / =548 源；A18-5 =14 / =49 / =7 / =42 / =1 门 / =548 源 |
 | `audit21Laws.spec.ts` | 第二十一轮审计修复形式化（A21 组）：D21-1 逆行契同源、D21-2 换界清旧路、D21-3 复聚 touchedAt、D21-4 兴衰随 now、D21-5 所钟封顶、D21-6 手册口径、D21-7 出发锁 | A21-1 真 Pinia 签 tr_nixing（末段 cleared / 倒数第二 current / 首段 blocked）+ advanceRoute/restoreMortalCleared + 顺行对照；A21-2 真 Pinia 换界清 cleared/clearedAt/unlocked/revived、首次生成不清；A21-3 touchedAt 61h vs 1h、清除取最晚；A21-4 源判据 + 真 Pinia 7h stable / 25h flourish；A21-5 两页文案；A21-6 usage.md 与 DECAY_HOURS/FLOURISH_WINS 对齐；A21-7 canDepart 排除 suppressed | 下限：A21-1 =3 状态 / =2 顺行；A21-2 =4 字段 / =1 首段；A21-3 =61 / =31；A21-4 =3 条源 / =2 档；A21-5 =5 条；A21-6 =3 常数；A21-7 =2 处 |
 | `audit22Laws.spec.ts` | 第二十二轮审计修复形式化（A22 组）：D22-1 首页渡劫天时按目标界、D22-2 返回文案归一化去 #、D22-3 灵石用途与真出口、D22-4 顶栏灵气 note、B22-1 书脊世号、B22-2 寻册分册待办章 | A22-1 210 格目标境闭式 + 3 跨界 × 400 日 = 1,200 格（id 全不同 1,200；倍率分歧 478 / 险判定 429 / 旧多报 229 / 旧漏报 200）；A22-2 408 格模型（238 返回 / 170 backLabel / 旧式 34 分歧 / aria 0）+ 真 router 三条 push 链；A22-3 生产源 ≥500 去注释全扫 `.spendStone(` 13 文件 / 18 处 + 悬赏 0；A22-4 两份 qiDetail spec 规范化逐字相等 + 144 格真 Pinia（36 undefined / 72 标称满 / 36 封顶，0 失配）；A22-5 1,001 格 count 0..1000（codexMoment 全同 / 旧式 1,000 分歧）+ ≥12 源文件；A22-6 26 分册 × 8 组 = 208 格（non-null 24 / 旧式 24 分歧）+ 整册 136 格（non-null 10） | 下限：A22-1 =210 / =1,200 / =0 失配；A22-2 =408 / =34 / =238 / =170 / =0 aria；A22-3 ≥500 源 / =13 文件 / =18 处 / =0 悬赏；A22-4 =144 / =36 / =72 / =36 / =0 失配；A22-5 =1,001 / =1,000 旧；A22-6 =26 / =208 / =24 / =136 / =10 |
+| `audit23Laws.spec.ts` | 第二十三轮审计修复形式化（A23 组）：D23-1 足迹/际遇常态门、D23-2 离线首领胜不抽道侣待决、D23-3 预览与 aria 报钳后增量、D23-4 已殁/已离不再承诺下一阶 | A23-1 4 态 × 4 组合 = 16 格模型（常态旧门 4 假 / 新门 3 真 / 殁离 8 假 / 待决 4 真）+ 真 `useBondOverview` 4 Witness + SFC AST 门条件；A23-2 真 Pinia `settleOffline` 离线首领胜 1 局 + 在线默认与显式 false 2 场景（3 运行场景）+ 生产源 ≥500 全扫 3 处 / 2 文件；A23-3 事件 7×3×2 = 42 格 × 3 维 = 126 读数 + 意图 3×5 = 15 格 × 3 维 = 45 读数 + 真 `advanceBond`/`respondIntent` + 生产源 deltasOf 3 处 / 1 文件；A23-4 三终态 × 3 拒接 = 9 格 + 模板 4 态 × 2 槽 = 8 格 + `meterAria` 4×3×3 = 36 格 + 在世至顶对照 | 下限：A23-1 =16 / 常态旧 4 假 / 新 3 真 / 殁离 8 假 / 待决 4 真；A23-2 =3 运行场景 / 离线 bossWins=1 / 机会点 6→8 / ≥500 源 / =3 处 2 文件；A23-3 =42 格 / =126 维 / =15 格 / =45 维 / 三维 95 时 +5/+5/+4 / ≥500 源 / =3 deltasOf；A23-4 =9 格 / =8 格 / =36 格 / 18 格殁离无最高阶 |
 | `audit20Laws.spec.ts` | 第二十轮审计修复形式化（A20 组）：D20-1 满级阶段优先、D20-2 满级修为走熔真、D20-3 本境字样、D20-4 灵气消耗方、D20-5 满级充盈、D20-6 闭关前瞻软阈、D20-7 过期心魔/伤势、D20-8 formatRate 占位 | A20-1 16 格枚举 + 真 Pinia 满级（exp=0/expFull=false/atMaxRealm=true）→ 大道已尽、旧式吐纳中；A20-2 三源扫描 + 真 Pinia 满级服聚气散 exp 不变/道源余数；A20-3 真 Pinia 末层 subName=圆满 + 源码判据；A20-4 文案扫描 + craftPill 前后 qi 不变；A20-5 满级 qiRich 两态 cultivationSpeed 差 = QI_RICH_BONUS；A20-6 125 格 cultSpeedAfterExtra（旧式超阈分歧）；A20-7 过期/未过期真 Pinia 三判据 + gameNow；A20-8 formatRate/formatPercent/formatDuration 占位一致 | 下限：A20-1 =16 / 真 Pinia 1；A20-2 =3 文件 / 真 Pinia 1；A20-3 =1；A20-4 =1 文案 / =0 qi 差；A20-5 =差 QI_RICH_BONUS；A20-6 =125 / >0 旧分歧；A20-7 =3 判据 / =1 倒计时；A20-8 =3 占位 |
 | `audit19Laws.spec.ts` | 第十九轮审计修复形式化（A19 组）：D19-1 卦画翻转、D19-2 分册说明与寻册、D19-3 星象 world 跳转与历练页两路、D19-4 命格之力文案与 48 格 fateMods 同值、B19-1 changingAt 1..6 唯一校验、B19-2 秒级心跳与暂停不敲、B19-3 伤门文案与 withCarriedHp min | A19-1 64 卦 × 64 动爻 = 4,096 格（翻转后 0 错位；直画 4,032 格错位 / 56 基卦；8 对称卦 / 8 对称动爻集）+ 泰首阴末阳 + 549 源扫描；A19-2 3 分册精确描述/关键词 + 旧三词（残页/九星空、天时归 home）+ 15 词寻册 15 中 + 549 源扫描；A19-3 真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）+ 28 日四界各 7 日 + 549 源扫描；A19-4 4 真实灵根 × 12 世 = 48 格（12 宫 / 14 星 / 13 词条，最大差 6.94e-18，39 布局 / 14 命主 / 38 份不同 JSON；真 Pinia 48 格一致）+ 549 源扫描；A19-5 合法 4 × 64 = 256 格（4 静卦 / 252 之卦）+ 非法 40 + 204 + 36 = 280 格全 null（旧式 280 全非空）+ readingFromState 三例 + 549 源扫描；A19-6 心跳序列 0/4/0/1 + 真 Pinia 过期一拍即散 / 未过期保留 / totalPlaySec 兜底 + 引擎未开局 / 暂停不敲 + 549 源扫描；A19-7 8 门唯伤门 0.85 + 6 基准 × 21 携带 = 126 格 0 分歧（伤门 3 上限 / 17 残血 / 1 相等）+ 549 源扫描 | 下限：A19-1 =4,096 / =0 新错 / =4,032 旧 / =56 旧基 / =8 对称 / =549 源；A19-2 =15 / =15 中 / =0 旧描述 / =549 源；A19-3 =80 / =20 / =60 / =7×4 / =549 源；A19-4 =48 / =39 / =14 / =6.94e-18 / =549 源；A19-5 =256 / =280 / =280 旧 / =51 非法对 / =549 源；A19-6 =4 / =0 / =10 / =1 / =5 秒 / =549 源；A19-7 =126 / =0 分歧 / =3 / =17 / =1 / =549 源 |
 
@@ -2410,6 +2422,36 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 6 条在定义域上通过，**未发现新反例**；未证边界见第五十二组与 §8。
 
+### 5.32 P32：第二十三轮审计修复（D23-1~D23-4，第五十三组）
+
+- **A23-1（D23-1）足迹/际遇常态门**：`BondDialog.vue:60-69` 外层 `v-if` 含
+  `(!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null))`，
+  `data-bond-footprint` 为 `!herIntent && latestFootprintLine`、`data-bond-event-gap` 为
+  `eventShort !== null`。4 态（待决/常态/已殁/已离）× 4 组合（足迹空/非空 × 际遇
+  null/数值）= 16 格：常态 4 格旧门全假、新门 3 格真；待决态两门 4 格皆真；已殁/已离
+  8 格新门全假。真 Pinia + 真 `useBondOverview` 4 个 Witness（常态足迹非空 + `eventShort=6`、
+  待决 `be_lead`、殁/离足迹空 + `eventShort=null`）与模型一致。
+- **A23-2（D23-2）离线首领胜不抽道侣待决**：真 Pinia 受控 `settleOffline`（2h、qingyun
+  9 胜、opportunities=6/nextEventAt=6、intent.ripeness=0.5）：`bossWins=1`、`cleared`
+  含 qingyun，归来 `pendingEventId` 仍 null、ripeness 0.5 不变、sparks 空、机会点 6→8；
+  同夹具在线默认 `clearRegionAndUnlockNext("qingyun")` 抽到 `be_relic`、opportunities=7、
+  ripeness=0.5+0.35/1.35、sparks=["omen"]；显式 `false` 与离线同效。生产源 ≥500 文件
+  去注释全扫 `clearRegionAndUnlockNext(` 恰 3 处 / 2 文件（声明 + 在线默认 + 离线传 false）。
+- **A23-3（D23-3）预览与 aria 报钳后增量**：三维 95 时真 `previewBondChoice("be_lead",
+  "accompany")` outcome 8/19/4、after 100/100/99；真 `advanceBond` 同 after；SFC 抽取
+  `deltasOf` 报 +5/+5/+4（对照旧读 +8/+19/+4）、`eventChoiceLabel` aria 同值；
+  `intentPreviews` after 经 `clampPercent`，`intentChoiceLabel` 同值。事件 7 事件 × 3 选项
+  × 2 起始三维 = 42 格（126 维）、意图 3 回应 × 5 起始三维 = 15 格（45 维）逐格与真
+  `advanceBond`/`respondIntent` 核对；生产源 `deltasOf(` 恰 3 处 / 1 文件。
+- **A23-4（D23-4）已殁/已离不再承诺下一阶**：`fall()` / `part()` / `departed` 三终态
+  `nextGateHint()` 为 null，`advanceBond`/`chooseBondEvent` 拒绝（另核
+  `previewBondChoice`/`offerBondEvent` 在 fall 下拒绝；在世未至顶为对照非 null，在世对顶
+  仍可 `advanceBond`）。模板 AST 4 态 × 2 文本槽 = 8 格：殁给「人已不在，此缘已尽」/离给
+  「人已离去，此缘已止」、共历行给「此缘已止」，不再说最高阶；`meterAria` 4 态 × 3 刻度
+  × 3 值 = 36 格（18 格殁离无「最高阶」）。
+
+全部 4 条在定义域上通过，**未发现新反例**；未证边界见第五十三组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -3032,6 +3074,13 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   useProgressEta 的 144 格验证，不执行两个 Vue 模板、水位只取 8 个边界点；A22-5
   count 枚举 0..1000，不执行 DesktopSpine 模板；A22-6 只枚举 26 分册 label/id 精确
   命中（208 格）与整册 136 格，不枚举空查询/组合词/任意搜索词、不执行 DOM。
+- **第五十三组（第二十三轮审计修复，A23 组）已结清**：4 条新不变量在定义域上通过，
+  见第五十三组；定义域与枚举规模另见 §4 的 `audit23Laws.spec.ts` 行。未证边界：
+  A23-1 模板只解析 SFC AST 并求值 `v-if`（不挂载 DOM），4 态为代表状态、4 组合为布尔
+  有效域；A23-2 战斗/随机源受控、夹具固定 qingyun 9 胜 + 2h，只证道侣侧开关的状态
+  转移；A23-3 SFC 函数经 TS 语法树抽取后求值（不挂载组件），事件网格 2 起始三维、
+  意图网格 5 起始三维，`playerLean` 固定 null；A23-4 `departed=true` 夹具直写字段，
+  模板分支为 AST 条件求值 + 文本槽核对，不执行 DOM。
 - **第五十组（第二十轮审计修复，A20 组）已结清**：8 条新不变量在定义域上通过，
   见第五十组；定义域与枚举规模另见 §4 的 `audit20Laws.spec.ts` 行。未证边界：A20-1 只枚举
   16 格输入组合、真 Pinia 单点；A20-2 只证路线与满级单次服丹（余数累积未跨多枚），
@@ -5585,7 +5634,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 371 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 375 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -7467,4 +7516,45 @@ bun run type-check                                    exit=0
 ```
 
 本组新增 `src/core/formal/audit22Laws.spec.ts` 并更新本页（365 → 371 条，57 → 58 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
+
+### 第五十三组（第二十三轮审计修复：D23-1~D23-4，A23 组）
+
+第二十三轮「道侣系统（BondDialog / daoluService / bond*）」审计
+（`docs/verification/copy-vs-settlement.md` §一百六十七）发现 D23-1~D23-4；产品修复落在
+`4d94ae12`。本组新增 `src/core/formal/audit23Laws.spec.ts`。
+
+**A23-1~A23-4 共 4 条正式计入清单（371 → 375）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A23-1 | `BondDialog` 外层 `data-bond-now` 门含常态臂 `(!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null))`；足迹子门 `!herIntent && latestFootprintLine`、际遇子门 `eventShort !== null`；4 态 × 4 组合 = 16 格：常态旧门 4 假 / 新门 3 真、待决两门 4 真、殁离 8 假；真 Pinia 4 Witness | `src/components/character/BondDialog.vue:60-69,84-103`、`src/composables/useBondOverview.ts`、`4d94ae12`（D23-1） | 16 格模型 + 真 Pinia + 真 `useBondOverview` 4 Witness + SFC AST | 真 SFC AST 条件求值 + 等价模型 + 真 Pinia | 已证（不挂载 DOM） |
+| A23-2 | `clearRegionAndUnlockNext(regionId, bondOps = true)`；离线传 `false`，在线默认 `true`；离线首领胜 `pendingEventId` 仍 null、ripeness 0.5 不变、opportunities 6→8；在线默认抽 `be_relic` + omen；显式 false 同离线；生产源 3 处 / 2 文件 | `src/core/exploration.ts:591-609`、`src/core/offline.ts:851`、`4d94ae12`（D23-2） | 真 Pinia 3 运行场景（离线 1 + 在线默认 1 + 显式 false 1）+ 前提断言；生产源 ≥500 文件（当前 549）去注释全扫 | 真 Pinia + 真 `settleOffline`（受控战斗/随机）+ 源码全文扫 | 已证（受控战斗/随机源） |
+| A23-3 | 三维 95 时 outcome 8/19/4、after 100/100/99；真 `advanceBond` 同 after；`deltasOf` +5/+5/+4；事件/意图 aria 同值；`intentPreviews` after 经 `clampPercent`；事件 42 格 / 126 维 + 意图 15 格 / 45 维；生产源 `deltasOf(` 3 处 / 1 文件 | `src/components/character/BondDialog.vue:616-699`、`src/core/daoluService.ts:213-241,475-560`、`4d94ae12`（D23-3） | 事件 7×3×2 = 42 格 × 3 维；意图 3×5 = 15 格 × 3 维；SFC 函数抽取 + 真 Pinia | TypeScript AST 抽取 SFC 函数求值 + 真 `previewBondChoice`/`advanceBond`/`respondIntent` + 源码扫 | 已证（不挂载组件/DOM） |
+| A23-4 | `fall()`/`part()`/`departed` 下 `nextGateHint()` 为 null，`advanceBond`/`chooseBondEvent` 拒（另 `previewBondChoice`/`offerBondEvent` 拒）；模板 4 态 × 2 槽 = 8 格改口「此缘已尽/此缘已止」；`meterAria` 4×3×3 = 36 格（18 殁离无最高阶） | `src/core/daoluService.ts:250-274`、`src/components/character/BondDialog.vue:269-275,311-319,556-560,717-727`、`4d94ae12`（D23-4） | 3 终态 × 3 拒接 = 9 格 + 模板 8 格 + `meterAria` 36 格 | 真 Pinia 终态 + SFC AST 分支求值 + 抽取 `meterAria` 求值 | 已证（不挂载 DOM；`departed` 夹具直写） |
+
+#### 未证边界与误报排除
+
+- **A23-1**：模板只解析 SFC AST 并求值 `v-if` 表达式，不挂载 Vue 组件/DOM；4 态是合法
+  Bond 值域的代表状态，不枚举坏档；4 组合是足迹/际遇两读数的布尔有效域，不枚举任意文本。
+- **A23-2**：战斗与随机源受控（`sampleWinRateRaw=0.5`、`resolveCombat` 恒胜、
+  `rng.chance` 恒真、`rng.weighted` 取首项），只证道侣侧开关的状态转移，不证战斗数值与
+  事件权重；离线夹具固定 qingyun 9 胜 + 2h + 洞府 0 级，不枚举任意离线时长/区域。
+- **A23-3**：SFC 函数经 TypeScript 语法树抽取后以 `ts.transpileModule` 求值，不挂载组件、
+  不算 DOM；`playerLean` 固定 null，事件网格 2 起始三维（95/0）、意图网格 5 起始三维
+  （95/0/100/50/99），不枚举全整数域或任意 `responses` 历史。
+- **A23-4**：模板分支以 AST 条件求值 + 文本槽核对，不执行 DOM；`departed=true` 由夹具
+  直接写入（与 `chooseBondEvent` 的 `leaves` 分支同一字段），不枚举所有离开路径。
+- 本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit23Laws.spec.ts  11 tests 全绿 / exit=0
+bun run test -- src/core/formal                       59 文件 / 537 tests 全绿 / exit=0
+bun run type-check                                    exit=0
+```
+
+本组新增 `src/core/formal/audit23Laws.spec.ts` 并更新本页（371 → 375 条，58 → 59 个
 formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。

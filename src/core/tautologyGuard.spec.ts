@@ -62,6 +62,7 @@ function specFiles(dir: string, out: string[] = []): string[] {
 const EXEMPT_SUBJECTS = [
   // ① 索引哨兵
   "start",
+  "fnStart", // 源码定位哨兵:只有「找不到向导」才会是 -1,与 start 同形
   "from",
   "idx",
   "index",
