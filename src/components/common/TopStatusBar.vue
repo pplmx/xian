@@ -159,8 +159,11 @@ const { top: statusInset } = useNativeInsets();
 const stoneDetailRows = computed(() => [
   {
     label: "用途",
-    text: "建造与升级、强化封存、炼丹、坊市购货",
-    hint: "洞府营造、器坊、丹房、货架与悬赏",
+    text: "营造升级、强化封存、炼丹购货、收徒灵脉、秘境熔炉",
+    // 每个词都得有 spendStone 真出口（第二十二轮 D22-3）：
+    // 悬赏只发灵石（bountyService 无 spendStone），是来源不是出口；
+    // 收徒/灵脉/秘境/熔炉/突破备药/词条易地/事件失石才是灵石的真去处。
+    hint: "洞府与灵脉、器坊、丹房、坊市、门庭、秘境、天道熔炉",
   },
 ]);
 
@@ -189,6 +192,18 @@ const { rows: qiDetailRows, note: qiDetailNote } = useProgressEta({
   fullText: "已满",
   rateEmptyText: "当前无回复",
   formatEta: (sec) => `约 ${formatDuration(sec)}`,
+  /*
+   * 与修炼页那份 `useProgressEta` 同一条注释（第二十二轮 D22-4）：
+   * 满/封顶时告诉玩家还能继续积余到上限、封顶后哪些地方会消耗它 ——
+   * 顶栏自称「同一套读数、同一套文案」，此前漏传了 note。
+   */
+  note: () => {
+    if (resources.qi >= player.qiBankCapValue) {
+      return `灵气已积到上限(${formatNum(player.qiBankCapValue)} = 容量的 ${QI_BANK_MULT} 倍)——不会再涨;突破、引气静养与面壁会消耗它。`;
+    }
+    if (player.qiCapValue - resources.qi <= 0) return "灵气已满(标称容量),继续积余到上限为止。";
+    return undefined;
+  },
 });
 /** 年龄/寿元:两侧同一套缩写,单位(载)在模板里只写一次 */
 const lifespan = computed(() => lifespanPair(player.age, player.lifespanMax));

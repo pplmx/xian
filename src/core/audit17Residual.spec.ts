@@ -73,7 +73,7 @@ describe("D6 返回按钮文案与落点同源", () => {
   it("有站内来路且不是父册时显示「返回」", () => {
     const header = readSource("src/components/common/FolioPageHeader.vue");
     expect(header).toContain("const backText = computed");
-    expect(header).toContain('return back === parentHref ? props.backLabel : "返回";');
+    expect(header).toContain('return norm(back) === norm(parentHref) ? props.backLabel : "返回";');
     expect(header).toContain("← {{ backText }}");
   });
 });

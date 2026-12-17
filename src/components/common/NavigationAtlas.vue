@@ -421,7 +421,9 @@ function volumeAriaLabel(group: NavigationSection): string {
 }
 
 function resultCue(result: AtlasSearchResult) {
-  return result.chapter ? null : entryCue(result.entry.name);
+  // 分册命中同样带册级待办章（行囊 N 新 / 修炼可破境）：搜索「丹药」落到行囊分册时，
+  // 不能把待办藏起来（设计口径：寻册结果保留同一枚待办章）。
+  return entryCue(result.entry.name);
 }
 
 watch(

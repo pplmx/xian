@@ -11371,3 +11371,206 @@ expect(regionDef("hantan")!.tier).toBe(4);
 8. **D21-8**：定口径：地界志「层级」若指骨架档，则注明与战斗层级不同；若指实际战斗层级，应读 `region.tier`（或让战斗/掉落读 node.tier）。补判据：`worldView.tierText` 与 `makeEnemySnap` 所用 tier 在一个样本地界上同值（或明确分字段）。
 9. **O1 界面未披露镇守道韵/任期运气**：`AdventureView.vue` 镇压收益行只报 `suppressRateLine`/`已守`/复聚倒计时，未报「每区 +8% 道韵修为（封顶 40%）」「镇满一日装备运气 +0.1（封顶 0.8）」「0.4 件/时装备」；建议按「让看不见的机制可见」在镇压行或规则注里补读，或登记为有意隐藏（该项未列入 D 编号，仅作观察）。
 10. 本轮不改产品源码、不提交 git；D21-1~D21-8 及 O1 均交 Lead 裁决。
+
+## 一百六十六、第二十二轮 UI 同源审计：顶栏 / 底栏 / 玄枢图 / 卷首与导航壳
+
+本轮只读审计：审计开始 HEAD 为 `abc4ca65`，本人未改任何产品源码、未提交 git，本人写入仅本追加节（临时探针已删）。工作区里有一份他人/并发的未跟踪探针，非本轮所写，未触碰（已清理）。
+
+范围：`TopStatusBar.vue`、`BottomNavigation.vue`、`DesktopSpine.vue`、`NavigationAtlas.vue`、`FolioPageHeader.vue`、`ApexBriefing.vue`、`HomeView.vue`（顶部读数/天气/主线/日课/ApexBriefing）、`ui/{navigation,atlas,folioPosition,nextStep,useNextStep}.ts`、`composables/{useNavigationSignals,useRouteTab,useProgressEta,useToday}.ts`、`stores/{player,resources,inventory,quests,endgame,adventure,cultivation}.ts`、`core/{weather,breakthrough,tribulationDecision,progress,apex,firstStep,qiEta,qiRepair,faceWall}.ts`、`router/{index,goBack}.ts`。
+
+### 166.1 审计表
+
+| # | 读数/机制 | 位置 | 口径 | 结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 顶栏灵石/灵气展示与 aria-label | `TopStatusBar.vue:48-81` | `resources.spiritStone` / `Math.floor(resources.qi)`，`formatGN`/`formatNum`；TapNumber rows 走 `stoneDetailRows`/`qiDetailRows` | 读数同源；用途漏项见 D22-3，灵气 note 缺位见 D22-4 |
+| 2 | 顶栏灵气浮层容量/积余/上限/ETA | `TopStatusBar.vue:167-192`；`composables/useProgressEta.ts`；`CultivationView.vue:810-834` | `cap=player.qiCapValue`、`rate=player.qiRegenPerSec`、`isFull=resources.qi>=cap`、`gap=cap-qi`、积余=`floor(qi)-floor(cap)`、上限读 `player.qiBankCapValue`（`cap*QI_BANK_MULT`） | 行列与修炼页一列不差；**D22-4** 顶部没传 `note`，满/封顶话术缺失 |
+| 3 | 顶栏灵石用途句 | `TopStatusBar.vue:159-165`；全仓 `spendStone(` 消费点（16 文件 / 18 调用） | hint 列「洞府营造、器坊、丹房、货架与悬赏」；实查 `bountyService.ts`/`stores/bounty.ts` 无 `spendStone`（悬赏只发灵石）；漏收徒/灵脉/秘境/熔炉/突破备药/词条易地/事件失石 | **D22-3** 真缺陷（写了不存在的出口 + 漏真实出口） |
+| 4 | 顶栏寿元/年龄与告警 | `TopStatusBar.vue:31-36,194`；`DesktopSpine.vue:18-23`；`utils/format.ts:302-308` | 两处同一 `lifespanPair(player.age, player.lifespanMax)`；告警同读 `LIFESPAN_WARN_RATIO`；`lifespanRatio = max(0,1-age/max)`（`player.ts:512`） | 同源；`lifespanWarning.spec` 守静态与阈值 |
+| 5 | 顶栏状态栏占位 | `TopStatusBar.vue:143-197`；`BottomNavigation.vue:7-12`；App/样式流 | 顶部 `statusInset>0 ? px : Capacitor.isNativePlatform()?20:8`；底部 `max(env(safe-area-inset-bottom), navInset)` | 有实测用实测、无实测按平台兜底，注释与实现一致（布局像素未起浏览器） |
+| 6 | 顶栏卷册落点与 sequential 标记 | `TopStatusBar.vue:116-138,41-46`；`ui/navigation.ts:438-452`；`ui/folioPosition.ts`；`scripts/layout-check.mjs:15675-15700` | `position = navigationPositionOf(route.name)`；`positionKey = "${sectionIndex+1}-${entryIndex+1}"` 或 `""`；`positionMark=卷N·分卷`、`entryMark=第N册·册名`、未入册读「未名之页／玄枢」 | 与 `navigationPositionOf` 同源；未入册页只有 `welcome/create`（不在册、也不挂顶栏），`positionKey` 空串不外显；layout-check 只读不判 sequential 字段，无第二来源 |
+| 7 | 未入册页「未名之页」 | `TopStatusBar.vue:137`；`FolioPageHeader.vue:50`；`NavigationAtlas.vue:68` | 三处兜底同一口径；实际 17 路由全入册，只有 `welcome/create` 未入册且不渲染这三处 | 一致（兜底可达性有限，非缺陷） |
+| 8 | 底栏/书脊/玄枢图徽标 | `BottomNavigation.vue:41-84`；`DesktopSpine.vue:80-102`；`NavigationAtlas.vue:409-425`；`composables/useNavigationSignals.ts` | 三处同读 `inventory.newItemCount` 与 `breakthroughInfo().ready`；`atlasEntryCueOf`/`atlasVolumeCuesOf` 同一份；底栏 `aria-current` 交 RouterLink | 同源；既有 B4（离开包才清新货，`onUnmounted` `markInventorySeen`）复现仍在，不重报；**B22-2** 分册搜索结果不挂 cue |
+| 9 | 底栏五签 / 书脊十七册 / 当前页 | `BottomNavigation.vue:25-31,102-108`；`DesktopSpine.vue:44-105`；`ui/navigation.ts:240-425`；`App.vue:55-120` | 底栏固定 5 签；书脊遍历 `NAVIGATION_SECTIONS`（5 卷 17 册）；当前页 `route.name===entry.name`；书脊在 `game.started && route.name!=='create' && desktopSpineVisible` | 与导航表同源（`navigation.spec` 守 5 卷 17 册与分册 id）；桌面书脊两个 `/settings` 链接出两个 `aria-current` 为既有观察 |
+| 10 | 书脊 colophon 世数 / 册数 / 世界 | `DesktopSpine.vue:131-135` | `player.worldName`、`count>0 ? "{{ count }} 世"`、`NAVIGATION_ENTRIES.length` 册 | **B22-1** 首次转世后报「1 世」与全站当前第 2 世口径不同（count 是已转世次数）；册数 17 与表同源；世界名读 player |
+| 11 | 玄枢图寻册命中 | `ui/atlas.ts:71-119`；`NavigationAtlas.vue:248-320,380-390` | `atlasSearchResults` 归一化（NFKC/小写/空白折叠）逐词全命中；先册内分册再整册；分册落 `?tab=encodeURIComponent(id)` | 与 7 页 `useRouteTab` 的章节 id 对齐（`navigation.spec` 守章节 id 集；`atlas.spec` 守周易/交货/天机道果等）；无第二份路由表 |
+| 12 | 玄枢图「上次/最近」 | `NavigationAtlas.vue` 全文、`ui/atlas.ts` 全文、`useNavigationSignals.ts` | 全仓检索 `最近|上次|recent|lastVisited|visited` 在导航壳五件与两个 ui 模块零命中 | 设计未承诺「最近访问」；`atlasSectionIdForRoute` 只按当前路由落卷。属误报排除（该功能不存在且无文档承诺） |
+| 13 | 玄枢图快捷键 | `ui/atlas.ts:173-187`；`App.vue:onGlobalKeydown`；`NavigationAtlas.vue:44,387-389`；`DesktopSpine.vue:26-41,158-161` | `isAtlasShortcut` Ctrl/⌘+K 非 Alt；输入域/repeat/hasOpenModal 让位；atlas 打开时再按收起；提示 `atlasShortcutHintOf(navigator.platform)` 且只在 `finePointer` 显示 | 同源；既有 D7（书脊粗指针触屏曾摆 Ctrl K）已在工作区修复并有 `finePointer` 门，复跑 `atlas.spec` 绿 |
+| 14 | 玄枢图搜索结果描述与当前卷/当前册标记 | `NavigationAtlas.vue:282-288,392-406,452-456`；`ui/atlas.ts:160-171` | 结果副题 `sectionLabel卷 · entry.label`（+「· 分册」）；当前卷 `atlasSectionIdForRoute`；当前册 `isCurrentResult` 核 `route.name===entry.name` 且 `route.query.tab===chapter.id` | 与导航表同源；既有 B5（`/inventory` 搜「装备」，RouterLink 自己带 `aria-current` 而自定义「在」印只认 `?tab=equip`）仍在，不重报；**B22-2** 分册结果不显示「N 新/可破境」章 |
+| 15 | 卷首返回文案/读屏名/父页兜底 | `FolioPageHeader.vue:28-36,219-226`；`router/goBack.ts:15-19`；5 页 `back-to/back-label` | 可见 `← backText`，aria 去重「返回返回」；visually backLabel 只在无来路或来路即父页时出现 | 读屏名重复已修；**D22-2** `history.state.back` 与 `router.resolve(...).href` 形状不等，来路即父册时恒写「返回」、backLabel（人物/天界）冷启动才可见，A17-6 形式化模型输入形状与真 router 不符 |
+| 16 | 卷首册次 / 分卷 / 册目 / 水印 | `FolioPageHeader.vue:20-25,37-52,251-269`；`ui/folioOrdinal.ts`；`ui/folioIndexRail.ts` | `navigationPositionOf(route.name)` 推出 `positionMark=卷N·分卷`、`folioOrdinal=entryIndex+1` padStart、`folioOrdinalMark=汉字`、`chapterItems` 同卷兄弟、`navigation?.label ?? "未名之页"` | 与顶栏/玄枢图同一 `navigationPositionOf`；`folioPosition.spec` 与 layout-check 册次水印对账已守 |
+| 17 | 卷首眉批下一步 | `FolioPageHeader.vue:105-118,229-250`；`ui/useNextStep.ts`；`ui/nextStep.ts` | `useNextStep(()=>route.name)` → `nextStepsOf(currentNextStepInput())` → `nextStepForPageFrom`；跳到 `step.route`；aria 报路由的册名 | 映射全接真 store（`nextStepSources.spec` 守无写死 false）；`endgameReached` 读 `endgame.daoPath`（与设计口径一致，已登记） |
+| 18 | 首页顶部读数：身份/境界/寿元/世界 | `HomeView.vue:39-64,104-120`；`stores/player.ts` | `player.worldName/realmName/lifespanRatio/expFull/expProgress`；状态行 `homeStatusText`（`firstStep.ts`） | 同源；修为百分比与境界同一句（`homeRealmOnce.spec` 守） |
+| 19 | 首页今日天时 / 效果 / 渡劫倍率 / 明日预告 / 去路 | `HomeView.vue:65-101,629-706`；`core/weather.ts`；`ui/weatherRoutes.ts`；`ui/weatherSky.ts` | `weather=todayWeather(player.major)`；`modsText(weather.mods)`；`tribulationLine` 对 `weather.tribulationMult`；`tomorrowWeather=upcomingWeather(2, player.major)[1]`；`weatherRemainingSec()` 读 `game.totalPlaySec` | 天时/词条/去路同源；**D22-1** 首页渡劫倍率按 `player.major`，渡劫预览/结算按 `targetMajor`，跨界三处不一致；明日预告已改「下一天时」（因按游玩时长翻页）合理 |
+| 20 | 首页修为已满 · 灵气不足 ETA | `HomeView.vue:598-626`；`core/qiEta.ts`；`BreakthroughCard.vue:328-336` | `breakthroughInfo().reason === "灵气不足"` 同判；`qiEta(qiCost, resources.qi, player.qiRegenPerSec)` 同函数；`expFull` 同源 | 同源；`qiEta` 共用，无第二算式 |
+| 21 | 首页主线进度/赏格/折实层级 | `HomeView.vue:209-245,708-725`；`core/questProgress.ts`；`core/progress.ts` | `currentMainQuestProgress()`；`rewardTextAtTier(mainQuest.reward, mainRewardTier)`，`realm`/`custom realm_M_S` 按完成后 tier 折；日课已成按 `doneTiers` | 同源（第十一轮 D5 已修，`audit11Residual.spec` 与 `homeDesk.spec` 守） |
+| 22 | 首页日课进度/赏格/两叠/满级板 | `HomeView.vue:248-398,727-761`；`core/engineDailies.ts`；`core/progress.ts` | `dailyRowsOf(dailyStateOf(quests.daily), quests.counters, apexOfDaily(quests.daily, player.atMaxRealm))`；已做按 `doneTiers ?? playerTier()`；未做 `rewardText`（当前 tier 预览） | 同源；日课换期已 `watch(today)`（第九轮 D2 已修，只读闸在 `rolloverDailyIfNeeded`） |
+| 23 | 首页门径「今日天道未做」/洞府读数/天界显现 | `HomeView.vue:410-446,514-545`；`core/dailyChallenge.ts`；`core/endgameService.ts`；`data/buildings.ts` | `dailyPending = major>=WORLD_BREAK_MAJOR && daoPath && todayChallenge(today) && dailyDoneDay!==day`；空闲回调求值；`dongfu.offlineCapHours/builtCount` | 与天界 `CelestialView.daily` 同条件；门径的 `major>=WORLD_BREAK_MAJOR` 与 `endgameUnlocked()` 同一常量（页面准入另论） |
+| 24 | 首页 ApexBriefing 读数 | `ApexBriefing.vue`；`core/apex.ts`；`core/identity.ts`；`ApexSeal.vue`；`LegacyView.vue:1667-1680` | 四处同走 `apexRecord({major,sub,life:count+1,marks,milestonesDone})`；`realmLabel` 同源；`marks/PROFILE_MIN_MARKS` 读常量；`gongfaCount=Object.keys(cultivation.learned).length` 与 Legacy `apexDeeds.gongfaLearned` 同源；动作跳 `/cultivation` `/legacy` | 同源；`apexDesk.spec`/`apexBriefingFit.spec` 守落点与长度；仅「未成形」括号与修行页两处措辞有异但同数同门槛 |
+
+### 166.2 真缺陷（D22-1 ~ D22-4）
+
+#### D22-1 首页「今日渡劫 · 雷伤 +N%」按当前境界取天时，预览/结算按目标境界
+
+**位置。** `HomeView.vue:629`（`weather = computed(() => todayWeather(player.major))`）、`:651-653`（`weatherTribulation` 取该 `weather`）、`:82-84`（渲染「今日渡劫 · 雷伤 +N%」）、`ui/weatherRoutes.ts`（去路/警示同按该天时）；对照 `core/breakthrough.ts:324`（`todayWeather(targetMajor).tribulationMult`）、`core/tribulationDecision.ts:695`（`todayWeather(nextMajor).tribulationMult`，`nextMajor=tribulationTargetMajor(player)`）。
+
+**实测（P22-4，真 Pinia）。** `game.totalPlaySec = 172800`（第 2 游戏日）：
+
+```text
+todayWeather(8) = leiming  tribulationMult = 1.08
+todayWeather(9) = ziqi     tribulationMult = 1
+玩家 major=8 / sub=9（渡劫圆满、下一境真仙属仙界）
+首页显示「今日渡劫 · 雷伤 +8%」并配雷鸣的「不宜此刻渡劫」；实际这一劫按仙界池取天时，无 ×1.08
+```
+
+反过来（`todayWeather(8)=1`、`todayWeather(9)=xianjie 1.1`）首页既不报雷伤加重、也不出警示，玩家以为今日渡劫无碍，结算却按 1.1 多乘伤害。「天时按界面说的乘」与「结算按目标界取池」在跨界三步（8/13/17）分叉。
+
+**影响。** 跨界前最后一个大关的「今日能不能渡」判断被首页误导；同一玩家在修炼页破境卡/渡劫幕（按 `targetMajor`）看到的是另一套天时，两屏打架。`tribulationWeatherParity.spec` 只钉了 `breakthrough.ts` / `tribulationDecision.ts` 两处，没覆盖首页。
+
+**修复建议。** 首页「今日渡劫」那一行（及它的渡劫警示）改按「当前目标境」取天时：若 `player.atMaxRealm` 则无此行；否则 `todayWeather(tribulationTargetMajor(player))`（`tribulationDecision.ts` 导出纯函数）；并把该行的天时名/倍率/是否警示一起读这一份，或整行挂到 `player.isMajorStep` 时才按目标界。补判据：`totalPlaySec=172800, major=8/sub=9` 时首页「今日渡劫」文本与 `todayWeather(tribulationTargetMajor(player)).tribulationMult` 同值（并覆盖反向日）。
+
+#### D22-2 FolioPageHeader `backText` 比较两个形状不同的字段，来路即父册也认不出
+
+**位置。** `FolioPageHeader.vue:219-226`：
+
+```ts
+const state = window.history.state as { back?: string | null } | null;
+const back = state?.back ?? null;
+if (!back) return props.backLabel;
+const parentHref = router.resolve({ name: props.backTo }).href;
+return back === parentHref ? props.backLabel : "返回";
+```
+
+**实测（P22-1，真 `vue-router` 5.4.0 hash 模式）。** 最小浏览器桩下 `createRouter({history:createWebHashHistory()})`，依次 `push home → character → titles`：
+
+```text
+history.state.back = "/character"      // createWebHistory 写入的是解析后的 fullPath（无 #）
+router.resolve({name:"character"}).href = "#/character"  // createHref 带 #
+back === parentHref → false
+```
+
+**影响。** 从父册（道躯）正常进入名号/三生录/构筑/藏珍/界域志，点左上角也写「返回」而不是「← 人物」「← 天界」；只有冷启动（`back` 空）或无来路时读到 `backLabel`。读屏名同样跟着写「返回」。第十七轮 D6 的修法（来路非父册写「返回」）本意对，但比较用了 `href` 带 `#` 的一侧；`audit17Laws.spec` 的 A17-6 模型把 `candidateBacks` 构造成 `router.resolve().href`（带 `#`）直接喂给规则，与真 router 的 `state.back` 形状不符，所以 408 格全绿没抓到。
+
+**修复建议。** 比较同一种形态：`back === router.resolve({ name: props.backTo }).fullPath`（`state.back` 是 fullPath），或对 `back` 去掉前导 `#` 与 `href.slice(1)` 比；更稳的是把「该写什么返回词」抽成纯函数 `backLabelFor({backTo,backLabel,stateBack,resolveFullPath})`，并让 A17-6 的真 router 分支从 `history.state` 实际写入值取数（而不是自行拼 href），补真 `push` 链路的断言：`home→character→titles` 时 `backText === "人物"`，`celestial→titles` 时为「返回」。
+
+#### D22-3 顶栏灵石用途句把「悬赏」写成消费出口，且漏列多个真实出口
+
+**位置。** `TopStatusBar.vue:159-165`：
+
+```ts
+text: "建造与升级、强化封存、炼丹、坊市购货",
+hint: "洞府营造、器坊、丹房、货架与悬赏",
+```
+
+**实测（P22-2，全仓 `spendStone(` 普查 + 源码）。** `src/core/bountyService.ts` 与 `src/stores/bounty.ts` 无 `spendStone`/`hasStone`：悬赏只 `resources.addStone(...)`（`bounty.ts:72,156,160`），是灵石**来源**，不是用途。而 `spendStone(` 的真实调用点分布在 16 个文件 18 处，界面未提及的包括：收徒（`stores/apprentice.ts:268`）、灵脉投资/迁脉（`core/veinService.ts:71,110,138`）、凡境秘境（`core/secretRealm.ts:167`）、熔炉熔真（`core/endgameService.ts:129`）、突破备药（`core/earlyGameService.ts:275`）、词条易地（`composables/useAffixTransfer.ts:92`）、际遇失石（`core/eventEngine.ts:311`）、坊市购货（`stores/market.ts:203`，这条已在正文「坊市购货」里）、装备强化/重铸/封存（`core/forge.ts`、`core/reforge.ts`，正文「强化封存」覆盖）、炼丹（`core/pillService.ts`）、建筑（`core/buildingService.ts`）、买草（`core/herbMarketService.ts`）。
+
+**影响。** 玩家点开灵石看到一个「用途」提示，按它去找悬赏并不会花灵石；而真正花灵石的收徒、灵脉、秘境、熔炉、备药在顶栏不提示。`uiLayering.spec` 的「用途四类必须有 spendStone」只核了 `buildingService/forge/pillService/herbMarketService` 四个文件存在 `spendStone`，既不检查「悬赏」，也不反查漏列，故判据不红。
+
+**修复建议。** 把 hint 改成不逐项枚举、或与真实出口同源：若能列出，收成 `core` 一份 `STONE_SINKS` 常量/文本（从消费点登记并配反向扫描判据，见 `daoFruitOutlets.spec` 形状），删去「悬赏」，补「收徒、灵脉、秘境、熔炉」；若不想维护表，用一句概括「几乎所有营生都要花灵石」并去掉具体清单。补判据：hint 里点名的每个名词都对应至少一处 `spendStone`（或删去点名），且 `spendStone` 文件清单全部被某个 sink 覆盖或明确豁免。
+
+#### D22-4 顶栏灵气浮层缺 `note`，与修炼页「同一套文案」的承诺不符
+
+**位置。** `TopStatusBar.vue:167-192` 的 `useProgressEta({...})` 未传 `note`；对照 `CultivationView.vue:810-834` 传了 `note: () => { ... }`：
+
+```text
+if (qi >= qiBankCapValue) return `灵气已积到上限(${cap} = 容量的 10 倍)——不会再涨;突破、引气静养与面壁会消耗它。`;
+if (qiCapValue - resources.qi <= 0) return "灵气已满(标称容量),继续积余到上限为止。";
+```
+
+**实测（P22-3，纯函数 `useProgressEta`）。** 同一份满态 spec，不传 `note` 时 `note.value === undefined`；传入时得人话。模板 `:note="qiDetailNote"` 因此永远传 `undefined`。顶栏注释（`:145-151`）自写「与修炼页那份 useProgressEta 同构（同一套读数、同一套文案）」，实际在满/封顶时修炼页有「继续积余到上限为止」「不会再涨；突破、引气静养与面壁会消耗它」，顶栏没有；玩家只看到 row「预计回满 已满」/「还差 0」。
+
+**影响。** 顶栏是常驻入口，满标称容量时玩家点开灵气，看不到「还能继续积余到 10 倍」这条决策信息，也看不到积余会被哪些动作消耗；两屏深浅不一正是上次接 useProgressEta 要消除的问题。
+
+**修复建议。** 把 `note` 回调抽到 `useProgressEta` 的共享调用侧（如 `ui/qiEtaNote.ts` 或 `useQiDetailSpec()`），顶栏与修炼页同传（同时 `cap`/`banked.hint` 等其余文案也收成同一 spec 工厂，避免日后只改一边）；补判据：`resources.qi === qiCapValue` 与 `qi === qiBankCapValue` 两态下两处 `note` 非空且相等。
+
+### 166.3 边界（B22-1 ~ B22-2）
+
+- **B22-1 书脊 colophon「N 世」用已转世次数，与全站当前世号差 1。** `DesktopSpine.vue:133` 在 `reincarnation.count > 0` 时渲染 `{{ count }} 世`。`count` 是**已转世次数**，全站当前世号是 `count + 1`（`SettingsView.vue:689` 重置确认「第 count+1 世」、`ApexBriefing.vue:39`、`ApexSeal.vue:49`、`LegacyView.vue:1211,1670`、`codexMoment.ts:48`）。首次转世后书脊报「1 世」而玩家正在第 2 世；design.md:2159 写「此世与在世数」但界面只给一个数、未标「已历」，易读成当前世号。建议改「第 N 世（N=count+1）」或「已历 N 世」。
+- **B22-2 玄枢图分册搜索结果不挂跨页待办章。** `NavigationAtlas.vue:423-425` `resultCue(result)` 对 `result.chapter` 有值恒返回 `null`，所以搜「丹药」「装备」「武器」「开炉」等分册命中，结果行没有行囊「N 新」章（卷签和整册结果有）；同理「修炼」分册（修炼无分册）不受影响。注释/设计说「寻册结果保留同一枚待办章」（`atlas.spec` 只断言模板里有 `data-atlas-result-cue`），分册命中时缺。建议 `resultCue` 对分册结果也回 `entryCue(result.entry.name)`，或明确登记为「分册结果不报整册待办」。
+
+### 166.4 误报排除 / 已守复核
+
+- **顶栏/卷首/玄枢图卷次册次**：三处都走 `navigationPositionOf`，`folioBookMark`/`folioPositionMark`/`folioOrdinalMark` 同一套数字转写；`navigation.spec`/`folioPosition.spec`/`layout-check` 册次水印对账守。`positionKey` 只给机器读、未外显，未入册页只有 `welcome/create`（不挂顶栏）。
+- **底栏 / 书脊 / 玄枢图 signals**：三处同读 `useNavigationSignals`（`inventory.newItemCount`、`breakthroughInfo().ready`）；玄枢图卷签汇总 `atlasVolumeCuesOf` 与册目 `atlasEntryCueOf` 同一份；`atlas.spec`/`desktopSpine.spec` 复跑绿。既有 B4（`InventoryView` 在 `onUnmounted` 才 `markInventorySeen`，包内角标仍在）仍是已知边界，本轮不重报。
+- **玄枢图寻册/分册/`?tab`**：`atlasSearchResults` 与 7 页 `useRouteTab` 的章节 id 集对齐；`atlas.spec` 的周易/问卦/交货/天机道果/空结果等全绿；`useRouteTab` 已有离场页回写保护（`routeTabStateFuzz` 等）。
+- **玄枢图「最近/上次」**：导航壳五件与 `ui/{atlas,navigation}.ts` 无该功能、设计文档亦未承诺；不属于缺陷。若产品想加属新需求。
+- **顶栏灵气 `useProgressEta` 行列本身**：`cap/gap/remain/banked/eta/formatEta/fullText/rateEmptyText` 与修炼页逐项同值同序；D22-4 仅是 `note` 缺位。顶栏 `eta` 在满态给「已满」，积余行在 `qi>cap` 才出现，与 `useProgressEta` 的 >0 判一致。
+- **首页天时其余读法**：`modsText` 同源、`tribulationLine` 统一、`tomorrowBrief` 断行标签已改「下一天时」、`weatherRemainingSec` 按 `totalPlaySec`；`weatherSky` 只是装饰（tier/tint/star 由天气 id 表）。D22-1 只影响渡劫倍率一行。
+- **首页修为/灵气/突破状态**：`homeStatusText` 输入读 `player.dead/secretRealm/endgame.worldRun/adventure.sessionActive/currentRegion/cultivation.hasBuff("injury")/isRetreating()/expFull/breakthroughInfo()`；`qiEtaText` 用 `qiEta`；与 `BreakthroughCard` 同源。本次未起真浏览器复跑布局。
+- **首页主线/日课/ApexBriefing**：主线进度 `currentMainQuestProgress` 同 `evalCond`；主线赏格 `mainRewardTier` 对 `realm` 与 `realm_M_S` 按完成后 tier 折（第十一轮 D5 已修）；日课两叠读 `dailyRowsOf` 与 `doneTiers`；Apex 四处同走 `apexRecord`、`gongfaCount` 与 `apexDeeds.gongfaLearned` 同读 `Object.keys(cultivation.learned).length`。
+- **卷首眉批 `useNextStep`**：输入映射全接真 store（无写死 false，`nextStepSources.spec` 守）；到顶时 `gate` 被 `!endgameReached` 排掉、走「可谋来世」，`nextStep.spec` 守；指向路由都有册名（`navigationPositionOf` 兜「那处」）。
+
+### 166.5 可执行最小复现（临时探针，已删）
+
+```ts
+// P22-1 真 vue-router hash 的 state.back 与 resolve().href 形状不等
+// 在最小浏览器桩下 createRouter({history:createWebHashHistory()})
+await router.push({ name: "home" });
+await router.push({ name: "character" });
+await router.push({ name: "titles" });
+expect((history.state as { back: string }).back).toBe("/character"); // 无 #
+expect(router.resolve({ name: "character" }).href).toBe("#/character"); // 有 #
+expect((history.state as { back: string }).back === router.resolve({ name: "character" }).href).toBe(false);
+// 模板据此写「返回」→ backLabel「人物」在来路即父册时不可达
+```
+
+```ts
+// P22-4 首页「今日渡劫」按 player.major，预览/结算按 targetMajor（纯函数，真 Pinia）
+resetPinia();
+const game = useGameStore();
+game.totalPlaySec = 2 * 86400;
+expect(todayWeather(8).id).toBe("leiming");
+expect(todayWeather(8).tribulationMult).toBeCloseTo(1.08, 6);
+expect(todayWeather(9).tribulationMult).toBe(1);
+// major=8/sub=9 时 HomeView 的 weather = todayWeather(8) → 报「雷伤 +8%」；
+// breakthrough 的 runTribulation(targetMajor=9) 取 1 → 实无此倍率
+```
+
+```ts
+// P22-3 灵石用途的四类出口与真实 spendStone
+const top = readSource("src/components/common/TopStatusBar.vue");
+expect(top).toContain("洞府营造、器坊、丹房、货架与悬赏");
+expect(readSource("src/core/bountyService.ts")).not.toContain("spendStone"); // 悬赏不花灵石
+expect(readSource("src/stores/apprentice.ts")).toContain("spendStone");      // 收徒花，未列
+expect(readSource("src/core/secretRealm.ts")).toContain("spendStone");      // 秘境花，未列
+```
+
+```ts
+// P22-4（note）同一份灵气 spec 不传 note → undefined；修炼页传 note → 满/封顶有人话
+const noNote = useProgressEta({ ...fullQiSpec }); // note.value === undefined
+const withNote = useProgressEta({ ...fullQiSpec, note: () => "灵气已满(标称容量),继续积余到上限为止。" });
+expect(withNote.note.value).toContain("继续积余到上限");
+expect(readSource("src/components/common/TopStatusBar.vue")).not.toMatch(/note:\s*\(/);
+```
+
+```ts
+// B22-1 首次转世后书脊报「1 世」而全站当前第 2 世
+player.reincarnation.count = 1;
+// DesktopSpine.vue:133 输出 "1 世"；SettingsView/ApexBriefing/LegacyView 均按 count+1 报「第 2 世」
+```
+
+### 166.6 运行结果与范围证据
+
+- 基线：`git rev-parse --short HEAD` → `abc4ca65`；审计开始时工作区干净（只有他人未跟踪的一份探针，非本轮所写，未处理，后已清理）。
+- 临时探针（已删）：5 tests 全过 —— P22-1 真 vue-router hash 形状、P22-2 灵石出口对账、P22-3 `useProgressEta` note、P22-4 `todayWeather(8/9)` 倍率分叉 + HomeView 源码、P22-5 世数口径；断言均为实测值/源码存在性，非空转。
+- 相关既有 spec（全绿）：20 files / 172 tests passed —— `ui/{navigation,atlas,desktopSpine,folioChrome,folioPosition,apexDesk,apexBriefingFit,homeDesk,homeRealmOnce,nextStep,nextStepSources,folioMasthead,mastheadCompact,lifespanWarning}.spec.ts`、`router/goBack.spec.ts`、`core/{tribulationWeatherParity,audit17Residual,audit12Residual,uiSmokeBackNav,formal/audit17Laws}.spec.ts`（`audit17Laws` 含 A17-6 形式化 408 格，绿灯但模型输入形状与真 router 不同，见 D22-2）。
+- 类型检查：`vp run type-check`（`vue-tsc -b`）→ 退出码 0（见收尾复核）。
+- 未做：按只读纪律未起 dev server、未跑真浏览器 `layout-check`/`ui-smoke`/全量 `vp test`；D22-1/D22-2/D22-4 由真 Pinia/真 router/纯函数复现，D22-3 由全仓 `spendStone` 普查 + 源码对账；模板层结论由源码审计确认。
+
+### 166.7 判据建议与遗留
+
+1. **D22-1**：首页渡劫倍率行改用 `tribulationTargetMajor(player)` 取天时（且 `atMaxRealm` 时不出该行），警示/去路同步；补判据 `totalPlaySec=172800, major=8/sub=9` 首页渡劫倍率 === `todayWeather(tribulationTargetMajor(player)).tribulationMult`，并覆盖反向日；`tribulationWeatherParity.spec` 可把「HomeView 渡劫行」纳入同源清单。
+2. **D22-2**：`backText` 改为比较 fullPath（或统一去 `#`），并抽纯函数；A17-6 真 router 分支改从 `history.state` 实际写入值取候选，补 `home→character→titles` 得「人物」、`celestial→titles` 得「返回」两条真链路断言。
+3. **D22-3**：删「悬赏」、补真实出口（收徒/灵脉/秘境/熔炉/备药/词条易地/事件失石）或改为概括句；最好收一份 `STONE_SINKS` 清单 + 反向扫描判据（`spendStone` 文件全覆盖），替换现在只查四个文件的 `uiLayering` 断言。
+4. **D22-4**：抽共享 `qiDetailSpec()`，顶栏与修炼页同传 `note`（及 cap/banked/remain 文案）；补两态 `note` 相等且非空的判据。
+5. **B22-1**：书脊 colophon 改「第 count+1 世」或「已历 count 世」，与全站世号口径统一；补订正断言。
+6. **B22-2**：分册搜索结果补整册 cue 或明确登记「分册不报待办」；补 `atlasSearchResults("丹药")` 的 `resultCue` 断言（若要补）。
+7. 本轮不改产品源码、不提交 git；D22-1~D22-4、B22-1~B22-2 交 Lead 裁决。
+
+### 166.8 Lead 并发修复回执
+
+本报告落笔后，Lead 已在主工作区修复 **D22-2** 与 **D22-3**（非本轮所写）：
+
+- `FolioPageHeader.vue:225-232`：`backText` 新增 `norm = href => href.replace(/^#/, "")`，`norm(back) === norm(parentHref)` 再比；并同步改了 `core/audit17Residual.spec.ts` 与 `core/formal/audit17Laws.spec.ts`。复跑 4 文件 / 52 tests 绿。
+- `TopStatusBar.vue:162-167`：灵石用途改为 `text: "营造升级、强化封存、炼丹购货、收徒灵脉、秘境熔炉"`、`hint: "洞府与灵脉、器坊、丹房、坊市、门庭、秘境、天道熔炉"`，删去「悬赏」并补真实出口。
+
+仍待处理：**D22-1**（`HomeView.vue` 渡劫倍率仍按 `player.major`）、**D22-4**（`TopStatusBar.vue:170-195` 仍无 `note`）、**B22-1 / B22-2**。`vp run type-check` 在含并发修复的工作区退出码 0；`rumdl check` 退出码 0。

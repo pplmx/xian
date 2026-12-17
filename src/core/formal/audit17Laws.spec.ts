@@ -603,7 +603,8 @@ describe("不变量 A17-6：D6 返回控件 backText 与落点同源", () => {
     expect(header).toContain("const back = state?.back ?? null;");
     expect(header).toContain("if (!back) return props.backLabel;");
     expect(header).toContain("const parentHref = router.resolve({ name: props.backTo }).href;");
-    expect(header).toContain('return back === parentHref ? props.backLabel : "返回";');
+    expect(header).toContain('const norm = (href: string): string => href.replace(/^#/, "");');
+    expect(header).toContain('return norm(back) === norm(parentHref) ? props.backLabel : "返回";');
     expect(header).toContain(":aria-label=\"backText === '返回' ? '返回' : `返回${backText}`\"");
     expect(header).toContain("← {{ backText }}");
     expect(header).toContain('@click="goBack(router, { name: backTo })"');

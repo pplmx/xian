@@ -130,7 +130,7 @@
 
     <footer class="desktop-spine__colophon">
       <span>{{ player.worldName }}</span>
-      <span v-if="player.reincarnation.count > 0">{{ player.reincarnation.count }} 世</span>
+      <span v-if="player.reincarnation.count > 0">第 {{ player.reincarnation.count + 1 }} 世</span>
       <span>{{ NAVIGATION_ENTRIES.length }} 册</span>
     </footer>
   </aside>

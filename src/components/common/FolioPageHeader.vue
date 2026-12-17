@@ -222,7 +222,14 @@ const backText = computed(() => {
   const back = state?.back ?? null;
   if (!back) return props.backLabel;
   const parentHref = router.resolve({ name: props.backTo }).href;
-  return back === parentHref ? props.backLabel : "返回";
+  /*
+   * hash 模式下 `router.resolve().href` 带 `#`（`#/character`），而
+   * `history.state.back` 存的是去掉 `#` 的路径（`/character`）—— 直接比较
+   * 永不相等，于是有来路时永远是「返回」，backLabel 只有冷启动才见得到（第二十二轮 D22-2）。
+   * 两边都归一化成 path 再比。
+   */
+  const norm = (href: string): string => href.replace(/^#/, "");
+  return norm(back) === norm(parentHref) ? props.backLabel : "返回";
 });
 /** compact 档的观象弹框是否打开 */
 const visualOpen = ref(false);

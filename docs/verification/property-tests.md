@@ -8680,3 +8680,16 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **D21-6 手册**：usage.md 世界记忆改为「只有镇压过才升档、守 6/24h 或 30/80 胜、48h 回落」。
 - **D21-7 地界志出发**：`canDepart` 排除已镇压（与历练页同一把锁）。
 - `audit21Residual.spec`（9 条）守上述回归；`storage.field` 登记销账 `adventure.clearedAt`。
+
+## 第一百零六批：导航壳（第二十二轮审计 D22-1~D22-4 与 B22-1/B22-2）
+
+- **D22-1 首页渡劫天时按目标界读**：`HomeView` 新增 `tribulationWeather = todayWeather(tribulationTargetMajor(player))`，
+  `weatherTribulation` 改读它；跨界三处（major 8/13/17）与预览/结算同源。
+- **D22-2 返回文案与 hash back 形状**：`FolioPageHeader` 把 `history.state.back` 与
+  `router.resolve().href` 都归一化去 `#` 再比；父册来路才写 backLabel。
+- **D22-3 灵石用途与真出口**：`TopStatusBar` 用途行改为「营造升级、强化封存、炼丹购货、收徒灵脉、秘境熔炉」，
+  hint 去掉「悬赏」（只发灵石）、补收徒/灵脉/秘境/熔炉。
+- **D22-4 顶栏灵气浮层 note**：补上与修炼页同源的满/封顶说明（继续积余到上限 / 改造消耗方）。
+- **B22-1 书脊世号**：colophon 改「第 count+1 世」，与全站当前世号一致。
+- **B22-2 寻册分册待办章**：`resultCue` 对分册结果也返回 `entryCue`，不再恒 null。
+- `audit22Residual.spec`（6 条）守上述回归；A17-6 断言同步为归一化比较。

@@ -468,6 +468,7 @@ import { VEIN_UNLOCK_MAJOR } from "@/data/constants";
 import { LIFESPAN_WARN_RATIO } from "@/data/constants";
 import { WORLD_BREAK_MAJOR } from "@/data/realms";
 import { todayWeather, upcomingWeather, weatherRemainingSec } from "@/core/weather";
+import { tribulationTargetMajor } from "@/core/tribulationDecision";
 import { weatherRouteOf } from "@/ui/weatherRoutes";
 import { cnNumber, formatCountdown, formatPercent } from "@/utils/format";
 import { generateCurrentGoal, type Goal } from "@/core/goal";
@@ -647,9 +648,16 @@ const skyStyle = computed(() => ({
 const weatherModText = computed(() => modsText(weather.value.mods));
 /** 同一个 modsText 拆成可扫读的短签,不另造第二套天时说明。 */
 const weatherEffects = computed(() => weatherModText.value.split(" · ").filter(Boolean));
+/**
+ * 渡劫天时按**目标界**读，不是当前界（第二十二轮 D22-1）：
+ * 大境界突破（major 8/13/17 跨界）时预览 `currentTribulationPlan` 与结算
+ * `runTribulation` 都读 `todayWeather(targetMajor)`，首页若按 `player.major` 读，
+ * 跨界的渡劫读数与真实这一劫不同源（雷鸣 +8% 而实际 0，或相反）。
+ */
+const tribulationWeather = computed(() => todayWeather(tribulationTargetMajor(player)));
 /** 渡劫倍率 >1 才挂"更险"(仅雷鸣/仙劫日等) */
 const weatherTribulation = computed(() =>
-  weather.value.tribulationMult > 1 ? weather.value.tribulationMult : null,
+  tribulationWeather.value.tribulationMult > 1 ? tribulationWeather.value.tribulationMult : null,
 );
 /**
  * 今天该去做什么 —— 效果行报了数,这一行报「所以去哪儿」。
