@@ -81,23 +81,27 @@
 > D21-3 复聚倒计时认 `touchedAt`、D21-4 兴衰随 `now` 刷新、D21-5 所钟封顶披露、
 > D21-6 手册世界记忆口径、D21-7 地界志出发排除已镇压（A21-7 条；判据住
 > `src/core/formal/audit21Laws.spec.ts`）。
+> 第二十二轮审计修复：D22-1 首页渡劫天时按 `tribulationTargetMajor` 读、D22-2
+> `FolioPageHeader` 返回文案归一化去 `#` 比、D22-3 顶栏灵石用途去悬赏补真出口、
+> D22-4 顶栏灵气浮层 `note` 与修炼页同源、B22-1 书脊世号 `count+1`、B22-2 寻册分册
+> 结果带册级待办章（A22-1~A22-6，共 6 条；判据住 `src/core/formal/audit22Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
-> 所有检查在 `src/core/formal/*.spec.ts`（共 55 个文件），不修改任何产品源码。
+> 所有检查在 `src/core/formal/*.spec.ts`（共 58 个文件），不修改任何产品源码。
 > 例外是第三十三组（TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8，离线整段的状态时间线）：它是
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（365 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（371 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **365 条**：**355 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **371 条**：**361 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 365 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 371 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -242,6 +246,12 @@
   逆行契与阶段/推进/读档同源（真 Pinia）、换界清旧 REGIONS 进度、复聚倒计时认
   `touchedAt`、兴衰随 `now` 刷新、所钟封顶披露、手册口径、地界志出发排除已镇压。
   全部通过，**未发现新反例**；未证边界见第五十一组与 §8。
+  **第五十二组新增 6 条**（A22-1~A22-6，第二十二轮审计修复 D22-1~D22-4 与 B22-1/B22-2）：
+  首页渡劫天时按目标界读（21×10 目标境 + 3 跨界 × 400 日）、返回文案归一化去 `#`
+  （408 格模型 + 真 router push 链）、灵石用途与真出口（生产源 13 文件 / 18 处
+  `spendStone`）、顶栏灵气 note 与修炼页同源（144 格真 Pinia）、书脊世号 `count+1`
+  （1,001 格）、寻册分册结果带册级待办章（26 分册 × 8 组 + 整册 17×8）。全部通过，
+  **未发现新反例**；未证边界见第五十二组与 §8。
   **第五十组新增 8 条**（A20-1~A20-8，第二十轮审计修复 D20-1~D20-8）：
   atMaxRealm 优先于 expFull（16 格枚举 + 真 Pinia 满级 exp=0）、满级丹药/洞府巡游修为
   走 `routeCultGain`（suppress 留边界）、本境字样不重复圆满、灵气消耗方撮去炼丹、
@@ -815,6 +825,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit17Laws.spec.ts` | 第十七轮审计修复形式化（A17 组）：D1 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按 `doneCount===ACHIEVEMENTS.length`、D3 名号谱提示三态、D4 `/legacy` 统一三生录且旧称只留 keywords、D5 人物页与画像流派同读 `permanentMods`、D6 `FolioPageHeader` `backText` 与落点同源、D7 道途数文案「诸道」、B2 重置确认 `lifeText` = `count+1` | A17-1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档：null 75 / steady 210 / gamble 170；explores=0 gamble 0；破境影响 0；旧式 114 格分歧）；A17-2 135 个达成集合（空 / 全 66 / 仅 62 / 66 缺一 / 66 仅一；allAchieved 仅 1 格真；候追为空未全成 5 格；旧事实 5 格 / 旧空态 134 格分歧）+ 4 custom；A17-3 29 顶名号 59 合法格（佩印 29 / 已得 29 / 未得 1）+ `titleEntryState` 4 组原始态；A17-4 17 册导航 + 3 词寻册命中 1 + 548 生产源剥注释扫描（轮回录 1 / 修仙录 1 均只在 keywords 行）+ 源码判据；A17-5 1,610 格真 Pinia（35 基座 × 46 buff；画像与 `permanentMods` 1,610 同值；`finalStats` 138 格分歧，permanent 非空 184 / final 非空 311 / 127 格 null→非空）；A17-6 408 格模型（17 背页 × 3 backLabel × 8 history；238 返回 / 170 backLabel；旧式 102 格分歧；aria 0 违规）+ 408 次真 `goBack`（204 back / 204 push）+ 真 `router.resolve` 17 个 href；A17-7 8 条 `DAO_PATHS` + 9 格真 Pinia 目标 + 寻册 2 词 + 548 源「七道」仅 events「第七道雷」1 处；A17-8 2,002 格模型（started × count 0..1000；未开局 1,001 null；旧式 1,001 格不一致）+ 1,001 格 `codexMoment`；合计约 5,800 格 / 核对 + 源码判据 | 下限：A17-1 =455 / =75 / =210 / =170 / =0 / =114 旧 / =25（样本 4）/ =30（样本 5）；A17-2 =66 / =62 / =4 custom / =135 / =1 / =5 / =5 旧 / =134 旧；A17-3 =29 / =59 / =29 / =29 / =1；A17-4 ≥500 源 / =17 册 / =1 + =1 旧称 / =3 寻册；A17-5 =1,610 / =0 分歧 / =138 / =184 / =311 / =127；A17-6 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由；A17-7 =8 / =9 目标 / =0 道途数口径 / =1「第七道雷」；A17-8 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment |
 | `audit18Laws.spec.ts` | 第十八轮审计修复形式化（A18 组）：D3 `keptHerbOnFail` 同式 / 取整 / [0, 投入] 夹取，D2 `detailId` + computed 新鲜度，D1 灵草坊 `top` 层与 `openHerbShop` 清 `detailId`，B1 批量 `count<=1`（既有 B26），B2 未定主脉单脉上限 30（复核） | A18-1 4,352,442 格网格（herb 0..600 × 102 skill × 71 mod；整数 0 值、越界 0 值、上夹 415,842 / 下夹 706,505；旧引擎式 612,000 格 / 旧界面式 612,479 格 / 两旧式 490 格分歧）+ 4,468,233 格实际配方域（77 配方 × 2,001 exp × 29 mod；旧引擎 0 分歧 / 旧界面 1,739 分歧）+ 真 Pinia 真 `useBrewing` 真 `runCraft` 31=31；A18-2 40 格模型（4 配方 × 5 初始 × 2 补草；旧快照 16 格 stale）+ 真 Pinia 8 格 + 548 源扫描；A18-3 5 状态/14 转移存活模型（旧 1 态视觉顶层≠栈顶层、新 0 态）+ 真 `modalStack` + 548 源扫描；A18-4 真 Pinia count -3/0/1 各 1 炉、5 开 5 炉 + 548 源扫描；A18-5 7 脉 × 2 阶段 = 14 格真 Pinia（49 格 30 / 7 格 70 / 42 格 30）+ 1 格灵石不足不认主 + 548 源扫描 | 下限：A18-1 =4,352,442 / =0 越界 / =415,842 / =706,505 / =612,000 旧引擎 / =612,479 旧界面 / =490 旧两式 / =4,468,233 / =1,739 旧界面 / 真 Pinia 31=31；A18-2 =40 / =16 旧 / =8 真 / =548 源 / =5 清 `detailId`；A18-3 =5 状态 / =14 转移 / =1 旧失配 / =0 新失配 / =548 源；A18-4 =3 边界 / =1 炉 / =5 炉 / =548 源；A18-5 =14 / =49 / =7 / =42 / =1 门 / =548 源 |
 | `audit21Laws.spec.ts` | 第二十一轮审计修复形式化（A21 组）：D21-1 逆行契同源、D21-2 换界清旧路、D21-3 复聚 touchedAt、D21-4 兴衰随 now、D21-5 所钟封顶、D21-6 手册口径、D21-7 出发锁 | A21-1 真 Pinia 签 tr_nixing（末段 cleared / 倒数第二 current / 首段 blocked）+ advanceRoute/restoreMortalCleared + 顺行对照；A21-2 真 Pinia 换界清 cleared/clearedAt/unlocked/revived、首次生成不清；A21-3 touchedAt 61h vs 1h、清除取最晚；A21-4 源判据 + 真 Pinia 7h stable / 25h flourish；A21-5 两页文案；A21-6 usage.md 与 DECAY_HOURS/FLOURISH_WINS 对齐；A21-7 canDepart 排除 suppressed | 下限：A21-1 =3 状态 / =2 顺行；A21-2 =4 字段 / =1 首段；A21-3 =61 / =31；A21-4 =3 条源 / =2 档；A21-5 =5 条；A21-6 =3 常数；A21-7 =2 处 |
+| `audit22Laws.spec.ts` | 第二十二轮审计修复形式化（A22 组）：D22-1 首页渡劫天时按目标界、D22-2 返回文案归一化去 #、D22-3 灵石用途与真出口、D22-4 顶栏灵气 note、B22-1 书脊世号、B22-2 寻册分册待办章 | A22-1 210 格目标境闭式 + 3 跨界 × 400 日 = 1,200 格（id 全不同 1,200；倍率分歧 478 / 险判定 429 / 旧多报 229 / 旧漏报 200）；A22-2 408 格模型（238 返回 / 170 backLabel / 旧式 34 分歧 / aria 0）+ 真 router 三条 push 链；A22-3 生产源 ≥500 去注释全扫 `.spendStone(` 13 文件 / 18 处 + 悬赏 0；A22-4 两份 qiDetail spec 规范化逐字相等 + 144 格真 Pinia（36 undefined / 72 标称满 / 36 封顶，0 失配）；A22-5 1,001 格 count 0..1000（codexMoment 全同 / 旧式 1,000 分歧）+ ≥12 源文件；A22-6 26 分册 × 8 组 = 208 格（non-null 24 / 旧式 24 分歧）+ 整册 136 格（non-null 10） | 下限：A22-1 =210 / =1,200 / =0 失配；A22-2 =408 / =34 / =238 / =170 / =0 aria；A22-3 ≥500 源 / =13 文件 / =18 处 / =0 悬赏；A22-4 =144 / =36 / =72 / =36 / =0 失配；A22-5 =1,001 / =1,000 旧；A22-6 =26 / =208 / =24 / =136 / =10 |
 | `audit20Laws.spec.ts` | 第二十轮审计修复形式化（A20 组）：D20-1 满级阶段优先、D20-2 满级修为走熔真、D20-3 本境字样、D20-4 灵气消耗方、D20-5 满级充盈、D20-6 闭关前瞻软阈、D20-7 过期心魔/伤势、D20-8 formatRate 占位 | A20-1 16 格枚举 + 真 Pinia 满级（exp=0/expFull=false/atMaxRealm=true）→ 大道已尽、旧式吐纳中；A20-2 三源扫描 + 真 Pinia 满级服聚气散 exp 不变/道源余数；A20-3 真 Pinia 末层 subName=圆满 + 源码判据；A20-4 文案扫描 + craftPill 前后 qi 不变；A20-5 满级 qiRich 两态 cultivationSpeed 差 = QI_RICH_BONUS；A20-6 125 格 cultSpeedAfterExtra（旧式超阈分歧）；A20-7 过期/未过期真 Pinia 三判据 + gameNow；A20-8 formatRate/formatPercent/formatDuration 占位一致 | 下限：A20-1 =16 / 真 Pinia 1；A20-2 =3 文件 / 真 Pinia 1；A20-3 =1；A20-4 =1 文案 / =0 qi 差；A20-5 =差 QI_RICH_BONUS；A20-6 =125 / >0 旧分歧；A20-7 =3 判据 / =1 倒计时；A20-8 =3 占位 |
 | `audit19Laws.spec.ts` | 第十九轮审计修复形式化（A19 组）：D19-1 卦画翻转、D19-2 分册说明与寻册、D19-3 星象 world 跳转与历练页两路、D19-4 命格之力文案与 48 格 fateMods 同值、B19-1 changingAt 1..6 唯一校验、B19-2 秒级心跳与暂停不敲、B19-3 伤门文案与 withCarriedHp min | A19-1 64 卦 × 64 动爻 = 4,096 格（翻转后 0 错位；直画 4,032 格错位 / 56 基卦；8 对称卦 / 8 对称动爻集）+ 泰首阴末阳 + 549 源扫描；A19-2 3 分册精确描述/关键词 + 旧三词（残页/九星空、天时归 home）+ 15 词寻册 15 中 + 549 源扫描；A19-3 真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）+ 28 日四界各 7 日 + 549 源扫描；A19-4 4 真实灵根 × 12 世 = 48 格（12 宫 / 14 星 / 13 词条，最大差 6.94e-18，39 布局 / 14 命主 / 38 份不同 JSON；真 Pinia 48 格一致）+ 549 源扫描；A19-5 合法 4 × 64 = 256 格（4 静卦 / 252 之卦）+ 非法 40 + 204 + 36 = 280 格全 null（旧式 280 全非空）+ readingFromState 三例 + 549 源扫描；A19-6 心跳序列 0/4/0/1 + 真 Pinia 过期一拍即散 / 未过期保留 / totalPlaySec 兜底 + 引擎未开局 / 暂停不敲 + 549 源扫描；A19-7 8 门唯伤门 0.85 + 6 基准 × 21 携带 = 126 格 0 分歧（伤门 3 上限 / 17 残血 / 1 相等）+ 549 源扫描 | 下限：A19-1 =4,096 / =0 新错 / =4,032 旧 / =56 旧基 / =8 对称 / =549 源；A19-2 =15 / =15 中 / =0 旧描述 / =549 源；A19-3 =80 / =20 / =60 / =7×4 / =549 源；A19-4 =48 / =39 / =14 / =6.94e-18 / =549 源；A19-5 =256 / =280 / =280 旧 / =51 非法对 / =549 源；A19-6 =4 / =0 / =10 / =1 / =5 秒 / =549 源；A19-7 =126 / =0 分歧 / =3 / =17 / =1 / =549 源 |
 
@@ -2360,6 +2371,45 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 7 条在定义域上通过，**未发现新反例**；未证边界见第五十一组与 §8。
 
+### 5.31 P31：第二十二轮审计修复（D22-1~D22-4 与 B22-1/B22-2，第五十二组）
+
+- **A22-1（D22-1）首页渡劫天时按目标界读**：HomeView 新增
+  `tribulationWeather = computed(() => todayWeather(tribulationTargetMajor(player)))`，
+  `weatherTribulation` 读它；`breakthrough.ts` 与 `tribulationDecision.ts` 同读
+  `todayWeather(targetMajor)`。真 Pinia 21 major × 10 sub = 210 格目标境闭式 0 失配
+  （21 个大关 + 189 小境 + 末境夹取 1 格）；跨界 3 对（8/9、13/14、17/18）× 400 日 =
+  1,200 格：id 全不同 1,200、倍率分歧 478、险/不险分歧 429、旧式多报 229、旧式漏报 200；
+  第 2 日 major=8/sub=9 旧读 leiming ×1.08 / 新读 ziqi ×1，第 11 日反向（1 → xianjie ×1.1）。
+- **A22-2（D22-2）返回文案归一化去 `#`**：`norm = href => href.replace(/^#/, "")`，
+  `norm(back) === norm(parentHref)` 判父册来路。408 格模型（17 背页 × 3 backLabel ×
+  8 history 状态，back 取真 router path 形状）：238 返回 / 170 backLabel / 冷启动 136 /
+  父册来路 34 / 非父册 102，旧式 `back === parentHref` 只在 34 个父册格分歧，aria 0 违规。
+  真 vue-router 5.4.0 hash 模式下 push home→character→titles：
+  `history.state.back === "/character"`、`resolve().href === "#/character"`、
+  `fullPath === "/character"`，新式相等、旧式不等；celestial→titles 与
+  character→souls 两条链分别验证非父册来路为「返回」。
+- **A22-3（D22-3）灵石用途与真出口**：去注释后 TopStatusBar 不含「悬赏」，含
+  营造/强化封存/炼丹/购货/收徒/灵脉/秘境/熔炉；`stores/apprentice.ts`、
+  `core/veinService.ts`、`core/secretRealm.ts`、`core/endgameService.ts` 确有 `spendStone`；
+  `core/bountyService.ts` 与 `stores/bounty.ts` 无 `spendStone`（悬赏只 `addStone`）。
+  生产源 ≥500 文件去注释全扫 `.spendStone(`：恰 13 文件 / 18 调用点，与登记清单逐项相等。
+- **A22-4（D22-4）顶栏灵气 note 同源**：TopStatusBar 与 CultivationView 两份 qiDetail
+  `useProgressEta` spec 去注释规范空白后逐字相等（含 `note: () => {...}`）；两处均含
+  「继续积余到上限为止」「突破、引气静养与面壁会消耗它」。真 Pinia 6 major × 3 sub ×
+  8 水位 = 144 格经真 `useProgressEta`：36 undefined / 72 标称满句 / 36 封顶句，
+  阈值模型 0 失配。
+- **A22-5（B22-1）书脊世号**：colophon 写「第 {{ player.reincarnation.count + 1 }} 世」，
+  `v-if count > 0` 显示；真 Pinia count 0..1000（= 产品 `MAX_REINCARNATION_COUNT` 上界）
+  1,001 格真 `codexMomentOfPlayer` life=count+1 全同；旧式 `count 世` 在 1..1000 共
+  1,000 格不一致；生产源 ≥12 文件含 `reincarnation.count + 1`（含书脊）。
+- **A22-6（B22-2）寻册分册待办章**：`resultCue(result)` 直接 `return entryCue(result.entry.name)`，
+  无 `result.chapter ? null`。真 `atlasSearchResults` 26 分册按 label 与 id 各 26/26 命中；
+  26 分册 × 8 组（bag 0/1/9/10 × 可破境 false/true）= 208 格：non-null 24 / null 184，
+  旧式 24 格分歧；整册 17 × 8 = 136 格 non-null 10；搜「丹药」命中 inventory:pill，
+  bag=3 时新式「3 新」、旧式 null。
+
+全部 6 条在定义域上通过，**未发现新反例**；未证边界见第五十二组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2972,6 +3022,16 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   A21-3 时间点是常量 t0 + 60h/30h，不枚举任意时刻；A21-4 档位只证 7h/25h 两点，
   源判据钉住接线而非 DOM 刷新；A21-5 文案源码判据；A21-6 只核关键句与三个常数；
   A21-7 源码判据，不挂载视图。
+- **第五十二组（第二十二轮审计修复，A22 组）已结清**：6 条新不变量在定义域上通过，
+  见第五十二组；定义域与枚举规模另见 §4 的 `audit22Laws.spec.ts` 行。未证边界：
+  A22-1 跨界日只枚举 0..399 共 400 个游戏日（非全部整数秒），目标境网格 21×10 合法域
+  不含坏档，源码只钉接线不挂载 HomeView 模板；A22-2 候选 back 只取父册与 3 个非父册
+  path（不枚举任意 URL/query），真 router 只跑三条 push 链、最小浏览器桩，不执行
+  `<FolioPageHeader>` 模板；A22-3 为去注释生产源文本调用点扫描（13 文件 / 18 处），
+  不做「词→出口」语义自动反查、不执行浮层 DOM；A22-4 只由两份 spec 逐字相等与真
+  useProgressEta 的 144 格验证，不执行两个 Vue 模板、水位只取 8 个边界点；A22-5
+  count 枚举 0..1000，不执行 DesktopSpine 模板；A22-6 只枚举 26 分册 label/id 精确
+  命中（208 格）与整册 136 格，不枚举空查询/组合词/任意搜索词、不执行 DOM。
 - **第五十组（第二十轮审计修复，A20 组）已结清**：8 条新不变量在定义域上通过，
   见第五十组；定义域与枚举规模另见 §4 的 `audit20Laws.spec.ts` 行。未证边界：A20-1 只枚举
   16 格输入组合、真 Pinia 单点；A20-2 只证路线与满级单次服丹（余数累积未跨多枚），
@@ -5525,7 +5585,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 365 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 371 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -7358,4 +7418,53 @@ bun run type-check                                    exit=0
 ```
 
 本组新增 `src/core/formal/audit21Laws.spec.ts` 并更新本页（358 → 365 条，56 → 57 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
+
+### 第五十二组（第二十二轮审计修复：D22-1~D22-4 与 B22-1/B22-2，A22 组）
+
+第二十二轮「顶栏 / 底栏 / 玄枢图 / 卷首导航壳」审计（`docs/verification/copy-vs-settlement.md`
+§一百六十六）发现 D22-1~D22-4 与 B22-1/B22-2；产品修复落在 `f730f818`。本组新增
+`src/core/formal/audit22Laws.spec.ts`。
+
+**A22-1~A22-6 共 6 条正式计入清单（365 → 371）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A22-1 | HomeView 渡劫行按 `todayWeather(tribulationTargetMajor(player))` 读（不再按 `player.major`）；`breakthrough.ts` 与 `tribulationDecision.ts` 同读 `todayWeather(targetMajor)`；21×10 目标境闭式（含末境夹取 1 格）；跨界 8/9、13/14、17/18 × 400 日旧新不同，第 2 日旧 leiming ×1.08 / 新 ziqi ×1、第 11 日反向 1 → xianjie ×1.1 | `src/views/HomeView.vue:657-660,82-84`、`src/core/breakthrough.ts:324,375`、`src/core/tribulationDecision.ts:666-698`、`f730f818`（D22-1） | 真 Pinia 210 格（21 major × 10 sub）+ 3 跨界 × 400 日 = 1,200 格；源码 8 条 | 真 Pinia + 真 `todayWeather` / `tribulationTargetMajor` + 源码判据 | 已证（不挂载 HomeView 模板） |
+| A22-2 | `norm = href => href.replace(/^#/, "")`，`norm(back) === norm(parentHref)` 判父册来路；408 格模型（back 为无 `#` 的 path 形状）238 返回 / 170 backLabel / 冷启动 136 / 父册来路 34 / 非父册 102，旧式 `back === parentHref` 34 格分歧、aria 0 违规；真 vue-router hash push home→character→titles：`state.back="/character"` vs `href="#/character"`（fullPath `/character`），新式相等旧式不等；celestial→titles 与 character→souls 非父册来路给「返回」 | `src/components/common/FolioPageHeader.vue:219-232`、`f730f818`（D22-2） | 408 格模型（17 背页 × 3 backLabel × 8 history 状态）+ 真 router 17 路由解析 + 3 条 push 链；源码 9 条 | 等价模型 + 真 vue-router 5.4.0 hash 模式（最小浏览器桩） | 已证（不执行模板/DOM、不枚举任意 URL） |
+| A22-3 | 去注释后 TopStatusBar 不含「悬赏」，文案含 营造/强化封存/炼丹/购货/收徒/灵脉/秘境/熔炉，hint 换成真出口；收徒/灵脉/秘境/熔炉四文件确有 `spendStone`，`bountyService`/`stores/bounty` 无 `spendStone`（只 `addStone`）；生产源全扫 `.spendStone(`：恰 13 文件 / 18 调用点与登记清单相等 | `src/components/common/TopStatusBar.vue:159-167`、`src/stores/apprentice.ts:268`、`src/core/veinService.ts`、`src/core/secretRealm.ts:167`、`src/core/endgameService.ts:129`、`f730f818`（D22-3） | 生产源 ≥500 文件（当前 549）去注释全扫；13 文件 / 18 调用点；4 个真出口 + 2 个悬赏零调用 | 源码扫描 + 文件清单精确相等 | 已证（不做词→出口语义自动反查） |
+| A22-4 | TopStatusBar 与 CultivationView 的 qiDetail `useProgressEta` spec 去注释规范空白后逐字相等（含 `note` 回调）；两处含「继续积余到上限为止」「突破、引气静养与面壁会消耗它」；顶栏模板 `:note="qiDetailNote"`；真 Pinia 144 格（36 undefined / 72 标称满句 / 36 封顶句）与阈值模型 0 失配 | `src/components/common/TopStatusBar.vue:170-208`、`src/views/CultivationView.vue:810-835`、`f730f818`（D22-4） | 6 major × 3 sub × 8 水位 = 144 格；8 条源码/短语断言 | 真 Pinia + 真 `useProgressEta` + 去注释逐字相等 | 已证（不执行模板、水位取边界 8 点） |
+| A22-5 | DesktopSpine colophon `v-if player.reincarnation.count > 0` 渲染「第 {{ player.reincarnation.count + 1 }} 世」，不含旧式 `count 世`；真 Pinia count 0..1000（1,001 格）真 `codexMomentOfPlayer` life=count+1 全同；旧式在 1..1000 共 1,000 格分歧；生产源 ≥12 文件含 `reincarnation.count + 1` | `src/components/common/DesktopSpine.vue:133`、`src/views/SettingsView.vue:689`、`src/views/LegacyView.vue:1211,1670`、`src/components/common/ApexBriefing.vue:39`、`src/components/cultivation/ApexSeal.vue:49`、`f730f818`（B22-1） | 真 Pinia 1,001 格（count 0..1000）+ 生产源 ≥500 扫描 ≥12 文件 | 真 Pinia + 真 `codexMomentOfPlayer` + 等价模型 | 已证（不执行模板） |
+| A22-6 | `resultCue(result)` 直接 `return entryCue(result.entry.name)`，无 `result.chapter ? null`；真 `atlasSearchResults` 26 分册 label/id 各 26/26 命中；26 分册 × 8 组 = 208 格（non-null 24 / null 184，旧式 24 格分歧）；整册 17×8 = 136 格 non-null 10；搜「丹药」命中 inventory:pill，bag=3 新式「3 新」、旧式 null；legacy:chronicle 无待办新旧同 null | `src/components/common/NavigationAtlas.vue:423-427`、`src/ui/atlas.ts:128-146`、`f730f818`（B22-2） | 26 分册 × 8 组 = 208 格 + 整册 136 格 + 精确命中 26/26 两路；源码 9 条 | 真 `atlasSearchResults` / `atlasEntryCueOf` + 等价模型 | 已证（不枚举任意搜索词、不执行 DOM） |
+
+#### 未证边界与误报排除
+
+- **A22-1**：跨界日只枚举 0..399 共 400 个游戏日（非全部整数秒）；目标境网格是合法域
+  21 major × 10 sub，不含坏档；源码判据只钉接线，不挂载 HomeView 模板/DOM。
+- **A22-2**：408 格模型的候选 back 只取父册 path 与 3 个非父册 path（不枚举任意 URL/query）；
+  真 router 只跑三条 push 链（`home→character→titles`、`home→celestial→titles`、
+  `home→character→souls`），最小浏览器桩无真浏览器；不执行 `<FolioPageHeader>` 模板，
+  `backTo` 为空的按钮不渲染路径不在格内。
+- **A22-3**：`spendStone` 扫描是生产源去注释后的 `.spendStone(` 文本调用点（不含定义
+  `function spendStone(`、不含 spec/注释/字符串提及），文件清单与 13/18 当前一致；
+  不执行顶栏浮层 DOM，不做「词→出口」语义映射的自动反查。
+- **A22-4**：qiDetail spec 同源只由去注释+空白规范化逐字相等与真 `useProgressEta` 行为
+  验证，不执行两个 Vue 模板；水位只取 8 个相对 cap/bank 的边界点（含 ±1），不枚举全整数域；
+  高位境界 cap 在 double 内仍为整数（< 2^53），坏档/非有限 cap 不在域内。
+- **A22-5**：count 枚举 0..1000（= `MAX_REINCARNATION_COUNT` 夹取上界），不执行
+  DesktopSpine 模板；书脊显示式为等价模型，真 `codexMomentOfPlayer` 作第二独立来源。
+- **A22-6**：只枚举 26 分册的 label/id 精确命中的结果（208 格）与整册 17×8 格；
+  不枚举空查询、组合词、非命中查询或任意搜索词；不执行 `NavigationAtlas` 模板 DOM。
+- 本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit22Laws.spec.ts  6 tests 全绿 / exit=0
+bun run test -- src/core/formal                       58 文件 / 526 tests 全绿 / exit=0
+bun run type-check                                    exit=0
+```
+
+本组新增 `src/core/formal/audit22Laws.spec.ts` 并更新本页（365 → 371 条，57 → 58 个
 formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
