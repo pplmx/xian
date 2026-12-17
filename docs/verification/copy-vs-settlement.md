@@ -11574,3 +11574,208 @@ player.reincarnation.count = 1;
 - `TopStatusBar.vue:162-167`：灵石用途改为 `text: "营造升级、强化封存、炼丹购货、收徒灵脉、秘境熔炉"`、`hint: "洞府与灵脉、器坊、丹房、坊市、门庭、秘境、天道熔炉"`，删去「悬赏」并补真实出口。
 
 仍待处理：**D22-1**（`HomeView.vue` 渡劫倍率仍按 `player.major`）、**D22-4**（`TopStatusBar.vue:170-195` 仍无 `note`）、**B22-1 / B22-2**。`vp run type-check` 在含并发修复的工作区退出码 0；`rumdl check` 退出码 0。
+
+## 一百六十七、第二十三轮 UI 同源审计：道侣系统（BondDialog / daoluService / bond*）
+
+**范围。** `src/components/character/BondDialog.vue`、`src/composables/useBondOverview.ts`、`src/core/daoluService.ts`、`src/data/{bondEvents,bondIntent,bondFootprints,daolu}.ts`、`src/core/{bondQuiet,exploration,offline}.ts`、`src/core/reincarnation.ts`、`src/ui/bondLeanAxes.ts`、`src/views/CharacterView.vue`、`src/stores/{player,adventure}.ts` 及道侣相关判据 20 份。基线 `0bf22f6c`，工作区另有 Lead 并发修复（见 §167.6）。
+
+### 167.1 审计表
+
+| # | 主题 | 位置 | 预览 / 界面 | 结算 / 真源 | 判定 |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 待决事件选项三维 | `BondDialog.vue:199-208`、`daoluService.ts:513-608` | `eventPreviews` 经 `previewBondChoice`，结算 `chooseBondEvent` 再调同一预演 | 预览 `outcome` 与结算同函数；但 `outcome` 是未钳增量（D23-3） | D23-3（Lead 已改为 `after−before`） |
+| 2 | 危险后果的说穿 | `BondDialog.vue:187-197,647-656` | `preview.perishes/leaves/perilSafe` 警告 + flag | `previewBondChoice` 的 `perilSafe` 按 `projected` 钳后三维算，`chooseBondEvent` 用同一 preview | 一致 |
+| 3 | 待决事件区可见性 | `BondDialog.vue:144-148` | `pendingEvent && !fallen && !departed` | `offerBondEvent` 也拒 fallen/departed；`availableBondEvents` 只挡 fallen（departed 由 offer 挡） | 一致（不可达差异） |
+| 4 | 当前要答的事区块 | `BondDialog.vue:60` | 外层 `v-if="herIntent \|\| pendingEvent \|\| lastEventText"` | 足迹/际遇行在其内，常态二者非空时整块不渲染 | **D23-1**（Lead 已修） |
+| 5 | 意图回应预览 | `BondDialog.vue:594-602,631-636` | `respondTo` 原始增量 | `respondIntent`→`advanceBond` 钳 0..100 | D23-3（意图臂，Lead 已修） |
+| 6 | 三衡缺口 / 下一阶 | `BondDialog.vue:248-303`、`daoluService.ts:251-273` | `nextGateHint` 报 target/shortfall | `advanceBond`/`offerBondEvent` 对 fallen/departed 都拒，`nextGateHint` 不判 | **D23-4**（Lead 已修；`nextGateHint` 本体仍未判，界面侧兜住） |
+| 7 | 素行之向 | `ui/bondLeanAxes.ts:76-96`、`data/bondEvents.ts:468-528` | `leanStanceOf`/`leanShiftOf`/`counterBehavior` | `resolveChoice` 同函数 | 一致（`bondLeanAxes.spec` 13 条） |
+| 8 | 她是否先表态 | `daoluService.ts:471-476`、`data/bondEvents.ts:532-543` | `herStance` 读 `sheDecidesNow` | 仅展示文本，不影响结算（数据注释即如此） | 一致 |
+| 9 | 四触发点接入 | `exploration.ts:138,432,434,591` | 事件 `triggers` 四种 | `offerBondEvent` 按 trigger 筛池；`bondEventTriggers.spec` 正/逐条/反向 | 一致 |
+| 10 | 触发点语义 | `exploration.ts:138` | 进入玩家每次 `startExploration` 都触发 `enterPlace`，**不是**「踏入一处新地界」；可反复进出同一地刷机会点 | 事件文案「线索/岔路」绑定 enterPlace | 边界 B23-1（见 §167.3） |
+| 11 | 机会点与门槛 | `daoluService.ts:378-401,565-585` | `bondEventGap` 读 `opportunities/nextEventAt` | `chooseBondEvent` 写 `nextEventAt = opportunities + 6`；`offerBondEvent` 每次情境 +1 | 一致（`bondEventGap.spec`/fuzz 守） |
+| 12 | 历尽 / 殁 / 离静默 | `core/bondQuiet.ts`、`bondEventGap` | 四档 quiet 文案；全历尽时 gap 回 null | `availableBondEvents` 空、`offerBondEvent` 四次全 null | 一致（FX-13/F20 已修） |
+| 13 | 离线首领胜 | `core/offline.ts:851` → `exploration.ts:585-601` | 归来卷轴只报首领战果 | `clearRegionAndUnlockNext` 内 `offerBondEvent("bossDefeated")` + 50% `sparkIntent("omen")` | **D23-2**（离线替玩家抽待决、推意图） |
+| 14 | 离线机会点 | `offline.ts:761`、`daoluService.ts:462-468` | 无界面提示（离线归来卷轴不报机会点） | `gainBondOpportunities((wins>0?1:0)+(battles>wins?1:0))`，至多 +2 | 边界 B23-2（与在线情境数不等价，注释「至多两回」已声明） |
+| 15 | 离线遇人 / 三维 / 意图开口 | `offline.ts` 无 `maybeEncounter` | 已遇道侣仍显示 | 离线不遇人、不推三维、不调 `speakIntent` | 设计（offlineScope.spec；对未遇人的玩家离线不遇人未另声明，B23-3） |
+| 16 | 历世同行回看 | `BondDialog.vue:369-417`、`useBondOverview.ts:21`、`stores/player.ts:789-812,889` | `pastBonds` = `player.reincarnation.bonds`，倒序分页 `listWindow` | `archiveBond`（转世 confirm）→ `recordBond` → sanitize；与 `LifeRecord.lives` 是两条独立归档，界面各读各的 | 一致（`rebirthArchiveOrder.spec` 守顺序） |
+| 17 | 四结局归档 | `daoluService.ts:289-326` | 历世行显示 `STAGE_NAMES · ENDING_NAMES · 共历` | fall→perished、departed→parted、pledged+→accompanied、否则 missed | 一致（`daoluService.spec` 四结局） |
+| 18 | 断缘（主动分道） | `daoluService.ts:299-306` | 无界面入口（`part()` 无运行时调用方） | 档案有 `parted` 结局，但玩家无法在界面主动断缘；只有事件 `be_depart/part_ways` 与低三维自动离开走 `departed` | 边界 B23-4（功能仅 spec 可达） |
+| 19 | 低三维自动离开 | `daoluService.ts:534-535` | 由 `preview.leaves` 提前说穿（「这一签落定后，她会就此离开」） | `chooseBondEvent` 按同一 `preview.leaves` 写 `departed:true` | 一致（`bondEvents.spec` 守） |
+| 20 | 共命之险生死 | `daoluService.ts:495-496,530-533,593-601` | 警告写明 projected 信契与门槛 55/45 | `preview.perishes` 用同一 `projected` 三维，`fall()` 置 fallen | 一致（`bondEvents.spec` 共命之险 6 条） |
+| 21 | 意图酝酿 / 足迹 | `data/bondFootprints.ts:96-123`、`data/bondIntent.ts:138-152` | `footprintsOf` 按 ripeness/自身门槛分三档；`willSpeak` 同门槛公式 | `sparkIntent` 用 `sparkDelta`（性格折入）；`speakIntent` 读 `willSpeak` 并置 `intentPending` | 一致（`bondFootprints.spec` 7 条） |
+| 22 | 意图回应记录 | `BondDialog.vue:243-245`、`daoluService.ts:716-729` | `responseLine` 读 `intent.responses` | `respondIntent` 追加 responses、settled、ripeness×0.4、pending=false | 一致（`bondIntent.spec` 5 条） |
+| 23 | 人物页入口行 | `CharacterView.vue:620-631`、`useBondOverview.ts` | `badge=hasBondWord`、`sub` 取 `bondDef/STAGE_NAMES/已殁/已离` 或 `pastBonds.length` | 与弹窗同读 `useBondOverview` | 一致 |
+| 24 | 印记 / 足迹 / 契语文案 | `data/bondFootprints.ts`（足迹）、`bondIntent.ts`（开口句）、`daolu.ts`（pursuit/taboo/brief） | 全部由数据表派生，无第二份硬编码 | `intentFor` 的 lines 以 id 映射（10/10 命中，另有兜底句）；足迹 `shortPursuit` 去前缀 | 一致（`bondFootprints.spec` 派生断言） |
+| 25 | 状态修形 | `stores/player.ts:1118-1160` | 界面读修形后 bond | 未知 id 落 null，钳三维、收已知事件/待决 | 已证（`invariants.md` BR-3） |
+
+### 167.2 真缺陷（D23-1 ~ D23-4）
+
+#### D23-1 足迹与「下一次际遇」被外层 `v-if` 挡死，常态永不渲染
+
+**位置。** `BondDialog.vue:60`（基线）外层：
+
+```text
+<section v-if="herIntent || pendingEvent || lastEventText" class="bond-now" data-bond-now>
+  ... 足迹行 v-if="!herIntent && latestFootprintLine" data-bond-footprint   (:76)
+  ... 际遇行 v-if="eventShort !== null" data-bond-event-gap              (:90)
+```
+
+**实测（P23-1，真 Pinia + `useBondOverview`）。** `meet("dl_qingli")` 后把关系设为 `stage:"together"`、`opportunities:0`、`nextEventAt:6`、`intent{ripeness:1.2,raised:0,settled:false}`、`intentPending:false`、`pendingEventId:null`：
+
+```text
+latestFootprintLine = "你注意到她仍在留意「十年前失踪的师尊」这件事。"（非空）
+eventShort          = 6
+herIntent = null · pendingEvent = null · hasBondWord = false
+```
+
+即：这正是第 409/410 轮要覆盖的「她还没开口、下一件还差 N 个情境」常态，而外层门三项全假，两块整段不渲染。足迹只在**有待决事件**时露出来（`pendingEvent` 非空 → `!herIntent` 成立），与注释「她已开口时让位给她的话」不符（此时是别的事件待决）；际遇行只在**刚选完事件的同一会话** `lastEventText` 非空时露出，关开即消失（`property-tests.md:1611` 已提到 lastEventText 这一半，但只当 F20 的说明，没指出常态门是缺陷）。
+
+**为什么既有判据没红。** `bondEventGap.spec` / `bondFootprints.spec` / `bondCausality.spec` 只断言 `VIEW` 含 `data-bond-footprint`、`eventShort`、`还差 {{ eventShort }}`（串源码匹配，不看外层 `v-if`）；`layout-check.mjs` 的 `__bondFolioFixture` 挂着 `pendingEventId`，永远走 `pendingEvent` 臂；`__bondQuietFixture` 是历尽态（gap 回 null），两半都没量到常态。
+
+**修复建议。** 外层门补上常态臂：`!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null)`；补判据：在 `BondDialog` 模板上构造「无待决/无意图/无 lastEventText」态，断言 `data-bond-footprint` 与 `data-bond-event-gap` 的可见条件由外层门覆盖，或把两块从 `bond-now` 挪到与 `bond-quiet` 互斥的独立区块。
+
+#### D23-2 离线首领胜仍调 `clearRegionAndUnlockNext`，替玩家抽待决事件并推进意图
+
+**位置。** `core/offline.ts:851` 首领胜分支调 `clearRegionAndUnlockNext(region.id)`；后者 `exploration.ts:591` `offerBondEvent("bossDefeated")`、`:593` `if (rng.chance(0.5)) sparkIntent("omen")`。
+
+**声明。** `daoluService.ts:455-461`：「离线用：只攒机会点，不抽事件……不设待决」；`offlineModeReward.spec.ts:376` 标题「只补记账，三维与待决事件原样」但夹具 `nextEventAt:6/opportunities:1` 够不到门槛、且首领打不赢，所以从未触发；`offlineScope.spec` 的道侣断言只查 `fate/trust/accord` 不变，不查 `pendingEventId/intent`。
+
+**实测（P23-2，真 Pinia + `settleOffline`，mock 胜率 0.5/`resolveCombat` 胜）。** 2h 离线、`qingyun` 累计 9 胜（下一战为首领，once 门槛 `EXPLORE_BOSS_AFTER_WINS=10`）、关系 `confidant`、`opportunities:6/nextEventAt:6`、`pendingEventId:null`、`intent.ripeness:0.5`：
+
+```text
+summary.bossWins=1 · bossBattles=1
+归来 bond.pendingEventId = "be_relic"（离线抽出了一件待决事）
+归来 bond.intent.ripeness = 0.759（离线 sparkIntent("omen")≈0.35/cautious1.35）
+```
+
+**影响。** 离线挂机归来看见一件「她似乎有话要说」的事件，或意图突然发酵；与「关系怎么走必须由玩家自己选」（`daoluService.ts:458-459`）的承诺相反。且离线只补 `gainBondOpportunities` 至多 +2，却在首领胜上全量触发 `offerBondEvent` 的冷却与随机，在线/离线口径分裂。
+
+**修复建议。** 把 `clearRegionAndUnlockNext` 内的道侣侧（`offerBondEvent("bossDefeated")` + `sparkIntent("omen")`）抽出参数或 `clearRegionAndUnlockNext(regionId, { bond: false })`，离线调用时传 `false`，只做 `markCleared/advanceRoute/applyUnlockClosure`；补判据：`settleOffline` 后 `pendingEventId` 与 `intent.sparks` / `ripeness` 原样（在 `nextEventAt` 已达门槛时构造）。
+
+#### D23-3 选项/意图预览显示未钳增量，结算钳到 0~100
+
+**位置（基线）。** `BondDialog.vue:201` `deltasOf(p.preview.outcome)`、`:120` `deltasOf(r.preview)`；`intentChoiceLabel`/`eventChoiceLabel` 的 aria 同样报 `outcome`/`preview.fate` 原始值；`previewBondChoice` 自己注释「避免按钮说 +8 按下去只加 3」（`daoluService.ts:510`）。
+
+**实测（P23-3）。** 三维 95/95/95、`pendingEventId:"be_lead"`：
+
+```text
+previewBondChoice("be_lead","accompany").outcome = { fate:8, trust:19, accord:4 }
+preview.after = { fate:100, trust:100, accord:99, shared:1, stage:"together" }
+```
+
+界面印「缘 +8 信 +19 契 +4」，实增 +5/+5/+4。意图回应同理：`respondTo accept` trust +16，95 时只实加 5。
+
+**Lead 修复（工作区，已核）。** `BondDialog.vue` 的 `deltasOf(outcome, after)` 改按 `after − bond` 报净值；`eventPreviews` 传 `preview.after`，`intentPreviews` 本地按 `clamp(now + preview.*)` 算 `after` 传入。**残留：** `eventChoiceLabel` / `intentChoiceLabel`（aria-label）仍报 `preview.outcome` / `preview.fate` 未钳值，与可见读数不一致；下游 `previewBondChoice` 的 `outcome` 本身不改是对的（`reaction` 等按原始值判），建议 aria 改读钳后净值或同一 `after`。另 `deltasOf` 已改双参，`bondEvents`/`daoluService` 的 spec 未新增钳边断言（建议补：三维 95 时 `preview.after` 与界面净值一致）。
+
+#### D23-4 已殁 / 已离后 `nextGateHint` 仍给出下一阶与缺口
+
+**位置。** `daoluService.ts:251-273` 无 `fallen/departed` 门；`BondDialog.vue:539` `gateHint = computed(() => nextGateHint())`；模板 `:256-260`「下一阶 · 知交」、`:273-274`「尚差 N」、`:285-286` 目标刻度线、`:296-301`「下一阶尚差 N 次」、`:663-668` `meterAria`「距下一阶尚差」。对照 `advanceBond`（`:216`）与 `offerBondEvent`（`:384`）都拒 fallen/departed。
+
+**实测（P23-4）。** meet → `advanceBond({fate:45,trust:40,accord:12,shared:true})` → `fall()`：`bond.fallen=true`，`nextGateHint()` 仍回 `{ stage:"confidant", shortfall:{shared:1} }`，而 `advanceBond({fate:10})` 回 `null`。
+
+**Lead 修复（工作区，已核）。** `gateHint` 对 `!b || b.fallen || b.departed` 回 null，并在「下一阶」位置加「人已不在，此缘已尽」/「人已离去，此缘已止」。**残留：** 共历行 `:309` `<em v-else>此世已行至最高阶</em>` 在已殁时仍说谎（应同走殁/离分支）；`meterAria`（`:700`）在 `gateHint` 为 null 时返回「已至此世最高阶」，读屏仍说最高阶；`nextGateHint()` 本身未加门（调用方仅 BondDialog，已兜住；若别处再接会复发）。
+
+### 167.3 边界（B23-1 ~ B23-4）
+
+- **B23-1 `enterPlace` 不是「踏入新地界」，是每次出发。** `exploration.ts:138` 在 `startExploration`（每次新起一趟）调 `offerBondEvent("enterPlace")`，不判是否首次踏入该地界、也不判是否新解锁；玩家在同两地往返出发即可按趟攒机会点，且 `be_lead` / `be_depart` 在已反复走过的地方仍以「踏入新地界」语义出现（`TRIGGER_NAMES.enterPlace = "踏入新地界"`）。至少应在文案或调用条件上二选一对齐（如改 `TRIGGER_NAMES` 为「启程之际」，或首入才调）。
+- **B23-2 离线机会点数与在线情景数不等价。** 在线每场首胜/败北各 +1，离线整段只 `(wins>0?1:0)+(battles>wins?1:0)` 至多 +2；`daoluService.ts:462` 注释已声明「至多两回」，但界面不报机会点、归来卷轴也不提，挂机玩家无从知道机会点被压成 2。既有设计（offlineScope/modeReward 守「离线不抽事件」），建议归来卷轴或道侣帖注明，或按在线同口径补足。
+- **B23-3 离线不遇人、不调 `speakIntent`。** 离线整段无 `maybeEncounter`：既不会遇见新道侣，已有道侣的 `intentPending` 不会在离线被 `speakIntent` 置起（在线每场战斗都会调）。离线作用域只声明三维与待决不动，未声明「离线不遇人/不开口」；对未遇过人的玩家，长期挂机也不会有道侣——建议在归来卷轴或设计文档明示。
+- **B23-4 主动断缘 `part()` 无运行时调用方。** `daoluService.ts:299-306` 只在 `daoluService.spec` 里调用；界面没有「主动分道」按钮，结局 `parted` 只能靠事件 `be_depart`→`part_ways`（置 `departed`）或低三维离开，`part()` 本身的 `setBond(null)`（直接清档不记 `departed`）走不到。若产品承诺「断缘是玩家选的」（design.md:9671 讲的是奇缘链断缘，非道侣），道侣侧建议删 `part()` 或接上入口；当前 `deadExportAudit.spec` 把「仅 spec 使用」放过（其运行中确无调用，为什么没报为 dead export 需另核——本轮未深入）。
+
+### 167.4 误报排除 / 已守复核
+
+- **预览 / 结算同函数**：`previewBondChoice` 与 `chooseBondEvent` 的双保险、`respondTo`/`respondIntent`、`leanStanceOf`/`resolveChoice` 同源；`bondFollowupFuzz` 随机游走 120 轮「预演 == 结算」绿。
+- **fallen/departed 状态屏障**：`previewBondChoice`、`chooseBondEvent`、`offerBondEvent`、`availableBondEvents`、`sparkIntent`、`speakIntent`、`respondIntent`、`brewingIntent`、`useBondOverview.herIntent/footprints` 都有门（FX-14 已修 `speakIntent`）；`BondDialog` 事件区 `:145` 另有 `!bond.fallen && !bond.departed`；`herStance` 仅展示、无写入。唯一缺口是 D23-4 的门槛读数。
+- **全历尽**：`bondQuietLine` 四档 + `bondEventGap` 全历尽回 null（FX-13 已修）；`availableBondEvents` 空；`offerBondEvent` 仍 +1 机会点但不抽（无害，F20 口径）。
+- **历世同行**：`pastBonds` 只读 `reincarnation.bonds`（`BondRecord` 五字段）；`LifeRecord` 不含 bond，两套归档按设计分开；`archiveBond` 在 `player.rebirth` 前（`rebirthArchiveOrder.spec` 守）；倒序分页 `listWindow`/`nextRevealCount` 与 `data-promised` 同源；`sanitizeBonds` 夹具四字段校验。
+- **奖励**：道侣域不产任何 StatMods/资源/道果/宿慧（`daoluService.spec` 源码扫描 + 运行时断言），本轮复核无新增出口。
+- **特殊 id**：`intentFor` 10 位道侣 lines 键全部命中、无死键；`bondEventDef`/`daoluDef` 未知 id 安全回 null；`chooseBondEvent` 不校验 `pendingEventId` 已登记不可达（`invariants.md` 判定边界）。
+- **`herLine` 与 `sheDecidesNow`**：仅文本，不改变选项后果，不构成预览/结算分叉。
+
+### 167.5 可执行最小复现（临时探针，已删）
+
+```ts
+// P23-1 D23-1 常态下足迹/际遇两值非空，而外层门三项全假
+meet("dl_qingli");
+player.setBond({ ...player.bond!, stage: "together", opportunities: 0, nextEventAt: 6,
+  intent: { daoluId: "dl_qingli", wish: "寻找十年前失踪的师尊", line: "x", ripeness: 1.2,
+    sparks: ["shared"], raised: 0, responses: [], settled: false },
+  intentPending: false, pendingEventId: null });
+const ov = useBondOverview();
+expect(ov.latestFootprintLine.value).not.toBe("");   // "你又注意到她仍在留意…"
+expect(ov.eventShort.value).toBe(6);
+expect(ov.herIntent.value).toBeNull(); expect(ov.pendingEvent.value).toBeNull();
+expect(readSource("src/components/character/BondDialog.vue"))
+  .toContain('v-if="herIntent || pendingEvent || lastEventText"'); // 基线外层门
+```
+
+```ts
+// P23-2 D23-2 离线首领胜替玩家抽待决并推意图（mock sampleWinRateRaw=0.5、resolveCombat 胜）
+player.major = 20; player.sub = 9;
+adventure.addRegionWins("qingyun", 9);              // once 门槛 10，下一战即首领
+player.setBond({ daoluId: "dl_qingli", stage: "confidant", opportunities: 6, nextEventAt: 6,
+  pendingEventId: null, intentPending: false,
+  intent: { ..., ripeness: 0.5, sparks: [], raised: 0, responses: [], settled: false }, ... });
+adventure.setSession({ regionId: "qingyun", mode: "normal", startedAt: now - 2h,
+  endsAt: now + 0, ... });
+const s = settleOffline(Date.now())!;
+expect(s.bossWins).toBe(1);
+expect(player.bond!.pendingEventId).toBe("be_relic");        // 离线抽了待决
+expect(player.bond!.intent!.ripeness).toBeCloseTo(0.759, 2); // 离线推进了意图
+```
+
+```ts
+// P23-3 D23-3 预览裸增量 vs 结算钳后实增
+meet("dl_qingli");
+player.setBond({ ...player.bond!, stage: "together", fate: 95, trust: 95, accord: 95,
+  pendingEventId: "be_lead" });
+const p = previewBondChoice("be_lead", "accompany")!;
+expect(p.outcome.trust).toBe(19);
+expect(p.after.trust).toBe(100);          // 实增 5
+expect(p.after.trust - 95).not.toBe(p.outcome.trust);
+// 基线 BondDialog 模板：deltasOf(p.preview.outcome) → 印「信 +19」
+```
+
+```ts
+// P23-4 D23-4 已殁后 nextGateHint 仍报下一阶缺口
+meet("dl_qingli");
+advanceBond({ fate: 45, trust: 40, accord: 12, shared: true });
+fall();
+expect(player.bond!.fallen).toBe(true);
+expect(nextGateHint()).not.toBeNull();    // 仍回 { stage: "confidant", shortfall.shared: 1 }
+expect(advanceBond({ fate: 10 })).toBeNull();
+```
+
+### 167.6 运行结果与范围证据
+
+- 基线：`git rev-parse --short HEAD` → `0bf22f6c`（工作区另有 Lead 并发改动 `BondDialog.vue`，非本轮所写，未提交）。
+- 临时探针（已删）：首轮 4 tests —— D23-1/D23-3/D23-4 首轮通过，D23-2 经两次夹具修正（先补 `sampleWinRateRaw` mock，再补 `resolveCombat` 胜、`major=20/sub=9`、qingyun 预置 9 胜）后通过，实测 `pendingEventId:'be_relic'`、`ripeness:0.759`。
+- 相关既有 spec（全绿）：19 files / 212 tests —— `core/{daoluService,bondEvents,bondTiming,bondEventGap,bondIntent,bondQuiet,bondCausality,bondEventTriggers}.spec.ts`、`core/fuzz/{bondFollowupFuzz,bondIntentFuzz,bondSaveFuzz}.spec.ts`、`core/property/{bondGapIntentResidual,bondIntentShapeResidual}.spec.ts`、`data/bondFootprints.spec.ts`、`ui/{bondLeanAxes,bondScene,characterDossier}.spec.ts`、`core/{offlineScope,offlineModeReward}.spec.ts`。
+- `src/core/deadExportAudit.spec.ts` 10 tests 绿；`src/core/daoluService.spec.ts` 23 tests 绿。
+- 类型检查：`vp run type-check`（`vue-tsc -b`）→ 退出码 0（含 Lead 并发修复后的 `BondDialog.vue`）。
+- 未做：按只读纪律未起 dev server、未跑真浏览器 `layout-check`/`ui-smoke`/全量 `vp test`；D23-1 的可见性由 `useBondOverview` 真值 + 模板源码门判定（未挂载 DOM）；D23-2 由真 `settleOffline` 复现；D23-3/D23-4 由真 Pinia 复现。
+
+### 167.7 判据建议与遗留
+
+1. **D23-1**：外层门补常态臂（已由 Lead 在 `BondDialog.vue:60-64` 修：`|| (!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null))`）；补一条真态可见性判据（`bond-now` 在无待决/无意图/无结果且 `latestFootprintLine`/`eventShort` 非空时为真）。
+2. **D23-2**：`clearRegionAndUnlockNext` 离线侧不触发道侣 `offerBondEvent("bossDefeated")`/`sparkIntent("omen")`（如加选项参数），并把 `offlineModeReward.spec` 的夹具改成够门槛且首领可胜，断言 `pendingEventId`/`intent` 原样。
+3. **D23-3**：aria（`eventChoiceLabel`/`intentChoiceLabel`）改读钳后净值；补「三维 95 时预览 after 与实结一致」的回归。
+4. **D23-4**：`nextGateHint()` 本体加 `fallen/departed` 门（或在全部调用方齐门并补判据）；`BondDialog` 的共历 `<em v-else>`（`:309`）与 `meterAria`（`:700`）同改殁/离文案（Lead 的 `gateHint` 门已让下一阶标题改口，但这两处仍说「最高阶」）。
+5. **B23-1**：`enterPlace` 文案/触发条件对齐（「踏入新地界」vs 每次 `startExploration`）。
+6. **B23-2/B23-3**：离线机会点上限与不遇人/不开口在卷轴或设计文档明示。
+7. **B23-4**：`part()` 无界面入口——补入口或删除/登记豁免。
+8. 本轮不改产品源码、不提交 git；D23-1~D23-4、B23-1~B23-4 交 Lead 裁决。
+
+### 167.8 Lead 并发修复回执
+
+本报告落笔后，Lead 已在主工作区修复 **D23-1**、**D23-3**、**D23-4**（均在 `BondDialog.vue`，非本轮所写；复跑 `vp run type-check` 退出码 0，`daoluService`/`characterDossier`/`bondEventGap` 3 files / 48 tests 绿）：
+
+- **D23-1**：外层 `v-if` 增补 `|| (!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null))`。
+- **D23-3**：`deltasOf(outcome, after)` 改按 `after − bond` 报净值；`eventPreviews` 传 `preview.after`；`intentPreviews` 本地 `clamp(now + preview.*)` 算 `after`。**仍残留：** aria 两个 label 仍报原始增量（§167.2 D23-3 末）。
+- **D23-4**：`gateHint` 对 `!b || b.fallen || b.departed` 回 null；「下一阶」位置加殁/离文案；`daoluService.nextGateHint()` 本体也补 `if (!b || b.fallen || b.departed) return null;`。**仍残留：** 共历行 `<em v-else>此世已行至最高阶</em>`（`BondDialog.vue:309`）与 `meterAria`「已至此世最高阶」（`:700`）在已殁/已离时未同步。
+- **D23-2 后续已修**：`exploration.ts:591` `clearRegionAndUnlockNext(regionId, bondOps = true)` 增开关，`offline.ts:851` 传 `false`，离线首领胜不再触发 `offerBondEvent("bossDefeated")`/`sparkIntent("omen")`；在线默认 `true` 不变。`audit23Residual.spec` 覆盖源码接线；修复后临时探针（真 Pinia + `settleOffline`，同 D23-2 夹具）实测 `bossWins>0`、`pendingEventId === null`、`intent.ripeness === 0.5`（原 0.759）。离线运行时断言仍建议补进 `offlineModeReward.spec`。
+- **补充说明**：Lead 并发修复后 `vp run type-check` 退出码 0、`src/core/audit23Residual.spec.ts` 4 tests 绿。
+- **B23-1~B23-4 未处理**。
+
+仍待处理：D23-3 aria 两个 label 仍报原始增量、D23-4 共历行/meterAria 残留、B23-1~B23-4。

@@ -848,7 +848,7 @@ export function settleOffline(nowMs: number): OfflineSummary | null {
             player.updateRegionStats(region.id, true, bossResult.rounds, bossTakenPct);
             player.recordRegionWin(region.id);
             claimSuppression();
-            clearRegionAndUnlockNext(region.id);
+            clearRegionAndUnlockNext(region.id, false);
             notes.push(`挂单之间,你已将【${bossDef.name}】斩于剑下(离线战果,收益折损)`);
             // 首领胜也是一场胜:连胜照推,跨过赏格档照发(与在线 runBattle 同一本账)
             for (const reward of recordWinStreakBatch(1, 0)) {

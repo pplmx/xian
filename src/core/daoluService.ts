@@ -250,7 +250,8 @@ export interface BondGateHint {
 /** 距离下一阶还差什么(供界面提示,不给数值奖励) */
 export function nextGateHint(): BondGateHint | null {
   const b = currentBond();
-  if (!b) return null;
+  // 已殁/已离：advanceBond 与 offerBondEvent 都会拒，界面不能再印「下一阶 · 知交」与差多少（第二十三轮 D23-4）
+  if (!b || b.fallen || b.departed) return null;
   const i = stageIndex(b.stage);
   const next = STAGE_GATES.find((g) => stageIndex(g.stage) === i + 1);
   if (!next) return null;

@@ -57,7 +57,16 @@
         </div>
       </header>
 
-      <section v-if="herIntent || pendingEvent || lastEventText" class="bond-now" data-bond-now>
+      <section
+        v-if="
+          herIntent ||
+          pendingEvent ||
+          lastEventText ||
+          (!bond.fallen && !bond.departed && (latestFootprintLine || eventShort !== null))
+        "
+        class="bond-now"
+        data-bond-now
+      >
         <div class="bond-section-head">
           <span class="bond-section-head__mark font-kai" aria-hidden="true">此</span>
           <div>
@@ -108,7 +117,7 @@
               class="bond-choice"
               data-bond-intent-choice
               :data-bond-choice-id="r.id"
-              :aria-label="intentChoiceLabel(r.label, r.preview)"
+              :aria-label="intentChoiceLabel(r.label, r.preview, r.after)"
               @click="answerIntent(r.id)"
             >
               <span class="bond-choice__copy">
@@ -117,7 +126,11 @@
               </span>
               <span class="bond-choice__read">
                 <span
-                  v-for="d in deltasOf(r.preview)"
+                  v-for="d in deltasOf(r.preview, {
+                    fate: r.after.fate,
+                    trust: r.after.trust,
+                    accord: r.after.accord,
+                  })"
                   :key="d.key"
                   class="bond-delta"
                   :class="d.tone"
@@ -198,7 +211,7 @@
               </span>
               <span v-if="p.preview" class="bond-choice__read">
                 <span
-                  v-for="d in deltasOf(p.preview.outcome)"
+                  v-for="d in deltasOf(p.preview.outcome, p.preview.after)"
                   :key="d.key"
                   class="bond-delta"
                   :class="d.tone"
@@ -256,6 +269,9 @@
             <p v-if="gateHint" class="bond-meters__next">
               下一阶 · {{ STAGE_NAMES[gateHint.stage] }}
             </p>
+            <p v-else-if="bond.fallen || bond.departed" class="bond-meters__next">
+              {{ bond.fallen ? "人已不在，此缘已尽" : "人已离去，此缘已止" }}
+            </p>
             <p v-else class="bond-meters__next">已至此世最高阶</p>
           </div>
           <div class="bond-meter-list">
@@ -299,6 +315,7 @@
                   : "次数已够"
               }}
             </em>
+            <em v-else-if="bond.fallen || bond.departed">此缘已止</em>
             <em v-else>此世已行至最高阶</em>
           </div>
 
@@ -536,7 +553,12 @@ function showPreviousPastBonds(): void {
   focusPastBond();
 }
 
-const gateHint = computed(() => nextGateHint());
+const gateHint = computed(() => {
+  // 已殁/已离：advanceBond 与 offerBondEvent 都会拒，界面不再承诺「下一阶 · 知交」与差多少（D23-4）
+  const b = bond.value;
+  if (!b || b.fallen || b.departed) return null;
+  return nextGateHint();
+});
 
 /**
  * 素行之向 —— 她是哪一道、你走的是哪一道、这一份算进契合多少。
@@ -595,10 +617,17 @@ const intentPreviews = computed(() => {
   const def = bondDef.value;
   const intent = herIntent.value;
   if (!def || !intent) return [];
-  return INTENT_CHOICES.map((choice) => ({
-    ...choice,
-    preview: respondTo(def, intent, choice.id),
-  }));
+  return INTENT_CHOICES.map((choice) => {
+    const preview = respondTo(def, intent, choice.id);
+    const now = bond.value;
+    // 与结算同口径：advanceBond 会把三维钳到 0..100（D23-3）
+    const after = {
+      fate: clampPercent((now?.fate ?? 0) + preview.fate),
+      trust: clampPercent((now?.trust ?? 0) + preview.trust),
+      accord: clampPercent((now?.accord ?? 0) + preview.accord),
+    };
+    return { ...choice, preview, after };
+  });
 });
 
 const eventPreviews = computed(() => {
@@ -620,11 +649,27 @@ function deltaTone(value: number): string {
   return "is-flat";
 }
 
-function deltasOf(outcome: { fate: number; trust: number; accord: number }) {
+/**
+ * 三维变化的显示读数（D23-3）—— 结算 `advanceBond` 会把三维钳到 0..100，
+ * 裸增量在贴近上限时会撒谎（显示 +8，实加 +5）。给了 `after` 就按
+ * `after − before` 报实际增量（与按钮按下去后的净值同口径）。
+ */
+function deltasOf(
+  outcome: { fate: number; trust: number; accord: number },
+  after?: { fate: number; trust: number; accord: number },
+) {
+  const now = bond.value;
+  const value = (key: "fate" | "trust" | "accord"): number =>
+    after && now ? (after[key] ?? 0) - (now[key] ?? 0) : (outcome[key] ?? 0);
   return [
-    { key: "fate", label: "缘", value: signed(outcome.fate), tone: deltaTone(outcome.fate) },
-    { key: "trust", label: "信", value: signed(outcome.trust), tone: deltaTone(outcome.trust) },
-    { key: "accord", label: "契", value: signed(outcome.accord), tone: deltaTone(outcome.accord) },
+    { key: "fate", label: "缘", value: signed(value("fate")), tone: deltaTone(value("fate")) },
+    { key: "trust", label: "信", value: signed(value("trust")), tone: deltaTone(value("trust")) },
+    {
+      key: "accord",
+      label: "契",
+      value: signed(value("accord")),
+      tone: deltaTone(value("accord")),
+    },
   ];
 }
 
@@ -632,13 +677,22 @@ function intentPreviewNote(preview: IntentAftermath): string {
   return preview.settled ? "这一回应会了结此事。" : "此事未了，她还会再提。";
 }
 
-function intentChoiceLabel(label: string, preview: IntentAftermath): string {
-  return `${label}。缘分${signed(preview.fate)}，信任${signed(preview.trust)}，契合${signed(preview.accord)}。${intentPreviewNote(preview)}`;
+function intentChoiceLabel(
+  label: string,
+  preview: IntentAftermath,
+  after: { fate: number; trust: number; accord: number },
+): string {
+  // 读屏与可见读数同口径：报钳后实际增量，不报裸增量（D23-3）
+  const now = bond.value;
+  const d = (k: "fate" | "trust" | "accord"): number => after[k] - (now?.[k] ?? 0);
+  return `${label}。缘分${signed(d("fate"))}，信任${signed(d("trust"))}，契合${signed(d("accord"))}。${intentPreviewNote(preview)}`;
 }
 
 function eventChoiceLabel(label: string, preview: BondChoicePreview | null): string {
   if (!preview) return `${label}。当前不可选。`;
-  const outcomes = `缘分${signed(preview.outcome.fate)}，信任${signed(preview.outcome.trust)}，契合${signed(preview.outcome.accord)}`;
+  const now = bond.value;
+  const d = (k: "fate" | "trust" | "accord"): number => preview.after[k] - (now?.[k] ?? 0);
+  const outcomes = `缘分${signed(d("fate"))}，信任${signed(d("trust"))}，契合${signed(d("accord"))}`;
   if (preview.perishes) return `${label}。${outcomes}。共命之险，她会殒落。`;
   if (preview.leaves) return `${label}。${outcomes}。落定后她会离开。`;
   return `${label}。${outcomes}。`;
@@ -661,7 +715,11 @@ function meterGoalPercent(key: "fate" | "trust" | "accord"): string {
 }
 
 function meterAria(label: string, value: number, key: "fate" | "trust" | "accord"): string {
-  if (!gateHint.value) return `${label} ${value}，已至此世最高阶`;
+  if (!gateHint.value) {
+    const b = bond.value;
+    if (b?.fallen || b?.departed) return `${label} ${value}，此缘已止`;
+    return `${label} ${value}，已至此世最高阶`;
+  }
   const shortfall = gateHint.value.shortfall[key];
   return shortfall
     ? `${label} ${value}，距下一阶尚差 ${shortfall}`

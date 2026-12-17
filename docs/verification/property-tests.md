@@ -8693,3 +8693,15 @@ spec 计数漂移（本批新增 1 个 fuzz spec：全量 1157 → 1158、本作
 - **B22-1 书脊世号**：colophon 改「第 count+1 世」，与全站当前世号一致。
 - **B22-2 寻册分册待办章**：`resultCue` 对分册结果也返回 `entryCue`，不再恒 null。
 - `audit22Residual.spec`（6 条）守上述回归；A17-6 断言同步为归一化比较。
+
+## 第一百零七批：道侣系统（第二十三轮审计 D23-1~D23-4）
+
+- **D23-1 足迹/际遇常态渲染**：`BondDialog` 外层门补「无待决但有足迹或际遇差」分支，
+  `data-bond-footprint` / `data-bond-event-gap` 在待机态也可见。
+- **D23-2 离线首领胜不抽道侣待决**：`clearRegionAndUnlockNext(regionId, bondOps = true)`，
+  offline 首领胜传 `false`（不 offerBondEvent/sparkIntent），与 `gainBondOpportunities` 口径一致。
+- **D23-3 预览报钳后实际增量**：`deltasOf(outcome, after)` 与意图 `after` 按 `clampPercent` 算；
+  aria 标签（`intentChoiceLabel`/`eventChoiceLabel`）同口径报实际增量。
+- **D23-4 已殁/已离不再承诺下一阶**：`nextGateHint()` 本体加 fallen/departed 门；
+  三衡标题、共历行、meterAria 改「此缘已尽/此缘已止」。
+- `audit23Residual.spec`（4 条）守上述回归。

@@ -581,16 +581,24 @@ function maybeEncounter(regionId: string): void {
   meet(pick.id);
 }
 
-/** 标记区域首领已清并连锁解锁后续区域(在线/离线共用) */
-export function clearRegionAndUnlockNext(regionId: string): void {
+/**
+ * 标记区域首领已清并连锁解锁后续区域(在线/离线共用)。
+ *
+ * `bondOps` 由调用方传：**离线**整段时不替玩家抽道侣待决事件、不推进意图发酵
+ * （见 daoluService.gainBondOpportunities 与 offlineModeReward.spec：离线只攒机会点）。
+ * 在线默认 true，仍走 offerBondEvent("bossDefeated")/sparkIntent("omen")。
+ */
+export function clearRegionAndUnlockNext(regionId: string, bondOps = true): void {
   const adventure = useAdventureStore();
   if (!adventure.markCleared(regionId)) return;
   const region = regionDef(regionId);
   notify(`你击败了${region?.name ?? ""}之主!`, "rare");
-  // 击破首领 —— 打开了本不该开的地方
-  offerBondEvent("bossDefeated");
-  // 也可能翻出与她未了之事有关的东西
-  if (rng.chance(0.5)) sparkIntent("omen");
+  if (bondOps) {
+    // 击破首领 —— 打开了本不该开的地方
+    offerBondEvent("bossDefeated");
+    // 也可能翻出与她未了之事有关的东西
+    if (rng.chance(0.5)) sparkIntent("omen");
+  }
   // 本世路线推进:通过这一段,下一段自开
   const nextPlace = advanceRoute(regionId);
   if (nextPlace) notify(`此世前路已明——${nextPlace}`, "rare");
