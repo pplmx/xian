@@ -77,6 +77,10 @@
 > D20-5 满级仍报充盈、D20-6 闭关前瞻走 `cultSpeedAfterExtra` 软阈、D20-7 过期心魔/伤势
 > 只认 `activeBuffs` 且倒计时走 `gameNow()`、D20-8 `formatRate` 非有限值给「--」
 > （A20-1~A20-8，共 8 条；判据住 `src/core/formal/audit20Laws.spec.ts`）。
+> 第二十一轮审计修复：D21-1 逆行契与阶段/推进/读档同源、D21-2 换界清旧 REGIONS 进度、
+> D21-3 复聚倒计时认 `touchedAt`、D21-4 兴衰随 `now` 刷新、D21-5 所钟封顶披露、
+> D21-6 手册世界记忆口径、D21-7 地界志出发排除已镇压（A21-7 条；判据住
+> `src/core/formal/audit21Laws.spec.ts`）。
 > 方法：有限域全枚举、状态空间穷举、归纳论证、逆 CDF 精确区间测度、IEEE754 精确有理数参考、
 > 真 Pinia 状态转移、真导入链路的不动点、等价判据差分、边界登记（只证既有未证项里可判定的那一半）。
 > 所有检查在 `src/core/formal/*.spec.ts`（共 55 个文件），不修改任何产品源码。
@@ -84,16 +88,16 @@
 > B84/B85/B86、TL-6 三条残余（镇守道韵 / 历练修为 / 任期装备运气）与第四十六批两处
 > 残余（B84 探测点 / B86 窗口终点）产品修复的回归记录，判据住
 > `src/core/fuzz/productionChunkingFuzz.spec.ts` 等文件，
-> 该组**改了产品源码**，因此不计入下面的形式化清单（358 条），另行登记。
+> 该组**改了产品源码**，因此不计入下面的形式化清单（365 条），另行登记。
 > 运行：`cd /workspace/xian && bun run test -- src/core/formal`。
 
 ## 1. 结论摘要
 
-- 清单一共 **358 条**：**348 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
+- 清单一共 **365 条**：**355 条已证/已守住**、**10 条被反例或否证否定**、**0 条未证**。
   另在第三十三组登记 TL-1~TL-5、TL-6a~6c 与 TL-7~TL-8 共十条（B84/B85/B86 与
   TL-6 残余收口、以及第四十六批两处残余 —— B84 探测点 1 ulp / B86 窗口终点 —— 的
   回归判据，判据住 `src/core/fuzz/`、`src/core/offlineModeReward.spec.ts`
-  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 358 条**。
+  与 `src/core/suppress.spec.ts`，该组改了产品源码）—— **不计入这 365 条**。
   **第三十八组新增 11 条**（DR-1~DR-11，日课先换期 F83 与跨日旧题拒绝 F84）：
   把 becce1e5 的两处日界修复扩成显式命题与有限域 —— 2026–2035 共 3,652 个本地日界
   （含闰日与无题日）× 8 条日课轮转（2,282 条 target>1 / 1,370 条 target=1）首笔
@@ -234,6 +238,10 @@
   280 格全 null（旧式 280 全非空）；心跳每拍 +1、过期一拍即散、未开局/暂停不敲；伤门
   6 基准 × 21 携带 = 126 格 min 全等。全部在定义域上通过，**未发现新反例**；未证边界见
   第四十九组与 §8。
+  **第五十一组新增 7 条**（A21-1~A21-7，第二十一轮审计修复 D21-1~D21-7）：
+  逆行契与阶段/推进/读档同源（真 Pinia）、换界清旧 REGIONS 进度、复聚倒计时认
+  `touchedAt`、兴衰随 `now` 刷新、所钟封顶披露、手册口径、地界志出发排除已镇压。
+  全部通过，**未发现新反例**；未证边界见第五十一组与 §8。
   **第五十组新增 8 条**（A20-1~A20-8，第二十轮审计修复 D20-1~D20-8）：
   atMaxRealm 优先于 expFull（16 格枚举 + 真 Pinia 满级 exp=0）、满级丹药/洞府巡游修为
   走 `routeCultGain`（suppress 留边界）、本境字样不重复圆满、灵气消耗方撮去炼丹、
@@ -806,6 +814,7 @@ U-1 的结清：不再用统计抽样，而是用逆 CDF 的**精确区间测度
 | `audit16Laws.spec.ts` | 第十六轮审计修复形式化（A16 组）：D1 法宝节拍去重与图鉴、D2 凝炼台 `investedCost` 仅 level>0、D3 诸天局面五界、D4 旧筑对照天界快照含器魂、D5 `buildSources` 六类来源、D6 六路主导词条、D7 回补封顶 `healCapped`、D8 先手判定文案、D9 只补不脱守卫与既有 fuzz 守卫 | A16-1 49 件法宝（30/18/1 节拍；48 判重 / 1 不判重）+ 196 条图鉴（4 带节拍行 / 192 无）；A16-2 52 格（48 投入 / 3 记录说明 / 1 无；旧 3 格报 0/0）+ 12 格补算 + 1 账本；A16-3 547 生产源文件全扫（0 命中）+ 5 界 + 真 whatIfEquip 5 界 + compareSnaps 5 行；A16-4 36 真 Pinia 格（102 词条格 = 90 递减 + 12 非递减；72 快照等值；36 次 recordMark × 8 字段 = 288 复原检查）；A16-5 2,364 格（174 + 24 + 264 + 1,194 + 702 + 6；命中 112）+ 117 词条产出核对；A16-6 6 类 / 18 judgeKeys + 117 词条格（46 / 71）+ 25 非主导唯一键 + soulOverview 46；A16-7 441 格（45 heal：36 / 3 / 6；旧 36 格印 100% → 100%）；A16-8 87 条规则文本 + 4 条 speed 规则 + 49 格真 resolveCombat（7 平手；旧 16 错）；A16-9 512 子集 × 9 槽 = 4,608 核对 + 缺件/错槽 18 格 × 9 = 162 保留；合计约 9,400 格 / 核对 + 源码断言 | 下限：A16-1 ≥44 / =49 / =48 / =1 / =196 / =4 / =192；A16-2 =52 / =48 / =3 / =1 / =0 零投入 / =3 旧零行；A16-3 ≥500 源 / =5 界 / =0 命中；A16-4 =36 / =102 / =90 / =12 / =72 / =36 / =288；A16-5 =2,364 / =112 / =117 词条 / =13 源码 / =9 push；A16-6 =6 / =18 / =117 / =46 / =71 / =25 / =46；A16-7 =441 / =45 / =36 / =3 / =6 / =36 旧；A16-8 =87 / =4 / =49 / =7 / =16 旧；A16-9 =512 / =4,608 / =2,304 + 2,304 / =18 / =162 |
 | `audit17Laws.spec.ts` | 第十七轮审计修复形式化（A17 组）：D1 `riskBias` 样本门槛与破境排除、D2 藏珍全谱已成按 `doneCount===ACHIEVEMENTS.length`、D3 名号谱提示三态、D4 `/legacy` 统一三生录且旧称只留 keywords、D5 人物页与画像流派同读 `permanentMods`、D6 `FolioPageHeader` `backText` 与落点同源、D7 道途数文案「诸道」、B2 重置确认 `lifeText` = `count+1` | A17-1 455 格真 Pinia（kills 0..12 × explores 0..6 × 破境 5 档：null 75 / steady 210 / gamble 170；explores=0 gamble 0；破境影响 0；旧式 114 格分歧）；A17-2 135 个达成集合（空 / 全 66 / 仅 62 / 66 缺一 / 66 仅一；allAchieved 仅 1 格真；候追为空未全成 5 格；旧事实 5 格 / 旧空态 134 格分歧）+ 4 custom；A17-3 29 顶名号 59 合法格（佩印 29 / 已得 29 / 未得 1）+ `titleEntryState` 4 组原始态；A17-4 17 册导航 + 3 词寻册命中 1 + 548 生产源剥注释扫描（轮回录 1 / 修仙录 1 均只在 keywords 行）+ 源码判据；A17-5 1,610 格真 Pinia（35 基座 × 46 buff；画像与 `permanentMods` 1,610 同值；`finalStats` 138 格分歧，permanent 非空 184 / final 非空 311 / 127 格 null→非空）；A17-6 408 格模型（17 背页 × 3 backLabel × 8 history；238 返回 / 170 backLabel；旧式 102 格分歧；aria 0 违规）+ 408 次真 `goBack`（204 back / 204 push）+ 真 `router.resolve` 17 个 href；A17-7 8 条 `DAO_PATHS` + 9 格真 Pinia 目标 + 寻册 2 词 + 548 源「七道」仅 events「第七道雷」1 处；A17-8 2,002 格模型（started × count 0..1000；未开局 1,001 null；旧式 1,001 格不一致）+ 1,001 格 `codexMoment`；合计约 5,800 格 / 核对 + 源码判据 | 下限：A17-1 =455 / =75 / =210 / =170 / =0 / =114 旧 / =25（样本 4）/ =30（样本 5）；A17-2 =66 / =62 / =4 custom / =135 / =1 / =5 / =5 旧 / =134 旧；A17-3 =29 / =59 / =29 / =29 / =1；A17-4 ≥500 源 / =17 册 / =1 + =1 旧称 / =3 寻册；A17-5 =1,610 / =0 分歧 / =138 / =184 / =311 / =127；A17-6 =408 / =238 / =170 / =102 旧 / =0 aria / =408 goBack / =204 / =204 / =17 路由；A17-7 =8 / =9 目标 / =0 道途数口径 / =1「第七道雷」；A17-8 =2,002 / =1,001 null / =1,001 旧 / =1,001 moment |
 | `audit18Laws.spec.ts` | 第十八轮审计修复形式化（A18 组）：D3 `keptHerbOnFail` 同式 / 取整 / [0, 投入] 夹取，D2 `detailId` + computed 新鲜度，D1 灵草坊 `top` 层与 `openHerbShop` 清 `detailId`，B1 批量 `count<=1`（既有 B26），B2 未定主脉单脉上限 30（复核） | A18-1 4,352,442 格网格（herb 0..600 × 102 skill × 71 mod；整数 0 值、越界 0 值、上夹 415,842 / 下夹 706,505；旧引擎式 612,000 格 / 旧界面式 612,479 格 / 两旧式 490 格分歧）+ 4,468,233 格实际配方域（77 配方 × 2,001 exp × 29 mod；旧引擎 0 分歧 / 旧界面 1,739 分歧）+ 真 Pinia 真 `useBrewing` 真 `runCraft` 31=31；A18-2 40 格模型（4 配方 × 5 初始 × 2 补草；旧快照 16 格 stale）+ 真 Pinia 8 格 + 548 源扫描；A18-3 5 状态/14 转移存活模型（旧 1 态视觉顶层≠栈顶层、新 0 态）+ 真 `modalStack` + 548 源扫描；A18-4 真 Pinia count -3/0/1 各 1 炉、5 开 5 炉 + 548 源扫描；A18-5 7 脉 × 2 阶段 = 14 格真 Pinia（49 格 30 / 7 格 70 / 42 格 30）+ 1 格灵石不足不认主 + 548 源扫描 | 下限：A18-1 =4,352,442 / =0 越界 / =415,842 / =706,505 / =612,000 旧引擎 / =612,479 旧界面 / =490 旧两式 / =4,468,233 / =1,739 旧界面 / 真 Pinia 31=31；A18-2 =40 / =16 旧 / =8 真 / =548 源 / =5 清 `detailId`；A18-3 =5 状态 / =14 转移 / =1 旧失配 / =0 新失配 / =548 源；A18-4 =3 边界 / =1 炉 / =5 炉 / =548 源；A18-5 =14 / =49 / =7 / =42 / =1 门 / =548 源 |
+| `audit21Laws.spec.ts` | 第二十一轮审计修复形式化（A21 组）：D21-1 逆行契同源、D21-2 换界清旧路、D21-3 复聚 touchedAt、D21-4 兴衰随 now、D21-5 所钟封顶、D21-6 手册口径、D21-7 出发锁 | A21-1 真 Pinia 签 tr_nixing（末段 cleared / 倒数第二 current / 首段 blocked）+ advanceRoute/restoreMortalCleared + 顺行对照；A21-2 真 Pinia 换界清 cleared/clearedAt/unlocked/revived、首次生成不清；A21-3 touchedAt 61h vs 1h、清除取最晚；A21-4 源判据 + 真 Pinia 7h stable / 25h flourish；A21-5 两页文案；A21-6 usage.md 与 DECAY_HOURS/FLOURISH_WINS 对齐；A21-7 canDepart 排除 suppressed | 下限：A21-1 =3 状态 / =2 顺行；A21-2 =4 字段 / =1 首段；A21-3 =61 / =31；A21-4 =3 条源 / =2 档；A21-5 =5 条；A21-6 =3 常数；A21-7 =2 处 |
 | `audit20Laws.spec.ts` | 第二十轮审计修复形式化（A20 组）：D20-1 满级阶段优先、D20-2 满级修为走熔真、D20-3 本境字样、D20-4 灵气消耗方、D20-5 满级充盈、D20-6 闭关前瞻软阈、D20-7 过期心魔/伤势、D20-8 formatRate 占位 | A20-1 16 格枚举 + 真 Pinia 满级（exp=0/expFull=false/atMaxRealm=true）→ 大道已尽、旧式吐纳中；A20-2 三源扫描 + 真 Pinia 满级服聚气散 exp 不变/道源余数；A20-3 真 Pinia 末层 subName=圆满 + 源码判据；A20-4 文案扫描 + craftPill 前后 qi 不变；A20-5 满级 qiRich 两态 cultivationSpeed 差 = QI_RICH_BONUS；A20-6 125 格 cultSpeedAfterExtra（旧式超阈分歧）；A20-7 过期/未过期真 Pinia 三判据 + gameNow；A20-8 formatRate/formatPercent/formatDuration 占位一致 | 下限：A20-1 =16 / 真 Pinia 1；A20-2 =3 文件 / 真 Pinia 1；A20-3 =1；A20-4 =1 文案 / =0 qi 差；A20-5 =差 QI_RICH_BONUS；A20-6 =125 / >0 旧分歧；A20-7 =3 判据 / =1 倒计时；A20-8 =3 占位 |
 | `audit19Laws.spec.ts` | 第十九轮审计修复形式化（A19 组）：D19-1 卦画翻转、D19-2 分册说明与寻册、D19-3 星象 world 跳转与历练页两路、D19-4 命格之力文案与 48 格 fateMods 同值、B19-1 changingAt 1..6 唯一校验、B19-2 秒级心跳与暂停不敲、B19-3 伤门文案与 withCarriedHp min | A19-1 64 卦 × 64 动爻 = 4,096 格（翻转后 0 错位；直画 4,032 格错位 / 56 基卦；8 对称卦 / 8 对称动爻集）+ 泰首阴末阳 + 549 源扫描；A19-2 3 分册精确描述/关键词 + 旧三词（残页/九星空、天时归 home）+ 15 词寻册 15 中 + 549 源扫描；A19-3 真 Pinia 4 界 × 5 解锁 × 4 镇压 = 80 格（20 命中 / 60 尚未行至）+ 28 日四界各 7 日 + 549 源扫描；A19-4 4 真实灵根 × 12 世 = 48 格（12 宫 / 14 星 / 13 词条，最大差 6.94e-18，39 布局 / 14 命主 / 38 份不同 JSON；真 Pinia 48 格一致）+ 549 源扫描；A19-5 合法 4 × 64 = 256 格（4 静卦 / 252 之卦）+ 非法 40 + 204 + 36 = 280 格全 null（旧式 280 全非空）+ readingFromState 三例 + 549 源扫描；A19-6 心跳序列 0/4/0/1 + 真 Pinia 过期一拍即散 / 未过期保留 / totalPlaySec 兜底 + 引擎未开局 / 暂停不敲 + 549 源扫描；A19-7 8 门唯伤门 0.85 + 6 基准 × 21 携带 = 126 格 0 分歧（伤门 3 上限 / 17 残血 / 1 相等）+ 549 源扫描 | 下限：A19-1 =4,096 / =0 新错 / =4,032 旧 / =56 旧基 / =8 对称 / =549 源；A19-2 =15 / =15 中 / =0 旧描述 / =549 源；A19-3 =80 / =20 / =60 / =7×4 / =549 源；A19-4 =48 / =39 / =14 / =6.94e-18 / =549 源；A19-5 =256 / =280 / =280 旧 / =51 非法对 / =549 源；A19-6 =4 / =0 / =10 / =1 / =5 秒 / =549 源；A19-7 =126 / =0 分歧 / =3 / =17 / =1 / =549 源 |
 
@@ -2330,6 +2339,27 @@ $ git status --short -- src/core/formal docs/verification/invariants.md
 
 全部 8 条在定义域上通过，**未发现新反例**；未证边界见第五十组与 §8。
 
+### 5.30 P30：第二十一轮审计修复（D21-1~D21-7，第五十一组）
+
+- **A21-1（D21-1）逆行契同源**：真 Pinia 签 `tr_nixing` 后 `routeOrderOf` 倒序；
+  `mortalStageStatuses` 对末段 cleared 报末段 cleared / 倒数第二 current / 首段 blocked；
+  `advanceRoute` 逆行报 `chain[i-1].name`、顺行报 `chain[i+1].name`；
+  `restoreMortalCleared` 保留倒序前缀（断档只留从起点起的连续段）；顺行 3 状态对照组。
+- **A21-2（D21-2）换界清旧路**：真 Pinia 不同 seed 换界后 `cleared/clearedAt/unlocked/revived`
+  全清、首段可通；首次生成不收老存档解锁链；同 seed 再 set 不清。
+- **A21-3（D21-3）复聚钟**：`hoursUntilRevive(suppressedSince, now, touchedAt)` —— 战斗推后
+  deadline 时按 touchedAt 算 61h（旧式只看 suppressedSince 给 1h）；清除/镇压取最晚 31h。
+- **A21-4（D21-4）兴衰随 now**：`regionRows` 读 `now.value` 并传 `regionRecallFor`；
+  真 Pinia `deriveProsperity` 在 7h 为 stable、25h 为 flourish。
+- **A21-5（D21-5）所钟封顶**：历练页含「单场掉落概率至多」与「这一份所得不再额外叠加」；
+  地界志含「单场掉落概率封顶 100%」。
+- **A21-6（D21-6）手册口径**：`usage.md` 含「只有**镇压过**」「48 小时」、不含「约 72 小时」；
+  `DECAY_HOURS=48` / `FLOURISH_WINS=80` / `STABLE_WINS=30` 对齐。
+- **A21-7（D21-7）出发锁**：地界志 `canDepart` 含 `!player.suppressedRegions.includes(regionId)`；
+  历练页出发键 `row.canEnter && !row.suppressed && !player.dead` 同锁。
+
+全部 7 条在定义域上通过，**未发现新反例**；未证边界见第五十一组与 §8。
+
 ## 6. 反例与最小复现
 
 除 CX-7 已修复外，其余反例均未修改产品源码；编号与 §3.10 对应。
@@ -2935,6 +2965,13 @@ bunx vp fmt --check src/core/formal/dailyClockLaws.spec.ts  All matched files us
   任意点击序列，视觉顶层按 z 类与模板顺序判定，真 `modalStack` 只证栈序不证渲染；B1/B2
   为既有边界复核，B1 的 `count<=1` 行为未改，B2 未定主脉 30 是引擎 `capOf` 语义而非
   首投前 70 的承诺，未做真浏览器巡游。本组未发现新反例。
+- **第五十一组（第二十一轮审计修复，A21 组）已结清**：7 条新不变量在定义域上通过，
+  见第五十一组；定义域与枚举规模另见 §4 的 `audit21Laws.spec.ts` 行。未证边界：
+  A21-1 依赖签契夹具与单个世界 seed 4242（顺行/逆行对照），不枚举全部路线形状；
+  A21-2 只证 cleared/clearedAt/unlocked/revived 四字段与首段可通，不证整条新路走完；
+  A21-3 时间点是常量 t0 + 60h/30h，不枚举任意时刻；A21-4 档位只证 7h/25h 两点，
+  源判据钉住接线而非 DOM 刷新；A21-5 文案源码判据；A21-6 只核关键句与三个常数；
+  A21-7 源码判据，不挂载视图。
 - **第五十组（第二十轮审计修复，A20 组）已结清**：8 条新不变量在定义域上通过，
   见第五十组；定义域与枚举规模另见 §4 的 `audit20Laws.spec.ts` 行。未证边界：A20-1 只枚举
   16 格输入组合、真 Pinia 单点；A20-2 只证路线与满级单次服丹（余数累积未跨多枚），
@@ -5488,7 +5525,7 @@ spec、`package.json` / `vite.config.ts`；未提交 git。工作区里另有并
 本组与第三十三组同一处理：**改了两处产品源码**（F83 `progress.ts` 的 `track` 先换期、
 F84 `dailyChallenge.ts` 的 `undertakeDaily` 跨日旧题门），判据住
 `src/core/fuzz/dailyChallengeScanFuzz.spec.ts` / `dailyUndertakeFuzz.spec.ts` /
-`dailyRolloverFuzz.spec.ts`，**不计入上面的 358 条形式化清单**。
+`dailyRolloverFuzz.spec.ts`，**不计入上面的 365 条形式化清单**。
 
 | 编号 | 不变量 / 命题 | 来源 | 定义域 / 枚举规模 | 方法 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -7278,4 +7315,47 @@ bun run type-check                                    exit=0
 ```
 
 本组新增 `src/core/formal/audit20Laws.spec.ts` 并更新本页（350 → 358 条，55 → 56 个
+formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
+
+### 第五十一组（第二十一轮审计修复：D21-1~D21-7，A21 组）
+
+第二十一轮「地界志与本世山河」审计（`docs/verification/copy-vs-settlement.md` §一百六十五）
+发现 D21-1~D21-7；产品修复落在 `36cacea3`。本组新增 `src/core/formal/audit21Laws.spec.ts`。
+
+**A21-1~A21-7 共 7 条正式计入清单（358 → 365）**。本组未改产品源码、既有 spec、
+`package.json` / `vite.config.ts`，未提交 git。
+
+| 编号 | 不变量 | 来源 | 定义域 / 枚举规模 | 证明方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| A21-1 | 签逆行契后 `routeOrderOf` 倒序；`mortalStageStatuses` 对末段 cleared 报末段 cleared / 倒数第二 current / 首段 blocked；`advanceRoute` 逆行报 `chain[i-1].name`、顺行报 `chain[i+1].name`；`restoreMortalCleared` 保留倒序前缀（断档只留连续段）；顺行对照 3 状态 | `src/core/mortalWorldService.ts:203-260,295-310`、`src/core/mortalWorldShape.ts:162-175`、`src/core/lifeTrialService.ts:98-100`、`36cacea3`（D21-1） | 真 Pinia 签 tr_nixing 1 格 + 顺行/逆行对照 + 1 世界 seed 4242 + 断档一格 | 真 Pinia + 真 `mortalStageStatuses` / `advanceRoute` / `restoreMortalCleared` | 已证（单 seed、不枚举全部路线形状） |
+| A21-2 | 不同 seed 换界后 `cleared/clearedAt/unlocked/revived` 全清、首段可通；首次生成不收老存档解锁链；同 seed 再 set 不清 | `src/stores/adventure.ts:330-355`、`36cacea3`（D21-2） | 真 Pinia 3 格（换界/首次生成/同 seed）+ 4 字段 | 真 Pinia `setMortalWorld` / `ensureMortalWorld` | 已证（四字段与首段可通，不证整条新路走完） |
+| A21-3 | `hoursUntilRevive(suppressedSince, now, touchedAt)` 按 `regionTouchedAt(战斗/通关/镇压取最晚)` 算：71h 窗口下 1h → 61h；清除取最晚 31h；AdventureView 传 touchedAt | `src/core/worldMemory.ts:58-72,38-47`、`src/views/AdventureView.vue:1481-1500`、`36cacea3`（D21-3） | 3 个时间点 + 源 2 条 | 真 `hoursUntilRevive` / `regionTouchedAt` + 源码 | 已证（固定 t0 + 60h/30h，不枚举任意时刻） |
+| A21-4 | `regionRows` 读 `now.value` 并传 `regionRecallFor`；真 Pinia `deriveProsperity` 在 7h 为 stable、25h 为 flourish | `src/views/AdventureView.vue:1304-1322,1474-1490`、`src/core/worldMemory.ts:340-362`、`36cacea3`（D21-4） | 源 3 条 + 真 Pinia 2 档 | 源码判据 + 真 `deriveProsperity` | 已证（两点档位与接线，不证 DOM 刷新） |
+| A21-5 | 历练页含「单场掉落概率至多」/「data-bias-cap」/「这一份所得不再额外叠加」；地界志含「单场掉落概率封顶 100%」 | `src/views/AdventureView.vue:132-139`、`src/views/MortalWorldView.vue:73-77`、`36cacea3`（D21-5） | 5 条文案断言 | 源码扫描 | 已证（文案判据，不执行模板） |
+| A21-6 | `usage.md` 含「只有**镇压过**」「48 小时」、不含「约 72 小时」；`DECAY_HOURS=48` / `FLOURISH_WINS=80` / `STABLE_WINS=30` | `docs/usage.md:175-184`、`src/core/engineMemory.ts:12-17`、`36cacea3`（D21-6） | 3 条文 + 3 常数 | 源码/文档扫描 + 常数断言 | 已证（只核关键句与三常数） |
+| A21-7 | 地界志 `canDepart` 含 `!player.suppressedRegions.includes(regionId)`；历练页出发键 `row.canEnter && !row.suppressed && !player.dead` 同锁 | `src/views/MortalWorldView.vue:460-466`、`src/views/AdventureView.vue:372-378`、`36cacea3`（D21-7） | 2 处源判据 | 源码扫描 | 已证（不挂载视图） |
+
+#### 未证边界与误报排除
+
+- **A21-1**：真 Pinia 签契夹具 + 1 个世界 seed（4242），不枚举全部路线形状与签契失败路径；
+  顺行对照只验「首段 cleared → 第二段 current → 末段 blocked」这一组。
+- **A21-2**：只证 `cleared/clearedAt/unlocked/revived` 四字段与首段可通；新路走完全程、
+  同 fromId 首领不再错的整链未跑。
+- **A21-3**：时间点是常量（t0 + 60h / +30h），不枚举任意时刻；不证 `settleRegionRevivals`
+  实际复聚时刻（仅以同一 `regionTouchedAt` 同源表达）。
+- **A21-4**：档位只证 7h/25h 两点；源判据钉接线，不证 DOM 每秒刷新。
+- **A21-5**：文案源码判据，不执行模板；长线云游的钳制本身由 `loot.spec` 既有覆盖。
+- **A21-6**：只核关键句与三个常数，不复核手册其余数字。
+- **A21-7**：源码判据，不挂载视图；地界志至历练页的跳转参数未在真浏览器验过。
+- 本组**未发现新反例**。
+
+#### 运行与范围
+
+```text
+bun run test -- src/core/formal/audit21Laws.spec.ts  12 tests 全绿 / exit=0
+bun run test -- src/core/formal                       57 文件 / 520 tests 全绿 / exit=0
+bun run type-check                                    exit=0
+```
+
+本组新增 `src/core/formal/audit21Laws.spec.ts` 并更新本页（358 → 365 条，56 → 57 个
 formal 文件）；未改产品源码、既有 spec、`package.json` / `vite.config.ts`，未提交 git。
